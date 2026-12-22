@@ -12,6 +12,8 @@ export class Updater {
   constructor(
     private emit: (state: UpdateState) => void,
     private channel: () => UpdateChannel,
+    /** O que se perderia ao reiniciar agora, ou null. */
+    private busy: () => string | null = () => null,
   ) {}
 
   start(): void {
@@ -19,7 +21,8 @@ export class Updater {
     if (!app.isPackaged) return
     const { autoUpdater } = electronUpdater
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = false
+    // Quem baixou e não reiniciou recebe a versão ao fechar o aplicativo.
+    autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.on('download-progress', ({ percent }) => this.set({ status: 'baixando', percent: Math.round(percent) }))
     // Sem internet, a próxima verificação tenta de novo.
     const check = () => void this.check().catch(() => {})
@@ -29,7 +32,7 @@ export class Updater {
 
   /** Procura a versão mais nova do canal escolhido. Devolve o número dela, ou null quando esta é a mais nova. */
   async check(): Promise<string | null> {
-    if (this.state.status === 'baixando' || this.state.status === 'instalando') return this.state.version
+    if (['baixando', 'pronta', 'instalando'].includes(this.state.status)) return this.state.version
     // A lista do GitHub ordena beta.9 depois de beta.13, então quem escolhe é a comparação dos números.
     const response = await net
       .fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`, { headers: { Accept: 'application/vnd.github+json' } })
@@ -43,9 +46,10 @@ export class Updater {
     return version
   }
 
-  /** Baixa, instala em silêncio e reabre o aplicativo. */
+  /** Baixa a versão. Com ela pronta, instala em silêncio e reabre. O reinício só acontece quando a pessoa pede. */
   async install(): Promise<void> {
     const { version, status } = this.state
+    if (status === 'pronta') return this.restart()
     if (!version || (status !== 'disponivel' && status !== 'erro')) return
     this.set({ status: 'baixando', percent: 0, message: null })
     try {
@@ -56,11 +60,17 @@ export class Updater {
       const found = await autoUpdater.checkForUpdates()
       if (found?.updateInfo.version !== version) throw new Error(`a versão ${version} não está completa no GitHub.`)
       await autoUpdater.downloadUpdate()
-      this.set({ status: 'instalando' })
-      autoUpdater.quitAndInstall(true, true)
+      this.set({ status: 'pronta', percent: 100 })
     } catch (error) {
       this.set({ status: 'erro', message: `A atualização falhou: ${(error as Error).message.slice(0, 200)}` })
     }
+  }
+
+  private restart(): void {
+    const work = this.busy()
+    if (work) throw new Error(`${work} Espere terminar ou interrompa antes de reiniciar.`)
+    this.set({ status: 'instalando' })
+    electronUpdater.autoUpdater.quitAndInstall(true, true)
   }
 
   private set(patch: Partial<UpdateState>): void {

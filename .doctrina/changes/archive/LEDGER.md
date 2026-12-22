@@ -43,3 +43,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0044-gravar-localizar-executar-acoes — Gravar, localizar e executar ações em elementos dentro de shadow DOM (componentes web), em vez de recusar (specs: testes MODIFIED)
 - 2026-12-22 — 0046-interromper-chega-na-ide — Interromper chega na IDE (specs: ponte-ide MODIFIED)
 - 2026-12-22 — 0045-agente-reaproveita-testes — Agente reaproveita testes (specs: modo-agente MODIFIED)
+- 2026-12-22 — 0047-modelo-e-consumo-na-ide — Modelo e consumo na IDE (specs: ponte-ide MODIFIED)
+- 2026-12-22 — 0048-conhecimento-aprendido-pelo-agente — Conhecimento aprendido pelo agente (specs: base-de-conhecimento MODIFIED)
+- 2026-12-22 — 0049-atualizar-sem-reinicio-forcado — Atualizar sem reinício forçado (specs: distribuicao MODIFIED)

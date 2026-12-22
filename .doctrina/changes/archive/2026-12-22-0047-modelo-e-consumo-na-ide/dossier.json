@@ -1,0 +1,62 @@
+{
+  "change": "0047-modelo-e-consumo-na-ide",
+  "title": "Modelo e consumo na IDE",
+  "lane": "product",
+  "why": "Escolher modelo, esforço e contexto da IDE no aplicativo e mostrar o consumo estimado dos pedidos feitos a ela",
+  "requirements": [
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando o usuário escolhe modelo, esforço ou contexto para uma IDE, o sistema deve criar nela um agente com essa escolha e pedir que ele atenda os próximos pedidos."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando a IDE responde a um pedido, o sistema deve registrar o consumo como estimativa pelo texto trocado, e o custo só quando o usuário informou os preços."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "O sistema não deve alterar um agente da IDE que não criou."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "ponte-ide",
+      "criterion": "O modelo escolhido vira o agente da IDE no formato dela, e a escuta com o modelo antigo termina",
+      "proof": "test/ide-model.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "A observabilidade mostra tokens ou custo da IDE como estimativa",
+      "proof": "test/e2e-ide.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Escolha do modelo, arquivo do agente e estimativa",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/ide-model.test.ts test/metrics.test.ts test/e2e-ide.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

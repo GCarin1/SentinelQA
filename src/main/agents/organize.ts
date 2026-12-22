@@ -1,7 +1,7 @@
 import { evidenceToMarkdown } from '../../shared/markdown'
 import { maskEvidence, maskText } from '../../shared/mask'
 import { SEVERITIES, type BugText, type Evidence, type Severity } from '../../shared/types'
-import type { Connector } from './connectors'
+import type { Answer, Connector } from './connectors'
 
 const MAX_EVIDENCE = 30_000
 const MAX_BODY = 7_000
@@ -100,7 +100,7 @@ export async function organize(
   note: string,
   evidence: Evidence,
   mask: boolean,
-): Promise<{ text: BugText; costUsd: number | null }> {
+): Promise<Omit<Answer, 'text'> & { text: BugText }> {
   const answer = await connector.ask(buildPrompt(note, evidence, mask), model)
-  return { text: parseBugText(answer.text), costUsd: answer.costUsd }
+  return { ...answer, text: parseBugText(answer.text) }
 }

@@ -102,7 +102,7 @@ function Change({
 }
 
 function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; days: number }) {
-  const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced } = metrics
+  const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced, estimatedTokens } = metrics
   const tiles = [
     {
       label: 'Aprovação dos testes',
@@ -132,14 +132,18 @@ function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; d
     },
     { label: 'Execuções com IA', value: number.format(aiRuns), hint: 'Agentes e textos de bug' },
     {
-      label: 'Custo informado da IA',
-      value: costUsd === null ? 'Indisponível' : money(costUsd),
+      label: 'Custo da IA',
+      value: costUsd !== null ? money(costUsd) : estimatedTokens ? tokens(estimatedTokens) : 'Indisponível',
       hint:
         aiRuns === 0
           ? 'Nenhuma execução com IA'
-          : unpriced
-            ? `${number.format(unpriced)} sem custo informado`
-            : 'Na assinatura, é uma estimativa',
+          : [
+              unpriced ? `${number.format(unpriced)} sem custo` : 'Na assinatura, é uma estimativa',
+              estimatedTokens && costUsd !== null && `${tokens(estimatedTokens)} na IDE`,
+              estimatedTokens && 'na IDE, conta só o texto trocado com o aplicativo',
+            ]
+              .filter(Boolean)
+              .join('. '),
     },
   ]
   return (
@@ -344,6 +348,14 @@ function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id
   )
 }
 
+/** A IDE não informa o consumo. Sem preço cadastrado, resta o volume de texto. */
+const tokens = (count: number) => `Cerca de ${number.format(count)} tokens`
+
+function runCost({ costUsd, estimatedTokens }: Run): string {
+  if (costUsd === null) return estimatedTokens ? tokens(estimatedTokens) : 'Custo indisponível'
+  return estimatedTokens ? `Cerca de ${money(costUsd)}` : money(costUsd)
+}
+
 function RunList({ runs }: { runs: Run[] }) {
   const [shown, setShown] = useState(PAGE)
   return (
@@ -358,7 +370,7 @@ function RunList({ runs }: { runs: Run[] }) {
             <small>{KIND_LABEL[run.kind]}</small>
             <small>{run.ok ? 'Concluído' : 'Falhou'}</small>
             <small>{duration(run.durationMs)}</small>
-            <small>{run.kind === 'teste' ? 'Sem IA' : run.costUsd === null ? 'Custo indisponível' : money(run.costUsd)}</small>
+            <small>{run.kind === 'teste' ? 'Sem IA' : runCost(run)}</small>
             <small>{new Date(run.startedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small>
           </summary>
           <div>

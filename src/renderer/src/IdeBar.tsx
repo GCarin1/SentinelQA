@@ -1,6 +1,7 @@
 import { Copy, LoaderCircle, Plug, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { IDE_CLIENTS, IDE_PROMPT, ideName, type IdeRequest } from '../../shared/ide'
+import { idePrompt } from '../../shared/ide-model'
+import { IDE_CLIENTS, ideName, type IdeRequest } from '../../shared/ide'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { useIde } from './ideState'
@@ -49,7 +50,8 @@ function Waiting({ request: { id, client, state, own, problem }, notify }: Props
         <button
           onClick={() =>
             void sentinel
-              .copyText(IDE_PROMPT)
+              .getSettings()
+              .then(({ ideModels }) => sentinel.copyText(idePrompt(client, ideModels[client])))
               .then(() => notify({ kind: 'ok', text: `Texto copiado. Cole no chat do agente de ${name}.` }), fail)
           }
         >

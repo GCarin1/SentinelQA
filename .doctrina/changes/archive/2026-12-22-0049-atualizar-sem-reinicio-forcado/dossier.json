@@ -1,0 +1,62 @@
+{
+  "change": "0049-atualizar-sem-reinicio-forcado",
+  "title": "Atualizar sem reinício forçado",
+  "lane": "product",
+  "why": "O botão de atualização mostra uma barra de progresso, baixa sem reiniciar e vira Reiniciar para aplicar",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a versão nova está baixando, o sistema deve mostrar o progresso em uma barra no lugar do botão."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a versão nova termina de baixar, o sistema deve oferecer o botão de reiniciar e aplicá-la quando o usuário o acionar ou fechar o aplicativo."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema não deve reiniciar para atualizar sem o pedido do usuário nem com um agente ou teste em execução."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "O download termina sem reiniciar, e só o segundo acionamento instala",
+      "proof": "test/updater.test.ts"
+    },
+    {
+      "capability": "distribuicao",
+      "criterion": "A faixa mostra a barra e depois o botão de reiniciar",
+      "proof": "test/e2e-lessons.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Atualizador e faixa",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/updater.test.ts test/updates.test.ts test/e2e-lessons.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

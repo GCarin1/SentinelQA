@@ -38,6 +38,8 @@ export interface Metrics {
   costUsd: number | null
   /** Execuções com IA sem custo informado. */
   unpriced: number
+  /** Tokens das execuções em que o consumo é uma estimativa pelo texto trocado. */
+  estimatedTokens: number
   /** Testes executados no período, dos que mais falham para os que menos falham. */
   health: TestHealth[]
 }
@@ -121,6 +123,7 @@ export function summarize({ runs, tests: existing, bugs }: History, days: number
     aiRuns: ai.length,
     costUsd: priced.length ? priced.reduce((sum, cost) => sum + cost, 0) : null,
     unpriced: ai.length - priced.length,
+    estimatedTokens: ai.reduce((sum, { estimatedTokens = 0 }) => sum + estimatedTokens, 0),
     health: testHealth({ runs, tests: existing }),
   }
 }

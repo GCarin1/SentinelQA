@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
@@ -7,7 +7,7 @@ import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
-import { connectors as cliConnectors, type Connector } from './agents/connectors'
+import { connectors as cliConnectors, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
@@ -15,6 +15,8 @@ import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/exte
 import { thumbnail } from './browsers/image'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
+import { checkIdeModel, idePrompt, modelLabel, NO_IDE_MODEL, type IdeModel } from '../shared/ide-model'
+import { writeIdeAgent } from './ide/agent-file'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeConnector, openIde } from './ide/connector'
@@ -75,12 +77,13 @@ async function createWindow(): Promise<void> {
     read: () => store.settings().claudeConnected,
     write: (claudeConnected) => void store.saveSettings({ claudeConnected }),
   })
+  const ideModel = (client: string): IdeModel => store.settings().ideModels[client] ?? NO_IDE_MODEL
   const desk = new IdeDesk(
     (state) => emit('ide', state),
-    (client) => openIde(client, (url) => shell.openExternal(url), store.settings().ideOnly),
+    (client) => openIde(client, (url) => shell.openExternal(url), store.settings().ideOnly, idePrompt(client, ideModel(client))),
   )
   const connectors: Record<ConnectorId, Connector> = {
-    ide: createIdeConnector(desk, () => registry.status()),
+    ide: createIdeConnector(desk, () => registry.status(), ideModel),
     ...cliConnectors,
     ...createApiConnectors({
       key: (id) => vault.get(id),
@@ -208,6 +211,7 @@ async function createWindow(): Promise<void> {
   const updater = new Updater(
     (state) => emit('update', state),
     () => store.settings().updateChannel,
+    () => automation.busy,
   )
 
   const ide = new IdeServer(
@@ -244,7 +248,7 @@ async function createWindow(): Promise<void> {
   const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
     const { connector, model } = selected(ai)
     const started = Date.now()
-    const record = (message: string | null, costUsd: number | null) =>
+    const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> = {}) =>
       store.addRun({
         kind: 'texto',
         title: note.split('\n')[0]?.slice(0, 200) || 'Texto de bug',
@@ -253,17 +257,18 @@ async function createWindow(): Promise<void> {
         ok: message === null,
         message,
         connector: connector.name,
-        model: model || null,
-        costUsd,
+        model: answer.model ?? (model || null),
+        costUsd: answer.costUsd ?? null,
+        ...(answer.estimatedTokens !== undefined && { estimatedTokens: answer.estimatedTokens }),
         browser: null,
         actions: [],
       })
     try {
-      const { text, costUsd } = await organize(connector, model, note, evidence, store.settings().mask)
-      record(null, costUsd)
+      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask)
+      record(null, answer)
       return text
     } catch (error) {
-      record((error as Error).message, null)
+      record((error as Error).message)
       throw error
     }
   }
@@ -696,6 +701,17 @@ async function createWindow(): Promise<void> {
       }
       return store.knowledge()
     },
+    listLessons: async () => store.lessons.list(),
+    saveLesson: async (lesson) => store.lessons.save(lesson),
+    async deleteLesson(file) {
+      store.lessons.remove(file)
+      return store.lessons.list()
+    },
+    async openLessons() {
+      mkdirSync(store.lessons.dir, { recursive: true })
+      const problem = await shell.openPath(store.lessons.dir)
+      if (problem) throw new Error(`Não foi possível abrir a pasta: ${store.lessons.dir}`)
+    },
     async deleteKnowledge(id) {
       store.deleteKnowledge(id)
       return store.knowledge()
@@ -731,6 +747,13 @@ async function createWindow(): Promise<void> {
     },
     async disconnectIde(id) {
       await registry.disconnect(id)
+      const { ideModels } = store.settings()
+      const client = id === 'copilot' ? 'vscode' : id
+      // O VS Code tem dois formatos: o agente só sai quando nenhum deles está em uso.
+      if (ideModels[client]?.model && !(await registry.status()).some((item) => item.client === client && item.state === 'conectado')) {
+        writeIdeAgent(client, NO_IDE_MODEL)
+        store.saveSettings({ ideModels: { ...ideModels, [client]: NO_IDE_MODEL } })
+      }
       return registry.status()
     },
     ideConfig: async () => registry.manual,
@@ -746,6 +769,16 @@ async function createWindow(): Promise<void> {
       if (patch.endpoints) {
         const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
         patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
+      }
+      if (patch.ideModels) {
+        const before = store.settings().ideModels
+        const next = Object.fromEntries(Object.entries(patch.ideModels).map(([client, choice]) => [client, checkIdeModel(choice)]))
+        patch = { ...patch, ideModels: next }
+        for (const [client, choice] of Object.entries(next)) {
+          writeIdeAgent(client, choice)
+          // Quem está à escuta continua no modelo antigo: encerra, e o próximo pedido abre o chat com o novo.
+          if (modelLabel(client, choice) !== modelLabel(client, before[client] ?? NO_IDE_MODEL)) haltIde(client)
+        }
       }
       if (!patch.environments) return applySettings(patch)
       const environments = checkEnvironments(patch.environments)

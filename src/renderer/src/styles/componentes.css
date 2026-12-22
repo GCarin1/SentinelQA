@@ -72,3 +72,43 @@ details[open] > :not(summary) { animation: rise var(--base) var(--ease); }
 .lightbox button { display: flex; margin: 12px auto 0; }
 @starting-style { .lightbox[open] { opacity: 0; transform: scale(0.97); } }
 .callout { display: grid; gap: 10px; padding: 12px; border-radius: 9px; background: var(--error-soft); animation: rise var(--base) var(--ease); }
+
+/* Modelo que a IDE usa nos pedidos do aplicativo. */
+.ide-model > summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.ide-model .prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ide-model > div {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+/* Ocupa o lugar do botão Atualizar enquanto a versão baixa. */
+.update-progress {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 190px;
+  min-height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.update-progress > div {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 45%, var(--panel));
+  transition: width var(--base) var(--ease);
+}
+.update-progress > span {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}

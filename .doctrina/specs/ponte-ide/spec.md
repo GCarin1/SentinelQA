@@ -6,7 +6,7 @@
 **Realizes:** SC2
 **Depends on:** navegador, captura-de-bugs, testes
 **Last updated:** 2026-12-22
-**Version:** 0.7.0
+**Version:** 0.8.0
 
 ## Purpose
 
@@ -29,12 +29,15 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 - Quando o agente da IDE simula uma API ou informa as regras conferidas, o sistema deve tratar o pedido como o do agente do aplicativo.
 - Quando há mais de uma IDE conectada, o sistema deve permitir escolher qual delas recebe o pedido.
 - Quando o usuário interrompe um agente ou cancela um pedido respondido por uma IDE, o sistema deve encerrar a escuta dela, a menos que outro agente ou pedido ainda dependa da mesma IDE.
+- Quando o usuário escolhe modelo, esforço ou contexto para uma IDE, o sistema deve criar nela um agente com essa escolha e pedir que ele atenda os próximos pedidos.
+- Quando a IDE responde a um pedido, o sistema deve registrar o consumo como estimativa pelo texto trocado, e o custo só quando o usuário informou os preços.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve alterar a configuração de uma IDE quando não consegue interpretar o arquivo.
 - O sistema não deve aceitar no canal local quem não apresenta o segredo da execução atual.
 - O sistema não deve entregar a uma IDE o pedido destinado a outra.
+- O sistema não deve alterar um agente da IDE que não criou.
 
 ## Acceptance criteria
 
@@ -50,6 +53,8 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 10. [verified] O agente da IDE simula uma API, confere campos do JSON e salva um teste ligado à regra do documento — verified by `test/e2e-ide.test.ts`
 11. [verified] Com duas IDEs conectadas, só a escolhida recebe o pedido — verified by `test/e2e-agent-control.test.ts`
 12. [verified] Interromper encerra na hora a escuta parada e, se a IDE ainda pensava, a encerra quando ela responde — verified by `test/ide-connector.test.ts`, `test/e2e-ide.test.ts`
+13. [verified] O modelo escolhido vira o agente da IDE no formato dela, e a escuta com o modelo antigo termina — verified by `test/ide-model.test.ts`, `test/e2e-ide.test.ts`
+14. [verified] A observabilidade mostra tokens ou custo da IDE como estimativa — verified by `test/e2e-ide.test.ts`
 
 ## Maturity
 

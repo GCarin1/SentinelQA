@@ -8,6 +8,7 @@ import { withoutDocuments } from '../shared/documents'
 import { checkScreen, ELEMENT_STATUS, freeName, relink, type SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
 import { parseFolder, parseTags } from '../shared/tags'
+import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
 import { checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
@@ -60,7 +61,7 @@ export function exportProfile(store: Store): Uint8Array {
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento e os servidores de IA só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ...preferences } = settings
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
@@ -76,6 +77,7 @@ export function exportProfile(store: Store): Uint8Array {
     telas: store.siteScreens(),
     duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
+    aprendizados: store.lessons.list().map(({ title, content, origin, place }) => ({ title, content, origin, place })),
     bugs,
   }
   files[DATA] = strToU8(JSON.stringify(data, null, 2))
@@ -172,6 +174,14 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   } catch (error) {
     for (const id of added) store.deleteBugs([id])
     throw error
+  }
+  // Os arquivos entram depois do banco: eles não voltam atrás com a transação. Uma anotação com o mesmo título fica como está.
+  const known = new Set(store.lessons.list().map(({ title }) => title))
+  for (const { title, content, origin, place } of profile.lessons) {
+    if (known.has(title) || !title.trim() || !content.trim()) continue
+    if (origin === 'agente') store.lessons.learn({ title, content }, place.replace(/\s+/g, ' '))
+    else store.lessons.save({ file: null, title, content })
+    summary.knowledge++
   }
   // O arquivo não traz senhas: as que já estão neste computador continuam.
   const saved = (environment: string, datum: string) =>
@@ -454,6 +464,7 @@ function readData(file: Uint8Array | undefined) {
     doubts: array(object({ title: string, document: string, expected: string, actual: string, pageUrl: string, answer: nullable(string), createdAt: date }))(source['duvidas'] ?? [], 'dúvida'),
     tests: array(testCase(methods))(source['testes'], 'teste'),
     knowledge: array(object({ title: string, content: string }))(source['especificacoes'], 'especificação'),
+    lessons: array(object({ title: string, content: string, origin: oneOf(['agente', 'pessoa'] as Lesson['origin'][]), place: string }))(source['aprendizados'] ?? [], 'aprendizado'),
     bugs: array(bug)(source['bugs'], 'bug'),
   }
 }

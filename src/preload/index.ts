@@ -10,7 +10,7 @@ const METHODS = [
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'concludeAgent', 'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'failureVideo', 'saveVideo', 'hasVideoRecorder', 'downloadVideoRecorder', 'reportTest', 'runTest', 'runTests', 'setTags', 'moveTests', 'setSession', 'setCovers', 'screenChanges', 'approveScreen', 'duplicateTest', 'exportReport', 'stopTest', 'stopTests', 'renameTest', 'setTestSecret', 'deleteTest', 'deleteTests',
   'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listScreens', 'saveScreen', 'deleteScreen', 'proposeScreens', 'confirmScreens', 'pageElements', 'checkScreen', 'showElement', 'listDoubts', 'answerDoubt', 'deleteDoubt',
-  'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
+  'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge', 'listLessons', 'saveLesson', 'deleteLesson', 'openLessons',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'cancelIdeRequest',
   'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update',
 ] as const satisfies (keyof Api)[]

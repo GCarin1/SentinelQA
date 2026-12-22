@@ -246,8 +246,8 @@ export function App() {
       <main>
         {update &&
           update.status !== 'nenhuma' &&
-          (update.version !== postponed || update.status === 'baixando' || update.status === 'instalando') && (
-            <UpdateBar update={update} later={() => setPostponed(update.version)} />
+          (`${update.status} ${update.version}` !== postponed || update.status === 'baixando' || update.status === 'instalando') && (
+            <UpdateBar update={update} later={() => setPostponed(`${update.status} ${update.version}`)} notify={setNotice} />
           )}
         <IdeBar notify={setNotice} />
         {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}

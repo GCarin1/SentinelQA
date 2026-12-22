@@ -5,7 +5,7 @@
 **Implementation:** planned — especificado antes do código
 **Realizes:** SC6
 **Last updated:** 2026-12-22
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Purpose
 
@@ -23,14 +23,17 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 - Quando a develop recebe uma versão, o sistema deve publicar uma pré-release no GitHub.
 - Quando a main recebe uma versão, o sistema deve publicar uma release estável no GitHub.
 - Quando existe uma versão mais nova no GitHub, o sistema deve exibir um botão de atualização.
-- Quando o usuário aciona o botão de atualização, o sistema deve baixar e instalar a versão nova.
+- Quando o usuário aciona o botão de atualização, o sistema deve baixar a versão nova enquanto ele continua trabalhando.
 - Quando o usuário procura uma versão nova em Sobre, o sistema deve informar o resultado da busca.
 - Quando o usuário escolhe receber versões de teste, o sistema deve oferecer também as pré-releases.
+- Quando a versão nova está baixando, o sistema deve mostrar o progresso em uma barra no lugar do botão.
+- Quando a versão nova termina de baixar, o sistema deve oferecer o botão de reiniciar e aplicá-la quando o usuário o acionar ou fechar o aplicativo.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve oferecer uma pré-release a quem usa a versão estável e não escolheu receber versões de teste.
 - O sistema não deve depender da ordem da lista de releases para achar a versão mais nova.
+- O sistema não deve reiniciar para atualizar sem o pedido do usuário nem com um agente ou teste em execução.
 
 ## Acceptance criteria
 
@@ -39,6 +42,8 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 3. [unverified] O hash do instalador baixado confere com SHA256SUMS.txt.
 4. [unverified] O aplicativo em versão anterior exibe o botão e passa para a versão nova ao acioná-lo.
 5. [verified] A versão mais nova é escolhida pelo número em qualquer ordem da lista, com e sem versões de teste — verified by `test/updates.test.ts`
+6. [verified] O download termina sem reiniciar, e só o segundo acionamento instala — verified by `test/updater.test.ts`
+7. [verified] A faixa mostra a barra e depois o botão de reiniciar — verified by `test/e2e-lessons.test.ts`
 
 ## Maturity
 

@@ -55,7 +55,7 @@ Baixe `SentinelQA-Setup-<versão>.exe` em [Releases](https://github.com/GCarin1/
 
 ### Atualizar
 
-Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
+Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Ele mostra o progresso enquanto baixa, e você continua trabalhando. No fim, vira **Reiniciar para aplicar**: a versão nova entra quando você clicar ou quando fechar o aplicativo. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
 
 As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais novas. Se você usa uma delas, instale a seguinte uma vez pelo terminal ou pelo instalador; os seus dados continuam no lugar.
 
@@ -78,7 +78,7 @@ O SentinelQA usa o programa oficial que você já tem no computador e não lê o
 2. Reinicie a IDE e deixe o SentinelQA aberto.
 3. Na lista **IA** de um bug, de um agente ou de um teste, escolha a IDE. O chat dela abre com o texto pronto, e você confirma lá. O agente da IDE fica à escuta e responde aos pedidos seguintes sem nova confirmação, até passar 5 minutos sem pedido. **Interromper** um agente ou **Cancelar** um pedido no SentinelQA também encerra essa escuta. Se a IDE ainda estiver escrevendo uma resposta, ela para ao terminar; para parar antes, use o botão do próprio chat.
 
-O modelo é o que você escolheu no chat da IDE, e cada resposta conta no uso da sua conta nela. Uma faixa no alto do SentinelQA mostra o pedido em espera, abre a IDE de novo ou cancela. Ligue **Usar só a IDE** para tirar as outras conexões das listas e não abrir nenhum programa de terminal.
+O modelo é o que você escolheu no chat da IDE, e cada resposta conta no uso da sua conta nela. Para fixar outro, abra **Trocar o modelo**, logo abaixo do seletor **IA**, e escolha **Modelo**, **Esforço** e, no Cursor, **Contexto**. O SentinelQA cria na IDE um agente chamado `sentinelqa` com essa escolha. O plano da sua conta decide quais modelos estão liberados. As IDEs não informam o consumo: a Observabilidade mostra uma estimativa em tokens pelo texto trocado com o aplicativo e, se você informar os preços, em dólares. O valor real é maior. Uma faixa no alto do SentinelQA mostra o pedido em espera, abre a IDE de novo ou cancela. Ligue **Usar só a IDE** para tirar as outras conexões das listas e não abrir nenhum programa de terminal.
 
 O agente da IDE também pode usar o navegador, os testes e os bugs por conta própria. Ele aparece na aba **Agente**, onde você acompanha, orienta ou interrompe. Para outro programa que aceite MCP, copie a configuração pronta na mesma tela.
 
@@ -167,6 +167,8 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - **Contexto e documentos:** explique o que ajuda a testar e marque os documentos de referência (Word, PDF, Markdown, texto ou OpenAPI). É opcional.
 - **Cenários:** o agente mostra um plano e salva um teste para cada cenário. Em **Explorar**, ele inclui ao menos um negativo, como deixar um campo obrigatório vazio e conferir a recusa. Nos navegadores externos, cada cenário começa em sessão limpa.
 - **Reaproveitamento:** antes de navegar, o agente lê os passos dos testes salvos ligados ao pedido. Se um deles já faz o que você pediu, ele aponta esse teste e não refaz. Se um deles cobre só o começo, como o login, ele repete esses passos com a senha guardada e segue dali. Para quem está entrando com o mesmo usuário ou documento de um teste salvo, não é preciso informar a senha de novo. A IA nunca recebe a senha, só a informação de que ela existe.
+- **Dados do ambiente:** o agente preenche e cria registros no sistema em teste com o que já sabe, sem parar para pedir: o pedido, os dados cadastrados em **Configurações > Ambientes**, os testes salvos e os aprendizados. Um dado secreto só entra em campo de senha, e a IA vê apenas o nome dele. O agente não apaga o que não criou, a menos que você peça.
+- **Aprendizados:** o que o agente comprova na tela e poupa trabalho depois vira uma anotação em **Conhecimento > Aprendido**. Cada uma é um arquivo Markdown na pasta `aprendizados`, que o botão **Abrir pasta** mostra. Corrija, apague ou acrescente por ali ou em qualquer editor. O que você escreve ou altera vale como seu, e o agente não modifica.
 - **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.
 - **Métodos:** entrar no sistema ou conferir uma mensagem vira um método com parâmetros, em **Testes > Métodos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do método corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os métodos ficam em `metodos.ts`, e as senhas nunca ficam neles.
 - Um cenário igual a um teste já salvo não cria outro.

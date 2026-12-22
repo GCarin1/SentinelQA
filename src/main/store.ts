@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
+import { Lessons } from './lessons'
 import type { Method } from '../shared/methods'
 import type { SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
@@ -57,8 +58,12 @@ export class Store {
   /** Avisa quando muda a quantidade de bugs ainda não vistos. */
   onUnseen: (count: number) => void = () => {}
 
+  /** Anotações do agente, em arquivos que a pessoa pode editar. */
+  readonly lessons: Lessons
+
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true })
+    this.lessons = new Lessons(join(dir, 'aprendizados'))
     this.db = new DatabaseSync(join(dir, 'sentinelqa.db'))
     this.db.exec(`
       PRAGMA journal_mode = WAL;

@@ -3,6 +3,7 @@ import { CONNECTOR_NAME, needsKey, type ConnectorId } from '../../shared/connect
 import { IDE_CLIENTS, ideName } from '../../shared/ide'
 import { usualAi, type AiChoice, type ConnectorStatus, type ModelOption } from '../../shared/types'
 import { sentinel } from './bridge'
+import { IdeModelForm } from './IdeModelForm'
 import { useIde } from './ideState'
 
 export { usualAi }
@@ -140,11 +141,17 @@ export function AiSelect({ label, value, onChange }: Props) {
       {!found && <p className="hint">Procurando as IAs conectadas.</p>}
       {value.connector === 'ide' && connected && (
         <p className="hint">
-          O modelo é o que você escolheu no chat da IDE.{' '}
           {listening.includes(value.model)
             ? 'O agente dela está à escuta.'
             : 'Ao enviar, uma faixa no alto mostra como confirmar no chat dela.'}
         </p>
+      )}
+      {value.connector === 'ide' && connected && IDE_CLIENTS.some((id) => id === value.model) && (
+        <IdeModelForm
+          key={value.model}
+          client={value.model}
+          models={(found?.find(({ id }) => id === value.model)?.models ?? []).map(({ id }) => id.replace(/\[.*$/, ''))}
+        />
       )}
       {found && !connected && <p className="hint">Conecte ou escolha outra IA em Configurações, Inteligência artificial.</p>}
     </>

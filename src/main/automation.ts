@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MASK, maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
-import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
+import { checkExamples, dataNames, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
+import type { Lesson, LessonText } from '../shared/lessons'
 import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
-import { inEnvironment } from '../shared/environments'
+import { inEnvironment, type Environment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
 import { describePath, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
@@ -86,6 +87,8 @@ interface Context {
 export interface IdeAgent {
   read(): Promise<string>
   act(actions: unknown[]): Promise<string>
+  /** Guarda um aprendizado e devolve o que aconteceu com ele. */
+  learn(lesson: LessonText): string
   /** Devolve o número do bug, ou null quando ele já tinha sido relatado. */
   report(bug: BugText, requestId: number | null, place: number | string | null): Promise<number | null>
   save(named: AgentScenario): TestCase
@@ -115,6 +118,12 @@ export class Automation {
     private place: (slot: number) => Position | null = () => null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
+  }
+
+  /** O que um reinício do aplicativo interromperia agora. */
+  get busy(): string | null {
+    if (this.tests.size) return 'Há testes em execução.'
+    return this.sessions.some(({ state }) => state.running) ? 'Há um agente em execução.' : null
   }
 
   get agents(): AgentState[] {
@@ -481,13 +490,17 @@ export class Automation {
     const { connector, model } = this.model(options.ai)
     const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     let cost: number | null = null
+    let tokens: number | undefined
+    let used = model || null
     const ask = async (prompt: string): Promise<Answer> => {
       const answer = await connector.ask(prompt, model, session.controller.signal)
       if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
+      if (answer.estimatedTokens !== undefined) tokens = (tokens ?? 0) + answer.estimatedTokens
+      used = answer.model ?? used
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
-    void this.run(session, target, () => ({ connector: connector.name, model: model || null, costUsd: cost }), (work) => this.loop(work, ask, { ...options, site }))
+    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }) }), (work) => this.loop(work, ask, { ...options, site }))
     return session.state.id
   }
 
@@ -541,6 +554,10 @@ export class Automation {
         await this.act(context, actions, page, allowed)
         return `${clean(history.slice(before).join('\n'))}\n\n${await read()}`
       },
+      learn: (lesson) => {
+        check()
+        return this.takeNote(context, lesson)
+      },
       report: async (bug, requestId, place) => {
         check()
         return this.reportBug(context, bug, requestId, defectPlace(page.elements, place))
@@ -587,7 +604,7 @@ export class Automation {
   private async run(
     session: Session,
     target: Target,
-    source: () => Pick<Run, 'connector' | 'model' | 'costUsd'>,
+    source: () => Pick<Run, 'connector' | 'model' | 'costUsd' | 'estimatedTokens'>,
     /** Devolve por que terminou, quando há o que dizer. */
     work: (context: Context) => Promise<string | void>,
   ): Promise<void> {
@@ -671,6 +688,7 @@ export class Automation {
       for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId, defectPlace(page.elements, bug.place))
       const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
+      for (const lesson of plan.lessons ?? []) this.takeNote(context, lesson)
       const ending = plan.done && !failed && session.inbox.length === 0
       const covered = mode === 'tarefa' ? [] : this.pointTo(context, plan.covered ?? [])
       if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
@@ -733,6 +751,8 @@ export class Automation {
       methods: (mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods()).slice(-60),
       tests: this.store.tests().slice(0, 80).map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
       related: this.related(goal, hosts),
+      lessons: this.lessons(goal),
+      data: this.environmentData(),
       doubts: doubts.filter(({ answer }) => answer === null).map(({ title }) => title),
       mask,
     }
@@ -748,6 +768,34 @@ export class Automation {
   /** O que já existe perto do pedido, para a IA partir dali. As senhas ficam de fora. */
   related(goal: string, hosts: Set<string>): string[] {
     return relatedPaths(this.paths(), goal, hosts).map((path) => describePath(path, goal))
+  }
+
+  /** Anotações para a IA. As que a pessoa escreveu ou corrigiu vêm marcadas e primeiro. */
+  lessons(goal: string): string {
+    const all = this.store.lessons.list()
+    const docs = (origin: Lesson['origin'], mark: string) => all.filter((item) => item.origin === origin).map(({ title, content }, id) => ({ id, title: `${title} (${mark})`, content }))
+    return [selectKnowledge(docs('pessoa', 'escrito pela pessoa'), goal, 12_000), selectKnowledge(docs('agente', 'anotado por você'), goal, 8_000)].filter(Boolean).join('\n\n')
+  }
+
+  /** Dados que a pessoa cadastrou no ambiente escolhido. O valor de um secreto nunca vai para a IA. */
+  environmentData(): string[] {
+    const { environments, environment } = this.store.settings()
+    return (environments.find(({ name }) => name === environment)?.data ?? [])
+      .filter(({ value }) => value)
+      .map(({ name, value, secret }) => `<${name}>: ${secret ? 'valor secreto, só para campo de senha' : value}`)
+  }
+
+  /** Guarda na pasta o que o agente aprendeu. Senhas usadas nos testes e nos ambientes saem do texto. */
+  takeNote({ session, port, history }: Pick<Context, 'session' | 'port' | 'history'>, lesson: LessonText): string {
+    const data = this.store.settings().environments.flatMap((item) => item.data ?? [])
+    const steps = [...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)
+    const safe = (text: string) => maskText(redact(text, { steps, examples: null }, data))
+    const text = { title: safe(lesson.title), content: safe(lesson.content) }
+    const result = this.store.lessons.learn(text, URL.canParse(port.url) ? new URL(port.url).host : '')
+    if (result === 'nova' || result === 'atualizada') this.add(session, 'mensagem', `${result === 'nova' ? 'Anotei' : 'Atualizei a anotação'}: ${text.title}.`)
+    const note = result === 'da-pessoa' ? `A anotação "${text.title}" é da pessoa e não foi alterada.` : `Anotado: ${text.title}`
+    history.push(note)
+    return note
   }
 
   /** O que o cenário atual já fez, com os métodos abertos. */
@@ -808,7 +856,8 @@ export class Automation {
           throw new Error('Cada cenário começa abrindo a página, para rodar sozinho depois.')
         }
         for (const [part, leaf] of leaves.entries()) {
-          const actual = saved ? ready(leaf) : leaf
+          if (!saved) checkSecretUse(leaf, this.store.settings().environments)
+          const actual = ready(leaf)
           checkHost(actual, port, allowed)
           try {
             await driver.perform(actual, signal)
@@ -866,7 +915,7 @@ export class Automation {
       }
       const ok = await run(() => {
         const step = toStep(raw, elements, methods, this.store.tests())
-        if (step.action !== 'preencher' || !step.secret || !(isBlankPassword(step.value))) return { step }
+        if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, dataNames(this.store.settings().environments))) return { step }
         return { step: { ...step, value: savedPassword(this.paths(), step.target, this.pathSoFar(context), URL.canParse(port.url) ? new URL(port.url).host : '') }, saved: true }
       })
       if (!ok) return true
@@ -1068,7 +1117,15 @@ export class Automation {
 }
 
 /** Um campo de senha que a IA deixou em branco, ou em que escreveu o que lê no lugar dela. */
-const isBlankPassword = (value: string): boolean => !value.trim() || value.includes(MASK) || /^(<senha>|(a )?senha (de teste|salva|guardada))$/i.test(value.trim())
+const isBlankPassword = (value: string, data: string[]): boolean => !data.some((name) => value.trim() === `<${name}>`) && (!value.trim() || value.includes(MASK) || /^(<senha>|(a )?senha (de teste|salva|guardada))$/i.test(value.trim()))
+
+/** Um dado secreto digitado em um campo comum apareceria na tela e voltaria para a IA. */
+function checkSecretUse(step: LeafStep, environments: Environment[]): void {
+  if ((step.action === 'preencher' && step.secret) || step.action === 'requisicao') return
+  const text = JSON.stringify(step)
+  const secret = environments.flatMap(({ data }) => data ?? []).find((item) => item.secret && text.includes(`<${item.name}>`))
+  if (secret) throw new Error(`<${secret.name}> é secreto e só pode ir em um campo de senha.`)
+}
 
 /** Endereço sem parâmetros, que podem trazer dados da sessão. Vazio quando não há site aberto. */
 function pageOnly(url: string): string {

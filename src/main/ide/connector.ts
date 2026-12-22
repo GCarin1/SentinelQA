@@ -1,4 +1,5 @@
 import { IDE_CLIENTS, IDE_PROMPT, ideName, type IdeClientStatus } from '../../shared/ide'
+import { estimateCost, estimateTokens, modelLabel, NO_IDE_MODEL, type IdeModel } from '../../shared/ide-model'
 import type { ModelOption } from '../../shared/types'
 import type { Connector } from '../agents/connectors'
 import type { IdeDesk } from './desk'
@@ -10,12 +11,12 @@ const OPENERS: Record<string, (text: string) => string> = {
   claude: (text) => `claude-cli://open?q=${text}`,
 }
 
-export async function openIde(client: string, openExternal: (url: string) => Promise<void>, ideOnly = false): Promise<void> {
+export async function openIde(client: string, openExternal: (url: string) => Promise<void>, ideOnly = false, prompt = IDE_PROMPT): Promise<void> {
   if (ideOnly && client === 'claude') throw new Error('O Claude Code abre em um terminal, e só a IDE está liberada. Copie o texto e cole no chat dele.')
   const address = OPENERS[client]
   if (!address) throw new Error(`O SentinelQA não sabe abrir ${ideName(client)}. Copie o texto e cole no chat do agente.`)
   try {
-    await openExternal(address(encodeURIComponent(IDE_PROMPT)))
+    await openExternal(address(encodeURIComponent(prompt)))
   } catch {
     throw new Error(`Não foi possível abrir ${ideName(client)}. Abra, copie o texto e cole no chat do agente.`)
   }
@@ -24,7 +25,7 @@ export async function openIde(client: string, openExternal: (url: string) => Pro
 const REASON: Partial<Record<IdeClientStatus['state'], string>> = { 'nao-instalado': 'não instalado', erro: 'precisa de atenção' }
 
 /** A IDE como uma conexão igual às outras. O "modelo" é a IDE: o protocolo não diz que modelo ela usa. */
-export function createIdeConnector(desk: IdeDesk, clients: () => Promise<IdeClientStatus[]>): Connector {
+export function createIdeConnector(desk: IdeDesk, clients: () => Promise<IdeClientStatus[]>, choice: (client: string) => IdeModel = () => NO_IDE_MODEL): Connector {
   return {
     id: 'ide',
     name: 'IDE',
@@ -42,7 +43,7 @@ export function createIdeConnector(desk: IdeDesk, clients: () => Promise<IdeClie
         id: 'ide',
         name: 'IDE',
         state: ready ? 'pronto' : 'nao-instalado',
-        detail: ready ? 'O modelo é o que você escolheu no chat da IDE.' : 'Conecte uma IDE em Configurações.',
+        detail: ready ? 'Usa o modelo do chat da IDE, ou o que você escolher aqui.' : 'Conecte uma IDE em Configurações.',
         models,
       }
     },
@@ -51,7 +52,10 @@ export function createIdeConnector(desk: IdeDesk, clients: () => Promise<IdeClie
       // Sem as ferramentas do SentinelQA, a IDE abriria e nunca responderia.
       if (!desk.state.online.includes(client) && !(await clients()).some((item) => item.client === client && item.state === 'conectado'))
         throw new Error(`${ideName(client)} não está conectado. Conecte em Configurações, Inteligência artificial.`)
-      return { text: await desk.ask(client, prompt, signal), costUsd: null }
+      const wanted = choice(client)
+      const text = await desk.ask(client, prompt, signal)
+      const [input, output] = [estimateTokens(prompt), estimateTokens(text)]
+      return { text, costUsd: estimateCost(input, output, wanted), estimatedTokens: input + output, model: modelLabel(client, wanted) }
     },
   }
 }

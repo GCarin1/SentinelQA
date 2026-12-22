@@ -265,8 +265,10 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
             <p>SentinelQA {version}</p>
             {update && update.status !== 'nenhuma' ? (
               <div className="row wrap">
-                <span>A versão {update.version} está disponível.</span>
-                <UpdateButton update={update} />
+                <span>
+                  A versão {update.version} {update.status === 'pronta' ? 'foi baixada' : 'está disponível'}.
+                </span>
+                <UpdateButton update={update} notify={notify} />
               </div>
             ) : null}
             {update?.message && <p className="error-text">{update.message}</p>}

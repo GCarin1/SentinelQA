@@ -5,6 +5,7 @@ import type { KnowledgeDoc } from '../../shared/knowledge'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { DoubtsPage } from './DoubtsPage'
+import { LessonsPage } from './LessonsPage'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { Views } from './ui/Views'
@@ -23,6 +24,7 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
   /** Null mostra o primeiro documento. */
   const [draft, setDraft] = useState<typeof EMPTY | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [lessons, setLessons] = useState(false)
   const act = (work: Promise<KnowledgeDoc[]>, done?: (next: KnowledgeDoc[]) => void) =>
     work
       .then((next) => {
@@ -45,12 +47,16 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
   const views = (
     <Views
       label="Conhecimento"
-      options={['Especificações', open ? `Dúvidas (${open})` : 'Dúvidas']}
-      active={showDoubts ? 1 : 0}
-      change={(index) => setShowDoubts(index === 1)}
+      options={['Especificações', open ? `Dúvidas (${open})` : 'Dúvidas', 'Aprendido']}
+      active={showDoubts ? 1 : lessons ? 2 : 0}
+      change={(index) => {
+        setShowDoubts(index === 1)
+        setLessons(index === 2)
+      }}
     />
   )
   if (showDoubts) return <DoubtsPage doubts={doubts} setDoubts={setDoubts} views={views} notify={notify} />
+  if (lessons) return <LessonsPage views={views} notify={notify} />
 
   const showNew = (next: KnowledgeDoc[]) => setDraft(next.find(({ id }) => !docs.some((old) => old.id === id)) ?? draft)
   const saved = docs.find(({ id }) => id === draft?.id) ?? EMPTY
@@ -89,6 +95,7 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
           <button className="primary" onClick={() => setDraft(EMPTY)}>
             <PenLine size={14} aria-hidden /> Escrever
           </button>
+          <button onClick={() => setLessons(true)}>Ver o que o agente aprendeu</button>
         </EmptyState>
       </div>
     )

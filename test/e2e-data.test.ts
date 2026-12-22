@@ -69,7 +69,7 @@ it('os totais da observabilidade coincidem com o banco', async () => {
   expect(await tile('Aprovação dos testes')).toContain(`${passed} de ${runs.length} execuções`)
   expect(await tile('Aprovação dos testes')).toContain(`${Math.round((passed / runs.length) * 100)}%`)
   expect(await tile('Bugs registrados')).toContain(String(bugs))
-  expect(await tile('Custo informado')).toMatch(/US\$ 0,0421[\s\S]*1 sem custo informado/)
+  expect(await tile('Custo da IA')).toMatch(/US\$ 0,0421[\s\S]*1 sem custo/)
 
   await ui.getByText('Ver em tabela').click()
   const cells = await ui.locator('.numbers tbody td').allInnerTexts()

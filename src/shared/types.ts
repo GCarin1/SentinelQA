@@ -11,7 +11,9 @@ import type { Doubt } from './doubts'
 import type { Environment } from './environments'
 import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeState } from './ide'
+import type { IdeModel } from './ide-model'
 import type { KnowledgeDoc } from './knowledge'
+import type { Lesson, LessonText } from './lessons'
 import type { Method } from './methods'
 import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
@@ -178,6 +180,8 @@ export interface Settings {
   models: Record<ConnectorId, string>
   /** As outras conexões saem dos seletores e nenhum programa de terminal é aberto. */
   ideOnly: boolean
+  /** Modelo que cada IDE usa nos pedidos do aplicativo. Ausente é o do chat dela. */
+  ideModels: Record<string, IdeModel>
   /** Última resposta do Claude Code sobre a conexão: consultar de novo abriria o programa dele. */
   claudeConnected: boolean
   /** Endereço do servidor de cada conexão por API ou modelo local. */
@@ -219,6 +223,7 @@ export const DEFAULT_SETTINGS: Settings = {
   connector: 'claude',
   models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '', ide: '' },
   ideOnly: false,
+  ideModels: {},
   claudeConnected: false,
   endpoints: DEFAULT_ENDPOINTS,
   viewport: null,
@@ -256,7 +261,7 @@ export interface PageState {
 }
 
 export interface UpdateState {
-  status: 'nenhuma' | 'disponivel' | 'baixando' | 'instalando' | 'erro'
+  status: 'nenhuma' | 'disponivel' | 'baixando' | 'pronta' | 'instalando' | 'erro'
   version: string | null
   percent: number
   message: string | null
@@ -376,6 +381,8 @@ export interface Run {
   connector: string | null
   model: string | null
   costUsd: number | null
+  /** Tokens calculados pelo tamanho do texto, quando a conexão não informa o consumo. O custo também é estimado. */
+  estimatedTokens?: number
   browser: BrowserId | null
   /** Só em execuções de teste. */
   testId?: number
@@ -558,6 +565,12 @@ export interface Api {
   /** Sem arquivos, abre a janela de escolha. */
   importKnowledge(files?: string[]): Promise<KnowledgeDoc[]>
   deleteKnowledge(id: number): Promise<KnowledgeDoc[]>
+  /** Lê a pasta a cada chamada: a pessoa pode ter mexido nela por fora. */
+  listLessons(): Promise<Lesson[]>
+  /** Devolve o nome do arquivo gravado. */
+  saveLesson(lesson: LessonText & { file: string | null }): Promise<string>
+  deleteLesson(file: string): Promise<Lesson[]>
+  openLessons(): Promise<void>
   connectors(): Promise<ConnectorStatus[]>
   /** Conexões com chave guardada. A chave em si nunca volta para a interface. */
   savedKeys(): Promise<SecretId[]>

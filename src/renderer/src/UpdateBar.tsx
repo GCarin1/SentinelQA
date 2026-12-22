@@ -1,34 +1,59 @@
-import { Download, X } from 'lucide-react'
+import { Download, RotateCw, X } from 'lucide-react'
 import type { UpdateState } from '../../shared/types'
-import { sentinel } from './bridge'
+import type { Notice } from './App'
+import { messageOf, sentinel } from './bridge'
 
-export function UpdateButton({ update }: { update: UpdateState }) {
+interface ButtonProps {
+  update: UpdateState
+  notify: (notice: Notice) => void
+}
+
+/** O mesmo lugar acompanha a atualização: atualizar, a barra de progresso e reiniciar. */
+export function UpdateButton({ update: { status, percent }, notify }: ButtonProps) {
+  if (status === 'baixando') {
+    return (
+      <div
+        className="update-progress"
+        role="progressbar"
+        aria-label="Baixando a atualização"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div style={{ width: `${percent}%` }} />
+        <span>Baixando {percent}%</span>
+      </div>
+    )
+  }
   return (
     <button
       className="primary"
-      disabled={update.status === 'baixando' || update.status === 'instalando'}
-      onClick={() => void sentinel.update()}
+      disabled={status === 'instalando'}
+      onClick={() => void sentinel.update().catch((error) => notify({ kind: 'erro', text: messageOf(error) }))}
     >
-      <Download size={14} aria-hidden />{' '}
-      {update.status === 'baixando' ? `Baixando ${update.percent}%` : update.status === 'instalando' ? 'Instalando' : 'Atualizar'}
+      {status === 'pronta' ? <RotateCw size={14} aria-hidden /> : <Download size={14} aria-hidden />}{' '}
+      {status === 'pronta' ? 'Reiniciar para aplicar' : status === 'instalando' ? 'Reiniciando' : 'Atualizar'}
     </button>
   )
 }
 
 /** Faixa no alto da janela quando há uma versão mais nova. Fica no fluxo: sobre o site testado, ela ficaria escondida. */
-export function UpdateBar({ update, later }: { update: UpdateState; later: () => void }) {
+export function UpdateBar({ update, later, notify }: ButtonProps & { later: () => void }) {
   return (
     <div className="top-bar" role="status" aria-label="Atualização">
       <span>
         {update.message ? (
           <span className="error-text">{update.message}</span>
         ) : (
-          <>A versão {update.version} do SentinelQA está disponível.</>
+          <>
+            A versão {update.version} do SentinelQA{' '}
+            {update.status === 'pronta' ? 'foi baixada. Reinicie agora, ou ela entra quando você fechar o aplicativo.' : 'está disponível.'}
+          </>
         )}
       </span>
       <div className="spacer" />
-      <UpdateButton update={update} />
-      {(update.status === 'disponivel' || update.status === 'erro') && (
+      <UpdateButton update={update} notify={notify} />
+      {['disponivel', 'pronta', 'erro'].includes(update.status) && (
         <button className="icon" aria-label="Depois" title="Depois" onClick={later}>
           <X size={14} aria-hidden />
         </button>

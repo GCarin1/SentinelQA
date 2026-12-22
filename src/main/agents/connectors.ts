@@ -12,6 +12,10 @@ export interface Answer {
   text: string
   /** Custo estimado em dólar, quando a conexão informa. */
   costUsd: number | null
+  /** Só quando a conexão não informa o consumo: calculado pelo tamanho do texto, e o custo também. */
+  estimatedTokens?: number
+  /** Modelo usado, quando `model` do pedido diz outra coisa, como a IDE. */
+  model?: string
 }
 
 export interface Connector {

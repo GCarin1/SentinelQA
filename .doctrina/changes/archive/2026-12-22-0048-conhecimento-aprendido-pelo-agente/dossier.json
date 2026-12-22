@@ -1,0 +1,75 @@
+{
+  "change": "0048-conhecimento-aprendido-pelo-agente",
+  "title": "Conhecimento aprendido pelo agente",
+  "lane": "product",
+  "why": "O agente registra o que aprendeu em uma pasta de arquivos que a pessoa pode alterar, apagar e completar",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o agente comprova algo que poupa trabalho nos próximos pedidos, o sistema deve guardar a anotação como arquivo em uma pasta e fornecê-la aos agentes seguintes."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário altera, apaga ou acrescenta uma anotação, no aplicativo ou na pasta, o sistema deve usar a versão dele e identificá-la como dele."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando há um ambiente escolhido, o sistema deve oferecer ao agente os dados dele pelo nome, para preencher e criar registros sem pedir ao usuário."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "O agente não deve alterar uma anotação que o usuário escreveu ou corrigiu."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "O sistema não deve enviar à IA nem guardar em uma anotação o valor de um dado secreto."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Uma anotação alterada por fora passa a ser da pessoa, e o agente não a sobrescreve",
+      "proof": "test/lessons.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "O agente preenche com os dados do ambiente, guarda o que aprendeu, e o valor secreto não chega à IA",
+      "proof": "test/e2e-lessons.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "O agente seguinte lê o que a pessoa corrigiu, acrescentou e pôs na pasta",
+      "proof": "test/e2e-lessons.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Aprendizados, dados do ambiente, tela e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/lessons.test.ts test/profile.test.ts test/e2e-lessons.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
