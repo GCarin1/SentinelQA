@@ -4,6 +4,31 @@ import { SEVERITIES, type BugText, type Evidence, type Severity } from '../../sh
 import type { Connector } from './connectors'
 
 const MAX_EVIDENCE = 30_000
+const MAX_BODY = 7_000
+
+const cut = (text: string, size: number) => (text.length > size ? `${text.slice(0, size)}\n[cortado]` : text)
+
+/** Limita cada parte, para um corpo grande não tirar do pedido a resposta e os erros. */
+function shorten(evidence: Evidence): Evidence {
+  const { request, consoleErrors } = evidence
+  const body = (text: string | null) => text && cut(text, MAX_BODY)
+  const headers = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).slice(0, 40).map(([key, value]) => [key, cut(value, 100)]))
+  return {
+    ...evidence,
+    consoleErrors: consoleErrors.slice(-10).map((text) => cut(text, 500)),
+    request: request && {
+      ...request,
+      requestHeaders: headers(request.requestHeaders),
+      responseHeaders: headers(request.responseHeaders),
+      requestBody: body(request.requestBody),
+      responseBody: body(request.responseBody),
+    },
+  }
+}
+
+/** O conteúdo copiado não pode fechar o bloco em que está nem abrir outro. */
+export const inBlock = (text: string): string =>
+  text.replace(/<(?=\s*\/?\s*(?:evidencia|nota_do_qa|pedido|boas_praticas|especificacoes_do_sistema|historico|pagina_atual|falhas_observadas)\b)/gi, '&lt;')
 
 export const BUG_FORMAT = `- Use apenas fatos presentes na nota e na evidência. Quando faltar uma informação, escreva "a confirmar".
 - Trechos "[mascarado]" escondem dados sensíveis. Não tente adivinhá-los.
@@ -13,7 +38,7 @@ export const BUG_FORMAT = `- Use apenas fatos presentes na nota e na evidência.
 - Não use emojis.`
 
 export function buildPrompt(note: string, evidence: Evidence, mask: boolean): string {
-  const facts = evidenceToMarkdown(mask ? maskEvidence(evidence) : evidence).slice(0, MAX_EVIDENCE)
+  const facts = inBlock(evidenceToMarkdown(shorten(mask ? maskEvidence(evidence) : evidence)).slice(0, MAX_EVIDENCE))
   return `Você é analista de QA e organiza relatos de bug em português do Brasil.
 
 Escreva o relato a partir da nota do QA e da evidência técnica abaixo.
@@ -23,7 +48,7 @@ Responda somente com um objeto JSON, sem texto antes ou depois:
 {"title": "até 90 caracteres", "description": "markdown", "severity": "baixa | media | alta | critica"}
 
 <nota_do_qa>
-${(mask ? maskText(note) : note) || 'O QA não escreveu uma nota.'}
+${inBlock(mask ? maskText(note) : note) || 'O QA não escreveu uma nota.'}
 </nota_do_qa>
 
 <evidencia>
@@ -31,13 +56,22 @@ ${facts}
 </evidencia>`
 }
 
-export function parseBugText(answer: string): BugText {
-  let value: Partial<Record<keyof BugText, unknown>>
-  try {
-    value = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1))
-  } catch {
-    throw new Error('A IA respondeu fora do formato esperado. Tente de novo.')
+/** Primeiro objeto JSON de um texto. A IA pode escrever antes e depois dele. */
+export function firstJson(text: string): Record<string, unknown> | null {
+  const start = text.indexOf('{')
+  for (let end = text.lastIndexOf('}'); start >= 0 && end > start; end = text.lastIndexOf('}', end - 1)) {
+    try {
+      return JSON.parse(text.slice(start, end + 1))
+    } catch {
+      // Esta chave fazia parte do texto depois do objeto.
+    }
   }
+  return null
+}
+
+export function parseBugText(answer: string): BugText {
+  const value = firstJson(answer) as Partial<Record<keyof BugText, unknown>> | null
+  if (!value) throw new Error('A IA respondeu fora do formato esperado. Tente de novo.')
   const { title, description, severity } = value
   if (typeof title !== 'string' || !title.trim() || typeof description !== 'string' || !description.trim()) {
     throw new Error('A IA não devolveu título e descrição. Tente de novo.')

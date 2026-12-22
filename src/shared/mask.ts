@@ -3,30 +3,55 @@ import type { Evidence } from './types'
 export const MASK = '[mascarado]'
 
 const SECRET_KEY =
-  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|token|secret|passw(or)?d|senha|credential|session[-_]?id|^(cpf|cnpj|rg|cvv|cvc|e-?mail|telefone|celular|phone)$|card[-_]?number|numero[-_]?cartao/i
+  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|private[-_]?key|token|secret|passw(or)?d|passphrase|passcode|(^|[-_])pwd|^(pass|otp|pin|jwt|sid|session)$|^x-(auth|session)|senha|credential|session[-_]?id|^(cpf|cnpj|rg|cvv|cvc|e-?mail|telefone|celular|phone)$|card[-_]?number|numero[-_]?cartao/i
 
-const PATTERNS: [RegExp, string][] = [
+const NAMES = 'token|secret|senha|password|passwd|passphrase|pwd|api[-_]?key|private[-_]?key|session[-_]?id|cpf|cnpj'
+const JSON_NAMES = `${NAMES}|authorization|cookie|e-?mail`
+
+type Replacement = string | ((found: string, ...groups: string[]) => string)
+const PATTERNS: [RegExp, Replacement][] = [
+  // Campo de formulário, como o token escondido de uma página
+  [
+    /<(?:input|meta)\b(?:"[^"]*"|'[^']*'|[^>"'])*(?:>|["'][^"']*$|$)/gi,
+    (tag) =>
+      [...tag.matchAll(/\s(?:name|id|type|autocomplete)\s*=\s*["']?([^"'\s>]+)/gi)].some(([, name]) => SECRET_KEY.test(name!))
+        ? tag.replace(/(\s(?:value|content)\s*=\s*)(?:"[^"]*"?|'[^']*'?|[^\s>]+)/gi, `$1"${MASK}"`)
+        : tag,
+  ],
+  // Formulário com arquivos: o nome vem em uma linha e o valor depois de uma linha vazia
+  [
+    /(form-data;[^\r\n]*?\bname="([^"\r\n]*)"[^\r\n]*(?:\r?\n[^\r\n]+)*\r?\n\r?\n)([\s\S]*?)(?=\r?\n--|$)/gi,
+    (all, head, name) => (SECRET_KEY.test(name!) ? head + MASK : all),
+  ],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, `$1 ${MASK}`],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, MASK],
   [/\b(?:sk|pk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}/g, MASK],
-  [/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g, MASK],
+  [/[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
   [/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, MASK],
   [/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, MASK],
   [/\b(?:\d{4}[ -]){3}\d{4}\b/g, MASK],
+  // CPF sem pontuação: só quando os dígitos verificadores conferem, para não esconder outros números
+  [/\b\d{11}\b/g, (digits) => (isCpf(digits) ? MASK : digits)],
   // "chave": "valor" em JSON cortado ou embutido em outro texto
-  [
-    /("[\w-]*(?:token|secret|senha|password|passwd|api[-_]?key|session[-_]?id|authorization|cookie|cpf|cnpj|e-?mail)[\w-]*"\s*:\s*")(?:[^"\\]|\\.)*/gi,
-    `$1${MASK}`,
-  ],
-  // chave=valor em URLs, formulários e textos soltos
-  [
-    /\b([\w-]*(?:token|secret|senha|password|passwd|api[-_]?key|session[-_]?id|cpf|cnpj)[\w-]*)(["']?\s*[=:]\s*["']?)([^\s"'&,;}<]+)/gi,
-    `$1$2${MASK}`,
-  ],
+  [new RegExp(`("[\\w-]*(?:${JSON_NAMES})[\\w-]*"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`, 'gi'), `$1${MASK}`],
+  // O mesmo, em JSON guardado dentro de um texto de outro JSON
+  [new RegExp(`(\\\\"[\\w-]*(?:${JSON_NAMES})[\\w-]*\\\\"\\s*:\\s*\\\\")[^"\\\\]*`, 'gi'), `$1${MASK}`],
+  // <senha>valor</senha> em XML
+  [new RegExp(`(<[\\w:.-]*(?:${JSON_NAMES})[\\w.-]*(?:\\s[^<>]*)?>)[^<]+(?=</)`, 'gi'), `$1${MASK}`],
+  // Parâmetro de endereço
+  [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (SECRET_KEY.test(decodeURIComponentSafe(key!)) ? `${start}${key}=${MASK}` : all)],
+  // chave=valor em formulários e textos soltos
+  [new RegExp(`\\b([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
 ]
 
+function isCpf(digits: string): boolean {
+  if (/^(\d)\1+$/.test(digits)) return false
+  const check = (size: number) => (([...digits.slice(0, size)].reduce((sum, digit, index) => sum + Number(digit) * (size + 1 - index), 0) * 10) % 11) % 10
+  return check(9) === Number(digits[9]) && check(10) === Number(digits[10])
+}
+
 export function maskText(text: string): string {
-  return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text)
+  return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), text)
 }
 
 function maskValue(value: unknown, key = ''): unknown {
@@ -75,15 +100,18 @@ export function maskEvidence(evidence: Evidence): Evidence {
       test: {
         ...evidence.test,
         name: maskText(evidence.test.name),
+        feature: maskText(evidence.test.feature),
+        environment: maskText(evidence.test.environment),
         steps: evidence.test.steps.map(maskText),
         message: maskText(evidence.test.message),
         example: evidence.test.example && maskText(evidence.test.example),
       },
     }),
-    element: element && { ...element, text: maskText(element.text), html: maskText(element.html) },
+    element: element && { ...element, selector: maskText(element.selector), text: maskText(element.text), html: maskText(element.html) },
     request: request && {
       ...request,
       url: maskText(request.url),
+      error: request.error && maskText(request.error),
       requestHeaders: maskHeaders(request.requestHeaders),
       requestBody: maskBody(request.requestBody),
       responseHeaders: maskHeaders(request.responseHeaders),

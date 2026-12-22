@@ -10,7 +10,9 @@ export function bugFromFailure(test: TestCase, environments: Environment[], defa
   if (!run || run.ok || run.failedStep === null) throw new Error('A última execução deste teste não falhou.')
   const environment = run.environment ?? ''
   const chosen = environments.find(({ name }) => name === environment)
-  const clean = (text: string) => redact(text, test, chosen?.data ?? [])
+  // O ambiente pode ter mudado de nome depois da execução: valem os segredos de todos.
+  const data = environments.flatMap((item) => item.data ?? [])
+  const clean = (text: string) => redact(text, test, data)
   // Um ambiente excluído depois da execução deixa os endereços gravados no teste.
   const steps = (chosen ? inEnvironment(test.steps, environments, environment) : test.steps).slice(0, run.failedStep + 1)
   const lines = gherkinLines(steps).map(clean)
@@ -28,7 +30,7 @@ export function bugFromFailure(test: TestCase, environments: Environment[], defa
   const message = clean(run.message ?? 'Falhou.')
 
   return {
-    title: `Falha no teste ${test.name}`,
+    title: `Falha no teste ${clean(test.name)}`,
     description: `Resultado atual: ${message}\n\nResultado esperado: ${expected}`,
     evidence: {
       pageUrl: clean(run.failedPage?.url || (opened?.action === 'abrir' ? opened.url : '')),
@@ -41,8 +43,8 @@ export function bugFromFailure(test: TestCase, environments: Environment[], defa
       consoleErrors: [],
       test: {
         id: test.id,
-        name: test.name,
-        feature: test.feature,
+        name: clean(test.name),
+        feature: clean(test.feature),
         steps: lines,
         message,
         environment,

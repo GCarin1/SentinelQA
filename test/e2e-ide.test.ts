@@ -128,6 +128,7 @@ it('a chave de API vai cifrada para o cofre e o modelo local responde', async ()
   await go('Organizar com OpenAI ou compatível')
   await vi.waitFor(async () => expect(await ui.getByLabel('Título').inputValue()).toBe('Título do modelo'))
   expect(system.authorization).toBe('Bearer sk-segredo-123')
+  expect(system.model).toBe('modelo-teste')
 })
 
 it('a conexão com a Anthropic funciona pela rede do aplicativo', async () => {

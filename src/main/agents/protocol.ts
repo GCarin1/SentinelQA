@@ -1,5 +1,6 @@
 import type { Examples } from '../../shared/data'
 import { maskText } from '../../shared/mask'
+import { firstJson, inBlock } from './organize'
 import { KEYS, METHODS, type Step, type Target } from '../../shared/steps'
 import { SEVERITIES, type AgentMode, type NetworkEntry, type Severity } from '../../shared/types'
 import type { PageElement, PageSnapshot } from '../driver'
@@ -70,7 +71,7 @@ export interface PromptInput {
 }
 
 export function buildAgentPrompt(input: PromptInput): string {
-  const clean = input.mask ? maskText : (text: string) => text
+  const clean = (text: string) => inBlock(input.mask ? maskText(text) : text)
   return `Você é um analista de QA que opera um navegador para testar um sistema.
 
 ${MODE[input.mode]}
@@ -146,12 +147,8 @@ function parseExamples(raw: unknown): Examples | undefined {
 }
 
 export function parseTurn(answer: string): AgentTurn {
-  let value: Record<string, unknown>
-  try {
-    value = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1))
-  } catch {
-    throw new Error('resposta fora do formato JSON pedido')
-  }
+  const value = firstJson(answer)
+  if (!value) throw new Error('resposta fora do formato JSON pedido')
   const actions = Array.isArray(value['acoes']) ? value['acoes'].slice(0, 6) : []
   const done = value['concluido'] === true
   if (!actions.length && !done) throw new Error('resposta sem ações e sem conclusão')
@@ -226,7 +223,7 @@ export function toStep(raw: unknown, elements: PageElement[]): Step {
 }
 
 export function buildRepairPrompt(step: string, target: Target, page: PageSnapshot, mask: boolean): string {
-  const clean = mask ? maskText : (value: string) => value
+  const clean = (value: string) => inBlock(mask ? maskText(value) : value)
   return `Um teste automatizado parou porque um elemento não foi encontrado. Indique qual elemento atual corresponde ao antigo.
 
 Passo que falhou: ${clean(step)}

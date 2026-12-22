@@ -12,7 +12,7 @@ import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
-import { siteOrigin } from './http'
+import { secureBase, siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
@@ -484,6 +484,10 @@ async function createWindow(): Promise<void> {
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
     async setSettings(patch) {
+      if (patch.endpoints) {
+        const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
+        patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
+      }
       if (!patch.environments) return applySettings(patch)
       const environments = checkEnvironments(patch.environments)
       const chosen = patch.environment ?? store.settings().environment

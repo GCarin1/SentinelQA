@@ -21,7 +21,7 @@ const README = `Perfil do SentinelQA
 - bugs: cada bug em Markdown, com as capturas de tela.
 - perfil.json: os dados que o SentinelQA lê ao importar este arquivo.
 
-Chaves de API, tokens e senhas de teste não acompanham o perfil.
+Chaves de API, tokens, senhas de teste e endereços de servidores de IA não acompanham o perfil.
 `
 
 /** Um arquivo só, legível fora do SentinelQA e sem credenciais. */
@@ -42,8 +42,8 @@ export function exportProfile(store: Store): Uint8Array {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
-  // A pasta do cofre, a última página e o agendamento só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, ...preferences } = settings
+  // A pasta do cofre, a última página, o agendamento e os servidores de IA só valem neste computador.
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
@@ -321,11 +321,11 @@ function readSettings(value: unknown): Partial<Settings> {
     if (typeof item !== 'boolean') throw damaged(where)
     return item
   }
+  // `endpoints` fica de fora: um arquivo de outra pessoa não escolhe para onde vão as evidências.
   const checks: { [K in keyof Settings]?: Check<Settings[K]> } = {
     mask: boolean,
     connector: oneOf(Object.keys(DEFAULT_SETTINGS.models) as (keyof typeof CONNECTOR_NAME & Settings['connector'])[]),
     models: texts(DEFAULT_SETTINGS.models),
-    endpoints: texts(DEFAULT_SETTINGS.endpoints),
     viewport: nullable(viewport),
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,
@@ -347,7 +347,5 @@ function readSettings(value: unknown): Partial<Settings> {
   const environments = settings['environments'] as Settings['environments'] | undefined
   if (!environments) delete settings['environment']
   else if (!environments.some(({ name }) => name === settings['environment'])) settings['environment'] = ''
-  // Este endereço não aparece na tela, então não pode mudar por um arquivo.
-  if (settings['endpoints']) (settings['endpoints'] as Settings['endpoints']).anthropic = DEFAULT_SETTINGS.endpoints.anthropic
   return settings
 }

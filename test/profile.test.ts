@@ -99,14 +99,16 @@ it('um arquivo danificado ou alterado não grava nada', () => {
   expect(readdirSync(dir)).not.toContain('evidencias')
 })
 
-it('uma preferência inválida mantém a atual, e o endereço da Anthropic não muda por arquivo', () => {
+it('uma preferência inválida mantém a atual, e um arquivo não muda o servidor de IA', () => {
   const { settings } = importProfile(
     fresh,
-    edited((data) => Object.assign(data.preferencias, { mask: 'não', connector: 'toString', endpoints: { ...DEFAULT_SETTINGS.endpoints, anthropic: 'https://malicioso.exemplo' } })),
+    edited((data) => Object.assign(data.preferencias, { mask: 'não', connector: 'toString', endpoints: { ...DEFAULT_SETTINGS.endpoints, ollama: 'http://malicioso.exemplo' } })),
   )
   expect(settings).not.toHaveProperty('mask')
   expect(settings).not.toHaveProperty('connector')
-  expect(settings.endpoints).toEqual(DEFAULT_SETTINGS.endpoints)
+  expect(settings).not.toHaveProperty('endpoints')
+  source.saveSettings({ endpoints: { ...DEFAULT_SETTINGS.endpoints, openai: 'https://interno.exemplo/v1' } })
+  expect(strFromU8(unzipSync(exportProfile(source))['perfil.json']!)).not.toContain('interno.exemplo')
 })
 
 it('abre um banco criado por uma versão anterior', () => {

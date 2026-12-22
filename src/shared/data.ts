@@ -117,9 +117,11 @@ export function resolveSteps({ steps, examples }: Pick<TestCase, 'steps' | 'exam
   })
 }
 
-/** Colunas digitadas em campos de senha. */
+const SECRET_NAME = /senha|segredo|passw|\bpwd\b|token|secret|api[-_ ]?key/i
+
+/** Colunas digitadas em campos de senha, ou com nome de senha: uma requisição não diz que o valor é secreto. */
 export const secretColumns = ({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>): string[] =>
-  (examples?.columns ?? []).filter((name) => steps.some((step) => step.action === 'preencher' && step.secret && uses(step, name)))
+  (examples?.columns ?? []).filter((name) => SECRET_NAME.test(name) || steps.some((step) => step.action === 'preencher' && step.secret && uses(step, name)))
 
 /** Senhas não acompanham um teste que sai do computador. `data` são os nomes de dados dos ambientes. */
 export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(test: T, data: string[] = []): T {
@@ -136,19 +138,31 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
   }
 }
 
-/** Tira as senhas usadas na execução de uma mensagem que será guardada. */
+/** Um valor nas formas em que ele aparece: como foi digitado, em endereço, em formulário, em JSON e na frase do passo. */
+function anyForm(value: string): string {
+  const pattern = value.replace(/\s+|[^\s]/gu, (part) => {
+    if (/\s/.test(part)) return '(?:\\s|\\+|%20|%0[9AaDd]|\\\\[nrt])+'
+    const bytes = [...new TextEncoder().encode(part)].map((byte) => `%${byte.toString(16).padStart(2, '0').replace(/[a-f]/g, (hex) => `[${hex}${hex.toUpperCase()}]`)}`).join('')
+    // O passo troca aspas duplas por simples, e o JSON põe uma barra antes.
+    const typed = /["']/.test(part) ? `\\\\?["']` : part === '\\' ? '\\\\{1,2}' : part.replace(/[.*+?^${}()|[\]/]/g, '\\$&')
+    return `(?:${typed}|${bytes})`
+  })
+  // Um valor de um ou dois caracteres só conta sozinho, para não estragar as outras palavras.
+  return value.length > 2 ? pattern : `(?<![\\p{L}\\d])${pattern}(?![\\p{L}\\d])`
+}
+
+/** Tira as senhas usadas na execução de um texto que será guardado ou relatado. */
 export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples'>, data: Datum[]): string {
   const hidden = secretColumns(test)
   const cells = (test.examples?.rows ?? []).flatMap((row) => row.filter((_, index) => hidden.includes(test.examples!.columns[index]!)))
   // A senha pode estar escrita no próprio passo. Um nome de dado, como <senha>, não é segredo.
   const typed = test.steps.flatMap((step) => (step.action === 'preencher' && step.secret && !/<[^<>]+>/.test(step.value) ? [step.value] : []))
   const secrets = [...cells, ...typed, ...data.filter(({ secret }) => secret).map(({ value }) => value)]
-    // Em um endereço, a senha aparece codificada.
-    .flatMap((value) => [value, encodeURIComponent(value)])
+    .filter((value) => value.trim())
     // Uma senha que contém outra sai primeiro.
     .sort((a, b) => b.length - a.length)
-  // Trocar um valor de um ou dois caracteres estragaria a mensagem sem proteger nada.
-  return secrets.filter((value) => value.length > 2).reduce((text, value) => text.replaceAll(value, 'a senha de teste'), message)
+  // Uma passada só, para não trocar um pedaço do texto que entrou no lugar.
+  return secrets.length ? message.replace(new RegExp(secrets.map(anyForm).join('|'), 'gu'), 'a senha de teste') : message
 }
 
 /**

@@ -28,8 +28,10 @@ export function exportBug(store: Store, id: number, targetDir: string, mask: boo
   const base = fileBase('bug', id, bugReport(bug, mask).title)
   let dir = join(targetDir, base)
   for (let n = 2; existsSync(dir); n++) dir = join(targetDir, `${base}-${n}`)
+  // Lê tudo antes de criar a pasta: uma captura que sumiu não deixa uma exportação pela metade.
+  const images = bug.images.map(({ name }) => ({ name, data: store.image(id, name) }))
   mkdirSync(dir)
-  for (const image of bug.images) writeFileSync(join(dir, image.name), store.image(id, image.name))
+  for (const { name, data } of images) writeFileSync(join(dir, name), data)
   const file = join(dir, 'bug.md')
   writeFileSync(file, bugToMarkdown(bug, mask))
   return file
@@ -51,8 +53,9 @@ export function exportToVault(store: Store, id: number, vault: string, mask: boo
   const base = fileBase('bug', id, bugReport(bug, mask).title)
   let name = base
   for (let n = 2; existsSync(join(folder, `${name}.md`)) || existsSync(join(folder, 'anexos', name)); n++) name = `${base}-${n}`
+  const images = bug.images.map((image) => ({ file: image.name, data: store.image(id, image.name) }))
   mkdirSync(join(folder, 'anexos', name), { recursive: true })
-  for (const image of bug.images) writeFileSync(join(folder, 'anexos', name, image.name), store.image(id, image.name))
+  for (const image of images) writeFileSync(join(folder, 'anexos', name, image.file), image.data)
   const properties = ['---', 'tags:', '  - bug', `severidade: ${SEVERITY_LABEL[bug.severity]}`, `criado: ${bug.createdAt}`, '---', '']
   const file = join(folder, `${name}.md`)
   writeFileSync(file, properties.join('\n') + bugToMarkdown(bug, mask, (image) => `anexos/${name}/${image}`))

@@ -17,7 +17,6 @@ export interface ApiAccess {
 }
 
 type Json = Record<string, unknown>
-const list = (value: unknown): Json[] => (Array.isArray(value) ? (value as Json[]) : [])
 const option = (id: unknown, label: unknown = id): ModelOption => ({ id: String(id), label: String(label) })
 const limit = (ms: number, signal?: AbortSignal) => AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])])
 
@@ -27,6 +26,13 @@ class HttpError extends Error {
     message: string,
   ) {
     super(message)
+  }
+}
+
+/** Algo respondeu, mas não é o servidor esperado. */
+class WrongServer extends Error {
+  constructor() {
+    super('O servidor não respondeu no formato esperado. Confira o endereço.')
   }
 }
 
@@ -47,20 +53,38 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
     try {
       json = JSON.parse(text)
     } catch {
-      if (response.ok) throw new Error('O servidor não respondeu no formato esperado. Confira o endereço.')
+      if (response.ok) throw new WrongServer()
     }
     if (!response.ok) {
       const error = json['error'] as Json | string | undefined
       const reason = typeof error === 'string' ? error : String(error?.['message'] ?? (text || response.statusText))
-      throw new HttpError(response.status, reason.slice(0, 400))
+      throw new HttpError(response.status, withoutKey(id, reason).slice(0, 400))
     }
     return json
+  }
+
+  const list = (value: unknown): Json[] => {
+    if (!Array.isArray(value)) throw new WrongServer()
+    return value as Json[]
+  }
+
+  /** Um servidor pode repetir a chave na mensagem de erro, e ela não volta à tela. */
+  const withoutKey = (id: ApiConnectorId, text: string): string => {
+    if (id !== 'openai' && id !== 'anthropic') return text
+    let key: string | null = null
+    try {
+      key = access.key(id)
+    } catch {
+      // Uma chave que não pode ser lida também não foi enviada.
+    }
+    return key ? text.replaceAll(key, '[chave]') : text
   }
 
   /** Traduz falha de rede, espera longa e interrupção em um motivo que a pessoa possa resolver. */
   const explain = (id: ApiConnectorId, error: unknown, signal?: AbortSignal): Error => {
     if (signal?.aborted) return new Error('Execução interrompida.')
-    const { name, message } = error as Error
+    const { name } = error as Error
+    const message = withoutKey(id, (error as Error).message)
     const status = (error as { status?: number }).status
     if (status === 401) return new Error(`${CONNECTOR_NAME[id]} recusou a chave de API. Confira em Configurações.`)
     if (status) return new Error(`${CONNECTOR_NAME[id]} não respondeu: ${message}`)
@@ -93,7 +117,7 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
           if (!found.length) return { ...common, state: 'incompativel', detail: local ? `Baixe um modelo no ${name} primeiro.` : 'Nenhum modelo disponível.' }
           return { ...common, state: 'pronto', detail: local ? 'Servidor local encontrado.' : 'Servidor conectado.', models: found }
         } catch (error) {
-          const offline = local && !(error instanceof HttpError)
+          const offline = local && !(error instanceof HttpError || error instanceof WrongServer)
           return {
             ...common,
             state: (error as { status?: number }).status === 401 ? 'sem-chave' : offline ? 'desligado' : 'incompativel',
@@ -120,7 +144,7 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
     const apiKey = access.key('anthropic')
     if (!apiKey) throw new Error('Informe a chave de API da Anthropic em Configurações.')
     // Endereço e credencial explícitos: variáveis de ambiente da máquina não mudam o destino nem a conta.
-    return new Anthropic({ apiKey, authToken: null, baseURL: base('anthropic', apiKey), fetch: (url, init) => access.fetch(String(url), init as RequestInit) })
+    return new Anthropic({ apiKey, authToken: null, baseURL: base('anthropic', apiKey), fetch: (url, init) => access.fetch(String(url), { ...(init as RequestInit), redirect: 'error' }) })
   }
 
   const chat =

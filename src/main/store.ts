@@ -197,6 +197,7 @@ export class Store {
 
   image(id: number, name: string): Buffer {
     if (!this.bug(id).images.some((image) => image.name === name)) throw new Error('Imagem não encontrada.')
+    if (!this.hasImage(id, name)) throw new Error('Uma captura deste bug não está mais no computador.')
     return readFileSync(join(this.imageDir(id), name))
   }
 

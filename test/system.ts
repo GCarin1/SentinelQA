@@ -70,6 +70,7 @@ export class ExampleSystem {
   changed = false
   received: unknown[] = []
   authorization: string | undefined
+  model = ''
   origin = ''
   private server!: Server
 
@@ -90,6 +91,9 @@ export class ExampleSystem {
         response.end('{"data":[{"id":"modelo-teste"}]}')
       } else if (request.url === '/v1/chat/completions') {
         this.authorization = request.headers.authorization
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => (this.model = JSON.parse(body).model))
         response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: MODEL_BUG } }] }))
       } else if (request.url === '/api/saude') {
         response.end('{"estado":"ativo"}')

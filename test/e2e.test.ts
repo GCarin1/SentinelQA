@@ -106,6 +106,8 @@ it('relata um elemento com seletor, dimensões e capturas, sem acionar o clique'
   expect(facts).toContain('#comprar')
   expect(facts).toContain('120 x 44 px')
   expect(facts).toContain('1440 x 900')
+  expect(facts).toContain(origin)
+  expect(await ui.locator('.shots img').count()).toBe(2)
   expect(await inSite('window.cliques')).toBe(0)
   sentinel.shot('relato-elemento')
   await ui.getByLabel('Descrição').fill('Botão fora do alinhamento')

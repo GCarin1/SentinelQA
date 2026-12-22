@@ -126,7 +126,7 @@ As credenciais ficam criptografadas pelo Windows e são apagadas se você mudar 
 
 ## Levar o perfil para outro computador
 
-Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados.
+Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste, endereços de servidores de IA e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados.
 
 ## Desenvolver
 

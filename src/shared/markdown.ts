@@ -8,6 +8,15 @@ function fence(content: string, lang = ''): string {
   return `${ticks}${lang}\n${content}\n${ticks}`
 }
 
+/** Código dentro de uma linha, com cerca maior que as crases do conteúdo. */
+function code(content: string): string {
+  const ticks = '`'.repeat(Math.max(0, ...[...content.matchAll(/`+/g)].map((m) => m[0].length)) + 1)
+  return ticks.length > 1 ? `${ticks} ${content} ${ticks}` : `${ticks}${content}${ticks}`
+}
+
+/** Um valor de lista ocupa uma linha só: uma quebra criaria títulos falsos. */
+const line = (text: string) => text.replace(/\s+/g, ' ').trim()
+
 function headers(map: Record<string, string>): string {
   return Object.entries(map)
     .map(([key, value]) => `${key}: ${value}`)
@@ -27,7 +36,7 @@ export function evidenceToMarkdown(e: Evidence): string {
   const out: string[] = [
     '## Ambiente',
     '',
-    `- Página: ${e.pageUrl}`,
+    `- Página: ${line(e.pageUrl)}`,
     `- Viewport: ${e.viewport.width} x ${e.viewport.height}`,
     `- Navegador: ${e.userAgent}`,
     `- Capturado em: ${e.capturedAt}`,
@@ -38,11 +47,11 @@ export function evidenceToMarkdown(e: Evidence): string {
       '',
       '## Teste que falhou',
       '',
-      `- Cenário: ${name}`,
-      `- Funcionalidade: ${feature}`,
-      ...(environment ? [`- Ambiente: ${environment}`] : []),
-      ...(example ? [`- Exemplo: ${example}`] : []),
-      `- Falha: ${message}`,
+      `- Cenário: ${line(name)}`,
+      `- Funcionalidade: ${line(feature)}`,
+      ...(environment ? [`- Ambiente: ${line(environment)}`] : []),
+      ...(example ? [`- Exemplo: ${line(example)}`] : []),
+      `- Falha: ${line(message)}`,
       '',
       '### Passos até a falha',
       '',
@@ -55,7 +64,7 @@ export function evidenceToMarkdown(e: Evidence): string {
       '',
       '## Elemento',
       '',
-      `- Seletor: \`${selector}\``,
+      `- Seletor: ${code(line(selector))}`,
       `- Dimensões: ${box.width} x ${box.height} px`,
       `- Posição na tela: x ${box.x}, y ${box.y}`,
       ...Object.entries(styles).map(([key, value]) => `- ${key}: ${value}`),
@@ -74,7 +83,7 @@ export function evidenceToMarkdown(e: Evidence): string {
       `- Status: ${r.status === null ? 'sem resposta' : `${r.status} ${r.statusText}`.trim()}`,
       `- Duração: ${r.durationMs === null ? 'não medida' : `${r.durationMs} ms`}`,
     )
-    if (r.error) out.push(`- Erro: ${r.error}`)
+    if (r.error) out.push(`- Erro: ${line(r.error)}`)
     out.push('', '### Cabeçalhos da requisição', '', fence(headers(r.requestHeaders)))
     if (r.requestBody) out.push('', '### Corpo da requisição', '', fence(r.requestBody, langOf(r.requestBody)))
     out.push('', '### Cabeçalhos da resposta', '', fence(headers(r.responseHeaders)))

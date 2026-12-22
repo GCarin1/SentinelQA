@@ -18,7 +18,8 @@ export class Vault {
   private read(): Partial<Record<SecretId, string>> {
     if (!existsSync(this.file)) return {}
     try {
-      return JSON.parse(readFileSync(this.file, 'utf8'))
+      const saved: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}
     } catch {
       return {} // Arquivo danificado: a pessoa informa a chave de novo.
     }
@@ -41,7 +42,9 @@ export class Vault {
   /** Grava a chave, ou apaga quando o texto é vazio. */
   set(id: SecretId, key: string): void {
     const { [id]: _old, ...others } = this.read()
-    const text = key.trim()
+    // Uma chave copiada de uma página pode trazer quebras de linha e caracteres invisíveis.
+    const text = key.replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]/g, '')
+    if (/[^\x21-\x7e]/.test(text)) throw new Error('A chave tem caracteres que não fazem parte de uma chave. Copie de novo.')
     if (text && !this.cipher.isEncryptionAvailable()) {
       throw new Error('O sistema não oferece um cofre de credenciais, e a chave não será guardada sem criptografia.')
     }

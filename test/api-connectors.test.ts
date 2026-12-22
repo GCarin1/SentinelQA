@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApiConnectors } from '../src/main/agents/api'
+import { secureBase, siteOrigin } from '../src/main/http'
 import { Vault } from '../src/main/vault'
 import { anthropicStream } from './system'
 import type { ApiConnectorId, KeyId } from '../src/shared/connectors'
@@ -136,4 +137,53 @@ it('o cofre grava a chave cifrada, apaga e recusa gravar sem criptografia', () =
   cipher.available = false
   expect(() => vault.set('openai', 'segredo')).toThrow('sem criptografia')
   expect(readFileSync(file, 'utf8')).toBe('{}')
+})
+
+it('a chave não volta na mensagem de erro do servidor', async () => {
+  reply = ({ headers }) => json({ error: { message: `negado para ${headers['authorization']}` } }, 403)
+  await expect(connectors.openai.ask('x', 'm')).rejects.toThrow('negado para Bearer [chave]')
+  expect((await connectors.openai.status()).detail).not.toContain('chave-o')
+  expect((await connectors.anthropic.status()).detail).not.toContain('chave-a')
+})
+
+it('um endereço errado que responde não vira pedido para baixar modelo', async () => {
+  reply = () => json({ error: 'Unexpected endpoint or method.' })
+  for (const id of ['lmstudio', 'ollama'] as const) {
+    expect(await connectors[id].status()).toMatchObject({ state: 'incompativel', detail: expect.stringContaining('Confira o endereço') })
+  }
+})
+
+it('a Anthropic não segue redirecionamento para outro servidor', async () => {
+  let reached = 0
+  const other = createServer((_, response) => (reached++, response.writeHead(400).end('{}')))
+  await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
+  const { port } = other.address() as AddressInfo
+  server.removeAllListeners('request').on('request', (request, response) => response.writeHead(307, { location: `http://127.0.0.1:${port}${request.url}` }).end())
+  await expect(connectors.anthropic.ask('x', 'm')).rejects.toThrow('conectar')
+  other.close()
+  expect(reached).toBe(0)
+})
+
+it('o endereço com erro de digitação identifica o mesmo servidor em todo lugar', () => {
+  expect(secureBase(' https:/proxy.exemplo/v1/ ', true)).toBe('https://proxy.exemplo/v1')
+  expect(siteOrigin('https:/proxy.exemplo/v1')).toBe('https://proxy.exemplo')
+  expect(siteOrigin('https:\\\\outro.exemplo')).toBe('https://outro.exemplo')
+  expect(siteOrigin('empresa.atlassian.net/jira')).toBe('https://empresa.atlassian.net')
+  expect(() => secureBase('localhost:11434', false)).toThrow('Comece com http')
+  expect(() => secureBase('https://x.test/v1?a=1', false)).toThrow('sem ?')
+  const withUser = new URL('https://x.test')
+  withUser.username = 'eu'
+  expect(() => secureBase(withUser.href, false)).toThrow('senha no endereço')
+})
+
+it('o cofre limpa uma chave colada e aceita um arquivo danificado', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'cofre-')), 'chaves.json')
+  const vault = new Vault(file, { isEncryptionAvailable: () => true, encryptString: (text) => Buffer.from(text), decryptString: (data) => data.toString() })
+  for (const broken of ['null', '123', '[]', '{']) {
+    writeFileSync(file, broken)
+    expect(vault.has('openai')).toBe(false)
+  }
+  vault.set('openai', 'fic\nti\u200bcia')
+  expect(vault.get('openai')).toBe('ficticia')
+  expect(() => vault.set('openai', 'fic…cia')).toThrow('Copie de novo')
 })

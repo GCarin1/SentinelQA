@@ -287,7 +287,7 @@ export class Automation {
         environment,
         actions: test.steps
           .slice(0, failedStep === null ? undefined : failedStep + 1)
-          .map((step, index) => ({ text: describeStep(step), ok: index !== failedStep })),
+          .map((step, index) => ({ text: redact(describeStep(step), test, data), ok: index !== failedStep })),
       })
       return this.store.updateTest(id, { lastRun: run }, first?.image, video)
     })
