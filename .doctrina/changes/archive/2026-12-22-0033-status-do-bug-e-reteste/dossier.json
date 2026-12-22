@@ -1,0 +1,90 @@
+{
+  "change": "0033-status-do-bug-e-reteste",
+  "title": "Status do bug e reteste",
+  "lane": "product",
+  "why": "Status do bug (aberto, corrigido, validado) e botão Retestar, que reexecuta o teste ligado ao bug ou reabre a página dele",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema deve mostrar o status de cada bug: aberto, corrigido ou validado."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário pede para retestar um bug ligado a um teste, o sistema deve executar o teste e sugerir o status pelo resultado."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário pede para retestar um bug sem teste ligado, o sistema deve abrir no navegador a página em que ele foi relatado."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve mudar o status de um bug sem a confirmação do usuário."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um bug salvo por uma versão anterior aparece como aberto, e o status acompanha o Markdown e o perfil",
+      "proof": "test/bug-status.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um reteste que passa sugere validado e só grava depois da confirmação",
+      "proof": "test/e2e-bug-status.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "A lista de bugs filtra por status",
+      "proof": "test/e2e-bug-status.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Status no banco, no Markdown e no perfil, com bugs antigos como abertos",
+      "kind": "run",
+      "command": "npx vitest run test/bug-status.test.ts test/profile.test.ts test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Filtro, troca de status e Retestar na página Bugs, prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-bug-status.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/types.ts",
+      "src/shared/markdown.ts",
+      "src/main/store.ts",
+      "src/main/profile.ts",
+      "test/**",
+      "src/renderer/src/**",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T14:54:38.775Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -26,7 +26,7 @@
         "id": "captura-de-bugs",
         "path": ".doctrina/specs/captura-de-bugs/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -261,14 +261,6 @@
         "id": "0001-release-e-atualizacao",
         "title": "Release e atualização",
         "path": ".doctrina/changes/0001-release-e-atualizacao",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0033-status-do-bug-e-reteste",
-        "title": "Status do bug e reteste",
-        "path": ".doctrina/changes/0033-status-do-bug-e-reteste",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -772,6 +764,20 @@
           }
         ],
         "lane": "product (signals: criar)"
+      },
+      {
+        "id": "0033-status-do-bug-e-reteste",
+        "title": "Status do bug e reteste",
+        "path": ".doctrina/changes/archive/2026-12-22-0033-status-do-bug-e-reteste",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "captura-de-bugs",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       },
       {
         "id": "0034-ajustes-uso-real-beta",

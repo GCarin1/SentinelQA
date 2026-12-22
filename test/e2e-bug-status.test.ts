@@ -101,6 +101,7 @@ it('um reteste que passa sugere validado e só grava depois da confirmação', a
 }, 60_000)
 
 it('um resultado mais novo do teste tira a sugestão antiga', async () => {
+  fixed = true
   await ui.getByLabel('Filtrar por status').selectOption('')
   await open('Pagamento falha')
   await button('Retestar').click()
