@@ -2,11 +2,11 @@
 
 **Capability:** testes
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -24,6 +24,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário pede um teste, o sistema deve gerar o cenário em Gherkin e a automação correspondente.
 - Quando o usuário reexecuta um teste salvo, o sistema deve executar a automação sem chamar um modelo.
 - Quando um seletor deixa de funcionar e o usuário aciona a IA, o sistema deve propor a correção para aprovação do usuário.
+- Quando o usuário escolhe um navegador, o sistema deve reexecutar os testes nele.
 
 ### Unwanted-behavior (must-not)
 
@@ -31,9 +32,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 
 ## Acceptance criteria
 
-1. [unverified] Um teste gerado pela IA aparece em Gherkin e o código só aparece quando solicitado.
-2. [unverified] Um teste salvo é reexecutado com todos os conectores de IA desligados.
-3. [unverified] Uma correção proposta para um seletor quebrado só altera o teste depois da aprovação.
+1. [verified] Um teste gerado pela IA aparece em Gherkin e o código só aparece quando solicitado. — verified by `test/e2e-agent.test.ts`
+2. [verified] Um teste salvo é reexecutado com todos os conectores de IA desligados. — verified by `test/e2e-agent.test.ts`
+3. [verified] Uma correção proposta para um seletor quebrado só altera o teste depois da aprovação. — verified by `test/e2e-agent.test.ts`
+4. [verified] Os testes salvos rodam no Chrome, em paralelo e sem IA — verified by `test/e2e-parallel.test.ts`
 
 ## Maturity
 

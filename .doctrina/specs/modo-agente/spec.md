@@ -2,11 +2,11 @@
 
 **Capability:** modo-agente
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -20,28 +20,30 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 
 ### Event-driven
 
-- Quando o usuário faz um pedido ao agente, o sistema deve permitir que o agente navegue e interaja com a página no navegador embutido.
+- Quando o usuário faz um pedido ao agente, o sistema deve permitir que o agente navegue e interaja com a página no navegador escolhido pelo usuário.
 - Quando o agente faz um teste exploratório, o sistema deve salvar o caminho percorrido como teste reexecutável.
+- Quando o usuário orienta um agente em execução, o sistema deve entregar a orientação só a esse agente.
 
 ### State-driven
 
 - Enquanto o agente está em execução, o sistema deve exibir cada ação e o resultado dela.
+- Enquanto houver agentes em execução, o sistema deve permitir iniciar outros em navegadores e viewports diferentes.
+
+### Unwanted-behavior (must-not)
+
+- O agente não deve abrir endereços nem enviar requisições diretas a servidores que não estejam no pedido nem sejam usados pela página testada.
 
 ## Acceptance criteria
 
-1. [unverified] Um pedido em linguagem natural faz o agente navegar e interagir com uma página de exemplo.
-2. [unverified] Uma exploração concluída gera ao menos um teste em Gherkin no repositório de testes.
-3. [unverified] Cada ação do agente aparece na aba com nome, parâmetros e resultado.
+1. [verified] Um pedido em linguagem natural faz o agente navegar e interagir com uma página de exemplo. — verified by `test/e2e-agent.test.ts`
+2. [verified] Uma exploração concluída gera ao menos um teste em Gherkin no repositório de testes. — verified by `test/e2e-agent.test.ts`
+3. [verified] Cada ação do agente aparece na aba com nome, parâmetros e resultado. — verified by `test/e2e-agent.test.ts`
+4. [verified] Três agentes trabalham ao mesmo tempo em navegadores e viewports diferentes, e cada um salva o próprio teste — verified by `test/e2e-parallel.test.ts`
+5. [verified] Um pedido para sair do sistema testado é bloqueado com o motivo — verified by `test/e2e-agent.test.ts`
 
 ## Maturity
 
-**MVP (committed):**
-
-- Conversa, ações no navegador e exploração com teste salvo.
-
-**Future (aspirational, not committed):**
-
-- Mais de um agente em paralelo.
+**MVP (committed):** conversa, ações no navegador escolhido, exploração com teste salvo e até seis agentes em paralelo. **Future (aspirational, not committed):** reaproveitar o login entre navegadores.
 
 ## Out of scope for this spec
 

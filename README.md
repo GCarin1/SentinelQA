@@ -9,9 +9,13 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Relato de API:** escolha uma requisição e o bug nasce com método, URL, status, cabeçalhos, corpo e resposta.
 - **IA pela assinatura:** Claude ou Cursor organizam o texto do bug, sem chave de API.
 - **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
-- **Exportação em Markdown** com as capturas.
+- **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha.
+- **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
+- **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
+- **Base de conhecimento** com as especificações do seu sistema, somada às práticas de teste que já vêm no aplicativo.
+- **Exportação** de bugs em Markdown, com as capturas, e de testes em `.feature` e Playwright.
 
-Testes em Gherkin, modo agente, observabilidade e exportação para Jira, Businessmap e Obsidian estão especificados em [`.doctrina/product.md`](.doctrina/product.md) e ainda não foram construídos.
+Ponte com a IDE, observabilidade e exportação para Jira, Businessmap e Obsidian estão especificados em [`.doctrina/product.md`](.doctrina/product.md) e ainda não foram construídos.
 
 ## Instalar
 
@@ -52,6 +56,12 @@ O SentinelQA usa o programa oficial que você já tem no computador e não lê o
 | Cursor | [CLI do Cursor](https://cursor.com/cli) | `cursor-agent login` |
 
 Depois, escolha a conexão e o modelo em **Configurações**.
+
+## Usar os agentes
+
+- O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa.
+- Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
+- O pedido vai à IA como você escreveu, sem mascaramento. Use sempre credenciais de teste: a senha usada pelo agente fica guardada no computador, sem criptografia, para o teste poder ser reexecutado. Ela não vai para os arquivos exportados.
 
 ## Desenvolver
 

@@ -44,7 +44,7 @@ export function findCommand(names: string[]): string | null {
 export function run(
   file: string,
   args: string[],
-  options: { cwd: string; input?: string; timeoutMs: number },
+  options: { cwd: string; input?: string; timeoutMs: number; signal?: AbortSignal },
 ): Promise<RunResult> {
   const env = { ...process.env }
   for (const key of Object.keys(env)) {
@@ -65,19 +65,32 @@ export function run(
     })
     let stdout = ''
     let stderr = ''
-    const timer = setTimeout(() => {
+    const stop = (reason: string) => {
+      // No Windows o CLI pode estar atrás de um cmd.exe: encerra a árvore inteira.
       if (windows && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true })
       else child.kill('SIGKILL')
-      reject(new Error('A IA demorou demais para responder. Tente de novo ou escolha outro modelo.'))
-    }, options.timeoutMs)
+      done()
+      reject(new Error(reason))
+    }
+    const onAbort = () => stop('Execução interrompida.')
+    const timer = setTimeout(
+      () => stop('A IA demorou demais para responder. Tente de novo ou escolha outro modelo.'),
+      options.timeoutMs,
+    )
+    const done = () => {
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', onAbort)
+    }
+    options.signal?.addEventListener('abort', onAbort)
+    if (options.signal?.aborted) onAbort()
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
     child.on('error', (error) => {
-      clearTimeout(timer)
+      done()
       reject(error)
     })
     child.on('close', (code) => {
-      clearTimeout(timer)
+      done()
       resolve({ code, stdout, stderr })
     })
     // O processo pode terminar antes de ler tudo; o código de saída já conta essa história.

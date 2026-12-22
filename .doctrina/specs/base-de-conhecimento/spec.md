@@ -2,10 +2,10 @@
 
 **Capability:** base-de-conhecimento
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -24,8 +24,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 
 ## Acceptance criteria
 
-1. [unverified] Uma regra presente só na especificação adicionada aparece em um cenário gerado pelo agente.
-2. [unverified] Sem especificação adicionada, o agente ainda recebe a base de conhecimento de testes.
+1. [verified] Uma regra presente só na especificação adicionada aparece em um cenário gerado pelo agente. — verified by `test/e2e-agent.test.ts`
+2. [verified] Sem especificação adicionada, o agente ainda recebe a base de conhecimento de testes. — verified by `test/steps.test.ts`
 
 ## Maturity
 

@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Settings } from '../shared/types'
+import type { KnowledgeDoc } from '../shared/knowledge'
+import type { Step, TestCase, TestRun } from '../shared/steps'
+import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
 
 interface BugRow {
   id: number
@@ -10,6 +12,16 @@ interface BugRow {
   severity: Bug['severity']
   evidence: string
   images: string
+  created_at: string
+}
+
+interface TestRow {
+  id: number
+  feature: string
+  name: string
+  steps: string
+  viewport: string
+  last_run: string
   created_at: string
 }
 
@@ -29,6 +41,25 @@ export class Store {
         evidence TEXT NOT NULL,
         images TEXT NOT NULL,
         created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS tests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        feature TEXT NOT NULL,
+        name TEXT NOT NULL,
+        steps TEXT NOT NULL,
+        viewport TEXT NOT NULL,
+        last_run TEXT NOT NULL DEFAULT 'null',
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS knowledge (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        started_at TEXT NOT NULL,
+        data TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
@@ -107,6 +138,70 @@ export class Store {
     return readFileSync(join(this.imageDir(id), name))
   }
 
+  // ---- Testes ----
+
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>, lastRun: TestRun | null = null): TestCase {
+    const { lastInsertRowid } = this.db
+      .prepare('INSERT INTO tests (feature, name, steps, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(
+        test.feature,
+        test.name,
+        JSON.stringify(test.steps),
+        JSON.stringify(test.viewport),
+        JSON.stringify(lastRun),
+        new Date().toISOString(),
+      )
+    return this.test(Number(lastInsertRowid))
+  }
+
+  test(id: number): TestCase {
+    const row = this.db.prepare('SELECT * FROM tests WHERE id = ?').get(id) as TestRow | undefined
+    if (!row) throw new Error(`Teste ${id} não encontrado.`)
+    return toTest(row)
+  }
+
+  tests(): TestCase[] {
+    return (this.db.prepare('SELECT * FROM tests ORDER BY id DESC').all() as unknown as TestRow[]).map(toTest)
+  }
+
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; lastRun?: TestRun | null }): TestCase {
+    const next = { ...this.test(id), ...patch }
+    this.db
+      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, last_run = ? WHERE id = ?')
+      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.lastRun), id)
+    return next
+  }
+
+  deleteTest(id: number): void {
+    this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
+  }
+
+  // ---- Conhecimento ----
+
+  knowledge(): KnowledgeDoc[] {
+    return this.db.prepare('SELECT id, title, content FROM knowledge ORDER BY title').all() as unknown as KnowledgeDoc[]
+  }
+
+  saveKnowledge(doc: { id: number | null; title: string; content: string }): void {
+    if (doc.id === null) this.db.prepare('INSERT INTO knowledge (title, content) VALUES (?, ?)').run(doc.title, doc.content)
+    else this.db.prepare('UPDATE knowledge SET title = ?, content = ? WHERE id = ?').run(doc.title, doc.content, doc.id)
+  }
+
+  deleteKnowledge(id: number): void {
+    this.db.prepare('DELETE FROM knowledge WHERE id = ?').run(id)
+  }
+
+  // ---- Histórico ----
+
+  addRun(run: Omit<Run, 'id'>): void {
+    this.db.prepare('INSERT INTO runs (started_at, data) VALUES (?, ?)').run(run.startedAt, JSON.stringify(run))
+  }
+
+  runs(since: string): Run[] {
+    const rows = this.db.prepare('SELECT id, data FROM runs WHERE started_at >= ? ORDER BY id DESC').all(since)
+    return (rows as { id: number; data: string }[]).map((row) => ({ ...JSON.parse(row.data), id: row.id }))
+  }
+
   private imageDir(id: number): string {
     return join(this.dir, 'evidencias', String(Number(id)))
   }
@@ -120,6 +215,18 @@ function toBug(row: BugRow): Bug {
     severity: row.severity,
     evidence: JSON.parse(row.evidence),
     images: JSON.parse(row.images),
+    createdAt: row.created_at,
+  }
+}
+
+function toTest(row: TestRow): TestCase {
+  return {
+    id: row.id,
+    feature: row.feature,
+    name: row.name,
+    steps: JSON.parse(row.steps),
+    viewport: JSON.parse(row.viewport),
+    lastRun: JSON.parse(row.last_run),
     createdAt: row.created_at,
   }
 }

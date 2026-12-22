@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Motor de automação sobre navegador embutido e externos",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 390,
+      "fingerprint": "aae60927870d7775a69ddaf1d7f517041c35ce73b84c32b6d8f20937c6080535",
+      "at": "2026-12-22T01:37:12.141Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Agentes em paralelo, base de conhecimento e testes salvos",
+      "kind": "run",
+      "command": "npm test",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 567,
+      "fingerprint": "aae60927870d7775a69ddaf1d7f517041c35ce73b84c32b6d8f20937c6080535",
+      "at": "2026-12-22T01:37:12.791Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas Agente, Testes e Conhecimento",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npm run test:e2e",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 30004,
+      "fingerprint": "aae60927870d7775a69ddaf1d7f517041c35ce73b84c32b6d8f20937c6080535",
+      "at": "2026-12-22T01:37:13.655Z",
+      "runs": 1
+    }
+  }
+}

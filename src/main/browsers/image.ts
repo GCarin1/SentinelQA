@@ -1,5 +1,5 @@
 import { nativeImage, type NativeImage } from 'electron'
-import type { Rect } from '../shared/types'
+import type { Rect } from '../../shared/types'
 
 const COLOR = { r: 214, g: 69, b: 65 }
 

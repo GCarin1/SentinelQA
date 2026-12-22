@@ -1,22 +1,20 @@
 import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Draft, Settings, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { LogsPanel } from './LogsPanel'
 import { ReportPanel } from './ReportPanel'
-
-const PRESETS: { label: string; size: Viewport }[] = [
-  { label: 'Desktop 1920 x 1080', size: { width: 1920, height: 1080 } },
-  { label: 'Desktop 1440 x 900', size: { width: 1440, height: 900 } },
-  { label: 'Notebook 1366 x 768', size: { width: 1366, height: 768 } },
-  { label: 'Tablet 768 x 1024', size: { width: 768, height: 1024 } },
-  { label: 'Celular 390 x 844', size: { width: 390, height: 844 } },
-  { label: 'Celular 360 x 800', size: { width: 360, height: 800 } },
-]
+import { PRESETS } from './viewports'
 
 interface Props {
   visible: boolean
+  /** O navegador está sob controle do agente ou de um teste. */
+  automated: boolean
+  /** Painel que ocupa o lugar do relato de bug. */
+  side: ReactNode
+  /** Conteúdo que ocupa o lugar do navegador embutido. */
+  cover: ReactNode
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   draft: Draft | null
@@ -24,7 +22,7 @@ interface Props {
   notify: (notice: Notice | null) => void
 }
 
-export function BrowserPage({ visible, settings, save, draft, setDraft, notify }: Props) {
+export function BrowserPage({ visible, automated, side, cover, settings, save, draft, setDraft, notify }: Props) {
   const page = useEvent('page')
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
@@ -40,7 +38,7 @@ export function BrowserPage({ visible, settings, save, draft, setDraft, notify }
   // O site é uma camada nativa sobre a janela: o processo principal precisa saber onde ela cabe.
   useLayoutEffect(() => {
     const element = stage.current
-    if (!visible || !element) {
+    if (!visible || cover || !element) {
       void sentinel.setBounds(null)
       return
     }
@@ -57,7 +55,7 @@ export function BrowserPage({ visible, settings, save, draft, setDraft, notify }
       observer.disconnect()
       window.removeEventListener('resize', sync)
     }
-  }, [visible])
+  }, [visible, Boolean(cover)])
 
   const applyViewport = (size: Viewport | null) => {
     setViewport(size)
@@ -70,7 +68,8 @@ export function BrowserPage({ visible, settings, save, draft, setDraft, notify }
 
   return (
     <div className="browser" hidden={!visible}>
-      <div className="column">
+      {cover}
+      <div className="column" hidden={Boolean(cover)}>
         <form
           className="toolbar"
           onSubmit={(event) => {
@@ -139,7 +138,7 @@ export function BrowserPage({ visible, settings, save, draft, setDraft, notify }
             type="button"
             className="primary"
             aria-pressed={page?.inspecting ?? false}
-            disabled={!page?.url || draft !== null}
+            disabled={!page?.url || draft !== null || automated}
             title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
             onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
           >
@@ -170,7 +169,8 @@ export function BrowserPage({ visible, settings, save, draft, setDraft, notify }
         </div>
         <LogsPanel canReport={draft === null} onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))} />
       </div>
-      {draft && (
+      {side}
+      {draft && !side && (
         <ReportPanel
           key={draft.id}
           draft={draft}

@@ -11,12 +11,12 @@ import type {
   PageState,
   Rect,
   Viewport,
-} from '../shared/types'
+} from '../../shared/types'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { outline } from './image'
+import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
 
-const MAX_ENTRIES = 500
-const MAX_BODY = 64 * 1024
+const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
 
 type Emit = <K extends 'page' | 'network' | 'console' | 'draft'>(event: K, payload: Events[K]) => void
 
@@ -35,19 +35,7 @@ interface CdpResponse {
   mimeType: string
 }
 
-export function normalizeUrl(input: string): string {
-  const text = input.trim()
-  if (!text) throw new Error('Informe um endereço.')
-  const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(text)
-  const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(text)
-  const url = new URL(hasScheme ? text : `${local ? 'http' : 'https'}://${text}`)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Só é possível abrir endereços http e https.')
-  }
-  return url.href
-}
-
-export class SiteBrowser {
+export class SiteBrowser implements BrowserPort {
   readonly view: WebContentsView
   private area: Rect | null = null
   private custom: Viewport | null
@@ -59,6 +47,7 @@ export class SiteBrowser {
   private nextId = 1
   private flushTimer: NodeJS.Timeout | null = null
   private metricsKey = ''
+  private automations = 0
 
   constructor(
     window: BaseWindow,
@@ -69,7 +58,11 @@ export class SiteBrowser {
     const partition = session.fromPartition('persist:site')
     partition.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
     this.view = new WebContentsView({
-      webPreferences: { session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false },
+      webPreferences: {
+        session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false,
+        // Um teste continua no ritmo normal com a janela atrás de outra.
+        backgroundThrottling: false,
+      },
     })
     this.view.setVisible(false)
     window.contentView.addChildView(this.view)
@@ -149,7 +142,7 @@ export class SiteBrowser {
     this.layout()
   }
 
-  private get viewport(): Viewport {
+  get viewport(): Viewport {
     return this.custom ?? { width: Math.round(this.area?.width ?? 1280), height: Math.round(this.area?.height ?? 720) }
   }
 
@@ -160,21 +153,137 @@ export class SiteBrowser {
   }
 
   private layout(): void {
-    this.view.setVisible(this.area !== null && this.area.width > 0 && this.area.height > 0)
-    if (!this.area) return
+    const shown = this.area !== null && this.area.width > 0 && this.area.height > 0
+    this.view.setVisible(shown || this.automations > 0)
+    if (!shown || !this.area) {
+      // Fora da tela, mas ainda desenhada: a automação segue enquanto o usuário olha outra página.
+      const { viewport } = this
+      this.view.setBounds({ x: -viewport.width - 100, y: 0, ...viewport })
+      this.applyMetrics(1)
+      return
+    }
     const { viewport, scale, area } = this
     const width = Math.round(viewport.width * scale)
     const height = Math.round(viewport.height * scale)
     this.view.setBounds({ x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y), width, height })
-    const key = this.custom ? `${viewport.width}x${viewport.height}@${scale}` : 'livre'
-    if (key !== this.metricsKey) {
-      this.metricsKey = key
-      const command = this.custom
-        ? this.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 0, mobile: false, scale })
-        : this.send('Emulation.clearDeviceMetricsOverride')
-      command.catch(() => (this.metricsKey = ''))
-    }
+    this.applyMetrics(scale)
     this.emitPage()
+  }
+
+  private applyMetrics(scale: number): void {
+    const { viewport } = this
+    const key = this.custom ? `${viewport.width}x${viewport.height}@${scale}` : 'livre'
+    if (key === this.metricsKey) return
+    this.metricsKey = key
+    const command = this.custom
+      ? this.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 0, mobile: false, scale })
+      : this.send('Emulation.clearDeviceMetricsOverride')
+    command.catch(() => (this.metricsKey = ''))
+  }
+
+  // ---- Automação ----
+
+  /** Mantém a página ativa durante o trabalho, mesmo que a tela mostre outra coisa. */
+  async automate<T>(viewport: Viewport | null, work: () => Promise<T>): Promise<T> {
+    const previous = this.custom
+    this.automations++
+    this.custom = viewport
+    this.layout()
+    try {
+      return await work()
+    } finally {
+      this.automations--
+      this.custom = previous
+      this.layout()
+    }
+  }
+
+  get url(): string {
+    const url = this.view.webContents.getURL()
+    return url === 'about:blank' ? '' : url
+  }
+
+  get busy(): boolean {
+    if (this.view.webContents.isLoadingMainFrame()) return true
+    return [...this.active.values()].some((entry) => isData(entry.type))
+  }
+
+  get hosts(): Set<string> {
+    return hostsOf(this.url, this.network)
+  }
+
+  async open(url: string): Promise<void> {
+    await this.navigate(url)
+    if (this.loadError) throw new Error(this.loadError)
+  }
+
+  /** O protocolo recebe a posição na tela; a página pode estar reduzida para caber na janela. */
+  async click(x: number, y: number): Promise<void> {
+    const shown = this.area !== null && this.area.width > 0
+    const scale = shown ? this.scale : 1
+    const mouse = (type: string, extra = {}) =>
+      this.send('Input.dispatchMouseEvent', { type, x: x * scale, y: y * scale, ...extra })
+    await mouse('mouseMoved')
+    await mouse('mousePressed', { button: 'left', clickCount: 1 })
+    await mouse('mouseReleased', { button: 'left', clickCount: 1 })
+  }
+
+  async insertText(text: string): Promise<void> {
+    await this.send('Input.insertText', { text })
+  }
+
+  async pressKey(key: string): Promise<void> {
+    const event = { key, code: key, windowsVirtualKeyCode: KEY_CODES[key] }
+    const enter = key === 'Enter'
+    await this.send('Input.dispatchKeyEvent', { type: enter ? 'keyDown' : 'rawKeyDown', ...event, ...(enter ? { text: '\r' } : {}) })
+    await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
+  }
+
+  async preview(): Promise<string> {
+    const shot = await this.capture()
+    return `data:image/jpeg;base64,${shot.resize({ width: 640 }).toJPEG(70).toString('base64')}`
+  }
+
+  async evaluate<T>(expression: string): Promise<T> {
+    const { result, exceptionDetails } = (await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    })) as { result: { value: T }; exceptionDetails?: { text: string } }
+    if (exceptionDetails) throw new Error(`Falha ao ler a página: ${exceptionDetails.text}`)
+    return result.value
+  }
+
+  /** Requisição direta com os cookies da sessão do site testado. */
+  async fetch(url: string, method: string, body: string | undefined, signal: AbortSignal): Promise<{ status: number; body: string }> {
+    const response = await session.fromPartition('persist:site').fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+      method,
+      credentials: 'include',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+      ...(body ? { body, headers: { 'Content-Type': 'application/json' } } : {}),
+    })
+    return { status: response.status, body: (await response.text()).slice(0, MAX_BODY) }
+  }
+
+  failures(): NetworkDetail[] {
+    return this.network.filter(hasFailed)
+  }
+
+  consoleErrors(): string[] {
+    return this.logs
+      .filter((log) => log.level === 'error')
+      .slice(-10)
+      .map((log) => log.text)
+  }
+
+  async draft(title: string, requestId?: number): Promise<Draft> {
+    if (requestId !== undefined) return { ...(await this.draftFromRequest(requestId)), title }
+    return {
+      id: randomUUID(),
+      title,
+      evidence: this.evidence(),
+      images: [image('pagina.png', 'Página no momento do relato', await this.capture())],
+    }
   }
 
   // ---- Inspeção e evidências ----
@@ -242,10 +351,7 @@ export class SiteBrowser {
       capturedAt: new Date().toISOString(),
       element: null,
       request: null,
-      consoleErrors: this.logs
-        .filter((log) => log.level === 'error')
-        .slice(-10)
-        .map((log) => log.text),
+      consoleErrors: this.consoleErrors(),
     }
   }
 
@@ -269,6 +375,10 @@ export class SiteBrowser {
 
   private onCdp(method: string, params: any): void {
     switch (method) {
+      case 'Page.javascriptDialogOpening':
+        // Um alerta pararia a automação à espera de um clique que ninguém dará.
+        if (this.automations > 0) void this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
+        return
       case 'Overlay.inspectNodeRequested':
         this.onNodePicked(params.backendNodeId).catch((error: Error) =>
           this.log('error', `Falha ao capturar o elemento: ${error.message}`, 'SentinelQA'),
@@ -360,7 +470,7 @@ export class SiteBrowser {
     if (!entry) return
     this.finish(requestId, timestamp)
     // O corpo some quando a página navega, então é lido já. Só interessa em APIs e em falhas.
-    const relevant = entry.type === 'XHR' || entry.type === 'Fetch' || (entry.status ?? 0) >= 400
+    const relevant = isData(entry.type) || (entry.status ?? 0) >= 400
     if (!relevant || /^(image|font|audio|video)\//.test(entry.mime)) return
     try {
       const { body, base64Encoded } = (await this.send('Network.getResponseBody', { requestId })) as {

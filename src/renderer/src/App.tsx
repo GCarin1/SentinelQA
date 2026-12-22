@@ -1,16 +1,23 @@
-import { Bug as BugIcon, Download, Globe, Settings as SettingsIcon } from 'lucide-react'
+import { BookOpen, Bot, Bug as BugIcon, Download, Globe, ListChecks, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
+import { AgentGrid } from './AgentGrid'
+import { AgentPanel } from './AgentPanel'
 import { BugsPage } from './BugsPage'
+import { KnowledgePage } from './KnowledgePage'
 import { SettingsPage } from './SettingsPage'
+import { TestsPage } from './TestsPage'
 
-type Page = 'navegador' | 'bugs' | 'configuracoes'
+export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'conhecimento' | 'configuracoes'
 
 const PAGES = [
   { id: 'navegador', label: 'Navegador', Icon: Globe },
+  { id: 'agente', label: 'Agente', Icon: Bot },
+  { id: 'testes', label: 'Testes', Icon: ListChecks },
   { id: 'bugs', label: 'Bugs', Icon: BugIcon },
+  { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
   { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
 ] as const
 
@@ -25,7 +32,17 @@ export function App() {
   const [ready, setReady] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [openTest, setOpenTest] = useState<number | null>(null)
   const update = useEvent('update')
+  const agents = useEvent('agents', [])
+  const testProgress = useEvent('testProgress', [])
+  const [previews, setPreviews] = useState<Record<number, string>>({})
+  const [chosenAgent, setChosenAgent] = useState<number | null>(null)
+  const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
+  const external = agents.filter(({ browser }) => browser !== 'embutido')
+  const running = agents.filter((item) => item.running)
+  const embeddedInUse =
+    running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
 
   useEffect(() => {
     sentinel
@@ -33,7 +50,11 @@ export function App() {
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
       .finally(() => setReady(true))
-    return sentinel.on('draft', setDraft)
+    const stops = [
+      sentinel.on('draft', setDraft),
+      sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
+    ]
+    return () => stops.forEach((stop) => stop())
   }, [])
 
   useEffect(() => {
@@ -56,6 +77,8 @@ export function App() {
         {PAGES.map(({ id, label, Icon }) => (
           <button key={id} className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
             <Icon size={16} /> {label}
+            {id === 'agente' && running.length > 0 && <small className="running">{running.length} ativo{running.length > 1 && 's'}</small>}
+            {id === 'testes' && testProgress.length > 0 && <small className="running">{testProgress.length} ativo{testProgress.length > 1 && 's'}</small>}
           </button>
         ))}
         <div className="spacer" />
@@ -87,13 +110,46 @@ export function App() {
           </div>
         )}
         <BrowserPage
-          visible={page === 'navegador'}
+          visible={page === 'navegador' || page === 'agente'}
+          automated={embeddedInUse}
+          cover={
+            page === 'agente' && agent && agent.browser !== 'embutido' ? (
+              <AgentGrid agents={external} previews={previews} selected={agent.id} select={setChosenAgent} />
+            ) : null
+          }
+          side={
+            page === 'agente' ? (
+              <AgentPanel
+                agents={agents}
+                agent={agent}
+                select={setChosenAgent}
+                settings={settings}
+                notify={setNotice}
+                openTest={(id) => {
+                  setOpenTest(id)
+                  setPage('testes')
+                }}
+              />
+            ) : null
+          }
           settings={settings}
           save={save}
           draft={draft}
           setDraft={setDraft}
           notify={setNotice}
         />
+        {page === 'testes' && (
+          <TestsPage
+            selected={openTest}
+            select={setOpenTest}
+            progress={testProgress}
+            settings={settings}
+            save={save}
+            notify={setNotice}
+            goToAgent={() => setPage('agente')}
+          />
+        )}
+        {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
         {page === 'bugs' && <BugsPage settings={settings} save={save} notify={setNotice} />}
         {page === 'configuracoes' && <SettingsPage settings={settings} save={save} />}
       </main>

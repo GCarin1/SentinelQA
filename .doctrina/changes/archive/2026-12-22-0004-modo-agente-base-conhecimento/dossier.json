@@ -1,0 +1,96 @@
+{
+  "change": "0004-modo-agente-base-conhecimento",
+  "title": "Modo agente com base de conhecimento e testes reexecutáveis, com escolha do navegador e vários agentes em paralelo",
+  "lane": "product",
+  "why": "Modo agente com base de conhecimento e testes reexecutáveis, com escolha do navegador e vários agentes em paralelo",
+  "requirements": [
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário orienta um agente em execução, o sistema deve entregar a orientação só a esse agente."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Enquanto houver agentes em execução, o sistema deve permitir iniciar outros em navegadores e viewports diferentes."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O agente não deve abrir endereços nem enviar requisições diretas a servidores que não estejam no pedido nem sejam usados pela página testada."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "modo-agente",
+      "criterion": "Três agentes trabalham ao mesmo tempo em navegadores e viewports diferentes, e cada um salva o próprio teste",
+      "proof": "test/e2e-parallel.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Um pedido para sair do sistema testado é bloqueado com o motivo",
+      "proof": "test/e2e-agent.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Os testes salvos rodam no Chrome, em paralelo e sem IA",
+      "proof": "test/e2e-parallel.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Motor de automação sobre navegador embutido e externos",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Agentes em paralelo, base de conhecimento e testes salvos",
+      "kind": "run",
+      "command": "npm test",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Telas Agente, Testes e Conhecimento",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npm run test:e2e",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/browsers",
+      "src/main/driver.ts",
+      "src/main/driver-scripts.ts",
+      "src/shared/browsers.ts",
+      "src/shared/steps.ts",
+      "src/main/automation.ts",
+      "src/main/agents",
+      "src/main/store.ts",
+      "src/main/index.ts",
+      "src/main/exporter.ts",
+      "src/shared",
+      "src/preload",
+      "src/renderer",
+      "test"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

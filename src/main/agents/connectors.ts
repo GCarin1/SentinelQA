@@ -7,12 +7,18 @@ import { findCommand, run, type RunResult } from './run'
 const ANSWER_TIMEOUT = 180_000
 const STATUS_TIMEOUT = 30_000
 
+export interface Answer {
+  text: string
+  /** Custo estimado em dólar, quando a conexão informa. */
+  costUsd: number | null
+}
+
 export interface Connector {
   id: ConnectorId
   name: string
   status(): Promise<ConnectorStatus>
   /** Envia um pedido de texto e devolve o texto da resposta. A IA não recebe ferramentas de escrita. */
-  ask(prompt: string, model: string): Promise<string>
+  ask(prompt: string, model: string, signal?: AbortSignal): Promise<Answer>
 }
 
 /** Pasta vazia e descartável: o CLI não enxerga nenhum projeto do usuário. */
@@ -40,10 +46,11 @@ function parseJson(text: string): Record<string, unknown> | null {
   }
 }
 
-function answer(name: string, result: RunResult): string {
+function answer(name: string, result: RunResult): Answer {
   const json = parseJson(result.stdout)
   if (json && json['is_error'] !== true && typeof json['result'] === 'string' && json['result']) {
-    return json['result']
+    const cost = json['total_cost_usd']
+    return { text: json['result'], costUsd: typeof cost === 'number' ? cost : null }
   }
   const reason = String(json?.['result'] ?? '') || result.stderr.trim() || result.stdout.trim()
   throw new Error(`${name} não respondeu: ${reason.slice(0, 400) || `código de saída ${result.code}`}`)
@@ -77,13 +84,13 @@ const claude: Connector = {
       return { ...base, state: 'pronto', detail: 'Usando a conta já conectada ao Claude Code.' }
     })
   },
-  async ask(prompt, model) {
+  async ask(prompt, model, signal) {
     const file = findCommand(['claude'])
     if (!file) throw new Error('O Claude Code não está instalado.')
     return inTempDir(async (cwd) => {
       // Lista de ferramentas vazia: o conteúdo capturado da página não consegue acionar nada.
       const args = ['-p', '--output-format', 'json', '--strict-mcp-config', ...modelArgs(model), '--tools', '']
-      return answer(this.name, await run(file, args, { cwd, input: prompt, timeoutMs: ANSWER_TIMEOUT }))
+      return answer(this.name, await run(file, args, { cwd, input: prompt, timeoutMs: ANSWER_TIMEOUT, signal }))
     })
   },
 }
@@ -120,7 +127,7 @@ const cursor: Connector = {
       }
     })
   },
-  async ask(prompt, model) {
+  async ask(prompt, model, signal) {
     const file = findCommand(['cursor-agent'])
     if (!file) throw new Error('O CLI do Cursor não está instalado.')
     return inTempDir(async (cwd) => {
@@ -136,7 +143,7 @@ const cursor: Connector = {
         ...modelArgs(model),
         'Leia o arquivo pedido.md da pasta atual e responda exatamente no formato que ele pede.',
       ]
-      return answer(this.name, await run(file, args, { cwd, timeoutMs: ANSWER_TIMEOUT }))
+      return answer(this.name, await run(file, args, { cwd, timeoutMs: ANSWER_TIMEOUT, signal }))
     })
   },
 }

@@ -1,10 +1,13 @@
-import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron'
+import { readFileSync, statSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron'
 import { SEVERITIES, type Api, type BugText, type Draft, type Events } from '../shared/types'
 import { connectors } from './agents/connectors'
 import { organize } from './agents/organize'
-import { SiteBrowser } from './browser'
-import { exportBug } from './exporter'
+import { Automation } from './automation'
+import { SiteBrowser } from './browsers/embedded'
+import { downloadBrowser, listBrowsers } from './browsers/external'
+import { exportBug, exportTest } from './exporter'
 import { Store } from './store'
 import { Updater } from './updater'
 
@@ -38,6 +41,11 @@ async function createWindow(): Promise<void> {
   }
 
   const browser = new SiteBrowser(window, emit, store.settings().viewport)
+  const selected = () => {
+    const { connector, models } = store.settings()
+    return { connector: connectors[connector], model: models[connector] }
+  }
+  const automation = new Automation(browser, store, emit, selected)
   const updater = new Updater((state) => emit('update', state))
 
   const draftById = (id: string): Draft => {
@@ -45,9 +53,48 @@ async function createWindow(): Promise<void> {
     if (!draft) throw new Error('Este rascunho não existe mais. Capture de novo.')
     return draft
   }
-  const ask = (note: string, evidence: Draft['evidence']): Promise<BugText> => {
-    const { connector, models, mask } = store.settings()
-    return organize(connectors[connector], models[connector], note, evidence, mask)
+  const ask = async (note: string, evidence: Draft['evidence']): Promise<BugText> => {
+    const { connector, model } = selected()
+    const started = Date.now()
+    const record = (message: string | null, costUsd: number | null) =>
+      store.addRun({
+        kind: 'texto',
+        title: note.split('\n')[0]?.slice(0, 200) || 'Texto de bug',
+        startedAt: new Date(started).toISOString(),
+        durationMs: Date.now() - started,
+        ok: message === null,
+        message,
+        connector: connector.name,
+        model: model || null,
+        costUsd,
+        browser: null,
+        actions: [],
+      })
+    try {
+      const { text, costUsd } = await organize(connector, model, note, evidence, store.settings().mask)
+      record(null, costUsd)
+      return text
+    } catch (error) {
+      record((error as Error).message, null)
+      throw error
+    }
+  }
+  let windowCount = 0
+  /** Sem monitor escolhido, reparte as janelas entre os monitores e desloca as que caem no mesmo. */
+  const windowPosition = (displayId: number | null) => {
+    const displays = screen.getAllDisplays()
+    const count = windowCount++
+    const { workArea } = displays.find(({ id }) => id === displayId) ?? displays[count % displays.length]!
+    const shift = 40 * (Math.floor(count / (displayId === null ? displays.length : 1)) % 6)
+    return { x: workArea.x + shift, y: workArea.y + shift }
+  }
+  const pickFolder = async (): Promise<string | null> => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Escolha a pasta da exportação',
+      buttonLabel: 'Exportar aqui',
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    return canceled ? null : (filePaths[0] ?? null)
   }
 
   const api: Api = {
@@ -81,18 +128,77 @@ async function createWindow(): Promise<void> {
     deleteBug: async (id) => store.deleteBug(id),
     bugImage: async (id, name) => `data:image/png;base64,${store.image(id, name).toString('base64')}`,
     async exportMarkdown(id) {
-      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-        title: 'Escolha a pasta da exportação',
-        buttonLabel: 'Exportar aqui',
-        properties: ['openDirectory', 'createDirectory'],
-      })
-      if (canceled || !filePaths[0]) return null
-      const file = exportBug(store, id, filePaths[0], store.settings().mask)
+      const folder = await pickFolder()
+      if (!folder) return null
+      const file = exportBug(store, id, folder, store.settings().mask)
       shell.showItemInFolder(file)
       return file
     },
     askDraft: (draftId, note) => ask(note, draftById(draftId).evidence),
     askBug: (id, note) => ask(note, store.bug(id).evidence),
+    browsers: async () => listBrowsers(),
+    async downloadBrowser(id) {
+      if (id !== 'firefox' && id !== 'webkit') throw new Error('Instale este navegador pelo site do fabricante.')
+      await downloadBrowser(id)
+      return listBrowsers()
+    },
+    displays: async () =>
+      screen.getAllDisplays().map(({ id, size }, index) => ({ id, label: `Monitor ${index + 1} (${size.width} x ${size.height})` })),
+    async startAgent(options) {
+      const goal = options.goal.trim()
+      if (!goal) throw new Error('Escreva o que o agente deve fazer.')
+      return automation.startAgent({ ...options, goal }, windowPosition(options.displayId))
+    },
+    async instructAgent(id, text) {
+      if (text.trim()) automation.instruct(id, text.trim())
+    },
+    stopAgent: async (id) => automation.stopAgent(id),
+    removeAgent: async (id) => automation.remove(id),
+    listTests: async () => store.tests(),
+    runTest: (id) => automation.runTest(id),
+    stopTest: async (id) => automation.stopTest(id),
+    async renameTest(id, feature, name) {
+      if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
+      return store.updateTest(id, { feature: feature.trim(), name: name.trim() })
+    },
+    async setTestSecret(id, index, value) {
+      const { steps } = store.test(id)
+      const step = steps[index]
+      if (step?.action !== 'preencher' || !step.secret) throw new Error('Este passo não usa senha.')
+      return store.updateTest(id, { steps: steps.with(index, { ...step, value }) })
+    },
+    deleteTest: async (id) => store.deleteTest(id),
+    proposeRepair: (id) => automation.proposeRepair(id),
+    applyRepair: async (id, repair) => automation.applyRepair(id, repair),
+    async exportTest(id) {
+      const folder = await pickFolder()
+      if (!folder) return null
+      const file = exportTest(store, id, folder)
+      shell.showItemInFolder(file)
+      return file
+    },
+    listKnowledge: async () => store.knowledge(),
+    async saveKnowledge({ id, title, content }) {
+      if (!title.trim() || !content.trim()) throw new Error('Preencha o título e o conteúdo.')
+      store.saveKnowledge({ id, title: title.trim(), content })
+      return store.knowledge()
+    },
+    async importKnowledge() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Escolha as especificações',
+        filters: [{ name: 'Texto', extensions: ['md', 'txt', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
+        properties: ['openFile', 'multiSelections'],
+      })
+      for (const file of canceled ? [] : filePaths) {
+        if (statSync(file).size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)
+        store.saveKnowledge({ id: null, title: basename(file), content: readFileSync(file, 'utf8') })
+      }
+      return store.knowledge()
+    },
+    async deleteKnowledge(id) {
+      store.deleteKnowledge(id)
+      return store.knowledge()
+    },
     connectors: () =>
       Promise.all(
         Object.values(connectors).map((connector) =>
@@ -121,9 +227,11 @@ async function createWindow(): Promise<void> {
   window.webContents.on('did-finish-load', () => {
     browser.emitPage()
     emit('update', updater.state)
+    emit('agents', automation.agents)
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
+    automation.stopAll()
     browser.view.webContents?.close()
     store.close()
     app.quit()
@@ -135,6 +243,9 @@ async function createWindow(): Promise<void> {
   else await window.loadFile(join(__dirname, '../renderer/index.html'))
   updater.start()
 }
+
+// Sem isto o Windows pausa a página quando outra janela cobre o SentinelQA, e os testes param.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()

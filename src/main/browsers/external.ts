@@ -1,0 +1,280 @@
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request } from 'playwright-core'
+import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
+import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
+import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
+
+export type ExternalId = Exclude<BrowserId, 'embutido'>
+
+/** Onde os instaladores do Chrome e do Edge colocam o executável. */
+function installedPath(id: 'chrome' | 'edge'): string | null {
+  const override = process.env['SENTINELQA_CHROME']
+  if (id === 'chrome' && override) return override
+  const tail = id === 'chrome' ? ['Google', 'Chrome', 'Application', 'chrome.exe'] : ['Microsoft', 'Edge', 'Application', 'msedge.exe']
+  const roots = ['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'].flatMap((name) => process.env[name] ?? [])
+  return roots.map((root) => join(root, ...tail)).find((path) => existsSync(path)) ?? null
+}
+
+function executableOf(id: ExternalId): string | null {
+  if (id === 'chrome' || id === 'edge') return installedPath(id)
+  const path = (id === 'firefox' ? firefox : webkit).executablePath()
+  return path && existsSync(path) ? path : null
+}
+
+export function listBrowsers(): BrowserInfo[] {
+  const external = (['chrome', 'edge', 'firefox', 'webkit'] as const).map((id) => ({
+    id,
+    label: BROWSER_LABEL[id],
+    available: executableOf(id) !== null,
+    downloadable: id === 'firefox' || id === 'webkit',
+  }))
+  return [{ id: 'embutido', label: BROWSER_LABEL.embutido, available: true, downloadable: false }, ...external]
+}
+
+/** Baixa o Firefox ou o WebKit na versão que o Playwright deste aplicativo espera. */
+export function downloadBrowser(id: 'firefox' | 'webkit'): Promise<void> {
+  const folder = dirname(createRequire(__filename).resolve('playwright-core/package.json'))
+  // No aplicativo instalado, o instalador do Playwright fica fora do pacote para rodar como programa.
+  const cli = join(folder.replace(/app\.asar(?!\.)/, 'app.asar.unpacked'), 'cli.js')
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, 'install', id], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    })
+    let stderr = ''
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-400)))
+    child.on('error', reject)
+    child.on('close', (code) =>
+      code === 0 ? resolve() : reject(new Error(`O download do ${BROWSER_LABEL[id]} falhou. ${stderr.trim()}`)),
+    )
+  })
+}
+
+export interface LaunchOptions {
+  id: ExternalId
+  viewport: Viewport
+  visible: boolean
+  /** Monitor e posição da janela, quando o navegador permite escolher. */
+  position: Pick<Rect, 'x' | 'y'> | null
+}
+
+/** Navegador instalado na máquina, com janela e sessão próprias a cada execução. */
+export class ExternalBrowser implements BrowserPort {
+  private network: NetworkDetail[] = []
+  private entries = new Map<Request, NetworkDetail>()
+  private pending = new Set<Request>()
+  private errors: string[] = []
+  private nextId = 1
+  private userAgent = ''
+  private page!: Page
+  /** Chamado quando a última janela fecha, pelo usuário ou por falha do navegador. */
+  onClosed: (() => void) | null = null
+
+  private constructor(
+    private browser: Browser,
+    private context: BrowserContext,
+    readonly viewport: Viewport,
+  ) {}
+
+  static async launch({ id, viewport, visible, position }: LaunchOptions): Promise<ExternalBrowser> {
+    const executablePath = executableOf(id)
+    if (!executablePath) throw new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`)
+    const chromiumBased = id === 'chrome' || id === 'edge'
+    const type = chromiumBased ? chromium : id === 'firefox' ? firefox : webkit
+    const browser = await type.launch({
+      executablePath,
+      headless: !visible,
+      // Sites desconhecidos rodam isolados, como no uso normal do navegador.
+      chromiumSandbox: process.platform === 'win32',
+      args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
+    })
+    try {
+      const context = await browser.newContext({ viewport })
+      const self = new ExternalBrowser(browser, context, viewport)
+      // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
+      context.on('page', (page) => self.attach(page))
+      browser.on('disconnected', () => self.onClosed?.())
+      if (!self.page) self.attach(await context.newPage())
+      self.userAgent = await self.page.evaluate<string>('navigator.userAgent')
+      return self
+    } catch (error) {
+      await browser.close()
+      throw error
+    }
+  }
+
+  async close(): Promise<void> {
+    this.onClosed = null
+    await this.browser.close().catch(() => {})
+  }
+
+  private attach(page: Page): void {
+    if (this.page === page) return
+    this.page = page
+    page.on('close', () => {
+      const left = this.context.pages().at(-1)
+      if (!left) this.onClosed?.()
+      else if (this.page === page) this.page = left
+    })
+    page.on('dialog', (dialog) => void dialog.accept().catch(() => {}))
+    page.on('console', (message) => message.type() === 'error' && this.logError(message.text()))
+    page.on('pageerror', (error) => this.logError(error.message))
+    page.on('request', (request) => this.onRequest(request))
+    page.on('requestfinished', (request) => void this.onFinished(request))
+    page.on('requestfailed', (request) => {
+      const entry = this.entries.get(request)
+      if (entry) entry.error = request.failure()?.errorText ?? 'Falhou'
+      this.finish(request)
+    })
+  }
+
+  private logError(text: string): void {
+    this.errors.push(text.slice(0, 4000))
+    if (this.errors.length > 50) this.errors.shift()
+  }
+
+  private onRequest(request: Request): void {
+    if (!/^https?:/i.test(request.url())) return
+    const entry: NetworkDetail = {
+      id: this.nextId++,
+      method: request.method(),
+      url: request.url(),
+      type: request.resourceType(),
+      status: null,
+      statusText: '',
+      error: null,
+      startedAt: new Date().toISOString(),
+      durationMs: null,
+      requestHeaders: request.headers(),
+      requestBody: request.postData()?.slice(0, MAX_BODY) ?? null,
+      responseHeaders: {},
+      responseBody: null,
+    }
+    this.entries.set(request, entry)
+    this.pending.add(request)
+    this.network.push(entry)
+    if (this.network.length > MAX_ENTRIES) this.network.shift()
+  }
+
+  private async onFinished(request: Request): Promise<void> {
+    const entry = this.entries.get(request)
+    if (!entry) return
+    try {
+      const response = await request.response()
+      if (response) {
+        entry.status = response.status()
+        entry.statusText = response.statusText()
+        entry.responseHeaders = response.headers()
+        const type = entry.responseHeaders['content-type'] ?? ''
+        if ((isData(entry.type) || hasFailed(entry)) && !/^(image|font|audio|video)\//.test(type)) {
+          entry.responseBody = (await response.text()).slice(0, MAX_BODY)
+        }
+      }
+    } catch {
+      // A página navegou antes da leitura: ficam os dados já obtidos.
+    } finally {
+      this.finish(request)
+    }
+  }
+
+  private finish(request: Request): void {
+    const entry = this.entries.get(request)
+    if (entry) entry.durationMs = Math.max(0, Math.round(request.timing().responseEnd))
+    this.entries.delete(request)
+    this.pending.delete(request)
+  }
+
+  get url(): string {
+    const url = this.page.url()
+    return url === 'about:blank' ? '' : url
+  }
+
+  get busy(): boolean {
+    return [...this.pending].some(
+      (request) =>
+        isData(request.resourceType()) || (request.isNavigationRequest() && request.frame() === this.page.mainFrame()),
+    )
+  }
+
+  get hosts(): Set<string> {
+    return hostsOf(this.url, this.network)
+  }
+
+  async open(url: string): Promise<void> {
+    try {
+      await this.page.goto(normalizeUrl(url), { waitUntil: 'load', timeout: 30_000 })
+    } catch (error) {
+      throw new Error(`A página não abriu (${(error as Error).message.split('\n')[0]}).`)
+    }
+  }
+
+  evaluate<T>(expression: string): Promise<T> {
+    return this.page.evaluate<T>(expression)
+  }
+
+  click(x: number, y: number): Promise<void> {
+    return this.page.mouse.click(x, y)
+  }
+
+  insertText(text: string): Promise<void> {
+    return this.page.keyboard.insertText(text)
+  }
+
+  pressKey(key: string): Promise<void> {
+    return this.page.keyboard.press(key)
+  }
+
+  async fetch(url: string, method: string, body: string | undefined, signal: AbortSignal) {
+    const response = await this.context.request.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+      method,
+      signal,
+      timeout: 30_000,
+      ...(body ? { data: body, headers: { 'Content-Type': 'application/json' } } : {}),
+    })
+    return { status: response.status(), body: (await response.text()).slice(0, MAX_BODY) }
+  }
+
+  detail(requestId: number): NetworkDetail | null {
+    return this.network.find((entry) => entry.id === requestId) ?? null
+  }
+
+  failures(): NetworkDetail[] {
+    return this.network.filter(hasFailed)
+  }
+
+  consoleErrors(): string[] {
+    return this.errors.slice(-10)
+  }
+
+  async draft(title: string, requestId?: number): Promise<Draft> {
+    const request = requestId === undefined ? null : this.detail(requestId)
+    const shot = await this.page.screenshot({ type: 'png' })
+    return {
+      id: randomUUID(),
+      title,
+      evidence: {
+        pageUrl: this.url,
+        pageTitle: await this.page.title(),
+        viewport: this.viewport,
+        userAgent: this.userAgent,
+        capturedAt: new Date().toISOString(),
+        element: null,
+        request: request && { ...request },
+        consoleErrors: this.consoleErrors(),
+      },
+      images: [
+        { name: 'pagina.png', label: 'Página no momento do relato', dataUrl: `data:image/png;base64,${shot.toString('base64')}` },
+      ],
+    }
+  }
+
+  async preview(): Promise<string> {
+    const shot = await this.page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })
+    return `data:image/jpeg;base64,${shot.toString('base64')}`
+  }
+}

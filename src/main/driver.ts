@@ -1,0 +1,172 @@
+import { KEYS, type Step, type Target } from '../shared/steps'
+import type { BrowserPort } from './browsers/port'
+import { HAS_TEXT, LOCATE, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
+
+const STEP_TIMEOUT = 6_000
+const POLL = 150
+
+export interface PageElement {
+  kind: string
+  label: string
+  value: string
+  options: string[]
+  disabled: boolean
+  selectors: string[]
+}
+
+export interface PageSnapshot {
+  url: string
+  title: string
+  text: string
+  elements: PageElement[]
+}
+
+interface Located {
+  state: 'ausente' | 'desabilitado' | 'encoberto' | 'pronto'
+  x: number
+  y: number
+  tag: string
+  type: string
+}
+
+export class Cancelled extends Error {
+  constructor() {
+    super('Execução interrompida.')
+  }
+}
+
+/** Motor único de automação: agente, ponte MCP e reexecução de testes passam por aqui. */
+export class Driver {
+  constructor(private browser: BrowserPort) {}
+
+  async snapshot(): Promise<PageSnapshot> {
+    await this.settle()
+    return this.browser.evaluate<PageSnapshot>(SNAPSHOT)
+  }
+
+  async perform(step: Step, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) throw new Cancelled()
+    switch (step.action) {
+      case 'abrir':
+        await this.browser.open(step.url)
+        break
+      case 'clicar': {
+        const { x, y } = await this.ready(step.target, signal)
+        await this.browser.click(x, y)
+        break
+      }
+      case 'preencher': {
+        if (step.secret && !step.value) throw new Error(`Falta informar a senha de teste para "${step.target.label}".`)
+        await this.ready(step.target, signal)
+        const mode = await this.browser.evaluate<string>(PREPARE_FILL(step.value))
+        if (mode === 'incompativel') throw new Error(`"${step.target.label}" não aceita este texto.`)
+        if (mode === 'digitar' && step.value) await this.browser.insertText(step.value)
+        break
+      }
+      case 'selecionar': {
+        await this.ready(step.target, signal)
+        const result = await this.browser.evaluate<string>(SELECT_OPTION(step.value))
+        if (result !== 'pronto') throw new Error(`"${step.target.label}" não tem a opção "${step.value}".`)
+        break
+      }
+      case 'tecla':
+        if (!(KEYS as readonly string[]).includes(step.value)) throw new Error(`Tecla não suportada. Use: ${KEYS.join(', ')}.`)
+        await this.browser.pressKey(step.value)
+        break
+      case 'ver-texto':
+      case 'nao-ver-texto': {
+        const expected = step.action === 'ver-texto'
+        // A ausência só vale depois que a página terminou de carregar.
+        if (!expected) await this.settle()
+        await this.until(signal, async () => (await this.browser.evaluate<boolean>(HAS_TEXT(step.value))) === expected, () =>
+          expected ? `O texto "${step.value}" não apareceu na página.` : `O texto "${step.value}" apareceu na página.`,
+        )
+        return
+      }
+      case 'ver-elemento':
+        await this.until(
+          signal,
+          async () => (await this.locate(step.target)).state !== 'ausente',
+          () => `O elemento "${step.target.label}" não apareceu na página.`,
+        )
+        return
+      case 'ver-url':
+        await this.until(
+          signal,
+          async () => this.browser.url.includes(step.value),
+          () => `O endereço é ${this.browser.url} e não contém "${step.value}".`,
+        )
+        return
+      case 'requisicao': {
+        const response = await this.browser.fetch(step.url, step.method, step.body, signal)
+        if (response.status !== step.status) {
+          throw new Error(`A requisição retornou ${response.status}, e o esperado era ${step.status}.`)
+        }
+        if (step.contains && !response.body.includes(step.contains)) {
+          throw new Error(`A resposta não contém "${step.contains}".`)
+        }
+        return
+      }
+    }
+    await this.settle()
+  }
+
+  /** Executa os passos em ordem e para no primeiro que falhar. */
+  async runAll(
+    steps: Step[],
+    signal: AbortSignal,
+    onStep?: (index: number) => void,
+  ): Promise<{ failedStep: number | null; message: string | null }> {
+    for (const [index, step] of steps.entries()) {
+      onStep?.(index)
+      try {
+        await this.perform(step, signal)
+      } catch (error) {
+        return { failedStep: index, message: (error as Error).message }
+      }
+    }
+    return { failedStep: null, message: null }
+  }
+
+  private locate(target: Target): Promise<Located> {
+    return this.browser.evaluate<Located>(LOCATE(target.selectors))
+  }
+
+  private async ready(target: Target, signal: AbortSignal): Promise<Located> {
+    let found: Located | null = null
+    await this.until(
+      signal,
+      async () => {
+        found = await this.locate(target)
+        return found.state === 'pronto'
+      },
+      () =>
+        found?.state === 'desabilitado'
+          ? `"${target.label}" está desabilitado.`
+          : found?.state === 'encoberto'
+            ? `"${target.label}" está encoberto por outro elemento.`
+            : `O elemento "${target.label}" não foi encontrado.`,
+    )
+    return found!
+  }
+
+  /** Espera a página parar: sem carregamento nem requisição de dados pendente. */
+  private async settle(): Promise<void> {
+    await delay(POLL)
+    const limit = Date.now() + STEP_TIMEOUT
+    for (let quiet = 0; quiet < 2 && Date.now() < limit; await delay(POLL)) quiet = this.browser.busy ? 0 : quiet + 1
+  }
+
+  private async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string): Promise<void> {
+    const limit = Date.now() + STEP_TIMEOUT
+    for (;;) {
+      if (signal.aborted) throw new Cancelled()
+      // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
+      if (await check().catch(() => false)) return
+      if (Date.now() > limit) throw new Error(message())
+      await delay(POLL)
+    }
+  }
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

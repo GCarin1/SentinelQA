@@ -1,0 +1,73 @@
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { _electron, type ElectronApplication, type Page } from 'playwright-core'
+import { onTestFailed, vi } from 'vitest'
+
+const shots = process.env['SHOTS_DIR']
+
+/** Abre o aplicativo compilado com dados próprios e um CLI do Claude falso. */
+export class TestApp {
+  readonly dir = mkdtempSync(join(tmpdir(), 'sentinel-e2e-'))
+  readonly exports = join(this.dir, 'exportados')
+  readonly errors: string[] = []
+  app!: ElectronApplication
+  ui!: Page
+
+  constructor(cliReply: string) {
+    mkdirSync(join(this.dir, 'bin'))
+    mkdirSync(this.exports)
+    const cli = join(this.dir, 'bin', 'claude')
+    writeFileSync(
+      cli,
+      `#!/usr/bin/env node
+const args = process.argv.slice(2)
+if (args[0] === 'auth') console.log('{"loggedIn":true}')
+else if (args[0] === '--help') console.log('--tools')
+else {
+  const prompt = require('node:fs').readFileSync(0, 'utf8')
+  require('node:fs').appendFileSync(${JSON.stringify(join(this.dir, 'pedidos.txt'))}, prompt + '\\n=====\\n')
+  const reply = (prompt) => { ${cliReply} }
+  console.log(JSON.stringify({ is_error: false, result: JSON.stringify(reply(prompt)), total_cost_usd: 0.01 }))
+}`,
+    )
+    chmodSync(cli, 0o755)
+  }
+
+  async launch(): Promise<void> {
+    const env = { ...process.env, PATH: join(this.dir, 'bin') + delimiter + process.env['PATH'] } as Record<string, string>
+    delete env['NODE_OPTIONS']
+    this.app = await _electron.launch({
+      args: ['.', `--user-data-dir=${join(this.dir, 'dados')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+      env,
+    })
+    this.ui = await vi.waitFor(() => {
+      const page = this.app.windows().find((item) => item.url().endsWith('renderer/index.html'))
+      if (!page) throw new Error('A janela não abriu.')
+      return page
+    }, 20_000)
+    this.ui.setDefaultTimeout(8_000)
+    this.ui.on('pageerror', (error) => this.errors.push(error.message))
+    await this.ui.getByText('SentinelQA', { exact: true }).waitFor()
+    await this.app.evaluate(({ dialog, shell }, target) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
+      shell.showItemInFolder = () => {}
+    }, this.exports)
+  }
+
+  /** Numa falha, mostra o que estava na janela. Chamar em beforeEach. */
+  explainFailure(): void {
+    onTestFailed(async () => console.error(this.errors.join('\n'), await this.ui.locator('body').innerText()))
+  }
+
+  /** Captura só a interface, quando outras janelas a cobrem. */
+  async uiShot(name: string): Promise<void> {
+    if (shots) await this.ui.screenshot({ path: join(shots, `${name}.png`) })
+  }
+
+  /** Com SHOTS_DIR, grava a tela inteira (o site é uma camada nativa que a captura da página não inclui). */
+  shot(name: string): void {
+    if (shots) execFileSync('import', ['-window', 'root', join(shots, `${name}.png`)])
+  }
+}

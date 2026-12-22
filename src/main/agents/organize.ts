@@ -53,6 +53,7 @@ export async function organize(
   note: string,
   evidence: Evidence,
   mask: boolean,
-): Promise<BugText> {
-  return parseBugText(await connector.ask(buildPrompt(note, evidence, mask), model))
+): Promise<{ text: BugText; costUsd: number | null }> {
+  const answer = await connector.ask(buildPrompt(note, evidence, mask), model)
+  return { text: parseBugText(answer.text), costUsd: answer.costUsd }
 }

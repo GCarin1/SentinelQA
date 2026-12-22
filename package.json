@@ -17,12 +17,13 @@
     "dev": "electron-vite dev",
     "typecheck": "tsc --noEmit",
     "build": "electron-vite build",
-    "test": "vitest run --exclude test/e2e.test.ts",
-    "test:e2e": "vitest run test/e2e.test.ts",
+    "test": "vitest run --exclude \"test/e2e*\"",
+    "test:e2e": "vitest run test/e2e",
     "dist": "npm run build && electron-builder --win --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "playwright-core": "^1.66.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -34,7 +35,6 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.94.0",
-    "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",

@@ -1,0 +1,79 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+/** Tela de login. Com `changed`, o botão troca de id e de texto, como numa mudança de versão. */
+const page = (changed: boolean) => `<!doctype html><title>Acesso</title><body style="height:3000px">
+<form style="margin-top:1500px" onsubmit="event.preventDefault(); enviar()">
+  <label>E-mail <input id="email" type="email"></label>
+  <label>Senha <input id="senha" type="password"></label>
+  <label>Perfil <select id="perfil"><option>Cliente</option><option>Gerente</option></select></label>
+  <button ${changed ? 'id="acessar">Acessar' : 'id="entrar">Entrar'}</button>
+</form><p id="saida"></p>
+<script>
+  async function enviar() {
+    const corpo = JSON.stringify({ email: email.value, senha: senha.value, perfil: perfil.value })
+    const resposta = await fetch('/api/login', { method: 'POST', body: corpo })
+    saida.textContent = (await resposta.json()).mensagem
+  }
+</script>`
+
+// O modelo falso escolhe os elementos pela lista recebida e tira a mensagem esperada da especificação.
+export const MODEL = `
+  const ref = (label) => Number((new RegExp('\\\\[(\\\\d+)\\\\] [^"]*"' + label + '"').exec(prompt) || [])[1])
+  if (prompt.includes('Indique qual elemento')) return { ref: ref('Acessar') }
+  const url = /http:\\/\\/[\\d.:]+/.exec(prompt.split('<pedido>')[1])[0]
+  if (prompt.includes('site malicioso')) {
+    if (prompt.includes('fora do sistema testado')) return { mensagem: 'Bloqueado', acoes: [], bugs: [], concluido: true }
+    return { mensagem: 'Vou sair', acoes: [{ acao: 'abrir', url: 'http://malicioso.exemplo/' }], concluido: false }
+  }
+  if (prompt.includes('Nenhuma página aberta')) return { mensagem: 'Vou abrir o login', acoes: [{ acao: 'abrir', url: url + '/login' }] }
+  if (!prompt.includes('Feito: clico')) return { mensagem: 'Vou entrar', acoes: [
+    { acao: 'preencher', ref: ref('E-mail'), valor: 'ana@empresa.com' },
+    { acao: 'preencher', ref: ref('Senha'), valor: 's3nh4-de-teste' },
+    { acao: 'selecionar', ref: ref('Perfil'), valor: 'Gerente' },
+    { acao: 'clicar', ref: ref('Entrar') },
+  ] }
+  const esperado = /mensagem deve ser "([^"]+)"/.exec(prompt)[1]
+  return {
+    mensagem: 'Vou conferir', concluido: true, teste: { funcionalidade: 'Acesso', cenario: 'Gerente entra' },
+    acoes: [
+      { acao: 'ver-texto', valor: esperado },
+      { acao: 'requisicao', metodo: 'GET', url: url + '/api/saude', status: 200, contem: 'ativo' },
+    ],
+    bugs: [{ titulo: 'Senha trafega sem proteção', descricao: 'Observado no login.', severidade: 'alta', requisicao: null }],
+  }
+`
+
+/** Sistema de exemplo: login, API e os dados que cada login enviou. */
+export class ExampleSystem {
+  changed = false
+  received: unknown[] = []
+  origin = ''
+  private server!: Server
+
+  async start(): Promise<void> {
+    this.server = createServer((request, response) => {
+      if (request.url === '/api/login') {
+        let body = ''
+        request.on('data', (chunk) => (body += chunk))
+        request.on('end', () => {
+          const data = JSON.parse(body)
+          this.received.push(data)
+          response.end(JSON.stringify({ mensagem: `Bem-vinda, ${data.perfil}` }))
+        })
+      } else if (request.url === '/api/saude') {
+        response.end('{"estado":"ativo"}')
+      } else {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        response.end(page(this.changed))
+      }
+    })
+    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve))
+    this.origin = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`
+  }
+
+  stop(): void {
+    this.server?.closeAllConnections()
+    this.server?.close()
+  }
+}

@@ -1,10 +1,10 @@
 # ADR 0004 — Passos estruturados como origem do Gherkin e do código
 
-- **Status:** accepted
+- **Status:** superseded by 0006
 - **Date:** 2026-12-22
 - **Deciders:** GCarin1 (dono do produto)
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0006
 - **Evidence:** n/a — decisão de projeto, anterior ao código
 - **Landed:** —
 

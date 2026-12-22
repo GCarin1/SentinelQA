@@ -1,0 +1,133 @@
+/**
+ * Funções que rodam dentro da página testada. São enviadas como texto pelo
+ * protocolo DevTools, por isso cada uma precisa ser autocontida.
+ */
+
+const HELPERS = `
+  const visible = (el) => {
+    const rect = el.getBoundingClientRect()
+    const css = getComputedStyle(el)
+    return rect.width > 0 && rect.height > 0 && css.visibility !== 'hidden' && css.display !== 'none'
+  }
+  const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim()
+  const find = (selector) => {
+    const text = /^texto=([^|]*)\\|([\\s\\S]*)$/.exec(selector)
+    try {
+      const all = text
+        ? [...document.querySelectorAll(text[1])].filter((el) => clean(el.innerText) === text[2])
+        : [...document.querySelectorAll(selector)]
+      return all.filter(visible)
+    } catch { return [] }
+  }
+`
+
+/** Lista o que dá para usar na página, com nomes e seletores candidatos. */
+export const SNAPSHOT = `(() => {
+  ${HELPERS}
+  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable=true],[onclick],' +
+    ['button','link','checkbox','radio','tab','menuitem','option','switch','combobox','textbox'].map((r) => '[role=' + r + ']').join(',')
+  // Um rótulo que envolve o campo traz junto o texto dele (as opções de um select, por exemplo).
+  const labelText = (el) => {
+    if (!el.labels || !el.labels[0]) return ''
+    const copy = el.labels[0].cloneNode(true)
+    copy.querySelectorAll('input,select,textarea,button').forEach((field) => field.remove())
+    return copy.textContent
+  }
+  const nameOf = (el) => clean(
+    el.getAttribute('aria-label') ||
+    labelText(el) ||
+    (/^(input|select|textarea)$/.test(el.localName) ? '' : el.innerText) ||
+    el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') ||
+    (el.querySelector('img[alt]') || { alt: '' }).alt ||
+    (/^(submit|button)$/.test(el.type) ? el.value : '') || el.getAttribute('name') || el.id || el.localName
+  ).slice(0, 80)
+  const selectorsOf = (el) => {
+    const out = []
+    const add = (selector) => { const hits = find(selector); if (hits.length === 1 && hits[0] === el) out.push(selector) }
+    for (const attr of ['data-testid', 'data-test', 'data-cy']) {
+      if (el.getAttribute(attr)) add('[' + attr + '=' + JSON.stringify(el.getAttribute(attr)) + ']')
+    }
+    if (el.id) add('#' + CSS.escape(el.id))
+    for (const attr of ['name', 'aria-label', 'placeholder']) {
+      if (el.getAttribute(attr)) add(el.localName + '[' + attr + '=' + JSON.stringify(el.getAttribute(attr)) + ']')
+    }
+    const text = clean(el.innerText)
+    if (text && text.length <= 80 && !/^(input|select|textarea)$/.test(el.localName)) add('texto=' + el.localName + '|' + text)
+    // A posição é o último recurso: numa mudança de tela ela aponta para outro elemento sem avisar.
+    if (out.length) return out
+    const path = []
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+      const same = node.parentElement ? [...node.parentElement.children].filter((o) => o.localName === node.localName) : []
+      path.unshift(node.localName + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(node) + 1) + ')' : ''))
+    }
+    add(path.join(' > '))
+    return out
+  }
+  const elements = [...document.querySelectorAll(query)].filter(visible).slice(0, 150).map((el) => ({
+    kind: el.getAttribute('role') || (el.localName === 'input' ? 'input ' + el.type : el.localName),
+    label: nameOf(el),
+    value: el.type === 'password' ? (el.value ? '(preenchida)' : '')
+      : el.localName === 'select' ? clean(el.selectedOptions[0] && el.selectedOptions[0].text)
+      : /^(checkbox|radio)$/.test(el.type) ? (el.checked ? 'marcado' : 'desmarcado')
+      : typeof el.value === 'string' && el.localName !== 'button' ? el.value.slice(0, 80) : '',
+    options: el.localName === 'select' ? [...el.options].slice(0, 30).map((o) => clean(o.text)) : [],
+    disabled: Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true',
+    selectors: selectorsOf(el),
+  })).filter((el) => el.selectors.length)
+  return { url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 6000), elements }
+})()`
+
+/** Acha o elemento pelo primeiro seletor que aponta para um único alvo e diz se ele está pronto para uso. */
+export const LOCATE = (selectors: string[]) => `(() => {
+  ${HELPERS}
+  let el = null
+  for (const selector of ${JSON.stringify(selectors)}) {
+    const hits = find(selector)
+    if (hits.length === 1) { el = hits[0]; break }
+  }
+  if (!el) return { state: 'ausente' }
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+  const rect = el.getBoundingClientRect()
+  const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { state: 'desabilitado' }
+  const top = document.elementFromPoint(x, y)
+  const reachable = top && (top === el || el.contains(top) || top.contains(el) || (el.labels && [...el.labels].some((l) => l.contains(top))))
+  window.__sentinelTarget = el
+  return { state: reachable ? 'pronto' : 'encoberto', x, y, tag: el.localName, type: el.type || '' }
+})()`
+
+/** Prepara um campo para receber texto. Campos de data e afins recebem o valor direto. */
+export const PREPARE_FILL = (value: string) => `(() => {
+  const el = window.__sentinelTarget
+  const value = ${JSON.stringify(value)}
+  if (el.localName === 'input' && /^(checkbox|radio|file|submit|button|image|reset)$/.test(el.type)) return 'incompativel'
+  if (el.localName !== 'input' && el.localName !== 'textarea' && !el.isContentEditable) return 'incompativel'
+  if (/^(date|time|month|week|datetime-local|color|range)$/.test(el.type)) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+    return el.value === value ? 'pronto' : 'incompativel'
+  }
+  el.focus()
+  if (el.select) el.select()
+  else getSelection().selectAllChildren(el)
+  document.execCommand('delete')
+  return 'digitar'
+})()`
+
+export const SELECT_OPTION = (label: string) => `(() => {
+  const el = window.__sentinelTarget
+  const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim()
+  if (el.localName !== 'select') return 'incompativel'
+  const option = [...el.options].find((o) => clean(o.text) === ${JSON.stringify(label)} || o.value === ${JSON.stringify(label)})
+  if (!option) return 'ausente'
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, option.value)
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+  el.dispatchEvent(new Event('change', { bubbles: true }))
+  return 'pronto'
+})()`
+
+export const HAS_TEXT = (text: string) => `(() => {
+  const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
+  return clean(document.body && document.body.innerText).includes(clean(${JSON.stringify(text)}))
+})()`

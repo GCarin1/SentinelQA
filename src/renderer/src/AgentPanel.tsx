@@ -1,0 +1,271 @@
+import { Check, CircleAlert, LoaderCircle, Plus, Square, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
+import type { AgentMode, AgentState, DisplayInfo, Settings, Viewport } from '../../shared/types'
+import type { Notice } from './App'
+import { messageOf, sentinel } from './bridge'
+import { BrowserSelect } from './BrowserSelect'
+import { PRESETS } from './viewports'
+
+const MODES: { id: AgentMode; label: string; hint: string }[] = [
+  { id: 'teste', label: 'Criar teste', hint: 'Percorre o cenário e salva um teste em Gherkin.' },
+  { id: 'explorar', label: 'Explorar', hint: 'Procura defeitos, relata os bugs e salva o caminho como teste.' },
+  { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
+]
+
+const CONNECTOR_NAME = { claude: 'Claude', cursor: 'Cursor' }
+
+export function agentStatus({ running, entries }: AgentState): { label: string; className: string } {
+  if (running) return { label: 'Em execução', className: 'alta' }
+  return entries.at(-1)?.kind === 'fim' ? { label: 'Concluído', className: 'ok' } : { label: 'Parou', className: 'critica' }
+}
+
+interface Props {
+  agents: AgentState[]
+  agent: AgentState | null
+  select: (id: number) => void
+  settings: Settings
+  notify: (notice: Notice | null) => void
+  openTest: (id: number) => void
+}
+
+export function AgentPanel({ agents, agent, select, settings, notify, openTest }: Props) {
+  const [creating, setCreating] = useState(false)
+  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
+  const showForm = creating || !agent
+
+  return (
+    <aside className="report agent">
+      <header className="row">
+        <h2>Agentes</h2>
+        {!showForm && (
+          <button onClick={() => setCreating(true)}>
+            <Plus size={14} /> Novo agente
+          </button>
+        )}
+      </header>
+      {agents.length > 0 && (
+        <ul className="agent-list">
+          {agents.map((item) => {
+            const { label, className } = agentStatus(item)
+            return (
+              <li key={item.id} className="row">
+                <button
+                  className="pick"
+                  aria-current={!showForm && item.id === agent?.id ? 'true' : undefined}
+                  onClick={() => {
+                    setCreating(false)
+                    select(item.id)
+                  }}
+                >
+                  <i className={`dot ${className}`} title={label} />
+                  <span>
+                    {BROWSER_LABEL[item.browser]}: {item.goal}
+                  </span>
+                </button>
+                {item.running ? (
+                  <button className="icon" aria-label="Interromper agente" title="Interromper" onClick={() => sentinel.stopAgent(item.id).catch(fail)}>
+                    <Square size={13} />
+                  </button>
+                ) : (
+                  <button className="icon" aria-label="Remover agente" title="Remover da lista" onClick={() => sentinel.removeAgent(item.id).catch(fail)}>
+                    <X size={14} />
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {showForm ? (
+        <NewAgent
+          settings={settings}
+          notify={notify}
+          cancel={agent ? () => setCreating(false) : null}
+          started={(id) => {
+            select(id)
+            setCreating(false)
+          }}
+        />
+      ) : (
+        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} />
+      )}
+    </aside>
+  )
+}
+
+interface NewAgentProps extends Pick<Props, 'settings' | 'notify'> {
+  cancel: (() => void) | null
+  started: (id: number) => void
+}
+
+function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
+  const [goal, setGoal] = useState('')
+  const [mode, setMode] = useState<AgentMode>('teste')
+  const [browser, setBrowser] = useState<BrowserId>('embutido')
+  const [viewport, setViewport] = useState<Viewport | null>(null)
+  const [displays, setDisplays] = useState<DisplayInfo[]>([])
+  const [displayId, setDisplayId] = useState<number | null>(null)
+  const [showWindow, setShowWindow] = useState(true)
+
+  useEffect(() => void sentinel.displays().then(setDisplays), [])
+
+  const start = () => {
+    if (!goal.trim()) return
+    sentinel
+      .startAgent({ goal, mode, browser, viewport, displayId, showWindow })
+      .then(started)
+      .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+  }
+
+  return (
+    <form
+      className="ask grow scroll"
+      onSubmit={(event) => {
+        event.preventDefault()
+        start()
+      }}
+    >
+      <label>
+        Pedido ao agente
+        <textarea
+          rows={6}
+          autoFocus
+          placeholder="Exemplo: em https://loja.exemplo.com, verifique que o login com senha errada mostra uma mensagem."
+          value={goal}
+          onChange={({ target }) => setGoal(target.value)}
+          onKeyDown={(event) => submitOnEnter(event, start)}
+        />
+      </label>
+      <div className="segmented" role="group" aria-label="Modo">
+        {MODES.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{MODES.find(({ id }) => id === mode)!.hint}</p>
+      <BrowserSelect label="Navegador do agente" value={browser} onChange={setBrowser} notify={notify} />
+      <label>
+        Viewport do agente
+        <select
+          value={viewport ? PRESETS.findIndex(({ size }) => size === viewport) : -1}
+          onChange={({ target }) => setViewport(PRESETS[Number(target.value)]?.size ?? null)}
+        >
+          <option value={-1}>O mesmo da aba Navegador</option>
+          {PRESETS.map(({ label }, index) => (
+            <option key={label} value={index}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {browser === 'embutido' ? (
+        <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
+      ) : (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
+            Mostrar a janela do navegador
+          </label>
+          {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
+            <label>
+              Monitor
+              <select value={displayId ?? ''} onChange={({ target }) => setDisplayId(target.value ? Number(target.value) : null)}>
+                <option value="">Distribuir entre os monitores</option>
+                {displays.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="hint">Cada agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.</p>
+        </>
+      )}
+      <p className="hint">
+        O pedido vai ao {CONNECTOR_NAME[settings.connector]} como você escreveu, sem mascaramento. A conexão e o modelo
+        são os de Configurações no momento do envio.
+      </p>
+      <div className="row wrap">
+        <button className="primary" disabled={!goal.trim()}>
+          Iniciar agente
+        </button>
+        {cancel && (
+          <button type="button" onClick={cancel}>
+            Cancelar
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<Props, 'notify' | 'openTest'>) {
+  const [text, setText] = useState('')
+  const end = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    // Sem retorno: nesta versão do Chromium scrollIntoView devolve uma Promise, e o React a chamaria.
+    void end.current?.scrollIntoView({ block: 'end' })
+  }, [agent.entries.length])
+
+  const instruct = () => {
+    if (!text.trim()) return
+    sentinel
+      .instructAgent(agent.id, text)
+      .then(() => setText(''))
+      .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+  }
+
+  return (
+    <>
+      <div className="entries scroll" role="log">
+        {agent.entries.map((entry) => (
+          <div key={entry.id} className={`entry ${entry.kind}`}>
+            {entry.outcome === 'andamento' && <LoaderCircle size={14} className="spin" aria-label="Em andamento" />}
+            {entry.outcome === 'ok' && <Check size={14} className="ok-text" aria-label="Concluído" />}
+            {entry.outcome === 'falhou' && <CircleAlert size={14} className="error-text" aria-label="Falhou" />}
+            <div>
+              {entry.text}
+              {entry.detail && <p className="error-text">{entry.detail}</p>}
+            </div>
+          </div>
+        ))}
+        {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && (
+          <p className="hint">Aguardando {CONNECTOR_NAME[agent.connector]}.</p>
+        )}
+        {agent.testId !== null && !agent.running && (
+          <button onClick={() => openTest(agent.testId!)}>Abrir o teste salvo</button>
+        )}
+        <div ref={end} />
+      </div>
+      {agent.running && (
+        <form
+          className="ask"
+          onSubmit={(event) => {
+            event.preventDefault()
+            instruct()
+          }}
+        >
+          <textarea
+            rows={2}
+            aria-label="Orientação ao agente"
+            placeholder="Oriente este agente enquanto ele trabalha"
+            value={text}
+            onChange={({ target }) => setText(target.value)}
+            onKeyDown={(event) => submitOnEnter(event, instruct)}
+          />
+          <button disabled={!text.trim()}>Enviar orientação</button>
+        </form>
+      )}
+    </>
+  )
+}
+
+function submitOnEnter(event: React.KeyboardEvent, submit: () => void) {
+  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+  event.preventDefault()
+  submit()
+}

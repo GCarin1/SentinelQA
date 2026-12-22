@@ -5,6 +5,8 @@ directories:
 files:
   - out/**
   - package.json
+asarUnpack:
+  - node_modules/playwright-core/**
 npmRebuild: false
 electronLanguages: [pt-BR, en-US]
 win:

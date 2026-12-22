@@ -34,8 +34,8 @@ describe.skipIf(process.platform === 'win32')('conectores de assinatura', () => 
   afterEach(() => vi.unstubAllEnvs())
 
   it('Claude: usa o modelo escolhido, sem ferramentas e sem chave de API', async () => {
-    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: false, result: 'resposta' }))`)
-    expect(await connectors.claude.ask('meu pedido', 'opus')).toBe('resposta')
+    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: false, result: 'resposta', total_cost_usd: 0.02 }))`)
+    expect(await connectors.claude.ask('meu pedido', 'opus')).toEqual({ text: 'resposta', costUsd: 0.02 })
     const { args, input, env, cwd } = call()
     expect(input).toBe('meu pedido')
     expect(args[args.indexOf('--model') + 1]).toBe('opus')
@@ -46,7 +46,7 @@ describe.skipIf(process.platform === 'win32')('conectores de assinatura', () => 
 
   it('Cursor: usa o modelo escolhido, em modo somente leitura e sem chave de API', async () => {
     fakeCli(dir, 'cursor-agent', `console.log(JSON.stringify({ type: 'result', is_error: false, result: 'resposta' }))`)
-    expect(await connectors.cursor.ask('meu pedido', 'gpt-5')).toBe('resposta')
+    expect(await connectors.cursor.ask('meu pedido', 'gpt-5')).toEqual({ text: 'resposta', costUsd: null })
     const { args, pedido, env } = call()
     expect(pedido).toBe('meu pedido')
     expect(args[args.indexOf('--model') + 1]).toBe('gpt-5')

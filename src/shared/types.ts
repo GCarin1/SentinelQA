@@ -1,3 +1,7 @@
+import type { BrowserId, BrowserInfo } from './browsers'
+import type { KnowledgeDoc } from './knowledge'
+import type { Target, TestCase } from './steps'
+
 export interface Viewport {
   width: number
   height: number
@@ -106,6 +110,9 @@ export interface Settings {
   models: Record<ConnectorId, string>
   viewport: Viewport | null
   lastUrl: string
+  /** Navegador e janela usados na reexecução dos testes. */
+  testBrowser: BrowserId
+  testWindow: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -114,6 +121,8 @@ export const DEFAULT_SETTINGS: Settings = {
   models: { claude: 'sonnet', cursor: '' },
   viewport: null,
   lastUrl: '',
+  testBrowser: 'embutido',
+  testWindow: true,
 }
 
 export interface PageState {
@@ -142,6 +151,75 @@ export interface Rect {
   height: number
 }
 
+export type AgentMode = 'teste' | 'explorar' | 'tarefa'
+
+export interface AgentEntry {
+  id: number
+  kind: 'pedido' | 'mensagem' | 'acao' | 'erro' | 'fim'
+  text: string
+  /** Resultado da ação, quando já terminou. */
+  outcome: 'andamento' | 'ok' | 'falhou' | null
+  detail: string | null
+}
+
+export interface AgentOptions {
+  goal: string
+  mode: AgentMode
+  browser: BrowserId
+  /** Vazio usa o viewport da aba Navegador. */
+  viewport: Viewport | null
+  /** Monitor da janela, ou null para distribuir entre os monitores. */
+  displayId: number | null
+  /** Navegadores externos podem trabalhar sem janela. */
+  showWindow: boolean
+}
+
+export interface DisplayInfo {
+  id: number
+  label: string
+}
+
+/** Um agente: um pedido, um navegador e uma tela. */
+export interface AgentState {
+  id: number
+  goal: string
+  mode: AgentMode
+  browser: BrowserId
+  connector: ConnectorId
+  viewport: Viewport
+  running: boolean
+  entries: AgentEntry[]
+  /** Teste salvo pela última execução. */
+  testId: number | null
+}
+
+/** Teste em execução e o passo atual. */
+export interface TestProgress {
+  testId: number
+  step: number
+}
+
+/** Registro para a observabilidade. */
+export interface Run {
+  id: number
+  kind: 'agente' | 'texto' | 'teste'
+  title: string
+  startedAt: string
+  durationMs: number
+  ok: boolean
+  message: string | null
+  connector: string | null
+  model: string | null
+  costUsd: number | null
+  browser: BrowserId | null
+  actions: { text: string; ok: boolean }[]
+}
+
+export interface Repair {
+  stepIndex: number
+  target: Target
+}
+
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface Api {
   navigate(url: string): Promise<void>
@@ -163,6 +241,28 @@ export interface Api {
   exportMarkdown(id: number): Promise<string | null>
   askDraft(draftId: string, note: string): Promise<BugText>
   askBug(id: number, note: string): Promise<BugText>
+  browsers(): Promise<BrowserInfo[]>
+  downloadBrowser(id: BrowserId): Promise<BrowserInfo[]>
+  displays(): Promise<DisplayInfo[]>
+  /** Inicia o agente e devolve o número dele, sem esperar a conclusão. */
+  startAgent(options: AgentOptions): Promise<number>
+  /** Manda uma orientação a um agente em execução. */
+  instructAgent(id: number, text: string): Promise<void>
+  stopAgent(id: number): Promise<void>
+  removeAgent(id: number): Promise<void>
+  listTests(): Promise<TestCase[]>
+  runTest(id: number): Promise<TestCase>
+  stopTest(id: number): Promise<void>
+  renameTest(id: number, feature: string, name: string): Promise<TestCase>
+  setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
+  deleteTest(id: number): Promise<void>
+  proposeRepair(id: number): Promise<Repair>
+  applyRepair(id: number, repair: Repair): Promise<TestCase>
+  exportTest(id: number): Promise<string | null>
+  listKnowledge(): Promise<KnowledgeDoc[]>
+  saveKnowledge(doc: Omit<KnowledgeDoc, 'id'> & { id: number | null }): Promise<KnowledgeDoc[]>
+  importKnowledge(): Promise<KnowledgeDoc[]>
+  deleteKnowledge(id: number): Promise<KnowledgeDoc[]>
   connectors(): Promise<ConnectorStatus[]>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
@@ -175,6 +275,10 @@ export interface Events {
   network: NetworkEntry[]
   console: ConsoleEntry[]
   draft: Draft
+  agents: AgentState[]
+  /** Imagem atual do navegador de um agente. */
+  preview: { agentId: number; dataUrl: string }
+  testProgress: TestProgress[]
   update: UpdateState
 }
 
