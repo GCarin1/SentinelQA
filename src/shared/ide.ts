@@ -1,5 +1,5 @@
 import { BROWSER_LABEL } from './browsers'
-import { KEYS, METHODS } from './steps'
+import { KEYS, METHODS, STATES } from './steps'
 
 export type IdeClientId = 'cursor' | 'copilot' | 'vscode' | 'claude'
 
@@ -52,7 +52,7 @@ export const IDE_TOOLS = [
     { id: integer('Número da tarefa'), resultado: text('O que foi feito, em poucas frases'), falhou: { type: 'boolean', description: 'true quando a tarefa não pôde ser feita' } },
     ['id', 'resultado'],
   ),
-  tool('consultar_especificacoes', 'Lê as especificações do sistema testado e as práticas de teste. Consulte antes de criar testes.', {
+  tool('consultar_especificacoes', 'Lê as especificações do sistema testado, os métodos já criados e as práticas de teste. Consulte antes de criar testes.', {
     assunto: text('Assunto do teste, para priorizar os trechos quando houver muitos'),
   }),
   tool(
@@ -83,13 +83,14 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'clicar', 'preencher', 'selecionar', 'tecla', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-url', 'requisicao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-estado', 'ver-url', 'requisicao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
-            ref: integer('Elemento, em clicar, preencher, selecionar e ver-elemento'),
-            valor: text(`Texto a preencher, opção, trecho esperado ou tecla (${KEYS.join(', ')})`),
+            ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento e ver-estado'),
+            valor: text(`Texto a preencher, opção, trecho esperado, tecla (${KEYS.join(', ')}) ou estado (${STATES.join(', ')})`),
             url: text('Endereço, em abrir e requisicao'),
-            metodo: { type: 'string', enum: [...METHODS] },
+            metodo: text(`${METHODS.join(', ')}, em requisicao, ou o nome do método, em usar-metodo`),
+            valores: { type: 'object', additionalProperties: { type: 'string' }, description: 'Valor de cada parâmetro, em usar-metodo' },
             corpo: text('Corpo JSON da requisição, em texto'),
             status: integer('Status esperado da requisição'),
             contem: text('Trecho esperado na resposta da requisição'),

@@ -21,6 +21,7 @@ import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
+import { openMethods, reuseMethods } from '../shared/methods'
 import { testReport } from '../shared/report'
 import { bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
@@ -127,7 +128,7 @@ async function createWindow(): Promise<void> {
   const recorder = new Recorder(
     browser,
     () => automation.holdEmbedded(),
-    (test) => store.addTest(test),
+    (test) => store.addTest({ ...test, steps: reuseMethods(test.steps, store.methods()) }),
     (state) => emit('recording', state),
   )
   const updater = new Updater((state) => emit('update', state))
@@ -317,7 +318,7 @@ async function createWindow(): Promise<void> {
     async startAgent(options) {
       const goal = options.goal.trim()
       if (!goal) throw new Error('Escreva o que o agente deve fazer.')
-      return automation.startAgent({ ...options, goal }, windowPosition(options.displayId))
+      return automation.startAgent({ ...options, goal, context: options.context.trim() }, windowPosition(options.displayId))
     },
     async instructAgent(id, text) {
       if (text.trim()) automation.instruct(id, text.trim())
@@ -349,7 +350,7 @@ async function createWindow(): Promise<void> {
     downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
     async reportTest(id) {
       const { environments, viewport } = store.settings()
-      const report = bugFromFailure(store.test(id), environments, viewport ?? browser.viewport)
+      const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport)
       const image = store.failureImage(id)
       const draft: Draft = {
         id: randomUUID(),
@@ -375,6 +376,11 @@ async function createWindow(): Promise<void> {
     async setTestSecret(id, index, value) {
       const { steps } = store.test(id)
       const step = steps[index]
+      if (step?.action === 'usar' && step.secret) {
+        const values = { ...step.values }
+        for (const name of step.secret) values[name] ||= value
+        return store.updateTest(id, { steps: steps.with(index, { ...step, values }) })
+      }
       if (step?.action !== 'preencher' || !step.secret) throw new Error('Este passo não usa senha.')
       return store.updateTest(id, { steps: steps.with(index, { ...step, value }) })
     },
@@ -398,6 +404,18 @@ async function createWindow(): Promise<void> {
       writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null))
       shell.showItemInFolder(filePath)
       return filePath
+    },
+    listMethods: async () => store.methods(),
+    saveMethod: async (name, next) => automation.saveMethod(name, next),
+    dissolveMethod: async (name) => automation.dissolveMethod(name),
+    listDoubts: async () => store.doubts(),
+    async answerDoubt(id, answer) {
+      store.answerDoubt(id, answer?.trim() || null)
+      return store.doubts()
+    },
+    async deleteDoubt(id) {
+      store.deleteDoubt(id)
+      return store.doubts()
     },
     listKnowledge: async () => store.knowledge(),
     async saveKnowledge({ id, title, content }) {

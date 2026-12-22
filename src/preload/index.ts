@@ -9,7 +9,8 @@ const METHODS = [
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'failureVideo', 'saveVideo', 'hasVideoRecorder', 'downloadVideoRecorder', 'reportTest', 'runTest', 'runTests', 'updateSteps', 'duplicateTest', 'exportReport', 'stopTest', 'stopTests', 'renameTest', 'setTestSecret', 'deleteTest',
-  'proposeRepair', 'applyRepair', 'exportTest', 'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
+  'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listDoubts', 'answerDoubt', 'deleteDoubt',
+  'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'addIdeTask',
   'removeIdeTask', 'copyText', 'getSettings', 'setSettings', 'version', 'update',
 ] as const satisfies (keyof Api)[]

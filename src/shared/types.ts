@@ -1,14 +1,16 @@
 import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
 import type { Examples } from './data'
+import type { Doubt } from './doubts'
 import type { Environment } from './environments'
 import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
+import type { Method } from './methods'
 import type { History } from './metrics'
 import type { Recording } from './recording'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
-import type { Step, Target, TestCase } from './steps'
+import type { LeafStep, Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
 
 export interface Viewport {
@@ -215,7 +217,7 @@ export type AgentMode = 'teste' | 'explorar' | 'tarefa'
 
 export interface AgentEntry {
   id: number
-  kind: 'pedido' | 'mensagem' | 'acao' | 'erro' | 'fim'
+  kind: 'pedido' | 'mensagem' | 'plano' | 'duvida' | 'acao' | 'erro' | 'fim'
   text: string
   /** Resultado da ação, quando já terminou. */
   outcome: 'andamento' | 'ok' | 'falhou' | null
@@ -224,6 +226,10 @@ export interface AgentEntry {
 
 export interface AgentOptions {
   goal: string
+  /** Explicação opcional, além do pedido. */
+  context: string
+  /** Especificações de referência. Vazio usa todas, pela ligação com o pedido. */
+  docs: number[]
   mode: AgentMode
   browser: BrowserId
   /** Vazio usa o viewport da aba Navegador. */
@@ -251,8 +257,10 @@ export interface AgentState {
   viewport: Viewport
   running: boolean
   entries: AgentEntry[]
-  /** Teste salvo pela última execução. */
-  testId: number | null
+  /** Testes que este agente salvou. */
+  testIds: number[]
+  /** Dúvidas que este agente registrou. */
+  doubts: number
 }
 
 /** Teste em execução e o passo atual. */
@@ -284,6 +292,10 @@ export interface Run {
 
 export interface Repair {
   stepIndex: number
+  /** Método em que o elemento está: a correção vale para todos os testes que o usam. */
+  method?: string
+  /** Índice do passo dentro do método. */
+  part?: number
   target: Target
 }
 
@@ -369,6 +381,15 @@ export interface Api {
   exportTest(id: number): Promise<string | null>
   /** Salva em HTML o último resultado dos testes. */
   exportReport(ids: number[]): Promise<string | null>
+  listMethods(): Promise<Method[]>
+  /** Muda o nome ou os passos de um método em todos os testes que o usam. */
+  saveMethod(name: string, next: { name: string; steps: LeafStep[] }): Promise<Method[]>
+  /** Desfaz o método e devolve os passos a cada teste. */
+  dissolveMethod(name: string): Promise<Method[]>
+  listDoubts(): Promise<Doubt[]>
+  /** A resposta vai ao agente nos próximos pedidos. Null reabre a dúvida. */
+  answerDoubt(id: number, answer: string | null): Promise<Doubt[]>
+  deleteDoubt(id: number): Promise<Doubt[]>
   listKnowledge(): Promise<KnowledgeDoc[]>
   saveKnowledge(doc: Omit<KnowledgeDoc, 'id'> & { id: number | null }): Promise<KnowledgeDoc[]>
   /** Sem arquivos, abre a janela de escolha. */

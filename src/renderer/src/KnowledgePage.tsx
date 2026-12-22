@@ -1,14 +1,24 @@
 import { BookOpen, FileUp, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type DragEvent } from 'react'
+import type { Doubt } from '../../shared/doubts'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { DoubtsPage } from './DoubtsPage'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
+import { Views } from './ui/Views'
 
 const EMPTY = { id: null as number | null, title: '', content: '' }
 
-export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => void }) {
+interface Props {
+  showDoubts: boolean
+  setShowDoubts: (show: boolean) => void
+  notify: (notice: Notice | null) => void
+}
+
+export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
+  const [doubts, setDoubts] = useState<Doubt[]>([])
   const [docs, setDocs] = useState<KnowledgeDoc[] | null>(null)
   /** Null mostra o primeiro documento. */
   const [draft, setDraft] = useState<typeof EMPTY | null>(null)
@@ -25,8 +35,22 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
         void sentinel.listKnowledge().then(setDocs)
       })
 
-  useEffect(() => void act(sentinel.listKnowledge()), [])
+  useEffect(() => {
+    void act(sentinel.listKnowledge())
+    void sentinel.listDoubts().then(setDoubts, (error) => notify({ kind: 'erro', text: messageOf(error) }))
+  }, [])
   if (!docs) return <Skeleton />
+
+  const open = doubts.filter(({ answer }) => answer === null).length
+  const views = (
+    <Views
+      label="Conhecimento"
+      options={['Especificações', open ? `Dúvidas (${open})` : 'Dúvidas']}
+      active={showDoubts ? 1 : 0}
+      change={(index) => setShowDoubts(index === 1)}
+    />
+  )
+  if (showDoubts) return <DoubtsPage doubts={doubts} setDoubts={setDoubts} views={views} notify={notify} />
 
   const showNew = (next: KnowledgeDoc[]) => setDraft(next.find(({ id }) => !docs.some((old) => old.id === id)) ?? draft)
   const saved = docs.find(({ id }) => id === draft?.id) ?? EMPTY
@@ -53,7 +77,7 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
     </button>
   )
 
-  if (docs.length === 0 && !draft) {
+  if (docs.length === 0 && !draft && doubts.length === 0) {
     return (
       <div className={dragging ? 'drop over' : 'drop'} {...drop}>
         <EmptyState
@@ -69,7 +93,7 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
       </div>
     )
   }
-  const doc = draft ?? docs[0]!
+  const doc = draft ?? docs[0] ?? EMPTY
   const remove = async (id: number) => {
     const yes = await confirmAction({
       title: 'Excluir esta especificação?',
@@ -87,6 +111,7 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
             <h2>Conhecimento</h2>
             <span className="hint">{docs.length}</span>
           </div>
+          {views}
           <div className="row">
             {importButton}
             <button className="grow" onClick={() => setDraft(EMPTY)}>
@@ -127,7 +152,7 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
                 <Trash2 size={14} aria-hidden /> Excluir
               </button>
             )}
-            {doc.id === null && docs.length === 0 && (
+            {doc.id === null && docs.length === 0 && doubts.length === 0 && (
               <button type="button" onClick={() => setDraft(null)}>
                 Cancelar
               </button>

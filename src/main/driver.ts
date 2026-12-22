@@ -1,6 +1,6 @@
-import { KEYS, type Step, type Target } from '../shared/steps'
+import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
 import type { BrowserPort } from './browsers/port'
-import { HAS_TEXT, LOCATE, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
+import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
 
 const STEP_TIMEOUT = 6_000
 const POLL = 150
@@ -11,6 +11,8 @@ export interface PageElement {
   value: string
   options: string[]
   disabled: boolean
+  /** Regras declaradas no campo e o motivo da recusa, quando há. */
+  notes?: string[]
   selectors: string[]
 }
 
@@ -44,11 +46,16 @@ export class Driver {
     return this.browser.evaluate<PageSnapshot>(SNAPSHOT)
   }
 
-  async perform(step: Step, signal: AbortSignal): Promise<void> {
+  async perform(step: LeafStep, signal: AbortSignal): Promise<void> {
     if (signal.aborted) throw new Cancelled()
     switch (step.action) {
       case 'abrir':
         await this.browser.open(step.url)
+        break
+      case 'voltar':
+      case 'recarregar':
+        // A resposta precisa sair antes de a página ir embora.
+        await this.browser.evaluate(`void setTimeout(() => ${step.action === 'voltar' ? 'history.back()' : 'location.reload()'}, 0)`)
         break
       case 'clicar': {
         const { x, y } = await this.ready(step.target, signal)
@@ -90,6 +97,13 @@ export class Driver {
           () => `O elemento "${step.target.label}" não apareceu na página.`,
         )
         return
+      case 'ver-estado':
+        await this.until(
+          signal,
+          () => this.inState(step.target, step.state),
+          () => `"${step.target.label}" não está ${step.state}.`,
+        )
+        return
       case 'ver-url':
         await this.until(
           signal,
@@ -113,7 +127,7 @@ export class Driver {
 
   /** Executa os passos em ordem e para no primeiro que falhar. */
   async runAll(
-    steps: Step[],
+    steps: LeafStep[],
     signal: AbortSignal,
     onStep?: (index: number) => void,
   ): Promise<{ failedStep: number | null; message: string | null }> {
@@ -126,6 +140,13 @@ export class Driver {
       }
     }
     return { failedStep: null, message: null }
+  }
+
+  private async inState(target: Target, state: ElementState): Promise<boolean> {
+    const found = await this.locate(target)
+    if (found.state === 'ausente') return false
+    if (state === 'recusado') return this.browser.evaluate<boolean>(IS_REFUSED)
+    return (found.state === 'desabilitado') === (state === 'desabilitado')
   }
 
   private locate(target: Target): Promise<Located> {

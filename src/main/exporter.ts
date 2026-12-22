@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
-import { toGherkin, toPlaywright } from '../shared/steps'
+import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
@@ -62,10 +62,11 @@ export function exportToVault(store: Store, id: number, vault: string, mask: boo
   return file
 }
 
-/** Grava o Gherkin e o código Playwright do teste, sem as senhas. */
+/** Grava o Gherkin e o código Playwright do teste, sem as senhas. Os métodos ficam em um arquivo comum a todos os testes da pasta. */
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
   const names = dataNames(store.settings().environments)
+  const methods = store.methods()
   const safe = withoutSecrets(test, names)
   const base = fileBase('teste', id, test.name)
   let name = base
@@ -74,6 +75,16 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   }
   const file = join(targetDir, `${name}.feature`)
   writeFileSync(file, toGherkin(safe))
-  writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names))
+  writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names, methods))
+  if (safe.steps.some(({ action }) => action === 'usar')) writeMethods(join(targetDir, METHODS_FILE), methodsToPlaywright(methods, names))
   return file
+}
+
+/** Só substitui um arquivo que o próprio SentinelQA gerou. */
+function writeMethods(file: string, code: string): void {
+  const [mark] = code.split('\n')
+  if (existsSync(file) && !readFileSync(file, 'utf8').startsWith(mark!)) {
+    throw new Error(`O teste foi exportado, mas a pasta já tem um ${METHODS_FILE} que não é do SentinelQA. Escolha outra pasta para levar os métodos.`)
+  }
+  writeFileSync(file, code)
 }

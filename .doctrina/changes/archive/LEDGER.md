@@ -28,3 +28,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0027-importar-especificacoes-em-pdf — Importar especificações em PDF (specs: base-de-conhecimento MODIFIED)
 - 2026-12-22 — 0028-revisao-de-design-e-ux — Revisão de design e UX (specs: navegador MODIFIED)
 - 2026-12-22 — 0029-testes-em-paralelo-e-video-da-falha — Testes em paralelo e vídeo da falha (specs: testes MODIFIED)
+- 2026-12-22 — 0031-agente-qa-completo-fundamentos — Agente de QA completo: fundamentos de ISTQB, contexto por pedido, dúvidas entre documento e tela, vários cenários com testes negativos por execução e métodos reutilizáveis entre os testes (specs: base-de-conhecimento MODIFIED, modo-agente MODIFIED, perfil MODIFIED, ponte-ide MODIFIED, testes MODIFIED)

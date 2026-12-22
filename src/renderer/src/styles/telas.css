@@ -340,3 +340,22 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
   .history summary { grid-template-columns: 18px minmax(0, 1fr) 70px 110px; }
   .history summary small:is(:nth-of-type(1), :nth-of-type(3), :nth-of-type(4)) { display: none; }
 }
+
+/* Contexto do agente, dúvidas e métodos */
+.doc-list { display: grid; gap: 6px; max-height: 168px; margin: 0; padding: 0; border: 0; overflow: auto; }
+.doc-list legend { padding: 0 0 6px; color: var(--muted); }
+.entry.plano { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; white-space: pre-line; }
+.entry.duvida { padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); white-space: pre-line; }
+.warning-text { flex: none; color: var(--warning); }
+.versus { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.versus > section { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow-wrap: anywhere; }
+.versus h3 { margin: 0 0 6px; }
+.versus p { margin: 0 0 8px; white-space: pre-line; }
+.steps .inside { font-size: 12px; color: var(--muted); }
+.steps .inside summary { width: max-content; min-height: 0; cursor: pointer; }
+.steps .inside ol { margin: 2px 0 6px; padding-left: 20px; list-style: decimal; }
+.steps .inside li { padding: 1px 0; counter-increment: none; }
+.steps .inside li::before, .steps .inside li::after { display: none !important; }
+.method-step { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.method-step legend { padding: 0 0 4px; font-weight: 600; }
+.plain { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }

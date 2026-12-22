@@ -15,7 +15,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -76,7 +76,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -121,7 +121,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -135,7 +135,7 @@
         "id": "ponte-ide",
         "path": ".doctrina/specs/ponte-ide/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.13.0",
+        "version": "0.14.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -230,6 +230,14 @@
         "status": "accepted",
         "date": "2026-12-22",
         "summary": "A IDE inicia um servidor MCP pequeno, sem dependências, com o próprio executável do SentinelQA em modo Node."
+      },
+      {
+        "id": "0009",
+        "path": ".doctrina/decisions/0009-metodos-reutilizaveis-guardados-fora-dos-testes.md",
+        "title": "Métodos reutilizáveis guardados fora dos testes",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Um método é uma sequência de passos com nome e parâmetros, guardada em tabela própria."
       }
     ],
     "changes": [
@@ -250,6 +258,14 @@
         "lane": "product"
       },
       {
+        "id": "0006-conexao-por-api-e-modelo-local",
+        "title": "Conexão por API e modelo local",
+        "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
         "id": "0024-bug-a-partir-de-uma-falha-de-teste",
         "title": "Bug a partir de uma falha de teste",
         "path": ".doctrina/changes/0024-bug-a-partir-de-uma-falha-de-teste",
@@ -261,14 +277,6 @@
         "id": "0030-marcar-e-cobrir-a-captura",
         "title": "Marcar e cobrir a captura",
         "path": ".doctrina/changes/0030-marcar-e-cobrir-a-captura",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0006-conexao-por-api-e-modelo-local",
-        "title": "Conexão por API e modelo local",
-        "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -626,6 +634,36 @@
         "status": "applied",
         "applied": "2026-12-22",
         "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0031-agente-qa-completo-fundamentos",
+        "title": "Agente de QA completo: fundamentos de ISTQB, contexto por pedido, dúvidas entre documento e tela, vários cenários com testes negativos por execução e métodos reutilizáveis entre os testes",
+        "path": ".doctrina/changes/archive/2026-12-22-0031-agente-qa-completo-fundamentos",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          },
           {
             "capability": "testes",
             "operation": "MODIFIED"

@@ -1,5 +1,6 @@
 import type { BrowserId } from './browsers'
 import type { Examples } from './data'
+import type { Method } from './methods'
 import type { Viewport } from './types'
 
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
@@ -9,8 +10,15 @@ export interface Target {
   selectors: string[]
 }
 
-export type Step =
+/** Situação de um campo ou botão que um teste pode conferir. */
+export const STATES = ['desabilitado', 'habilitado', 'recusado'] as const
+export type ElementState = (typeof STATES)[number]
+
+/** Um passo que o motor executa. */
+export type LeafStep =
   | { action: 'abrir'; url: string }
+  | { action: 'voltar' }
+  | { action: 'recarregar' }
   | { action: 'clicar'; target: Target }
   | { action: 'preencher'; target: Target; value: string; secret?: boolean }
   | { action: 'selecionar'; target: Target; value: string }
@@ -18,8 +26,22 @@ export type Step =
   | { action: 'ver-texto'; value: string }
   | { action: 'nao-ver-texto'; value: string }
   | { action: 'ver-elemento'; target: Target }
+  | { action: 'ver-estado'; target: Target; state: ElementState }
   | { action: 'ver-url'; value: string }
   | { action: 'requisicao'; method: string; url: string; body?: string; status: number; contains?: string }
+
+/** Chamada de um método guardado, com os valores deste teste. */
+export interface UseStep {
+  action: 'usar'
+  method: string
+  values: Record<string, string>
+  /** Parâmetros que recebem senha. */
+  secret?: string[]
+  /** O método só confere, sem agir. */
+  check?: boolean
+}
+
+export type Step = LeafStep | UseStep
 
 export const KEYS = ['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'] as const
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
@@ -42,6 +64,8 @@ export interface TestRun {
   ok: boolean
   /** Índice do passo que falhou. */
   failedStep: number | null
+  /** Quando o passo é um método, o índice do passo dele que falhou. */
+  failedPart?: number
   message: string | null
   browser: BrowserId
   /** Ausente ou vazio quando usou os endereços gravados. */
@@ -58,6 +82,10 @@ export function describeStep(step: Step): string {
   switch (step.action) {
     case 'abrir':
       return `abro ${quote(step.url)}`
+    case 'voltar':
+      return 'volto para a página anterior'
+    case 'recarregar':
+      return 'recarrego a página'
     case 'clicar':
       return `clico em ${quote(step.target.label)}`
     case 'preencher':
@@ -72,17 +100,23 @@ export function describeStep(step: Step): string {
       return `não vejo o texto ${quote(step.value)}`
     case 'ver-elemento':
       return `vejo o elemento ${quote(step.target.label)}`
+    case 'ver-estado':
+      return `vejo ${quote(step.target.label)} ${step.state}`
     case 'ver-url':
       return `o endereço contém ${quote(step.value)}`
     case 'requisicao':
       return `a requisição ${step.method} ${quote(step.url)}${step.body ? ` com o corpo ${quote(step.body)}` : ''} retorna ${step.status}${
         step.contains ? ` e contém ${quote(step.contains)}` : ''
       }`
+    case 'usar': {
+      const values = Object.entries(step.values).map(([name, value]) => `${name}: ${step.secret?.includes(name) ? 'a senha de teste' : quote(value)}`)
+      return `${step.check ? 'confiro' : 'executo'} ${quote(step.method)}${values.length ? ` (${values.join(', ')})` : ''}`
+    }
   }
 }
 
 /** Passo que confere um resultado, em vez de agir. */
-export const isCheck = (step: Step): boolean => /^(ver-|nao-ver|requisicao)/.test(step.action)
+export const isCheck = (step: Step): boolean => (step.action === 'usar' ? step.check === true : /^(ver-|nao-ver|requisicao)/.test(step.action))
 
 function keyword(step: Step): string {
   if (step.action === 'abrir') return 'Dado que'
@@ -130,57 +164,142 @@ function locator(target: Target): string {
   return `page.locator(${JSON.stringify(text[1])}).filter({ hasText: ${JSON.stringify(text[2])} }).first()`
 }
 
-/** `data` são os nomes de dados dos ambientes: no código exportado, eles vêm de variáveis de ambiente. */
-export function toPlaywright(test: Scenario, data: string[] = []): string {
-  const columns = test.examples?.columns ?? []
-  const hasData = (text: string) => [...columns, ...data].some((name) => text.includes(`<${name}>`))
-  /** Texto do passo como expressão, com os dados no lugar dos nomes. */
-  const js = (text: string, json = false): string => {
-    if (!hasData(text)) return JSON.stringify(text)
-    const parts = text.split(/<([^<>]+)>/).map((part, index) => {
-      if (index % 2 === 0) return part && JSON.stringify(part)
-      const value = columns.includes(part) ? `exemplo[${JSON.stringify(part)}]` : data.includes(part) ? `(process.env[${JSON.stringify(part)}] ?? '')` : null
-      if (value === null) return JSON.stringify(`<${part}>`)
-      return json ? `JSON.stringify(${value}).slice(1, -1)` : value
-    })
-    return parts.filter(Boolean).join(' + ')
-  }
-  const lines = test.steps.flatMap((step): string[] => {
-    switch (step.action) {
-      case 'abrir':
-        return [`await page.goto(${js(step.url)})`]
-      case 'clicar':
-        return [`await ${locator(step.target)}.click()`]
-      case 'preencher':
-        return [`await ${locator(step.target)}.fill(${step.secret && !hasData(step.value) ? "process.env.SENHA_DE_TESTE ?? ''" : js(step.value)})`]
-      case 'selecionar':
-        return [`await ${locator(step.target)}.selectOption({ label: ${js(step.value)} })`]
-      case 'tecla':
-        return [`await page.keyboard.press(${js(step.value)})`]
-      case 'ver-texto':
-        return [`await expect(page.locator('body')).toContainText(${js(step.value)})`]
-      case 'nao-ver-texto':
-        return [`await expect(page.locator('body')).not.toContainText(${js(step.value)})`]
-      case 'ver-elemento':
-        return [`await expect(${locator(step.target)}).toBeVisible()`]
-      case 'ver-url':
-        return [`await expect.poll(() => page.url()).toContain(${js(step.value)})`]
-      case 'requisicao': {
-        const options = [`method: ${js(step.method)}`]
-        if (step.body) options.push(`headers: { 'Content-Type': 'application/json' }`, `data: ${js(step.body, true)}`)
-        return [
-          '{',
-          `  const response = await page.request.fetch(${js(step.url)}, { ${options.join(', ')} })`,
-          `  expect(response.status()).toBe(${step.status})`,
-          ...(step.contains ? [`  expect(await response.text()).toContain(${js(step.contains)})`] : []),
-          '}',
-        ]
-      }
-    }
+/** Expressão que traz o valor de um nome escrito como <nome>, ou null quando o texto é literal. */
+type Lookup = (name: string) => string | null
+
+const SECRET = "process.env.SENHA_DE_TESTE ?? ''"
+const fromEnvironment = (data: string[]): Lookup => (name) => (data.includes(name) ? `(process.env[${JSON.stringify(name)}] ?? '')` : null)
+
+/** Texto do passo como expressão, com os dados no lugar dos nomes. */
+function expression(text: string, lookup: Lookup, json = false): string {
+  const parts = text.split(/<([^<>]+)>/)
+  if (!parts.some((part, index) => index % 2 === 1 && lookup(part) !== null)) return JSON.stringify(text)
+  const code = parts.map((part, index) => {
+    if (index % 2 === 0) return part && JSON.stringify(part)
+    const value = lookup(part)
+    if (value === null) return JSON.stringify(`<${part}>`)
+    return json ? `JSON.stringify(${value}).slice(1, -1)` : value
   })
+  return code.filter(Boolean).join(' + ')
+}
+
+function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
+  const js = (text: string, json = false) => expression(text, lookup, json)
+  /** Uma senha escrita no passo não vai para o código: só o nome de um dado. */
+  const secret = (value: string) => (js(value) === JSON.stringify(value) ? SECRET : js(value))
+  switch (step.action) {
+    case 'abrir':
+      return [`await page.goto(${js(step.url)})`]
+    case 'voltar':
+      return ['await page.goBack()']
+    case 'recarregar':
+      return ['await page.reload()']
+    case 'clicar':
+      return [`await ${locator(step.target)}.click()`]
+    case 'preencher':
+      return [`await ${locator(step.target)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
+    case 'selecionar':
+      return [`await ${locator(step.target)}.selectOption({ label: ${js(step.value)} })`]
+    case 'tecla':
+      return [`await page.keyboard.press(${js(step.value)})`]
+    case 'ver-texto':
+      return [`await expect(page.locator('body')).toContainText(${js(step.value)})`]
+    case 'nao-ver-texto':
+      return [`await expect(page.locator('body')).not.toContainText(${js(step.value)})`]
+    case 'ver-elemento':
+      return [`await expect(${locator(step.target)}).toBeVisible()`]
+    case 'ver-estado':
+      if (step.state !== 'recusado') return [`await expect(${locator(step.target)}).${step.state === 'habilitado' ? 'toBeEnabled' : 'toBeDisabled'}()`]
+      return [`await expect.poll(() => ${locator(step.target)}.evaluate((el) => el.matches(${JSON.stringify(REFUSED)}))).toBe(true)`]
+    case 'ver-url':
+      return [`await expect.poll(() => page.url()).toContain(${js(step.value)})`]
+    case 'requisicao': {
+      const options = [`method: ${js(step.method)}`]
+      if (step.body) options.push(`headers: { 'Content-Type': 'application/json' }`, `data: ${js(step.body, true)}`)
+      return [
+        '{',
+        `  const response = await page.request.fetch(${js(step.url)}, { ${options.join(', ')} })`,
+        `  expect(response.status()).toBe(${step.status})`,
+        ...(step.contains ? [`  expect(await response.text()).toContain(${js(step.contains)})`] : []),
+        '}',
+      ]
+    }
+    case 'usar': {
+      const method = methods.find(({ name }) => name === step.method)
+      if (!method) throw new Error(`O método ${step.method} não existe mais.`)
+      const ids = identifiers(method.params)
+      const values = method.params.map((param) => {
+        const value = step.values[param] ?? ''
+        return `${ids.get(param)}: ${step.secret?.includes(param) ? secret(value) : js(value)}`
+      })
+      return [`await ${functionNames(methods).get(method.name)}(page${values.length ? `, { ${values.join(', ')} }` : ''})`]
+    }
+  }
+}
+
+/** Campo que o navegador ou o próprio sistema marcou como inválido. */
+export const REFUSED = ':user-invalid, [aria-invalid="true"]'
+
+const RESERVED =
+  /^(?:page|expect|test|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+
+/** Um nome de JavaScript para cada texto, sem repetir. */
+function identifiers(texts: string[]): Map<string, string> {
+  const taken = new Set<string>()
+  return new Map(
+    texts.map((text) => {
+      const words = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]+/gi) ?? []
+      const camel = words.map((word, index) => (index ? word[0]!.toUpperCase() : word[0]!.toLowerCase()) + word.slice(1)).join('')
+      const base = !camel || /^\d/.test(camel) || RESERVED.test(camel) ? `_${camel}` : camel
+      let name = base
+      for (let n = 2; taken.has(name); n++) name = `${base}${n}`
+      taken.add(name)
+      return [text, name] as const
+    }),
+  )
+}
+
+const functionNames = (methods: Method[]) => identifiers(methods.map(({ name }) => name))
+
+/** Arquivo que os testes exportados importam. Cada método aparece uma vez só no projeto. */
+export const METHODS_FILE = 'metodos.ts'
+
+export function methodsToPlaywright(methods: Method[], data: string[] = []): string {
+  const names = functionNames(methods)
+  const environment = fromEnvironment(data)
+  const functions = methods.map(({ name, params, steps }) => {
+    const ids = identifiers(params)
+    const list = [...ids.values()]
+    const args = list.length ? `, { ${list.join(', ')} }: { ${list.map((id) => `${id}: string`).join('; ')} }` : ''
+    const lines = steps.flatMap((step) => codeOf(step, (param) => ids.get(param) ?? environment(param), []))
+    return [
+      '',
+      `/** ${oneLine(name).replaceAll('*/', '* /')} */`,
+      `export async function ${names.get(name)}(page: Page${args}): Promise<void> {`,
+      ...lines.map((line) => `  ${line}`),
+      '}',
+    ].join('\n')
+  })
+  const checks = functions.some((code) => code.includes('expect'))
+  return [
+    '// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.',
+    `import { ${checks ? 'expect, ' : ''}type Page } from '@playwright/test'`,
+    ...functions,
+    '',
+  ].join('\n')
+}
+
+/** `data` são os nomes de dados dos ambientes: no código exportado, eles vêm de variáveis de ambiente. */
+export function toPlaywright(test: Scenario, data: string[] = [], methods: Method[] = []): string {
+  const columns = test.examples?.columns ?? []
+  const environment = fromEnvironment(data)
+  const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
+  const names = functionNames(methods)
+  const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]
   const body = (title: string) => [`test(${title}, async ({ page }) => {`, ...lines.map((line) => `  ${line}`), '})']
   return [
     "import { expect, test } from '@playwright/test'",
+    ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
     ...(test.examples ? rowsAsCode(test.examples) : []),

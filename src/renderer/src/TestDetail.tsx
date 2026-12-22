@@ -1,10 +1,25 @@
-import { Bug as BugIcon, Code, Copy, Download, Film, Image as ImageIcon, ListOrdered, Pencil, Play, Sparkles, Square, Trash2, Wrench } from 'lucide-react'
+import {
+  Bug as BugIcon,
+  Code,
+  Copy,
+  Download,
+  Film,
+  Image as ImageIcon,
+  ListOrdered,
+  Pencil,
+  Play,
+  Sparkles,
+  Square,
+  Trash2,
+  Wrench,
+} from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import { CONNECTOR_NAME } from '../../shared/connectors'
 import { dataNames, secretColumns, withoutSecrets } from '../../shared/data'
+import { expandStep, findMethod, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
-import { gherkinLines, scenarioKeyword, toPlaywright, type TestCase } from '../../shared/steps'
+import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { StepEditor } from './StepEditor'
@@ -18,6 +33,7 @@ import { Zoom } from './ui/Zoom'
 
 interface Props extends Pick<PageProps, 'progress' | 'settings' | 'notify'> {
   test: TestCase
+  methods: Method[]
   history: PastRun[]
   /** Bugs já relatados a partir deste teste. */
   bugs: Bug[]
@@ -31,7 +47,21 @@ interface Props extends Pick<PageProps, 'progress' | 'settings' | 'notify'> {
   open: (id: number) => Promise<void>
 }
 
-export function TestDetail({ test, history, bugs, reporting, report, openBug, progress, settings, notify, reload, replace, open }: Props) {
+export function TestDetail({
+  test,
+  methods,
+  history,
+  bugs,
+  reporting,
+  report,
+  openBug,
+  progress,
+  settings,
+  notify,
+  reload,
+  replace,
+  open,
+}: Props) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [editingSteps, setEditingSteps] = useState(false)
@@ -44,7 +74,9 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
   const names = dataNames(settings.environments)
   const hidden = secretColumns(test)
   const failedStep = lastRun && !lastRun.ok ? lastRun.failedStep : null
-  const failed = failedStep === null ? undefined : test.steps[failedStep]
+  const outer = failedStep === null ? undefined : test.steps[failedStep]
+  /** O passo que falhou, mesmo quando ele está dentro de um método. */
+  const failed = outer?.action === 'usar' ? findMethod(methods, outer.method)?.steps[lastRun?.failedPart ?? -1] : outer
   const state = testStatus(test, running)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const remove = async () => {
@@ -164,6 +196,7 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
           steps={test.steps}
           examples={examples ?? null}
           data={names}
+          methods={methods}
           cancel={() => setEditingSteps(false)}
           save={(steps, table) =>
             void sentinel
@@ -178,7 +211,7 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
           }
         />
       ) : showCode ? (
-        <pre className="code">{toPlaywright(withoutSecrets(test, names), names)}</pre>
+        <pre className="code">{toPlaywright(withoutSecrets(test, names), names, methods)}</pre>
       ) : (
         <ol className="steps">
           <li className="heading">Funcionalidade: {test.feature}</li>
@@ -197,8 +230,23 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
                 }
               >
                 <GherkinLine text={line} />
+                {step.action === 'usar' && findMethod(methods, step.method) && (
+                  <details className="inside" open={!running && index === failedStep}>
+                    <summary>{findMethod(methods, step.method)!.steps.length} passos</summary>
+                    <ol>
+                      {expandStep({ ...step, values: hideSecrets(step) }, methods).map((leaf, part) => (
+                        <li
+                          key={part}
+                          className={!running && index === failedStep && part === lastRun?.failedPart ? 'error-text' : undefined}
+                        >
+                          {describeStep(leaf)}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
                 {!running && index === failedStep && <p className="error-text">{lastRun?.message}</p>}
-                {step.action === 'preencher' && step.secret && !step.value && (
+                {needsSecret(step) && (
                   <SecretField onSave={(value) => sentinel.setTestSecret(test.id, index, value).then(replace).catch(fail)} />
                 )}
               </li>
@@ -297,6 +345,9 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
           <p>
             Trocar "{failed.target.label}" por "{repair.target.label}".
           </p>
+          {repair.method && (
+            <p className="hint">O elemento faz parte do método "{repair.method}". A correção vale para todos os testes que o usam.</p>
+          )}
           <pre>{`Antes:  ${failed.target.selectors[0]}\nDepois: ${repair.target.selectors[0]}`}</pre>
           <div className="row wrap">
             <button
@@ -304,9 +355,10 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
               onClick={() =>
                 sentinel
                   .applyRepair(test.id, repair)
-                  .then((next) => {
+                  .then(async (next) => {
                     replace(next)
                     setRepair(null)
+                    if (repair.method) await reload()
                     notify({ kind: 'ok', text: 'Correção aplicada. Execute o teste para conferir.' })
                   })
                   .catch(fail)
@@ -399,3 +451,11 @@ function SecretField({ onSave }: { onSave: (value: string) => void }) {
     </form>
   )
 }
+
+const needsSecret = (step: Step): boolean =>
+  step.action === 'usar'
+    ? (step.secret ?? []).some((name) => !step.values[name])
+    : step.action === 'preencher' && !!step.secret && !step.value
+
+const hideSecrets = ({ values, secret = [] }: UseStep): Record<string, string> =>
+  Object.fromEntries(Object.entries(values).map(([name, value]) => [name, secret.includes(name) ? '' : value]))

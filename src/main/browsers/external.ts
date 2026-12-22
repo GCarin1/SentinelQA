@@ -95,6 +95,7 @@ export class ExternalBrowser implements BrowserPort {
     private browser: Browser,
     private context: BrowserContext,
     readonly viewport: Viewport,
+    private newContext: () => Promise<BrowserContext>,
   ) {}
 
   static async launch({ id, viewport, visible, position, login, videoDir }: LaunchOptions): Promise<ExternalBrowser> {
@@ -110,24 +111,44 @@ export class ExternalBrowser implements BrowserPort {
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
     })
     try {
-      const context = await browser.newContext({
-        viewport,
-        ...(videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}),
-        ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}),
-      })
-      // Um a um: um cookie que este navegador recusa não pode derrubar os outros.
-      await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
-      const self = new ExternalBrowser(browser, context, viewport)
-      // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
-      context.on('page', (page) => self.attach(page))
+      const newContext = async () => {
+        const context = await browser.newContext({
+          viewport,
+          ...(videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}),
+          ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}),
+        })
+        // Um a um: um cookie que este navegador recusa não pode derrubar os outros.
+        await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
+        return context
+      }
+      const self = new ExternalBrowser(browser, await newContext(), viewport, newContext)
       browser.on('disconnected', () => self.onClosed?.())
-      if (!self.page) self.attach(await context.newPage())
+      await self.start()
       self.userAgent = await self.page.evaluate<string>('navigator.userAgent')
       return self
     } catch (error) {
       await browser.close()
       throw error
     }
+  }
+
+  private async start(): Promise<void> {
+    const { context } = this
+    // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
+    context.on('page', (page) => this.context === context && this.attach(page))
+    this.attach(await context.newPage())
+  }
+
+  async reset(): Promise<void> {
+    const old = this.context
+    // A sessão nova assume antes de a antiga fechar: a janela não fica sem página.
+    this.context = await this.newContext()
+    await this.start()
+    await old.close()
+    this.entries.clear()
+    this.pending.clear()
+    this.network = []
+    this.errors = []
   }
 
   async close(): Promise<void> {

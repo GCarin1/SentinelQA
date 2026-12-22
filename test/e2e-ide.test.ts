@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { Store } from '../src/main/store'
 import { TestApp } from './app'
 import { McpClient } from './mcp-client'
 import { ExampleSystem } from './system'
@@ -16,6 +17,9 @@ beforeAll(async () => {
   await system.start()
   mkdirSync(join(sentinel.home, '.cursor'))
   writeFileSync(join(sentinel.home, '.cursor', 'mcp.json'), '{"mcpServers":{"outro":{"command":"x"}}}')
+  const store = new Store(join(sentinel.dir, 'dados'))
+  store.addMethod({ name: 'Conferir saudação', params: ['perfil'], steps: [{ action: 'ver-texto', value: 'Bem-vinda, <perfil>' }, { action: 'nao-ver-texto', value: 'Erro' }] })
+  store.close()
   await sentinel.launch()
   ui = sentinel.ui
 }, 60_000)
@@ -72,6 +76,25 @@ it('a IDE pega a tarefa da fila, testa o sistema e o resultado aparece no aplica
   await ui.getByText('Teste 1 criado e aprovado.').waitFor()
   sentinel.shot('ide-tarefa')
 })
+
+it('o agente da IDE lê um método salvo e o usa em um passo', async () => {
+  expect(await ide.tool('consultar_especificacoes')).toContain('- Conferir saudação (perfil): vejo o texto "Bem-vinda, <perfil>"; não vejo o texto "Erro"')
+  const page = await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Acesso do cliente' })
+  const after = await ide.tool('navegador_agir', {
+    acoes: [
+      { acao: 'clicar', ref: refOf(page, 'Entrar') },
+      { acao: 'usar-metodo', metodo: 'Conferir saudação', valores: { perfil: 'Cliente' } },
+    ],
+  })
+  expect(after).toContain('Feito: confiro "Conferir saudação" (perfil: "Cliente")')
+  const save = () => ide.tool('salvar_teste', { funcionalidade: 'Acesso', cenario: 'Cliente entra' })
+  const saved = await save()
+  expect(saved).toContain('Teste 2 salvo.')
+  expect(saved).toContain('Então confiro "Conferir saudação" (perfil: "Cliente")')
+  expect(await save()).toContain('Teste 2 já cobre este cenário.')
+  await ide.tool('navegador_encerrar')
+  expect(await ide.tool('executar_teste', { id: 2 })).toContain('passou')
+}, 20_000)
 
 it('o bug enviado para a IDE volta com o texto escrito por ela', async () => {
   await go('Bugs')

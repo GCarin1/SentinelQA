@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.13.0
+**Version:** 0.14.0
 
 ## Purpose
 
@@ -44,6 +44,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário executa vários testes em navegador externo, o sistema deve rodar ao mesmo tempo o número de testes escolhido e mostrar o andamento do grupo.
 - Quando o usuário interrompe a execução em grupo, o sistema deve encerrar os testes em andamento e não iniciar os que faltam.
 - Quando um teste falha em navegador externo com a gravação ligada, o sistema deve guardar o vídeo da execução e permitir ver e salvar em arquivo.
+- Quando o agente aponta uma sequência de passos reutilizável, o sistema deve guardá-la como método com parâmetros e trocar por ela a mesma sequência nos testes salvos.
+- Quando um teste usa um método, o sistema deve executar os passos dele com os valores do teste e indicar em qual passo do método houve falha.
+- Quando o usuário aprova a correção de um elemento que está em um método, o sistema deve corrigir o método para todos os testes que o usam.
+- Quando o usuário exporta um teste que usa métodos, o sistema deve gravar os métodos como funções em um arquivo comum, sem repeti-los no teste.
 
 ### Unwanted-behavior (must-not)
 
@@ -54,6 +58,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve salvar uma tabela com coluna que nenhum passo usa.
 - O sistema não deve executar um teste com dado sem valor, nem incluir senhas de ambientes ou de tabelas nas exportações, no relatório ou nas mensagens de falha.
 - O sistema não deve manter o vídeo de um teste que passou, foi editado ou foi excluído.
+- O sistema não deve guardar senha em um método nem dois métodos com os mesmos passos.
+- O sistema não deve quebrar testes quando um método é desfeito; deve devolver os passos a cada teste.
 
 ## Acceptance criteria
 
@@ -88,6 +94,12 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 29. [verified] Interromper o grupo encerra os testes em andamento e deixa os demais sem executar — verified by `test/e2e-video.test.ts`
 30. [verified] Um teste que falha no Chrome guarda um vídeo que o aplicativo reproduz e salva em arquivo — verified by `test/e2e-video.test.ts`
 31. [verified] O vídeo é apagado quando o teste passa, é editado ou é excluído — verified by `test/failure-image.test.ts`
+32. [verified] Uma sequência vira método, a senha vira parâmetro e os testes que a repetiam passam a usá-lo — verified by `test/methods.test.ts`
+33. [verified] Os passos expandidos de um teste com métodos são iguais aos passos originais — verified by `test/methods.test.ts`
+34. [verified] O código exportado importa os métodos de um arquivo comum e compila — verified by `test/methods.test.ts`
+35. [verified] Uma correção aprovada em um teste vale para os outros que usam o mesmo método — verified by `test/e2e-qa.test.ts`
+36. [verified] Desfazer um método mantém os testes executáveis — verified by `test/methods.test.ts`
+37. [verified] Voltar, recarregar e conferir campo recusado ou botão desabilitado funcionam no embutido e no Chrome — verified by `test/e2e-qa.test.ts`
 
 ## Maturity
 

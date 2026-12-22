@@ -2,10 +2,10 @@ import { expect, it } from 'vitest'
 import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withExamples, withoutSecrets, type Datum } from '../src/shared/data'
 import { checkEnvironments, inEnvironment } from '../src/shared/environments'
 import { testReport } from '../src/shared/report'
-import { toGherkin, toPlaywright, type Step, type TestCase } from '../src/shared/steps'
+import { toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../src/shared/steps'
 
 const target = (label: string) => ({ label, selectors: [`#${label}`] })
-const steps: Step[] = [
+const steps: LeafStep[] = [
   { action: 'abrir', url: 'https://hml.app/<rota>' },
   { action: 'preencher', target: target('Usuário'), value: '<usuário>' },
   { action: 'preencher', target: target('Senha'), value: '<chave>', secret: true },
@@ -13,7 +13,7 @@ const steps: Step[] = [
   { action: 'requisicao', method: 'POST', url: '/api', body: '{"nome":"<usuário>"}', status: 200 },
 ]
 const examples = { columns: ['usuário', 'chave', 'rota'], rows: [['ana', 'segredo-1', 'a'], ['a "b" | c', '', 'b']] }
-const test: TestCase = { id: 1, feature: 'Acesso', name: 'Entra', steps, examples, viewport: null, createdAt: '', lastRun: null }
+const test: TestCase & { steps: LeafStep[] } = { id: 1, feature: 'Acesso', name: 'Entra', steps, examples, viewport: null, createdAt: '', lastRun: null }
 const secret = (value: string): Datum => ({ name: 'chave', value, secret: true })
 const environments = checkEnvironments([
   { name: 'Homologação', site: 'https://hml.app', api: '', data: [secret('hml-123'), { name: 'usuário', value: 'ana', secret: false }] },
@@ -133,7 +133,7 @@ it('transforma o caminho percorrido pela IA em esquema', () => {
     'https://x.test/Gerente', '<perfil>', '<senha>', 'Gerente de contas', 'Olá, <perfil>. Gerentes veem tudo.', '{"perfil":"<perfil>"}',
   ])
   // A primeira linha refaz exatamente o caminho percorrido, e a senha segue protegida.
-  expect(resolveSteps(result, [], '')[0]).toEqual(walked)
+  expect(resolveSteps({ ...result, steps: result.steps as LeafStep[] }, [], '')[0]).toEqual(walked)
   expect(secretColumns(result)).toEqual(['senha'])
 
   const cases: [string[], string[][], string][] = [

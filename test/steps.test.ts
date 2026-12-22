@@ -70,7 +70,7 @@ describe('protocolo do agente', () => {
 
 it('sem especificação cadastrada, a IA ainda recebe a base de testes', () => {
   const prompt = buildAgentPrompt({
-    mode: 'teste', goal: 'ana@empresa.com entra', knowledge: '', base: TESTING_KNOWLEDGE, history: ['Feito: preencho com ana@empresa.com'],
+    mode: 'teste', goal: 'ana@empresa.com entra', context: '', site: null, methods: [], tests: [], doubts: [], knowledge: '', base: TESTING_KNOWLEDGE, history: ['Feito: preencho com ana@empresa.com'],
     page: null, failures: [], consoleErrors: [], turnsLeft: 5, mask: true,
   })
   expect(prompt).toContain('409 para conflito')

@@ -87,7 +87,10 @@ else {
 
   /** Captura só a interface, quando outras janelas a cobrem. */
   async uiShot(name: string): Promise<void> {
-    if (shots) await this.ui.screenshot({ path: join(shots, `${name}.png`) })
+    if (!shots) return
+    // Espera a entrada animada terminar.
+    await this.ui.waitForTimeout(500)
+    await this.ui.screenshot({ path: join(shots, `${name}.png`) })
   }
 
   /** Com SHOTS_DIR, grava a tela inteira (o site é uma camada nativa que a captura da página não inclui). */

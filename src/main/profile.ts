@@ -2,22 +2,25 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
 import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
+import type { DoubtText } from '../shared/doubts'
 import { checkEnvironments } from '../shared/environments'
+import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
-import { KEYS, METHODS, toGherkin, toPlaywright, type Step, type TestCase } from '../shared/steps'
+import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../shared/steps'
 import { DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { fileBase } from './exporter'
 import type { Store } from './store'
 
-const FORMAT = 1
+/** A 2 traz métodos, que versões anteriores não sabem executar. */
+const FORMAT = 2
 const MAX_SIZE = 500 * 1024 * 1024
 const DATA = 'perfil.json'
 const PNG = [0x89, 0x50, 0x4e, 0x47]
 
 const README = `Perfil do SentinelQA
 
-- testes: cada teste em Gherkin (.feature) e em código Playwright (.spec.ts).
+- testes: cada teste em Gherkin (.feature) e em código Playwright (.spec.ts). Os métodos comuns ficam em metodos.ts.
 - bugs: cada bug em Markdown, com as capturas de tela.
 - perfil.json: os dados que o SentinelQA lê ao importar este arquivo.
 
@@ -33,10 +36,12 @@ export function exportProfile(store: Store): Uint8Array {
   const names = dataNames(settings.environments)
   const tests = store.tests().map((test) => withoutSecrets(test, names))
   const files: Zippable = { 'LEIA-ME.txt': strToU8(README) }
+  const methods = store.methods()
+  if (methods.length) files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(methods, names))
   for (const test of tests) {
     const base = `testes/${fileBase('teste', test.id, test.name)}`
     files[`${base}.feature`] = strToU8(toGherkin(test))
-    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, names))
+    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, names, methods))
   }
   for (const bug of bugs) {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
@@ -55,12 +60,21 @@ export function exportProfile(store: Store): Uint8Array {
       })),
     },
     testes: tests.map(({ feature, name, steps, examples, viewport, createdAt }) => ({ feature, name, steps, examples, viewport, createdAt })),
+    metodos: methods,
+    duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
     bugs,
   }
   files[DATA] = strToU8(JSON.stringify(data, null, 2))
   return zipSync(files)
 }
+
+const maskDoubt = <T extends DoubtText>(doubt: T): T => ({
+  ...doubt,
+  title: maskText(doubt.title),
+  expected: maskText(doubt.expected),
+  actual: maskText(doubt.actual),
+})
 
 function maskBug(bug: Bug): Bug {
   return { ...bug, title: maskText(bug.title), description: maskText(bug.description), evidence: maskEvidence(bug.evidence) }
@@ -110,8 +124,10 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   const added: number[] = []
   try {
     store.transaction(() => {
+      const renamed = importMethods(store, profile.methods)
       const tests = new Set(store.tests().map(testKey))
-      for (const test of profile.tests) {
+      for (const original of profile.tests) {
+        const test = { ...original, steps: original.steps.map((step) => (step.action === 'usar' ? { ...step, method: renamed.get(step.method)! } : step)) }
         if (tests.has(testKey(test))) continue
         store.addTest(test, null, test.createdAt)
         summary.tests++
@@ -121,6 +137,10 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
         if (docs.has(JSON.stringify([title, content]))) continue
         store.saveKnowledge({ id: null, title, content })
         summary.knowledge++
+      }
+      const doubts = new Set(store.doubts().map(({ createdAt }) => createdAt))
+      for (const doubt of profile.doubts) {
+        if (!doubts.has(doubt.createdAt)) store.addDoubt(doubt, doubt.pageUrl, doubt.answer, doubt.createdAt)
       }
       // O texto pode ter sido mascarado na exportação. O instante da criação identifica o bug.
       const bugs = new Set(store.bugs().map(({ createdAt }) => createdAt))
@@ -152,6 +172,21 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
         }
       : settings,
   }
+}
+
+/** Junta os métodos aos que já existem e devolve com que nome cada um ficou neste computador. */
+function importMethods(store: Store, methods: Method[]): Map<string, string> {
+  return new Map(
+    methods.map((method) => {
+      const saved = store.methods()
+      const known = saved.find((item) => JSON.stringify([item.params, item.steps]) === JSON.stringify([method.params, method.steps]))
+      if (known) return [method.name, known.name] as const
+      let name = method.name
+      for (let n = 2; findMethod(saved, name); n++) name = `${method.name} ${n}`
+      store.addMethod({ ...method, name: checkMethodName(name, saved) })
+      return [method.name, name] as const
+    }),
+  )
 }
 
 // ---- Validação ----
@@ -213,13 +248,18 @@ const viewport = object({ width: number, height: number })
 const target = object({ label: string, selectors: array(string) })
 const webUrl = matching(/^https?:\/\//i)
 
-const step: Check<Step> = (value, where) => {
+const leafStep: Check<LeafStep> = (value, where) => {
   const source = record(value, where)
   const action = source['action']
   const text = (key: string) => string(source[key], where)
   switch (action) {
     case 'abrir':
       return { action, url: webUrl(source['url'], where) }
+    case 'voltar':
+    case 'recarregar':
+      return { action }
+    case 'ver-estado':
+      return { action, target: target(source['target'], where), state: oneOf(STATES)(source['state'], where) }
     case 'clicar':
     case 'ver-elemento':
       return { action, target: target(source['target'], where) }
@@ -246,6 +286,28 @@ const step: Check<Step> = (value, where) => {
       throw damaged(where)
   }
 }
+
+const method: Check<Method> = (value, where) => {
+  const read = object({ name: string, params: array(string), steps: array(leafStep) })(value, where)
+  try {
+    return editedMethod({ ...read, name: checkMethodName(read.name, []) }, read.steps)
+  } catch {
+    throw damaged(where)
+  }
+}
+
+const steps =
+  (methods: Method[]): Check<Step[]> =>
+  (value, where) =>
+    array<Step>((item, at) => {
+      const source = record(item, at)
+      if (source['action'] !== 'usar') return leafStep(item, at)
+      try {
+        return callMethod(methods, string(source['method'], at), map(source['values'], at))
+      } catch {
+        throw damaged(at)
+      }
+    })(value, where)
 
 const baseEvidence = object({
   pageUrl: string,
@@ -283,8 +345,8 @@ const bug = object({
 })
 
 const table = object({ columns: array(string), rows: array(array(string)) })
-const testCase: Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'viewport' | 'createdAt'>> = (value, where) => {
-  const test = object({ feature: string, name: string, steps: array(step), viewport: nullable(viewport), createdAt: date })(value, where)
+const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'viewport' | 'createdAt'>> => (value, where) => {
+  const test = object({ feature: string, name: string, steps: steps(methods), viewport: nullable(viewport), createdAt: date })(value, where)
   // Ausente em perfis de versões anteriores.
   const examples = record(value, where)['examples']
   if (examples === undefined || examples === null) return { ...test, examples: null }
@@ -305,9 +367,14 @@ function readData(file: Uint8Array | undefined) {
   }
   const source = record(raw, DATA)
   if (number(source['formato'], 'formato') > FORMAT) throw new Error('Este perfil veio de uma versão mais nova. Atualize o SentinelQA e importe de novo.')
+  // Métodos e dúvidas não existem em perfis de versões anteriores.
+  const methods = array(method)(source['metodos'] ?? [], 'método')
+  if (methods.some(({ name }, index) => findMethod(methods, name) !== methods[index])) throw damaged('método repetido')
   return {
     settings: readSettings(source['preferencias']),
-    tests: array(testCase)(source['testes'], 'teste'),
+    methods,
+    doubts: array(object({ title: string, document: string, expected: string, actual: string, pageUrl: string, answer: nullable(string), createdAt: date }))(source['duvidas'] ?? [], 'dúvida'),
+    tests: array(testCase(methods))(source['testes'], 'teste'),
     knowledge: array(object({ title: string, content: string }))(source['especificacoes'], 'especificação'),
     bugs: array(bug)(source['bugs'], 'bug'),
   }

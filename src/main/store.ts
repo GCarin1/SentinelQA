@@ -2,7 +2,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { IdeTask } from '../shared/ide'
+import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
+import type { Method } from '../shared/methods'
 import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import type { BugLink } from '../shared/trackers'
@@ -62,6 +64,22 @@ export class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
         content TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS methods (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        params TEXT NOT NULL,
+        steps TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS doubts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        document TEXT NOT NULL,
+        expected TEXT NOT NULL,
+        actual TEXT NOT NULL,
+        page_url TEXT NOT NULL,
+        answer TEXT,
+        created_at TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS runs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,6 +266,11 @@ export class Store {
     return next
   }
 
+  /** Troca os passos por outros que fazem o mesmo. O resultado, a captura e o vídeo continuam valendo. */
+  rewriteSteps({ id, steps, lastRun }: Pick<TestCase, 'id' | 'steps' | 'lastRun'>): void {
+    this.db.prepare('UPDATE tests SET steps = ?, last_run = ? WHERE id = ?').run(JSON.stringify(steps), JSON.stringify(lastRun), id)
+  }
+
   deleteTest(id: number): void {
     this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
     this.clearFailure(id)
@@ -275,6 +298,47 @@ export class Store {
 
   private videoFile(id: number): string {
     return join(this.dir, 'falhas', `${Number(id)}.webm`)
+  }
+
+  // ---- Métodos ----
+
+  methods(): Method[] {
+    const rows = this.db.prepare('SELECT name, params, steps FROM methods ORDER BY id').all() as { name: string; params: string; steps: string }[]
+    return rows.map(({ name, params, steps }) => ({ name, params: JSON.parse(params), steps: JSON.parse(steps) }))
+  }
+
+  addMethod({ name, params, steps }: Method): void {
+    this.db.prepare('INSERT INTO methods (name, params, steps) VALUES (?, ?, ?)').run(name, JSON.stringify(params), JSON.stringify(steps))
+  }
+
+  updateMethod(name: string, next: Method): void {
+    this.db.prepare('UPDATE methods SET name = ?, params = ?, steps = ? WHERE name = ?').run(next.name, JSON.stringify(next.params), JSON.stringify(next.steps), name)
+  }
+
+  deleteMethod(name: string): void {
+    this.db.prepare('DELETE FROM methods WHERE name = ?').run(name)
+  }
+
+  // ---- Dúvidas ----
+
+  doubts(): Doubt[] {
+    return this.db
+      .prepare('SELECT id, title, document, expected, actual, page_url AS pageUrl, answer, created_at AS createdAt FROM doubts ORDER BY answer IS NOT NULL, id DESC')
+      .all() as unknown as Doubt[]
+  }
+
+  addDoubt({ title, document, expected, actual }: DoubtText, pageUrl: string, answer: string | null = null, createdAt = new Date().toISOString()): void {
+    this.db
+      .prepare('INSERT INTO doubts (title, document, expected, actual, page_url, answer, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(title, document, expected, actual, pageUrl, answer, createdAt)
+  }
+
+  answerDoubt(id: number, answer: string | null): void {
+    this.db.prepare('UPDATE doubts SET answer = ? WHERE id = ?').run(answer, id)
+  }
+
+  deleteDoubt(id: number): void {
+    this.db.prepare('DELETE FROM doubts WHERE id = ?').run(id)
   }
 
   // ---- Conhecimento ----

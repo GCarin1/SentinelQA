@@ -1,0 +1,206 @@
+import { Blocks, Code, Copy, ListOrdered, Pencil, Undo2 } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { dataNames } from '../../shared/data'
+import type { Method } from '../../shared/methods'
+import { gherkinLines, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
+import type { Settings } from '../../shared/types'
+import type { Notice } from './App'
+import { messageOf, sentinel } from './bridge'
+import { StepEditor } from './StepEditor'
+import { confirmAction } from './ui/Dialog'
+import { GherkinLine } from './ui/Gherkin'
+
+interface Props {
+  methods: Method[]
+  tests: TestCase[]
+  settings: Settings
+  /** Há testes em execução: os métodos esperam. */
+  busy: boolean
+  /** Botões que alternam entre testes e métodos. */
+  views: ReactNode
+  notify: (notice: Notice | null) => void
+  reload: () => Promise<void>
+  openTest: (id: number) => void
+}
+
+export function MethodsPage({ methods, tests, settings, busy, views, notify, reload, openTest }: Props) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const method = methods.find(({ name }) => name === selected) ?? methods[0]!
+  const usersOf = (name: string) => tests.filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name))
+  return (
+    <div className="bugs">
+      <div className="list-pane">
+        <header className="list-head">
+          <div className="row">
+            <h2>Métodos</h2>
+            <span className="hint">{methods.length}</span>
+          </div>
+          {views}
+        </header>
+        <ul className="bug-list scroll">
+          {methods.map(({ name, steps }) => (
+            <li key={name}>
+              <button aria-current={name === method.name ? 'true' : undefined} onClick={() => setSelected(name)}>
+                <Blocks size={15} aria-hidden />
+                <div>
+                  <span>{name}</span>
+                  <small>
+                    {steps.length === 1 ? '1 passo' : `${steps.length} passos`}, {usage(usersOf(name).length)}
+                  </small>
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="hint pad">Passos que vários testes repetem. O agente cria e reutiliza sozinho.</p>
+      </div>
+      <MethodDetail
+        key={method.name}
+        method={method}
+        users={usersOf(method.name)}
+        settings={settings}
+        busy={busy}
+        notify={notify}
+        openTest={openTest}
+        changed={async (name) => {
+          setSelected(name)
+          await reload()
+        }}
+      />
+    </div>
+  )
+}
+
+const usage = (count: number) => (count === 0 ? 'sem uso' : count === 1 ? 'usado em 1 teste' : `usado em ${count} testes`)
+
+interface DetailProps extends Pick<Props, 'settings' | 'busy' | 'notify' | 'openTest'> {
+  method: Method
+  users: TestCase[]
+  changed: (name: string | null) => Promise<void>
+}
+
+function MethodDetail({ method, users, settings, busy, notify, openTest, changed }: DetailProps) {
+  const [name, setName] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [showCode, setShowCode] = useState(false)
+  const names = dataNames(settings.environments)
+  const code = methodsToPlaywright([method], names)
+  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
+  const save = (next: { name: string; steps: LeafStep[] }, text: string) =>
+    void sentinel
+      .saveMethod(method.name, next)
+      .then(() => changed(next.name.replace(/\s+/g, ' ').trim()))
+      .then(() => {
+        setName(null)
+        setEditing(false)
+        notify({ kind: 'ok', text })
+      })
+      .catch(fail)
+  const undo = async () => {
+    const yes = await confirmAction({
+      title: 'Desfazer este método?',
+      text: users.length
+        ? `Os passos voltam para cada teste que usa "${method.name}" (${users.length}). Nenhum teste deixa de funcionar.`
+        : `Nenhum teste usa "${method.name}".`,
+      action: 'Desfazer método',
+    })
+    if (yes)
+      await sentinel
+        .dissolveMethod(method.name)
+        .then(() => changed(null))
+        .catch(fail)
+  }
+
+  return (
+    <section className="bug-detail scroll">
+      <header className="detail-head">
+        {name === null ? (
+          <div>
+            <h2>{method.name}</h2>
+            <p className="hint">
+              {method.params.length ? `Muda a cada uso: ${method.params.join(', ')}. ` : 'Faz sempre o mesmo. '}
+              {usage(users.length)[0]!.toUpperCase() + usage(users.length).slice(1)}.
+            </p>
+          </div>
+        ) : (
+          <form
+            className="bug-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              save({ name, steps: method.steps }, 'Método renomeado em todos os testes.')
+            }}
+          >
+            <label>
+              Nome do método
+              <input autoFocus value={name} onChange={({ target }) => setName(target.value)} />
+            </label>
+            <div className="row wrap">
+              <button className="primary">Salvar nome</button>
+              <button type="button" onClick={() => setName(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+        <div className="row wrap">
+          <button disabled={busy || editing} onClick={() => setEditing(true)}>
+            <ListOrdered size={14} aria-hidden /> Editar passos
+          </button>
+          <button disabled={busy || editing} onClick={() => setName(method.name)}>
+            <Pencil size={14} aria-hidden /> Renomear
+          </button>
+          <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+            <Code size={14} aria-hidden /> {showCode ? 'Ver passos' : 'Ver código'}
+          </button>
+          {showCode && (
+            <button
+              onClick={() => void navigator.clipboard.writeText(code).then(() => notify({ kind: 'ok', text: 'Código copiado.' }), fail)}
+            >
+              <Copy size={14} aria-hidden /> Copiar
+            </button>
+          )}
+          <button disabled={busy || editing} onClick={() => void undo()}>
+            <Undo2 size={14} aria-hidden /> Desfazer
+          </button>
+        </div>
+      </header>
+      {editing ? (
+        <StepEditor
+          steps={method.steps}
+          examples={null}
+          data={names}
+          params={method.params}
+          cancel={() => setEditing(false)}
+          save={(steps) =>
+            save({ name: method.name, steps: steps as LeafStep[] }, 'Método salvo. Execute os testes que o usam para conferir.')
+          }
+        />
+      ) : showCode ? (
+        <pre className="code">{code}</pre>
+      ) : (
+        <ol className="steps">
+          {gherkinLines(method.steps).map((line, index) => (
+            <li key={index} style={{ '--i': index } as CSSProperties}>
+              <GherkinLine text={line} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {users.length > 0 && !editing && (
+        <section>
+          <h3>Testes que usam</h3>
+          <ul className="plain">
+            {users.map(({ id, name: title }) => (
+              <li key={id}>
+                <button className="link" onClick={() => openTest(id)}>
+                  {title}
+                </button>{' '}
+                <small className="hint">nº {id}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
+  )
+}

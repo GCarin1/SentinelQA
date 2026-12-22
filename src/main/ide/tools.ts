@@ -1,8 +1,10 @@
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../../shared/knowledge'
+import { answersAsKnowledge } from '../../shared/doubts'
 import { bugToMarkdown } from '../../shared/markdown'
 import { maskText } from '../../shared/mask'
-import { toGherkin, type TestCase } from '../../shared/steps'
+import { signature } from '../../shared/methods'
+import { describeStep, toGherkin, type TestCase } from '../../shared/steps'
 import { dataNames, withoutSecrets } from '../../shared/data'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
 import type { Automation, IdeAgent } from '../automation'
@@ -81,7 +83,9 @@ ${bugToMarkdown(bug, store.settings().mask)}
     },
     consultar_especificacoes(args) {
       const specs = selectKnowledge(store.knowledge(), String(args['assunto'] ?? ''))
-      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      const answers = answersAsKnowledge(store.doubts())
+      const methods = store.methods().map((method) => `- ${signature(method)}: ${method.steps.map(describeStep).join('; ')}`)
+      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\n${answers && `Dúvidas já respondidas pelo usuário:\n${clean(answers)}\n\n`}Métodos existentes, para a ação usar-metodo:\n${clean(methods.join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
     },
     async navegador_iniciar(args) {
       const url = normalizeUrl(string(args, 'url'))
@@ -108,8 +112,10 @@ ${bugToMarkdown(bug, store.settings().mask)}
       return running().act(actions)
     },
     salvar_teste(args) {
+      const before = store.tests().map(({ id }) => id)
       const test = running().save({ feature: string(args, 'funcionalidade'), name: string(args, 'cenario') })
-      return `Teste ${test.id} salvo.\n\n${clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))}`
+      const outcome = before.includes(test.id) ? 'já cobre este cenário' : 'salvo'
+      return `Teste ${test.id} ${outcome}.\n\n${clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))}`
     },
     async navegador_encerrar() {
       await running().finish()

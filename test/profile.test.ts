@@ -86,9 +86,11 @@ it('um arquivo danificado ou alterado não grava nada', () => {
   const broken: [Uint8Array, string][] = [
     [strToU8('não é zip'), 'não é um perfil'],
     [zipSync({ 'outro.txt': strToU8('x') }), 'não é um perfil'],
-    [edited((data) => (data.formato = 2)), 'versão mais nova'],
+    [edited((data) => (data.formato = 3)), 'versão mais nova'],
     [edited((data) => (data.testes[0].steps[0].url = 'file:///C:/Windows')), 'teste 1'],
     [edited((data) => (data.testes[0].steps[1].action = 'apagar')), 'teste 1'],
+    [edited((data) => (data.testes[0].steps[1] = { action: 'usar', method: 'Sumiu', values: {} })), 'teste 1'],
+    [edited((data) => (data.metodos = [{ name: 'M', params: [], steps: [{ action: 'usar', method: 'M', values: {} }] }])), 'método 1'],
     [edited((data) => (data.bugs[0].images[0].name = '../../fora.png')), 'bug 1'],
     [edited((data) => (data.bugs[0].links[0].url = 'file:///C:/calc.exe')), 'bug 1'],
     [edited((data) => (data.bugs[0].evidence.request.requestHeaders = null)), 'bug 1'],
@@ -159,4 +161,20 @@ it('leva no perfil o teste que originou o bug, sem apontar para um teste daqui',
   const other = new Store(mkdtempSync(join(tmpdir(), 'sentinel-perfil-')))
   importProfile(other, exportProfile(origin))
   expect(other.bug(1).evidence.test).toEqual({ ...from, id: 0 })
+})
+
+it('leva métodos e dúvidas, e um nome já usado por outro método ganha um número', () => {
+  const method = (text: string) => ({ name: 'Conferir', params: ['m'], steps: [{ action: 'ver-texto' as const, value: '<m>' }, { action: 'nao-ver-texto' as const, value: text }] })
+  source.addMethod(method('Erro'))
+  source.addTest({ feature: 'Acesso', name: 'Usa método', viewport: null, steps: [steps[0]!, { action: 'usar', method: 'Conferir', values: { m: 'Olá' }, check: true }] })
+  source.addDoubt({ title: 'Qual o limite?', document: 'Regras', expected: '10', actual: '20' }, 'https://a.com', 'Vale 20')
+  fresh.addMethod(method('Falha'))
+  const file = exportProfile(source)
+  expect(strFromU8(unzipSync(file)['testes/metodos.ts']!)).toContain('export async function conferir(page: Page')
+  expect(importProfile(fresh, file).summary.tests).toBe(2)
+  expect(fresh.methods().map(({ name }) => name)).toEqual(['Conferir', 'Conferir 2'])
+  expect(fresh.tests().find(({ name }) => name === 'Usa método')!.steps[1]).toMatchObject({ method: 'Conferir 2', values: { m: 'Olá' } })
+  expect(fresh.doubts()).toMatchObject([{ title: 'Qual o limite?', answer: 'Vale 20' }])
+  importProfile(fresh, file)
+  expect([fresh.methods().length, fresh.tests().length, fresh.doubts().length]).toEqual([2, 2, 1])
 })

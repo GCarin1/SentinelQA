@@ -25,6 +25,8 @@ export interface BrowserPort {
   draft(title: string, requestId?: number): Promise<Draft>
   /** Página como está agora, em JPEG. */
   screenshot(): Promise<Buffer>
+  /** Recomeça com a sessão do início. Ausente no embutido, onde a sessão é a da pessoa. */
+  reset?(): Promise<void>
   /** Miniatura da página em data URL. */
   preview(): Promise<string>
 }

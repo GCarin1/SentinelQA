@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 
 ## Purpose
 
@@ -24,6 +24,12 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o agente faz um teste exploratório, o sistema deve salvar o caminho percorrido como teste reexecutável.
 - Quando o usuário orienta um agente em execução, o sistema deve entregar a orientação só a esse agente.
 - Quando o pedido cobre o mesmo caminho com dados diferentes, o sistema deve salvar o teste com a tabela de exemplos proposta pela IA e avisar quais linhas ainda não foram executadas.
+- Quando o usuário inicia um agente, o sistema deve aceitar um contexto opcional e os documentos que servem de referência para aquele pedido.
+- Quando o pedido não traz endereço, o sistema deve testar o site aberto no navegador embutido ou, sem nenhum, pedir que o usuário abra um.
+- Quando o agente explora o sistema, o sistema deve cobrar ao menos um cenário negativo antes da conclusão.
+- Quando o agente conclui um cenário e segue para outro, o sistema deve salvar um teste por cenário e, em navegador externo, começar o seguinte com a sessão limpa.
+- Quando a tela diverge de um documento, o sistema deve registrar uma dúvida com o que diz o documento e o que mostra a tela, sem tratá-la como bug.
+- Quando o agente vai repetir passos que um método já cobre, o sistema deve permitir que ele execute o método.
 
 ### State-driven
 
@@ -34,6 +40,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 
 - O agente não deve abrir endereços nem enviar requisições diretas a servidores que não estejam no pedido nem sejam usados pela página testada.
 - O sistema não deve perder o caminho percorrido quando a tabela proposta não combina com os passos; deve salvar o teste sem ela e dizer o motivo.
+- O sistema não deve salvar um teste igual a outro já salvo; deve indicar o existente.
+- O sistema não deve registrar de novo uma dúvida que já está aberta.
 
 ## Acceptance criteria
 
@@ -44,6 +52,11 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 5. [verified] Um pedido para sair do sistema testado é bloqueado com o motivo — verified by `test/e2e-agent.test.ts`
 6. [verified] A primeira linha da tabela refaz o caminho percorrido, e uma tabela que não combina é recusada com o motivo — verified by `test/data.test.ts`
 7. [verified] O teste criado pela IA com exemplos roda todas as linhas sem chamar a IA — verified by `test/e2e-parallel.test.ts`
+8. [verified] O contexto e os documentos escolhidos chegam à IA, e o endereço vem do site aberto quando o pedido não traz um — verified by `test/e2e-qa.test.ts`
+9. [verified] Uma exploração salva um teste do caminho principal e outro negativo, cada um reexecutável sozinho — verified by `test/e2e-qa.test.ts`
+10. [verified] Uma exploração sem cenário negativo é devolvida ao agente uma vez antes de terminar — verified by `test/e2e-qa.test.ts`
+11. [verified] Um cenário igual a um teste salvo não gera outro teste — verified by `test/e2e-qa.test.ts`
+12. [verified] Plano, dúvidas e métodos malformados na resposta da IA são ignorados sem perder o resto — verified by `test/agent.test.ts`
 
 ## Maturity
 

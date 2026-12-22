@@ -1,7 +1,20 @@
-import { Check, ChevronRight, CircleAlert, ListChecks, LoaderCircle, Plus, SendHorizontal, Square, X } from 'lucide-react'
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  FileUp,
+  HelpCircle,
+  ListChecks,
+  LoaderCircle,
+  Plus,
+  SendHorizontal,
+  Square,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { CONNECTOR_NAME } from '../../shared/connectors'
+import type { KnowledgeDoc } from '../../shared/knowledge'
 import type { AgentMode, AgentState, DisplayInfo, Settings, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -10,8 +23,12 @@ import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
 
 const MODES: { id: AgentMode; label: string; hint: string }[] = [
-  { id: 'teste', label: 'Criar teste', hint: 'Percorre o cenário e salva um teste em Gherkin.' },
-  { id: 'explorar', label: 'Explorar', hint: 'Procura defeitos, relata os bugs e salva o caminho como teste.' },
+  { id: 'teste', label: 'Criar teste', hint: 'Percorre cada cenário do pedido e salva um teste automatizado para cada um.' },
+  {
+    id: 'explorar',
+    label: 'Explorar',
+    hint: 'Escolhe os cenários pelo risco, inclusive negativos, relata os defeitos e salva um teste para cada cenário.',
+  },
   { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
 ]
 
@@ -27,9 +44,10 @@ interface Props {
   settings: Settings
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
+  openDoubts: () => void
 }
 
-export function AgentPanel({ agents, agent, select, settings, notify, openTest }: Props) {
+export function AgentPanel({ agents, agent, select, settings, notify, openTest, openDoubts }: Props) {
   const [creating, setCreating] = useState(false)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
@@ -101,7 +119,7 @@ export function AgentPanel({ agents, agent, select, settings, notify, openTest }
           }}
         />
       ) : (
-        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} />
+        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} openDoubts={openDoubts} />
       )}
     </aside>
   )
@@ -114,6 +132,9 @@ interface NewAgentProps extends Pick<Props, 'settings' | 'notify'> {
 
 function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   const [goal, setGoal] = useState('')
+  const [context, setContext] = useState('')
+  const [docs, setDocs] = useState<KnowledgeDoc[]>([])
+  const [chosen, setChosen] = useState<number[]>([])
   const [mode, setMode] = useState<AgentMode>('teste')
   const [browser, setBrowser] = useState<BrowserId>('embutido')
   const [viewport, setViewport] = useState<Viewport | null>(null)
@@ -122,12 +143,23 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   const [showWindow, setShowWindow] = useState(true)
   const [useLogin, setUseLogin] = useState(false)
 
-  useEffect(() => void sentinel.displays().then(setDisplays), [])
+  useEffect(() => {
+    void sentinel.displays().then(setDisplays)
+    void sentinel.listKnowledge().then(setDocs, () => {})
+  }, [])
+  const attach = () =>
+    sentinel
+      .importKnowledge()
+      .then((next) => {
+        setDocs(next)
+        setChosen([...chosen, ...next.filter(({ id }) => !docs.some((doc) => doc.id === id)).map(({ id }) => id)])
+      })
+      .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
   const start = () => {
     if (!goal.trim()) return
     sentinel
-      .startAgent({ goal, mode, browser, viewport, displayId, showWindow, useLogin })
+      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin })
       .then(started)
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
@@ -143,9 +175,9 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
       <label>
         Pedido ao agente
         <textarea
-          rows={6}
+          rows={5}
           autoFocus
-          placeholder="Exemplo: em https://loja.exemplo.com, verifique que o login com senha errada mostra uma mensagem."
+          placeholder="Exemplo: faça um teste exploratório no cadastro de clientes."
           value={goal}
           onChange={({ target }) => setGoal(target.value)}
           onKeyDown={(event) => submitOnEnter(event, start)}
@@ -160,6 +192,52 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
       </div>
       <p className="hint">{MODES.find(({ id }) => id === mode)!.hint}</p>
       <details className="agent-options">
+        <summary>
+          <ChevronRight size={14} aria-hidden /> <span>Contexto e documentos</span>{' '}
+          <small>
+            {[context.trim() && 'com contexto', chosen.length > 0 && (chosen.length === 1 ? '1 documento' : `${chosen.length} documentos`)]
+              .filter(Boolean)
+              .join(', ') || 'opcional'}
+          </small>
+        </summary>
+        <div className="fold-body">
+          <label>
+            Contexto
+            <textarea
+              rows={4}
+              placeholder="O que ajuda a testar: regras, dados de teste, o que mudou, o que não pode ser alterado."
+              value={context}
+              onChange={({ target }) => setContext(target.value)}
+            />
+          </label>
+          {docs.length > 0 && (
+            <fieldset className="doc-list">
+              <legend>Documentos de referência</legend>
+              {docs.map(({ id, title }) => (
+                <label key={id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(id)}
+                    onChange={({ target }) => setChosen(target.checked ? [...chosen, id] : chosen.filter((item) => item !== id))}
+                  />
+                  {title}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <div>
+            <button type="button" onClick={() => void attach()}>
+              <FileUp size={14} aria-hidden /> Adicionar documento
+            </button>
+          </div>
+          <p className="hint">
+            {chosen.length
+              ? 'O agente compara a tela com os documentos marcados. Quando divergem, ele registra uma dúvida para você decidir.'
+              : 'Sem documento marcado, o agente usa as partes de Conhecimento ligadas ao pedido.'}
+          </p>
+        </div>
+      </details>
+      <details className="agent-options browser">
         <summary>
           <ChevronRight size={14} aria-hidden /> <span>Navegador e tela</span>{' '}
           <small>
@@ -217,8 +295,9 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
         </div>
       </details>
       <p className="hint">
-        O pedido vai à IA ({CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo são os de
-        Configurações no momento do envio.
+        Sem endereço no pedido, o agente testa o site aberto na aba Navegador. O pedido e o contexto vão à IA (
+        {CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo são os de Configurações no momento
+        do envio.
       </p>
       <div className="row wrap">
         <button className="primary" disabled={!goal.trim()}>
@@ -234,7 +313,7 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   )
 }
 
-function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<Props, 'notify' | 'openTest'>) {
+function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentState } & Pick<Props, 'notify' | 'openTest' | 'openDoubts'>) {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
 
@@ -256,6 +335,7 @@ function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<
       <div className="entries scroll" role="log">
         {agent.entries.map((entry) => (
           <div key={entry.id} className={`entry ${entry.kind}`}>
+            {entry.kind === 'duvida' && <HelpCircle size={14} className="warning-text" aria-label="Dúvida" />}
             {entry.outcome === 'andamento' && <LoaderCircle size={14} className="spin" aria-label="Em andamento" />}
             {entry.outcome === 'ok' && <Check size={14} className="ok-text" aria-label="Concluído" />}
             {entry.outcome === 'falhou' && <CircleAlert size={14} className="error-text" aria-label="Falhou" />}
@@ -268,9 +348,15 @@ function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<
         {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && (
           <p className="hint thinking">Aguardando: {CONNECTOR_NAME[agent.connector]}.</p>
         )}
-        {agent.testId !== null && !agent.running && (
-          <button onClick={() => openTest(agent.testId!)}>
-            <ListChecks size={14} aria-hidden /> Abrir o teste salvo
+        {!agent.running &&
+          agent.testIds.map((id) => (
+            <button key={id} onClick={() => openTest(id)}>
+              <ListChecks size={14} aria-hidden /> {agent.testIds.length === 1 ? 'Abrir o teste salvo' : `Abrir o teste ${id}`}
+            </button>
+          ))}
+        {!agent.running && agent.doubts > 0 && (
+          <button onClick={openDoubts}>
+            <HelpCircle size={14} aria-hidden /> {agent.doubts === 1 ? 'Responder a dúvida' : `Responder as ${agent.doubts} dúvidas`}
           </button>
         )}
         <div ref={end} />

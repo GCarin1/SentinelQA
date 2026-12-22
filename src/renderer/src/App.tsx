@@ -63,6 +63,7 @@ export function App() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [openBug, setOpenBug] = useState<number | null>(null)
   const [openTest, setOpenTest] = useState<number | null>(null)
+  const [showDoubts, setShowDoubts] = useState(false)
   const update = useEvent('update')
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
@@ -205,6 +206,10 @@ export function App() {
                   setOpenTest(id)
                   setPage('testes')
                 }}
+                openDoubts={() => {
+                  setShowDoubts(true)
+                  setPage('conhecimento')
+                }}
               />
             ) : null
           }
@@ -231,7 +236,7 @@ export function App() {
             }}
           />
         )}
-        {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
+        {page === 'conhecimento' && <KnowledgePage showDoubts={showDoubts} setShowDoubts={setShowDoubts} notify={setNotice} />}
         {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
         {page === 'bugs' && <BugsPage selected={openBug} select={setOpenBug} settings={settings} save={save} notify={setNotice} />}
         {page === 'observabilidade' && (

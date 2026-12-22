@@ -10,6 +10,8 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **A IA que você já tem:** assinatura Claude ou Cursor, agente da IDE, chave de API ou modelo local.
 - **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
 - **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha.
+- **Fundamentos de teste incluídos:** o agente já conhece as técnicas do ISTQB para teste funcional, exploratório, negativo, de front, de back, de integração e automação. Você descreve a tarefa, e ele escolhe os cenários pelo risco.
+- **Automação sem repetição:** passos que se repetem viram métodos, que os próximos testes reutilizam.
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
 - **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
@@ -106,6 +108,14 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Use só contas de teste.
 
 ## Usar os agentes
+
+Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em **Agente** e escreva algo como "faça um teste exploratório no cadastro de clientes".
+
+- **Contexto e documentos:** explique o que ajuda a testar e marque os documentos de referência (Word, PDF, Markdown, texto ou OpenAPI). É opcional.
+- **Cenários:** o agente mostra um plano e salva um teste para cada cenário. Em **Explorar**, ele inclui ao menos um negativo, como deixar um campo obrigatório vazio e conferir a recusa. Nos navegadores externos, cada cenário começa em sessão limpa.
+- **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.
+- **Métodos:** entrar no sistema ou conferir uma mensagem vira um método com parâmetros, em **Testes > Métodos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do método corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os métodos ficam em `metodos.ts`, e as senhas nunca ficam neles.
+- Um cenário igual a um teste já salvo não cria outro.
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.

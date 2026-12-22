@@ -1,6 +1,7 @@
 import { ChevronRight, FileText, ListChecks, Play, RotateCcw, Search, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
+import type { Method } from '../../shared/methods'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
@@ -8,6 +9,7 @@ import { messageOf, sentinel } from './bridge'
 import { describeBatch, MAX_PARALLEL, type BatchProgress } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
 import { isUnstable, type PastRun } from '../../shared/history'
+import { MethodsPage } from './MethodsPage'
 import { ReportPanel } from './ReportPanel'
 import { VideoOption } from './VideoOption'
 import { ScheduleForm } from './ScheduleForm'
@@ -15,6 +17,7 @@ import { TestDetail } from './TestDetail'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { ago } from './ui/time'
+import { Views } from './ui/Views'
 
 export interface Props {
   selected: number | null
@@ -37,6 +40,8 @@ export function testStatus({ lastRun }: TestCase, running: boolean): { label: st
 
 export function TestsPage({ selected, select, progress, batch, settings, save, notify, goToAgent, goToBrowser, openBug }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
+  const [methods, setMethods] = useState<Method[]>([])
+  const [showMethods, setShowMethods] = useState(false)
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [bugs, setBugs] = useState<Bug[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -44,8 +49,9 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const [search, setSearch] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
-    Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs()])
-      .then(([list, runs, saved]) => {
+    Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs(), sentinel.listMethods()])
+      .then(([list, runs, saved, shared]) => {
+        setMethods(shared)
         setBugs(saved)
         setTests(list)
         setHistory(runs)
@@ -58,6 +64,33 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft])
 
   if (!tests) return <Skeleton />
+  const views = methods.length > 0 && (
+    <Views
+      label="Testes e métodos"
+      options={['Testes', `Métodos (${methods.length})`]}
+      active={showMethods ? 1 : 0}
+      change={(index) => setShowMethods(index === 1)}
+    />
+  )
+  if (showMethods && methods.length > 0) {
+    return (
+      <MethodsPage
+        methods={methods}
+        tests={tests}
+        settings={settings}
+        busy={progress.length > 0}
+        views={views}
+        notify={notify}
+        reload={load}
+        openTest={(id) => {
+          setShowMethods(false)
+          setSearch('')
+          setFeature('')
+          select(id)
+        }}
+      />
+    )
+  }
   if (tests.length === 0) {
     return (
       <EmptyState
@@ -120,6 +153,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
               <FileText size={16} />
             </button>
           </div>
+          {views}
           <label className="search">
             <Search size={14} aria-hidden />
             <input
@@ -263,6 +297,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
         <TestDetail
           key={test.id}
           test={test}
+          methods={methods}
           history={history[test.id] ?? []}
           progress={progress}
           settings={settings}

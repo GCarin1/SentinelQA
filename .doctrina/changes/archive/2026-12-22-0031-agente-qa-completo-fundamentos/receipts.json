@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Métodos: extração, reuso, execução, correção, perfil e exportação",
+      "kind": "run",
+      "command": "npx vitest run test/methods.test.ts test/profile.test.ts test/steps.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 7196,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T12:37:06.688Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Agente: fundamentos, plano, contexto, vários cenários, negativos e dúvidas",
+      "kind": "run",
+      "command": "npx vitest run test/agent.test.ts test/steps.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1579,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T12:37:08.291Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas de contexto, dúvidas e métodos, prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-qa.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 61213,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T12:38:09.515Z",
+      "runs": 1
+    }
+  }
+}

@@ -42,7 +42,7 @@ export function checkEnvironments(list: Environment[]): Environment[] {
 }
 
 /** Troca os endereços de qualquer ambiente conhecido pelos do escolhido. Nome vazio mantém os gravados. */
-export function inEnvironment(steps: Step[], environments: Environment[], name: string): Step[] {
+export function inEnvironment<T extends Step>(steps: T[], environments: Environment[], name: string): T[] {
   if (!name) return steps
   const chosen = environments.find((item) => item.name === name)
   if (!chosen) throw new Error(`O ambiente ${name} não existe mais. Escolha outro.`)

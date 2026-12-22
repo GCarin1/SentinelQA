@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Purpose
 
@@ -24,6 +24,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando o usuário exporta o perfil, o sistema deve gerar um arquivo com o perfil e os testes.
 - Quando o usuário importa um arquivo de perfil, o sistema deve restaurar o perfil e os testes.
 - Quando o usuário importa um perfil, o sistema deve somar o que é novo e manter o que já existe.
+- Quando o usuário exporta e importa o perfil, o sistema deve levar os métodos e as dúvidas, sem trocar um método deste computador por outro de mesmo nome.
 
 ### Unwanted-behavior (must-not)
 
@@ -37,6 +38,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 3. [verified] O arquivo exportado não contém chaves nem tokens cadastrados. — verified by `test/e2e-data.test.ts`
 4. [verified] Importar o mesmo arquivo duas vezes não duplica nada — verified by `test/profile.test.ts`
 5. [verified] Um arquivo danificado ou alterado é recusado por inteiro, com o motivo — verified by `test/profile.test.ts`
+6. [verified] Um método importado com nome já usado entra com outro nome, e os testes importados apontam para ele — verified by `test/profile.test.ts`
 
 ## Maturity
 

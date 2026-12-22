@@ -1,5 +1,5 @@
 import type { Environment } from './environments'
-import type { Step, TestCase } from './steps'
+import type { LeafStep, Step, TestCase } from './steps'
 
 /** Tabela de exemplos de um Esquema do Cenário. */
 export interface Examples {
@@ -31,6 +31,8 @@ function texts(step: Step): string[] {
       return [step.url]
     case 'requisicao':
       return [step.url, step.body ?? '', step.contains ?? '']
+    case 'usar':
+      return Object.values(step.values)
     default:
       return 'value' in step ? [step.value] : []
   }
@@ -81,8 +83,27 @@ export const dataNames = (environments: Environment[]): string[] => [
   ...new Set(environments.flatMap(({ data }) => (data ?? []).map(({ name }) => name))),
 ]
 
-/** Passos prontos para executar, uma lista por linha de exemplo. */
-export function resolveSteps({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>, environments: Environment[], environment: string): Step[][] {
+const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
+
+/** Troca os textos de um passo em que um dado pode aparecer. Dentro de um corpo JSON, o valor entra codificado. */
+export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: string) => string) => string): LeafStep {
+  switch (step.action) {
+    case 'abrir':
+      return { ...step, url: swap(step.url) }
+    case 'requisicao':
+      return {
+        ...step,
+        url: swap(step.url),
+        ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }),
+        ...(step.contains === undefined ? {} : { contains: swap(step.contains) }),
+      }
+    default:
+      return 'value' in step ? { ...step, value: swap(step.value) } : step
+  }
+}
+
+/** Passos prontos para executar, uma lista por linha de exemplo. Métodos já vêm abertos. */
+export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?: Examples | null }, environments: Environment[], environment: string): LeafStep[][] {
   const known = new Set(dataNames(environments))
   const data = new Map((environments.find(({ name }) => name === environment)?.data ?? []).map((item) => [item.name, item]))
   const fill = (row: Map<string, string>) => (text: string, encode: (value: string) => string = String) =>
@@ -96,32 +117,23 @@ export function resolveSteps({ steps, examples }: Pick<TestCase, 'steps' | 'exam
       if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Configurações.`)
       return encode(item.value)
     })
-  const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
   return (examples?.rows ?? [[]]).map((row) => {
     const swap = fill(new Map((examples?.columns ?? []).map((name, index) => [name, row[index] ?? ''])))
-    return steps.map((step): Step => {
-      switch (step.action) {
-        case 'abrir':
-          return { ...step, url: swap(step.url) }
-        case 'requisicao':
-          return {
-            ...step,
-            url: swap(step.url),
-            ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }),
-            ...(step.contains === undefined ? {} : { contains: swap(step.contains) }),
-          }
-        default:
-          return 'value' in step ? { ...step, value: swap(step.value) } : step
-      }
-    })
+    return steps.map((step) => mapTexts(step, swap))
   })
 }
 
 const SECRET_NAME = /senha|segredo|passw|\bpwd\b|token|secret|api[-_ ]?key/i
 
+/** Senhas escritas no passo. */
+const secretValues = (step: Step): string[] => {
+  if (step.action === 'preencher') return step.secret ? [step.value] : []
+  return step.action === 'usar' ? (step.secret ?? []).map((name) => step.values[name] ?? '') : []
+}
+
 /** Colunas digitadas em campos de senha, ou com nome de senha: uma requisição não diz que o valor é secreto. */
 export const secretColumns = ({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>): string[] =>
-  (examples?.columns ?? []).filter((name) => SECRET_NAME.test(name) || steps.some((step) => step.action === 'preencher' && step.secret && uses(step, name)))
+  (examples?.columns ?? []).filter((name) => SECRET_NAME.test(name) || steps.some((step) => secretValues(step).some((value) => value.includes(`<${name}>`))))
 
 /** Senhas não acompanham um teste que sai do computador. `data` são os nomes de dados dos ambientes. */
 export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(test: T, data: string[] = []): T {
@@ -131,7 +143,12 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
   return {
     ...test,
     // O nome do dado pode sair; o valor, não.
-    steps: test.steps.map((step) => (step.action === 'preencher' && step.secret && !names.includes(step.value) ? { ...step, value: '' } : step)),
+    steps: test.steps.map((step) => {
+      if (step.action === 'preencher') return step.secret && !names.includes(step.value) ? { ...step, value: '' } : step
+      if (step.action !== 'usar' || !step.secret?.length) return step
+      const values = Object.entries(step.values).map(([name, value]) => [name, step.secret!.includes(name) && !names.includes(value) ? '' : value])
+      return { ...step, values: Object.fromEntries(values) }
+    }),
     ...(examples && hidden.length
       ? { examples: { ...examples, rows: examples.rows.map((row) => row.map((cell, index) => (hidden.includes(examples.columns[index]!) ? '' : cell))) } }
       : {}),
@@ -156,7 +173,7 @@ export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples
   const hidden = secretColumns(test)
   const cells = (test.examples?.rows ?? []).flatMap((row) => row.filter((_, index) => hidden.includes(test.examples!.columns[index]!)))
   // A senha pode estar escrita no próprio passo. Um nome de dado, como <senha>, não é segredo.
-  const typed = test.steps.flatMap((step) => (step.action === 'preencher' && step.secret && !/<[^<>]+>/.test(step.value) ? [step.value] : []))
+  const typed = test.steps.flatMap(secretValues).filter((value) => !/<[^<>]+>/.test(value))
   const secrets = [...cells, ...typed, ...data.filter(({ secret }) => secret).map(({ value }) => value)]
     .filter((value) => value.trim())
     // Uma senha que contém outra sai primeiro.
@@ -176,13 +193,20 @@ export function withExamples(steps: Step[], { columns, rows }: Examples): Pick<T
   if (new Set(used).size !== used.length) throw new Error('A primeira linha de exemplos repete um valor.')
   const wrong = rows.findIndex((row) => row.length !== columns.length)
   if (wrong >= 0) throw new Error(`A linha ${wrong + 1} dos exemplos não tem um valor por coluna.`)
+  const next = nameValues(steps, columns.map((name, index) => ({ name, value: used[index]! })))
+  return { steps: next, examples: checkExamples({ columns, rows }, next) }
+}
+
+/** Troca, nos passos, cada valor pelo nome dele escrito como <nome>. */
+export function nameValues<T extends Step>(steps: T[], values: { name: string; value: string }[]): T[] {
+  if (!values.length) return steps
   // O valor mais longo sai primeiro: "Bem-vinda, Gerente" antes de "Gerente".
-  const pairs = columns.map((name, index) => ({ name: checkName(name), value: used[index]! })).sort((a, b) => b.value.length - a.value.length)
+  const pairs = values.map(({ name, value }) => ({ name: checkName(name), value })).sort((a, b) => b.value.length - a.value.length)
   const names = new Map(pairs.map(({ name, value }) => [value, `<${name}>`]))
   // Uma passada só, para um valor não ser trocado dentro do nome de uma coluna.
   const pattern = new RegExp(`(?<![\\p{L}\\d])(?:${pairs.map(({ value }) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\d])`, 'gu')
   const inside = (text: string) => text.replace(pattern, (found) => names.get(found)!)
-  const next = steps.map((step): Step => {
+  const swap = (step: Step): Step => {
     switch (step.action) {
       case 'preencher':
       case 'selecionar':
@@ -196,9 +220,11 @@ export function withExamples(steps: Step[], { columns, rows }: Examples): Pick<T
           ...(step.body === undefined ? {} : { body: inside(step.body) }),
           ...(step.contains === undefined ? {} : { contains: inside(step.contains) }),
         }
+      case 'usar':
+        return { ...step, values: Object.fromEntries(Object.entries(step.values).map(([name, value]) => [name, names.get(value) ?? inside(value)])) }
       default:
         return step
     }
-  })
-  return { steps: next, examples: checkExamples({ columns, rows }, next) }
+  }
+  return steps.map((step) => swap(step) as T)
 }

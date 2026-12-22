@@ -1,3 +1,5 @@
+import { REFUSED } from '../shared/steps'
+
 /**
  * Funções que rodam dentro da página testada. São enviadas como texto pelo
  * protocolo DevTools, por isso cada uma precisa ser autocontida.
@@ -77,6 +79,15 @@ export const SNAPSHOT = `(() => {
       : typeof el.value === 'string' && el.localName !== 'button' ? el.value.slice(0, 80) : '',
     options: el.localName === 'select' ? [...el.options].slice(0, 30).map((o) => clean(o.text)) : [],
     disabled: Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true',
+    notes: [
+      el.required && 'obrigatório',
+      el.maxLength > 0 && 'máximo de ' + el.maxLength + ' caracteres',
+      el.minLength > 0 && 'mínimo de ' + el.minLength + ' caracteres',
+      el.localName === 'input' && el.min && 'mínimo ' + el.min,
+      el.localName === 'input' && el.max && 'máximo ' + el.max,
+      el.pattern && 'formato ' + el.pattern,
+      el.matches(${JSON.stringify(REFUSED)}) && 'recusado' + (el.validationMessage ? ': ' + el.validationMessage : ''),
+    ].filter(Boolean),
     selectors: selectorsOf(el),
   })).filter((el) => el.selectors.length)
   return { url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 6000), elements }
@@ -94,10 +105,10 @@ export const LOCATE = (selectors: string[]) => `(() => {
   el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
   const rect = el.getBoundingClientRect()
   const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2
+  window.__sentinelTarget = el
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { state: 'desabilitado' }
   const top = document.elementFromPoint(x, y)
   const reachable = top && (top === el || el.contains(top) || top.contains(el) || (el.labels && [...el.labels].some((l) => l.contains(top))))
-  window.__sentinelTarget = el
   return { state: reachable ? 'pronto' : 'encoberto', x, y, tag: el.localName, type: el.type || '' }
 })()`
 
@@ -136,3 +147,5 @@ export const HAS_TEXT = (text: string) => `(() => {
   const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
   return clean(document.body && document.body.innerText).includes(clean(${JSON.stringify(text)}))
 })()`
+
+export const IS_REFUSED = `window.__sentinelTarget.matches(${JSON.stringify(REFUSED)})`

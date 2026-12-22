@@ -1,0 +1,204 @@
+{
+  "change": "0031-agente-qa-completo-fundamentos",
+  "title": "Agente de QA completo: fundamentos de ISTQB, contexto por pedido, dúvidas entre documento e tela, vários cenários com testes negativos por execução e métodos reutilizáveis entre os testes",
+  "lane": "product",
+  "why": "Agente de QA completo: fundamentos de ISTQB, contexto por pedido, dúvidas entre documento e tela, vários cenários com testes negativos por execução e métodos reutilizáveis entre os testes",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário responde a uma dúvida, o sistema deve fornecer a resposta ao agente nos pedidos seguintes, junto com as especificações."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário inicia um agente, o sistema deve aceitar um contexto opcional e os documentos que servem de referência para aquele pedido."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o pedido não traz endereço, o sistema deve testar o site aberto no navegador embutido ou, sem nenhum, pedir que o usuário abra um."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente explora o sistema, o sistema deve cobrar ao menos um cenário negativo antes da conclusão."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente conclui um cenário e segue para outro, o sistema deve salvar um teste por cenário e, em navegador externo, começar o seguinte com a sessão limpa."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando a tela diverge de um documento, o sistema deve registrar uma dúvida com o que diz o documento e o que mostra a tela, sem tratá-la como bug."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente vai repetir passos que um método já cobre, o sistema deve permitir que ele execute o método."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve salvar um teste igual a outro já salvo; deve indicar o existente."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve registrar de novo uma dúvida que já está aberta."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário exporta e importa o perfil, o sistema deve levar os métodos e as dúvidas, sem trocar um método deste computador por outro de mesmo nome."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando o agente da IDE consulta as especificações, o sistema deve informar também os métodos existentes e aceitar o uso deles."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o agente aponta uma sequência de passos reutilizável, o sistema deve guardá-la como método com parâmetros e trocar por ela a mesma sequência nos testes salvos."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste usa um método, o sistema deve executar os passos dele com os valores do teste e indicar em qual passo do método houve falha."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário aprova a correção de um elemento que está em um método, o sistema deve corrigir o método para todos os testes que o usam."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário exporta um teste que usa métodos, o sistema deve gravar os métodos como funções em um arquivo comum, sem repeti-los no teste."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve guardar senha em um método nem dois métodos com os mesmos passos."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve quebrar testes quando um método é desfeito; deve devolver os passos a cada teste."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "A base cobre as técnicas de caixa-preta, a exploração, os níveis de teste e a automação sem redundância",
+      "proof": "test/agent.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Uma dúvida mostra documento e tela, e a resposta do usuário chega ao agente seguinte",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O contexto e os documentos escolhidos chegam à IA, e o endereço vem do site aberto quando o pedido não traz um",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Uma exploração salva um teste do caminho principal e outro negativo, cada um reexecutável sozinho",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Uma exploração sem cenário negativo é devolvida ao agente uma vez antes de terminar",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Um cenário igual a um teste salvo não gera outro teste",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Plano, dúvidas e métodos malformados na resposta da IA são ignorados sem perder o resto",
+      "proof": "test/agent.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Um método importado com nome já usado entra com outro nome, e os testes importados apontam para ele",
+      "proof": "test/profile.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "O agente da IDE lê e usa um método salvo",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma sequência vira método, a senha vira parâmetro e os testes que a repetiam passam a usá-lo",
+      "proof": "test/methods.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Os passos expandidos de um teste com métodos são iguais aos passos originais",
+      "proof": "test/methods.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O código exportado importa os métodos de um arquivo comum e compila",
+      "proof": "test/methods.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma correção aprovada em um teste vale para os outros que usam o mesmo método",
+      "proof": "test/e2e-qa.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Desfazer um método mantém os testes executáveis",
+      "proof": "test/methods.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Voltar, recarregar e conferir campo recusado ou botão desabilitado funcionam no embutido e no Chrome",
+      "proof": "test/e2e-qa.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Métodos: extração, reuso, execução, correção, perfil e exportação",
+      "kind": "run",
+      "command": "npx vitest run test/methods.test.ts test/profile.test.ts test/steps.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Agente: fundamentos, plano, contexto, vários cenários, negativos e dúvidas",
+      "kind": "run",
+      "command": "npx vitest run test/agent.test.ts test/steps.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Telas de contexto, dúvidas e métodos, prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-qa.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "test/**",
+      "src/preload/**",
+      "src/renderer/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

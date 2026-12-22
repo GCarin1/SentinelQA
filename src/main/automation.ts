@@ -4,21 +4,24 @@ import { join } from 'node:path'
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
 import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
-import { checkSteps } from '../shared/editing'
+import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
+import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
-import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
+import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, identity, openMethods, reuseMethods, type Method } from '../shared/methods'
+import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
-import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentTurn } from './agents/protocol'
+import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
 import { Cancelled, Driver, type PageSnapshot } from './driver'
 import type { Store } from './store'
 
-const MAX_TURNS = 25
+/** Explorar percorre vários cenários. */
+const MAX_TURNS = { teste: 25, explorar: 40, tarefa: 25 }
 /** Cada navegador externo consome algumas centenas de MB de memória. */
 const MAX_AGENTS = 6
 
@@ -37,6 +40,13 @@ interface Target {
   videoDir?: string
 }
 
+/** Teste com os métodos abertos. `from` diz de que passo do teste salvo veio cada um. */
+interface Expanded extends TestCase {
+  steps: LeafStep[]
+  saved: TestCase
+  from: { step: number; part?: number }[]
+}
+
 interface Session {
   state: AgentState
   controller: AbortController
@@ -51,6 +61,8 @@ interface Context {
   driver: Driver
   signal: AbortSignal
   steps: Step[]
+  /** Índice do primeiro passo do cenário atual. */
+  start: number
   actions: { text: string; ok: boolean }[]
   history: string[]
 }
@@ -130,11 +142,13 @@ export class Automation {
   // ---- Testes ----
 
   /** `rounds` são os passos com os dados no lugar, um por linha de exemplo. Reserva o teste, para que ele não rode nem seja corrigido duas vezes ao mesmo tempo. */
-  private async withTest<T>(id: number, work: (test: TestCase, rounds: Step[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
+  private async withTest<T>(id: number, work: (test: Expanded, rounds: LeafStep[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     const saved = this.store.test(id)
     const { testBrowser, testWindow, testLogin, environments, environment } = this.store.settings()
-    const test = { ...saved, steps: inEnvironment(saved.steps, environments, environment) }
+    // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
+    const open = expandSteps(saved.steps, this.store.methods())
+    const test = { ...saved, steps: inEnvironment(open.steps, environments, environment) }
     const rounds = resolveSteps(test, environments, environment)
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
@@ -143,7 +157,7 @@ export class Automation {
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work(test, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin }, controller)
+      return await work({ ...test, saved, from: open.from }, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -215,7 +229,7 @@ export class Automation {
 
   updateSteps(id: number, steps: Step[], examples: Examples | null): TestCase {
     if (this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
-    const checked = checkSteps(steps)
+    const checked = checkSteps(steps, this.store.methods())
     return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
   }
 
@@ -244,7 +258,7 @@ export class Automation {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
           const { failedStep, message } = await new Driver(port).runAll(steps, controller.signal, (step) => {
-            Object.assign(this.tests.get(id)!, { step, example })
+            Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
             this.emitProgress()
           })
           if (failedStep === null || controller.signal.aborted) return null
@@ -259,13 +273,18 @@ export class Automation {
       const first = failures[0]
       const failedStep = first?.failedStep ?? null
       const data = environments.find(({ name }) => name === environment)?.data ?? []
-      const detail = first && redact(first.message, test, data)
+      const origin = failedStep === null ? null : test.from[failedStep]!
+      const called = origin && test.saved.steps[origin.step]!
+      // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
+      const inside = called?.action === 'usar' ? `No passo ${origin!.part! + 1} do método "${called.method}", ${describeStep(test.steps[failedStep!]!)}: ` : ''
+      const detail = first && redact(inside + first.message, test, data)
       const message = !first ? null : test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail!
       const run = {
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
         ok: failedStep === null,
-        failedStep,
+        failedStep: origin?.step ?? null,
+        ...(origin?.part === undefined ? {} : { failedPart: origin.part }),
         message,
         browser: target.browser,
         environment,
@@ -307,18 +326,31 @@ export class Automation {
       if (failedStep === null) throw new Error('O teste passou agora. Não há o que corrigir.')
       const step = test.steps[failedStep]!
       if (!('target' in step)) throw new Error('A falha não é de elemento: o comportamento do sistema mudou ou há um defeito.')
+      const { step: stepIndex, part } = test.from[failedStep]!
+      const called = test.saved.steps[stepIndex]!
       const { connector, model } = this.model()
       const prompt = buildRepairPrompt(describeStep(step), step.target, page, this.store.settings().mask)
       const answer = await connector.ask(prompt, model, signal)
       const match = /"ref"\s*:\s*(\d+)/.exec(answer.text)
       const element = match && page.elements[Number(match[1])]
       if (!element) throw new Error('A IA não encontrou um elemento equivalente. Pode ser um defeito no sistema.')
-      return { stepIndex: failedStep, target: { label: element.label, selectors: element.selectors } }
+      return {
+        stepIndex,
+        ...(called.action === 'usar' && part !== undefined ? { method: called.method, part } : {}),
+        target: { label: element.label, selectors: element.selectors },
+      }
     })
   }
 
-  applyRepair(id: number, { stepIndex, target }: Repair): TestCase {
+  applyRepair(id: number, { stepIndex, method: name, part, target }: Repair): TestCase {
     const { steps } = this.store.test(id)
+    if (name !== undefined) {
+      const method = this.store.methods().find((item) => item.name === name)
+      const inner = method?.steps[part ?? -1]
+      if (!method || !inner || !('target' in inner)) throw new Error('Este passo não pode ser corrigido.')
+      this.store.updateMethod(name, { ...method, steps: method.steps.with(part!, { ...inner, target }) })
+      return this.store.updateTest(id, { lastRun: null })
+    }
     const step = steps[stepIndex]
     if (!step || !('target' in step)) throw new Error('Este passo não pode ser corrigido.')
     return this.store.updateTest(id, { steps: steps.with(stepIndex, { ...step, target }), lastRun: null })
@@ -345,7 +377,8 @@ export class Automation {
         viewport: viewport ?? this.embedded.viewport,
         running: true,
         entries: [],
-        testId: null,
+        testIds: [],
+        doubts: 0,
       },
     }
     this.sessions.push(session)
@@ -354,6 +387,10 @@ export class Automation {
   }
 
   startAgent(options: AgentOptions, position: Position | null): number {
+    const { goal, context } = options
+    // Quem não escreve o endereço quer testar o que está vendo.
+    const site = hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
+    if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
     const session = this.open(options, this.store.settings().connector)
     const { connector, model } = this.model()
     let cost: number | null = null
@@ -363,10 +400,7 @@ export class Automation {
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
-    void this.run(session, target, () => ({ connector: connector.name, model: model || null, costUsd: cost }), async (context) => {
-      const named = await this.loop(context, ask)
-      if (options.mode !== 'tarefa') this.saveSteps(context, target.viewport, named, options.mode === 'teste')
-    })
+    void this.run(session, target, () => ({ connector: connector.name, model: model || null, costUsd: cost }), (work) => this.loop(work, ask, { ...options, site }))
     return session.state.id
   }
 
@@ -426,7 +460,7 @@ export class Automation {
       },
       save: (named) => {
         check()
-        return this.saveSteps(context, session.state.viewport, named, true)
+        return this.saveSteps(context, named, true)
       },
       finish,
     }
@@ -468,7 +502,7 @@ export class Automation {
     let failure: string | null = null
     try {
       await this.withBrowser(target, session.controller, (port) =>
-        work({ session, port, driver: new Driver(port), signal, steps: [], actions, history: [] }),
+        work({ session, port, driver: new Driver(port), signal, steps: [], start: 0, actions, history: [] }),
       )
       this.add(session, 'fim', 'Concluído.')
     } catch (error) {
@@ -490,12 +524,16 @@ export class Automation {
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>): Promise<AgentTurn['test']> {
+  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<void> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
-    const allowed = new Set([...port.hosts, ...hostsIn(goal)])
+    const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
+    const turns = MAX_TURNS[mode]
+    /** Cobranças feitas ao agente. Cada uma acontece uma vez só. */
+    const asked = new Set<'negativo' | 'teste'>()
+    let negative = false
     let badAnswers = 0
-    for (let turn = 0; turn < MAX_TURNS; turn++) {
+    for (let turn = 0; turn < turns; turn++) {
       if (signal.aborted) throw new Cancelled()
       const page = await driver.snapshot()
       this.showPreview(session, port)
@@ -503,18 +541,7 @@ export class Automation {
         history.push(`Nova orientação do usuário, que vale mais que o pedido inicial: ${text}`)
         hostsIn(text).forEach((host) => allowed.add(host))
       }
-      const prompt = buildAgentPrompt({
-        mode,
-        goal,
-        base: TESTING_KNOWLEDGE,
-        knowledge: selectKnowledge(this.store.knowledge(), goal),
-        history,
-        page,
-        failures: port.failures().slice(-15),
-        consoleErrors: port.consoleErrors(),
-        turnsLeft: MAX_TURNS - turn,
-        mask: this.store.settings().mask,
-      })
+      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: turns - turn })
       let plan: AgentTurn
       try {
         plan = parseTurn((await ask(prompt)).text)
@@ -528,51 +555,145 @@ export class Automation {
         this.add(session, 'mensagem', plan.message)
         history.push(`Você: ${plan.message}`)
       }
+      if (plan.plan && !history.some((line) => line.startsWith('Plano:'))) {
+        const lines = plan.plan.map(({ name, technique, negative }, index) => `${index + 1}. ${name}${negative ? ' (negativo)' : ''}${technique && `, ${technique}`}`)
+        this.add(session, 'plano', lines.join('\n'))
+        history.push(`Plano: ${lines.join('; ')}`)
+      }
       const failed = await this.act(context, plan.actions, page, allowed)
       for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId)
-      if (plan.done && !failed && session.inbox.length === 0) return plan.test
+      for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
+      const ending = plan.done && !failed && session.inbox.length === 0
+      if (mode === 'tarefa') {
+        if (ending) return
+        continue
+      }
+      // Um agente que termina sem dizer o nome do cenário ainda deixa o caminho salvo.
+      if (!failed && (plan.test || (ending && !session.state.testIds.length))) {
+        try {
+          this.saveSteps(context, plan.test, mode === 'teste' || plan.test !== null)
+          negative ||= plan.test?.negative === true
+        } catch (error) {
+          const reason = (error as Error).message
+          const retry = !ending || !asked.has('teste')
+          if (ending) asked.add('teste')
+          history.push(`${reason} Complete o cenário e envie "teste" de novo.`)
+          if (retry) continue
+          if (!session.state.testIds.length) throw error
+          this.add(session, 'mensagem', `O último cenário ficou de fora. ${reason}`)
+        }
+        if (!ending) await this.nextScenario(context, allowed)
+      }
+      if (!ending) continue
+      if (mode === 'explorar' && !negative && !asked.has('negativo') && turns - turn > 3) {
+        asked.add('negativo')
+        history.push('Falta um cenário negativo: escolha uma entrada ou um uso que o sistema deve recusar e confirme que ele recusa. Se nada na área pode ser recusado, conclua sem ações e diga o motivo em "mensagem".')
+        await this.nextScenario(context, allowed)
+        continue
+      }
+      return
     }
-    throw new Error(`O agente não concluiu em ${MAX_TURNS} rodadas. Divida o pedido em partes menores.`)
+    const saved = session.state.testIds.length
+    throw new Error(`O agente não concluiu em ${turns} rodadas.${saved ? ` ${saved === 1 ? 'Um teste foi salvo' : `${saved} testes foram salvos`} até aqui.` : ''} Divida o pedido em partes menores.`)
+  }
+
+  /** O que a IA precisa saber e que não depende da página. */
+  private known(goal: string, docs: number[]) {
+    const all = this.store.knowledge()
+    const chosen = all.filter(({ id }) => docs.includes(id))
+    const doubts = this.store.doubts()
+    const answers = answersAsKnowledge(doubts)
+    return {
+      base: TESTING_KNOWLEDGE,
+      knowledge: [answers && `# Dúvidas já respondidas pelo usuário\n${answers}`, selectKnowledge(chosen.length ? chosen : all, goal)].filter(Boolean).join('\n\n'),
+      methods: this.store.methods().slice(-60),
+      tests: this.store.tests().slice(0, 80).map(({ feature, name }) => `${feature}: ${name}`),
+      doubts: doubts.filter(({ answer }) => answer === null).map(({ title }) => title),
+      mask: this.store.settings().mask,
+    }
+  }
+
+  /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
+  private async nextScenario({ port, history }: Context, allowed: Set<string>): Promise<void> {
+    // As APIs que a página já usou continuam liberadas depois que a sessão recomeça.
+    port.hosts.forEach((host) => allowed.add(host))
+    await port.reset?.()
+    history.push(
+      port.reset
+        ? 'Novo cenário, em sessão limpa. Comece abrindo a página.'
+        : 'Novo cenário. A sessão do navegador continua a mesma: se o cenário exige outra situação, saia do sistema antes. Comece abrindo a página.',
+    )
   }
 
   /** Executa as ações de uma rodada. Devolve true quando alguma falhou. */
   private async act(context: Context, raws: unknown[], page: PageSnapshot, allowed: Set<string>): Promise<boolean> {
     const { session, port, driver, signal, steps, actions, history } = context
+    const methods = this.store.methods()
+    let { elements } = page
     for (const raw of raws) {
+      if ((raw as { acao?: unknown } | null)?.acao === 'novo-cenario') {
+        context.start = steps.length
+        await this.nextScenario(context, allowed)
+        elements = []
+        continue
+      }
       let label = 'Ação inválida'
       const entry = this.add(session, 'acao', label, 'andamento')
+      /** Passos simples já executados desta ação. */
+      const done: LeafStep[] = []
       try {
-        const step = toStep(raw, page.elements)
+        const step = toStep(raw, elements, methods, this.store.tests())
         label = describeStep(step)
         this.update(session, entry, { text: label })
-        checkHost(step, port, allowed)
-        await driver.perform(step, signal)
+        const leaves = expandStep(step, methods)
+        if (context.start > 0 && steps.length === context.start && leaves[0]?.action !== 'abrir') {
+          throw new Error('Cada cenário começa abrindo a página, para rodar sozinho depois.')
+        }
+        for (const [part, leaf] of leaves.entries()) {
+          checkHost(leaf, port, allowed)
+          try {
+            await driver.perform(leaf, signal)
+          } catch (error) {
+            if (step.action !== 'usar' || signal.aborted) throw error
+            throw new Error(`No passo ${part + 1} do método, ${describeStep(leaf)}: ${(error as Error).message}`)
+          }
+          done.push(leaf)
+        }
         steps.push(step)
         actions.push({ text: label, ok: true })
-        history.push(`Feito: ${label}`)
+        history.push(`Feito: ${label} [passo ${steps.length}]`)
         this.update(session, entry, { outcome: 'ok' })
         this.showPreview(session, port)
       } catch (error) {
         const detail = signal.aborted ? abortMessage(signal) : (error as Error).message
         this.update(session, entry, { outcome: 'falhou', detail })
         if (signal.aborted) throw error
+        // O que um método fez antes de parar aconteceu na página, então faz parte do caminho.
+        steps.push(...done)
         actions.push({ text: label, ok: false })
-        history.push(`Falhou: ${label}. ${detail}`)
+        history.push(`Falhou: ${label}. ${detail}${done.length ? ` Os ${done.length} primeiros passos do método foram feitos.` : ''}`)
         return true
       }
     }
     return false
   }
 
-  private saveSteps({ session, steps }: Context, viewport: Viewport, named: AgentTurn['test'], needsCheck: boolean): TestCase {
-    const { goal } = session.state
-    const first = steps.findIndex((step) => step.action === 'abrir')
+  /** Salva o cenário atual e começa outro. Um cenário igual a um teste salvo só aponta para ele. */
+  private saveSteps(context: Context, named: AgentScenario | null, needsCheck: boolean): TestCase {
+    const { session, steps } = context
+    const { goal, viewport, mode } = session.state
+    const before = this.store.methods()
+    const opens = (step: Step) => expandStep(step, before)[0]?.action === 'abrir'
+    const first = steps.findIndex((step, index) => index >= context.start && opens(step))
     // Sem um endereço inicial o teste dependeria da página em que o usuário estava.
-    const useful = first < 0 ? [] : steps.slice(first)
-    if (useful.length < 2) throw new Error('Nenhum teste foi salvo: o agente não percorreu um caminho completo.')
-    if (needsCheck && !useful.some(isCheck)) {
+    const path = first < 0 ? [] : steps.slice(first)
+    const leaves = expandSteps(path, before).steps
+    if (leaves.length < 2) throw new Error('Nenhum teste foi salvo: o agente não percorreu um caminho completo.')
+    if (needsCheck && !leaves.some(isCheck)) {
       throw new Error('Nenhum teste foi salvo: o agente não verificou nenhum resultado.')
     }
+    for (const proposal of named?.methods ?? []) this.propose(context, proposal, first)
+    const useful = reuseMethods(path, this.store.methods())
     let scenario: Pick<TestCase, 'steps' | 'examples'> = { steps: useful }
     let note = ''
     if (named?.examples) {
@@ -584,15 +705,47 @@ export class Automation {
         note = ` A tabela de exemplos ficou de fora: ${(error as Error).message}`
       }
     }
+    // Na IDE, quem coordena é outro programa, e o caminho segue sendo um só.
+    if (mode !== 'tarefa') context.start = steps.length
+    const keep = (test: TestCase, text: string): TestCase => {
+      this.patch(session, { testIds: [...new Set([...session.state.testIds, test.id])] })
+      this.add(session, 'mensagem', text)
+      context.history.push(text)
+      return test
+    }
+    const same = this.sameTest({ ...scenario, viewport })
+    if (same) return keep(same, `O teste ${same.id}, "${same.name}", já cobre este cenário. Nenhum outro foi criado.`)
+    const used = [...new Set(scenario.steps.flatMap((step) => (step.action === 'usar' ? [step.method] : [])))]
     const test = this.store.addTest({
       feature: named?.feature || 'Sem funcionalidade definida',
       name: named?.name || goal.slice(0, 100),
       ...scenario,
       viewport,
     })
-    this.patch(session, { testId: test.id })
-    this.add(session, 'mensagem', `Teste ${test.id} salvo: ${test.name}.${note}`)
-    return test
+    return keep(test, `Teste ${test.id} salvo: ${test.name}.${used.length ? ` Usa ${used.map((name) => `"${name}"`).join(', ')}.` : ''}${note}`)
+  }
+
+  /** Teste salvo que faz exatamente o mesmo, na mesma tela. */
+  private sameTest(scenario: Pick<TestCase, 'steps' | 'examples' | 'viewport'>): TestCase | undefined {
+    const methods = this.store.methods()
+    const key = ({ steps, examples, viewport }: typeof scenario) =>
+      JSON.stringify([expandSteps(steps, methods).steps.map(identity), examples ?? null, viewport && [viewport.width, viewport.height]])
+    const wanted = key(scenario)
+    return this.store.tests().find((test) => key(test) === wanted)
+  }
+
+  /** Um método que não serve não impede o teste de ser salvo. */
+  private propose({ session, steps, history }: Context, { name, from, to, values }: MethodProposal, first: number): void {
+    const tell = (text: string) => {
+      this.add(session, 'mensagem', text)
+      history.push(text)
+    }
+    try {
+      if (from - 1 < first || to > steps.length || from > to) throw new Error('Os passos indicados não fazem parte deste cenário.')
+      tell(this.learn(name, steps.slice(from - 1, to), values))
+    } catch (error) {
+      tell(`O método "${name}" não foi criado. ${(error as Error).message}`)
+    }
   }
 
   private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null): Promise<number | null> {
@@ -603,6 +756,73 @@ export class Automation {
     history.push(`Defeito relatado: ${title}`)
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)
     return bug.id
+  }
+
+  private reportDoubt({ session, port, history }: Context, doubt: DoubtText): void {
+    const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim()
+    if (this.store.doubts().some(({ title }) => plain(title) === plain(doubt.title))) return
+    this.store.addDoubt(doubt, port.url)
+    history.push(`Dúvida registrada: ${doubt.title}`)
+    this.patch(session, { doubts: session.state.doubts + 1 })
+    this.add(session, 'duvida', `${doubt.title}\nDocumento${doubt.document ? ` (${doubt.document})` : ''}: ${doubt.expected}\nTela: ${doubt.actual}`)
+  }
+
+  // ---- Métodos ----
+
+  /** Guarda a sequência como método e a troca nos testes que já a repetiam. Devolve o que contar ao usuário. */
+  private learn(name: string, steps: Step[], values: Record<string, string>): string {
+    const methods = this.store.methods()
+    const known = equivalent(steps, methods)
+    if (known) return `O método "${known.name}" já cobre estes passos.`
+    const method = createMethod(name, steps, values, methods)
+    let changed = 0
+    this.store.transaction(() => {
+      this.store.addMethod(method)
+      for (const test of this.store.tests()) {
+        // O resultado de um teste em execução ou que falhou aponta para os passos como estão agora.
+        if (this.tests.has(test.id) || (test.lastRun && !test.lastRun.ok)) continue
+        const next = reuseMethods(test.steps, [...methods, method])
+        if (next.length === test.steps.length) continue
+        this.store.rewriteSteps({ ...test, steps: next })
+        changed++
+      }
+    })
+    return `Método criado: ${method.name}.${changed ? ` ${changed === 1 ? '1 teste salvo repetia' : `${changed} testes salvos repetiam`} estes passos e agora usa${changed === 1 ? '' : 'm'} o método.` : ''}`
+  }
+
+  /** Muda o nome ou os passos de um método em todos os testes que o usam. */
+  saveMethod(name: string, next: { name: string; steps: LeafStep[] }): Method[] {
+    const { method, tests } = this.methodInUse(name)
+    const others = this.store.methods().filter((item) => item.name !== name)
+    const edited = { ...editedMethod(method, next.steps.map(checkLeaf)), name: checkMethodName(next.name, others) }
+    const changed = JSON.stringify(edited.steps) !== JSON.stringify(method.steps)
+    this.store.transaction(() => {
+      this.store.updateMethod(name, edited)
+      for (const test of tests) {
+        const steps = test.steps.map((step) => (step.action === 'usar' && step.method === name ? callMethod([edited], edited.name, step.values) : step))
+        this.store.rewriteSteps({ ...test, steps })
+      }
+    })
+    // O último resultado era dos passos anteriores.
+    if (changed) for (const { id } of tests) this.store.updateTest(id, { lastRun: null })
+    return this.store.methods()
+  }
+
+  /** Desfaz um método e devolve os passos a cada teste. */
+  dissolveMethod(name: string): Method[] {
+    const { method, tests } = this.methodInUse(name)
+    this.store.transaction(() => {
+      for (const test of tests) this.store.rewriteSteps(openMethods(test, [method]))
+      this.store.deleteMethod(name)
+    })
+    return this.store.methods()
+  }
+
+  private methodInUse(name: string): { method: Method; tests: TestCase[] } {
+    if (this.tests.size) throw new Error('Há testes em execução. Espere terminarem para mudar um método.')
+    const method = this.store.methods().find((item) => item.name === name)
+    if (!method) throw new Error(`O método ${name} não existe mais.`)
+    return { method, tests: this.store.tests().filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name)) }
   }
 
   /** O embutido já aparece ao vivo. Os externos mandam uma imagem a cada mudança. */
@@ -632,15 +852,23 @@ export class Automation {
   }
 }
 
+/** Endereço sem parâmetros, que podem trazer dados da sessão. Vazio quando não há site aberto. */
+function pageOnly(url: string): string {
+  if (!/^https?:/i.test(url)) return ''
+  const { origin, pathname } = new URL(url)
+  return origin + pathname
+}
+
 function hostsIn(text: string): string[] {
+  // Um arquivo citado no pedido, como regras.pdf, não é um servidor.
   return [...text.matchAll(/(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?/gi)].flatMap(([url]) => {
     const full = /^https?:/i.test(url) ? url : `http://${url}`
-    return URL.canParse(full) ? [new URL(full).host] : []
+    return URL.canParse(full) && !/^[^/:]+\.(?:pdf|docx?|md|txt|ya?ml|json|csv|xlsx?|feature|png|jpe?g)$/i.test(url) ? [new URL(full).host] : []
   })
 }
 
 /** O agente só age nos servidores do sistema testado: os do pedido, o da página aberta e as APIs dela. */
-function checkHost(step: Step, port: BrowserPort, allowed: Set<string>): void {
+function checkHost(step: LeafStep, port: BrowserPort, allowed: Set<string>): void {
   if (step.action !== 'abrir' && step.action !== 'requisicao') return
   const { host } = new URL(step.url, port.url || undefined)
   // APIs chamadas pela página entram na lista conforme aparecem.

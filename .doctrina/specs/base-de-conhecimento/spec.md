@@ -5,7 +5,7 @@
 **Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Purpose
 
@@ -15,7 +15,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 
 ### Ubiquitous
 
-- O sistema deve incluir uma base de conhecimento de testes de front e de back.
+- O sistema deve incluir uma base de conhecimento de testes funcionais, exploratórios, negativos, de front, de back, de integração e de automação, alinhada aos fundamentos do ISTQB.
 
 ### Event-driven
 
@@ -24,6 +24,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 - Quando o usuário importa um contrato OpenAPI 3 ou Swagger 2, o sistema deve guardar um resumo por operação com parâmetros, corpo, limites, respostas e autenticação.
 - Quando o usuário importa um documento do Word, o sistema deve guardar títulos, textos, listas e tabelas, sem as imagens.
 - Quando o usuário importa um PDF, o sistema deve guardar o texto das páginas, sem as imagens.
+- Quando o usuário responde a uma dúvida, o sistema deve fornecer a resposta ao agente nos pedidos seguintes, junto com as especificações.
 
 ### Unwanted-behavior (must-not)
 
@@ -39,6 +40,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 6. [verified] Um documento do Word importado aparece como especificação — verified by `test/e2e-examples.test.ts`
 7. [verified] O texto das páginas é lido em ordem, e um PDF sem texto é recusado com o motivo — verified by `test/pdf.test.ts`
 8. [verified] Um PDF importado aparece como especificação — verified by `test/e2e-examples.test.ts`
+9. [verified] A base cobre as técnicas de caixa-preta, a exploração, os níveis de teste e a automação sem redundância — verified by `test/agent.test.ts`
+10. [verified] Uma dúvida mostra documento e tela, e a resposta do usuário chega ao agente seguinte — verified by `test/e2e-qa.test.ts`
 
 ## Maturity
 

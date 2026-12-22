@@ -2,7 +2,8 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { ExamplesEditor } from './ExamplesEditor'
 import { secretColumns, type Examples } from '../../shared/data'
-import { describeStep, KEYS, METHODS, type Step } from '../../shared/steps'
+import { callMethod, type Method } from '../../shared/methods'
+import { describeStep, KEYS, METHODS, STATES, type ElementState, type Step } from '../../shared/steps'
 
 /** Passos que não dependem de escolher um elemento na página. */
 const NEW_STEPS: { label: string; step: Step }[] = [
@@ -12,6 +13,8 @@ const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Fazer uma requisição à API', step: { action: 'requisicao', method: 'GET', url: '', status: 200 } },
   { label: 'Pressionar uma tecla', step: { action: 'tecla', value: 'Enter' } },
   { label: 'Abrir outro endereço', step: { action: 'abrir', url: '' } },
+  { label: 'Voltar à página anterior', step: { action: 'voltar' } },
+  { label: 'Recarregar a página', step: { action: 'recarregar' } },
 ]
 
 const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
@@ -25,11 +28,25 @@ interface Props {
   examples: Examples | null
   /** Nomes de dados dos ambientes. */
   data: string[]
+  methods?: Method[]
+  /** Parâmetros, quando os passos são de um método. */
+  params?: string[]
   save: (steps: Step[], examples: Examples | null) => void
   cancel: () => void
 }
 
-export function StepEditor({ steps, examples, data, save, cancel }: Props) {
+export function StepEditor({ steps, examples, data, methods = [], params, save, cancel }: Props) {
+  const choices = [
+    ...NEW_STEPS,
+    ...methods.map(({ name, params: names, steps: inner }) => ({
+      label: `Usar o método ${name}`,
+      step: callMethod(
+        [{ name, params: names, steps: inner }],
+        name,
+        Object.fromEntries(names.map((param) => [param, ''])),
+      ) as Step,
+    })),
+  ]
   const nextKey = useRef(steps.length)
   const [items, setItems] = useState(() => steps.map((step, key) => ({ key, step })))
   const [table, setTable] = useState(examples)
@@ -67,16 +84,23 @@ export function StepEditor({ steps, examples, data, save, cancel }: Props) {
       </ol>
       <div className="row wrap">
         <select aria-label="Novo passo" value={adding} onChange={({ target }) => setAdding(Number(target.value))}>
-          {NEW_STEPS.map(({ label }, index) => (
+          {choices.map(({ label }, index) => (
             <option key={label} value={index}>
               {label}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => setItems([...items, { key: nextKey.current++, step: NEW_STEPS[adding]!.step }])}>
+        <button type="button" onClick={() => setItems([...items, { key: nextKey.current++, step: choices[adding]!.step }])}>
           Acrescentar
         </button>
       </div>
+      {params ? (
+        <p className="hint">
+          {params.length > 0 && `O que muda a cada uso aparece como ${params.map((name) => `<${name}>`).join(', ')}. `}
+          Os testes que usam este método passam a fazer os passos novos.
+        </p>
+      ) : (
+        <>
       <h3>Exemplos</h3>
       <p className="hint">
         Escreva o nome da coluna entre {'< >'} no valor de um passo, como {'<usuário>'}. O teste roda uma vez por linha.
@@ -99,7 +123,9 @@ export function StepEditor({ steps, examples, data, save, cancel }: Props) {
           </button>
         </div>
       )}
-      <p className="hint">Salvar apaga o último resultado, porque ele era do teste anterior.</p>
+        </>
+      )}
+      <p className="hint">{params ? 'Salvar apaga o último resultado desses testes.' : 'Salvar apaga o último resultado, porque ele era do teste anterior.'}</p>
       <div className="row wrap">
         <button className="primary">Salvar passos</button>
         <button type="button" onClick={cancel}>
@@ -179,6 +205,33 @@ function StepFields({ step, change }: { step: Step; change: (step: Step) => void
             <input value={step.contains ?? ''} onChange={({ target }) => change({ ...step, contains: target.value })} />
           </label>
         </div>
+      )
+    case 'ver-estado':
+      return (
+        <label>
+          "{step.target.label}" está
+          <select value={step.state} onChange={({ target }) => change({ ...step, state: target.value as ElementState })}>
+            {STATES.map((state) => (
+              <option key={state}>{state}</option>
+            ))}
+          </select>
+        </label>
+      )
+    case 'usar':
+      return (
+        <fieldset className="method-step">
+          <legend>{step.method}</legend>
+          {Object.entries(step.values).map(([name, value]) => (
+            <label key={name}>
+              {name}
+              <input
+                type={step.secret?.includes(name) && !/^<[^<>]*>?$/.test(value) ? 'password' : 'text'}
+                value={value}
+                onChange={({ target }) => change({ ...step, values: { ...step.values, [name]: target.value } })}
+              />
+            </label>
+          ))}
+        </fieldset>
       )
     default:
       return <span>{describeStep(step)}</span>
