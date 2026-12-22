@@ -48,6 +48,7 @@ it('baixa o gravador ao ligar a opção', async () => {
 }, 50_000)
 
 it('guarda o vídeo da falha, que o aplicativo reproduz e salva', async () => {
+  await ui.keyboard.press('Escape')
   await ui.getByLabel('Funcionalidade').selectOption('Acesso')
   await ui.locator('.bug-list button').first().click()
   await button('Executar').click()
