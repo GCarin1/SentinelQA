@@ -2,7 +2,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, screen, session, shell, Notification } from 'electron'
 import { SEVERITIES, type Api, type BugText, type Draft, type Events, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
@@ -17,7 +17,10 @@ import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
 import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
+import { testReport } from '../shared/report'
+import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
+import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
 import { Trackers } from './trackers'
@@ -66,6 +69,7 @@ async function createWindow(): Promise<void> {
     const saved = store.saveSettings(patch)
     const after = secretOwners(saved)
     for (const id of SECRET_IDS) if (after[id] !== before[id] && vault.has(id)) vault.set(id, '')
+    scheduler.set(saved.schedule)
     return saved
   }
 
@@ -93,6 +97,26 @@ async function createWindow(): Promise<void> {
     return { connector: connectors[connector], model: models[connector] }
   }
   const automation = new Automation(browser, store, emit, selected)
+  const testsOf = (feature: string) => store.tests().filter((test) => !feature || test.feature === feature)
+  const scheduler = new Scheduler(async ({ feature }) => {
+    const report = (ok: boolean, text: string) => {
+      emit('scheduled', { ok, text: `Execução agendada: ${text}` })
+      if (!Notification.isSupported()) return
+      const notification = new Notification({ title: 'Execução agendada', body: text })
+      notification.on('click', () => {
+        if (window.isDestroyed()) return
+        if (window.isMinimized()) window.restore()
+        window.focus()
+      })
+      notification.show()
+    }
+    try {
+      const result = await automation.runTests(testsOf(feature))
+      report(result.failed.length === 0, describeBatch(result))
+    } catch (error) {
+      if (!window.isDestroyed()) report(false, `não terminou. ${(error as Error).message}`)
+    }
+  })
   const recorder = new Recorder(
     browser,
     () => automation.holdEmbedded(),
@@ -296,6 +320,8 @@ async function createWindow(): Promise<void> {
     removeAgent: async (id) => automation.remove(id),
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
+    runTests: (feature) => automation.runTests(testsOf(feature)),
+    updateSteps: async (id, steps) => automation.updateSteps(id, steps),
     stopTest: async (id) => automation.stopTest(id),
     async renameTest(id, feature, name) {
       if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
@@ -316,6 +342,17 @@ async function createWindow(): Promise<void> {
       const file = exportTest(store, id, folder)
       shell.showItemInFolder(file)
       return file
+    },
+    async exportReport(feature) {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Exportar relatório',
+        defaultPath: join(app.getPath('documents'), `relatorio-de-testes-${new Date().toLocaleDateString('sv')}.html`),
+        filters: [{ name: 'Página HTML', extensions: ['html'] }],
+      })
+      if (canceled || !filePath) return null
+      writeFileSync(filePath, testReport(testsOf(feature), store.settings().mask))
+      shell.showItemInFolder(filePath)
+      return filePath
     },
     listKnowledge: async () => store.knowledge(),
     async saveKnowledge({ id, title, content }) {
@@ -409,6 +446,7 @@ async function createWindow(): Promise<void> {
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
+    scheduler.stop()
     ide.stop()
     automation.stopAll()
     browser.view.webContents?.close()
@@ -422,6 +460,7 @@ async function createWindow(): Promise<void> {
   if (!app.isPackaged && devUrl) await window.loadURL(devUrl)
   else await window.loadFile(join(__dirname, '../renderer/index.html'))
   updater.start()
+  scheduler.set(store.settings().schedule)
 }
 
 // Sem isto o Windows pausa a página quando outra janela cobre o SentinelQA, e os testes param.
@@ -439,6 +478,8 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(() => {
       if (app.isPackaged) Menu.setApplicationMenu(null)
+      // O Windows só mostra avisos de um aplicativo que ele reconhece pelo atalho instalado (appId do electron-builder).
+      app.setAppUserModelId('com.gcarin1.sentinelqa')
       session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
       return createWindow()
     })

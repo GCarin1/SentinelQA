@@ -61,6 +61,7 @@ export function App() {
     void reload().finally(() => setReady(true))
     const stops = [
       sentinel.on('draft', setDraft),
+      sentinel.on('scheduled', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
       sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
     ]
     return () => stops.forEach((stop) => stop())

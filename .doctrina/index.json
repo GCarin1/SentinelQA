@@ -62,7 +62,7 @@
         "id": "exportacao",
         "path": ".doctrina/specs/exportacao/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -388,6 +388,48 @@
         "specs_affected": [
           {
             "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0013-editar-passos-do-teste",
+        "title": "Editar passos do teste",
+        "path": ".doctrina/changes/archive/2026-12-22-0013-editar-passos-do-teste",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0014-agendar-execucao-dos-testes",
+        "title": "Agendar execução dos testes",
+        "path": ".doctrina/changes/archive/2026-12-22-0014-agendar-execucao-dos-testes",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0015-relatorio-de-testes-em-html",
+        "title": "Relatório de testes em HTML",
+        "path": ".doctrina/changes/archive/2026-12-22-0015-relatorio-de-testes-em-html",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "exportacao",
             "operation": "MODIFIED"
           }
         ],

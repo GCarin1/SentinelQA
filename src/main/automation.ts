@@ -1,6 +1,8 @@
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
+import { checkSteps } from '../shared/editing'
 import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
+import type { BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
@@ -14,6 +16,8 @@ import type { Store } from './store'
 const MAX_TURNS = 25
 /** Cada navegador externo consome algumas centenas de MB de memória. */
 const MAX_AGENTS = 6
+/** Testes simultâneos de uma execução em grupo com navegador externo. */
+const PARALLEL = 3
 
 type Emit = <K extends 'agents' | 'preview' | 'testProgress'>(event: K, payload: Events[K]) => void
 type AskModel = { connector: Connector; model: string }
@@ -64,6 +68,7 @@ export class Automation {
   private sessions: Session[] = []
   private tests = new Map<number, { controller: AbortController; step: number }>()
   private embeddedBusy = false
+  private batch = false
   private nextId = 1
 
   constructor(
@@ -140,6 +145,43 @@ export class Automation {
 
   stopTest(id: number): void {
     this.tests.get(id)?.controller.abort(new Cancelled())
+  }
+
+  /** Executa vários testes. Navegador ausente ou interrupção do usuário param o que resta da fila. */
+  async runTests(tests: Pick<TestCase, 'id'>[]): Promise<BatchResult> {
+    if (this.batch) throw new Error('Já existe uma execução em grupo. Espere terminar.')
+    this.batch = true
+    const result: BatchResult = { passed: 0, failed: [] }
+    const queue = tests.map(({ id }) => id)
+    const work = async () => {
+      for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+        // Pode ter sido excluído ou iniciado à parte enquanto a fila andava.
+        if (this.tests.has(id) || !this.store.tests().some((test) => test.id === id)) continue
+        try {
+          const { name, lastRun } = await this.runTest(id)
+          if (lastRun?.ok) result.passed++
+          else result.failed.push(name)
+        } catch (error) {
+          queue.length = 0
+          throw error
+        }
+      }
+    }
+    try {
+      const workers = this.store.settings().testBrowser === 'embutido' ? 1 : PARALLEL
+      // Espera todos, mesmo com erro: a próxima execução em grupo só começa com os navegadores livres.
+      const ended = await Promise.allSettled(Array.from({ length: workers }, work))
+      const failure = ended.find((item) => item.status === 'rejected')
+      if (failure) throw failure.reason
+      return result
+    } finally {
+      this.batch = false
+    }
+  }
+
+  updateSteps(id: number, steps: Step[]): TestCase {
+    if (this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
+    return this.store.updateTest(id, { steps: checkSteps(steps), lastRun: null })
   }
 
   runTest(id: number): Promise<TestCase> {

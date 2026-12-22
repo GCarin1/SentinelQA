@@ -1,0 +1,37 @@
+export interface Schedule {
+  enabled: boolean
+  /** HH:MM no horário do computador. */
+  time: string
+  /** 0 é domingo. */
+  days: number[]
+  /** Vazio executa todos os testes. */
+  feature: string
+}
+
+export const DEFAULT_SCHEDULE: Schedule = { enabled: false, time: '08:00', days: [1, 2, 3, 4, 5], feature: '' }
+
+/** Próximo horário depois de `after`, ou null quando nada está agendado. */
+export function nextRun({ enabled, time, days }: Schedule, after: Date): Date | null {
+  const [, hour, minute] = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time) ?? []
+  if (!enabled || hour === undefined) return null
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const date = new Date(after.getFullYear(), after.getMonth(), after.getDate() + ahead, Number(hour), Number(minute))
+    if (date > after && days.includes(date.getDay())) return date
+  }
+  return null
+}
+
+/** Resultado de uma execução em grupo. */
+export interface BatchResult {
+  passed: number
+  /** Nome dos testes que falharam. */
+  failed: string[]
+}
+
+export function describeBatch({ passed, failed }: BatchResult): string {
+  const total = passed + failed.length
+  if (total === 0) return 'Nenhum teste para executar.'
+  if (failed.length === 0) return total === 1 ? 'O teste passou.' : `Os ${total} testes passaram.`
+  const names = failed.slice(0, 3).join('; ') + (failed.length > 3 ? ` e mais ${failed.length - 3}` : '')
+  return `${failed.length} de ${total} falharam: ${names}.`
+}

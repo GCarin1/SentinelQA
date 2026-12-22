@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -27,11 +27,15 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário escolhe um navegador, o sistema deve reexecutar os testes nele.
 - Quando o usuário grava um teste, o sistema deve transformar as ações dele no navegador embutido em passos, sem chamar um modelo.
 - Quando uma ação não pode ser gravada, o sistema deve avisar o usuário durante a gravação.
+- Quando o usuário salva os passos editados de um teste, o sistema deve conferir cada passo e descartar o resultado da versão anterior.
+- Quando chega o dia e o horário agendados com o aplicativo aberto, o sistema deve executar os testes escolhidos e avisar o resultado.
+- Quando o computador volta de uma suspensão que cobriu horários agendados, o sistema deve executar uma única vez.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve alterar um teste salvo por correção da IA sem a aprovação do usuário.
 - O sistema não deve expor a gravação ao site testado nem mostrar no Gherkin a senha digitada.
+- O sistema não deve salvar um passo incompleto; deve dizer qual passo tem problema e manter a edição aberta.
 
 ## Acceptance criteria
 
@@ -42,6 +46,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 5. [verified] Um login feito à mão vira um teste em Gherkin que, reexecutado, envia os mesmos dados — verified by `test/e2e-record.test.ts`
 6. [verified] Um clique dentro de iframe mostra o aviso de que não foi gravado — verified by `test/e2e-record.test.ts`
 7. [verified] A página testada não encontra nenhum sinal da gravação no próprio contexto — verified by `test/e2e-record.test.ts`
+8. [verified] Um passo vazio é recusado com o número dele — verified by `test/editing.test.ts`
+9. [verified] Um teste que falhava passa depois de ter passos editados, acrescentados e reordenados — verified by `test/e2e-tests.test.ts`
+10. [verified] O próximo horário respeita os dias escolhidos, e horários perdidos na suspensão geram uma só execução — verified by `test/schedule.test.ts`
+11. [verified] No horário, o aplicativo executa a funcionalidade agendada e mostra o resultado — verified by `test/e2e-tests.test.ts`
 
 ## Maturity
 
@@ -51,7 +59,6 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 
 **Future (aspirational, not committed):**
 
-- Agendamento de execuções.
 
 ## Out of scope for this spec
 

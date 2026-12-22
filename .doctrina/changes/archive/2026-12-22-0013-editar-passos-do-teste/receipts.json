@@ -1,0 +1,133 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Regras de um teste editado",
+      "kind": "run",
+      "command": "npx vitest run test/editing.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 534,
+      "fingerprint": "2679dd2af1c2eae39d041b6d37c67c0431d26e8495c49ddeace65c6137439171",
+      "at": "2026-12-22T02:33:39.643Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Editor e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 480,
+      "fingerprint": "2679dd2af1c2eae39d041b6d37c67c0431d26e8495c49ddeace65c6137439171",
+      "at": "2026-12-22T02:33:40.436Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "README.md",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:35.111Z"
+    },
+    {
+      "path": "src/main/automation.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:35.347Z"
+    },
+    {
+      "path": "src/main/index.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:35.594Z"
+    },
+    {
+      "path": "src/main/profile.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:35.888Z"
+    },
+    {
+      "path": "src/preload/index.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:36.125Z"
+    },
+    {
+      "path": "src/renderer/src/App.tsx",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:36.350Z"
+    },
+    {
+      "path": "src/renderer/src/TestsPage.tsx",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:36.568Z"
+    },
+    {
+      "path": "src/renderer/src/styles.css",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:36.776Z"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:36.981Z"
+    },
+    {
+      "path": "test/profile.test.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:37.182Z"
+    },
+    {
+      "path": "src/main/scheduler.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:37.387Z"
+    },
+    {
+      "path": "src/renderer/src/ScheduleForm.tsx",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:37.601Z"
+    },
+    {
+      "path": "src/renderer/src/StepEditor.tsx",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:37.826Z"
+    },
+    {
+      "path": "src/shared/editing.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:38.035Z"
+    },
+    {
+      "path": "src/shared/report.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:38.249Z"
+    },
+    {
+      "path": "src/shared/schedule.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:38.465Z"
+    },
+    {
+      "path": "test/e2e-tests.test.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:38.681Z"
+    },
+    {
+      "path": "test/editing.test.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:38.922Z"
+    },
+    {
+      "path": "test/report-tests.test.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:39.158Z"
+    },
+    {
+      "path": "test/schedule.test.ts",
+      "reason": "Beta 6, entregue em conjunto",
+      "at": "2026-12-22T02:33:39.375Z"
+    }
+  ]
+}

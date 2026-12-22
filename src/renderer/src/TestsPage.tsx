@@ -5,10 +5,10 @@ import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { Repair, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { describeBatch } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
-
-/** Execuções simultâneas em "Executar todos" com navegador externo. */
-const PARALLEL = 3
+import { ScheduleForm } from './ScheduleForm'
+import { StepEditor } from './StepEditor'
 
 interface Props {
   selected: number | null
@@ -28,10 +28,12 @@ function status(test: TestCase): { label: string; className: string } {
 
 export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
+  const [feature, setFeature] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listTests().then(setTests).catch(fail)
 
-  useEffect(() => void load(), [])
+  // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
+  useEffect(() => void load(), [progress.length])
 
   if (!tests) return null
   if (tests.length === 0) {
@@ -46,35 +48,50 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
       </div>
     )
   }
-  const test = tests.find(({ id }) => id === selected) ?? tests[0]!
-  const runAll = async () => {
-    const queue = tests.map(({ id }) => id)
-    const work = async () => {
-      for (let id = queue.pop(); id !== undefined; id = queue.pop()) await sentinel.runTest(id)
-    }
-    const workers = settings.testBrowser === 'embutido' ? 1 : PARALLEL
-    try {
-      await Promise.all(Array.from({ length: workers }, work))
-    } catch (error) {
-      // Navegador ausente ou execução interrompida: o resto da fila também para.
-      queue.length = 0
-      fail(error)
-    }
-    await load()
-  }
+  const features = [...new Set(tests.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  // A funcionalidade escolhida pode ter sido renomeada ou excluída.
+  const chosen = features.includes(feature) ? feature : ''
+  const listed = tests.filter((item) => !chosen || item.feature === chosen)
+  const test = listed.find(({ id }) => id === selected) ?? listed[0]!
+  const runAll = () =>
+    sentinel
+      .runTests(chosen)
+      .then((result) => notify({ kind: result.failed.length ? 'erro' : 'ok', text: describeBatch(result) }))
+      .catch(fail)
 
   return (
     <div className="bugs">
       <div className="list-pane">
         <div className="row list-tools">
           <span className="hint">
-            {tests.length} {tests.length === 1 ? 'teste' : 'testes'}
+            {listed.length} {listed.length === 1 ? 'teste' : 'testes'}
           </span>
+          <button
+            onClick={() =>
+              sentinel
+                .exportReport(chosen)
+                .then((file) => file && notify({ kind: 'ok', text: `Relatório salvo em ${file}` }))
+                .catch(fail)
+            }
+          >
+            Relatório
+          </button>
           <button disabled={progress.length > 0} onClick={runAll}>
             Executar todos
           </button>
         </div>
         <div className="run-options">
+          {features.length > 1 && (
+            <label>
+              Funcionalidade
+              <select value={chosen} onChange={({ target }) => setFeature(target.value)}>
+                <option value="">Todas</option>
+                {features.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <BrowserSelect
             label="Navegador"
             value={settings.testBrowser}
@@ -101,9 +118,15 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
               </label>
             </>
           )}
+          <ScheduleForm
+            schedule={settings.schedule}
+            features={features}
+            embedded={settings.testBrowser === 'embutido'}
+            save={(schedule) => void save({ schedule })}
+          />
         </div>
         <ul className="bug-list scroll">
-          {tests.map((item) => {
+          {listed.map((item) => {
             const { label, className } = status(item)
             return (
               <li key={item.id}>
@@ -140,6 +163,7 @@ interface DetailProps extends Pick<Props, 'progress' | 'settings' | 'notify'> {
 function TestDetail({ test, progress, settings, notify, reload, replace }: DetailProps) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
+  const [editingSteps, setEditingSteps] = useState(false)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
   const current = progress.find(({ testId }) => testId === test.id)
@@ -198,7 +222,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
         ) : (
           <button
             className="primary"
-            disabled={busy}
+            disabled={busy || editingSteps}
             onClick={() => {
               setRepair(null)
               sentinel.runTest(test.id).then(replace).catch(fail)
@@ -220,6 +244,9 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
         >
           Exportar
         </button>
+        <button disabled={busy || editingSteps} onClick={() => setEditingSteps(true)}>
+          Editar passos
+        </button>
         <button onClick={() => setEditing({ feature: test.feature, name: test.name })}>Renomear</button>
         <button
           className="danger"
@@ -232,7 +259,23 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
         </button>
       </div>
 
-      {showCode ? (
+      {editingSteps ? (
+        <StepEditor
+          steps={test.steps}
+          cancel={() => setEditingSteps(false)}
+          save={(steps) =>
+            void sentinel
+              .updateSteps(test.id, steps)
+              .then((next) => {
+                replace(next)
+                setRepair(null)
+                setEditingSteps(false)
+                notify({ kind: 'ok', text: 'Passos salvos. Execute o teste para conferir.' })
+              })
+              .catch(fail)
+          }
+        />
+      ) : showCode ? (
         <pre className="code">{toPlaywright(test)}</pre>
       ) : (
         <ol className="steps">
@@ -262,7 +305,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
         </ol>
       )}
 
-      {failed && 'target' in failed && !running && !repair && (
+      {failed && 'target' in failed && !running && !repair && !editingSteps && (
         <div className="row wrap">
           <button
             disabled={busy}
@@ -286,7 +329,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
           )}
         </div>
       )}
-      {repair && failed && 'target' in failed && (
+      {repair && failed && 'target' in failed && !editingSteps && (
         <div className="proposal">
           <h2>Correção proposta</h2>
           <p>

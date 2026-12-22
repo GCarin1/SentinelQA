@@ -51,6 +51,7 @@ it('restaura tudo em uma instalação limpa e não duplica ao repetir', () => {
   expect(summary).toEqual({ tests: 1, knowledge: 1, bugs: 1 })
   expect(settings).toMatchObject({ connector: 'ollama', viewport: { width: 390, height: 844 }, jira: { site: 'x.atlassian.net' } })
   expect(settings).not.toHaveProperty('vault')
+  expect(settings).not.toHaveProperty('schedule')
   expect(fresh.tests()[0]).toMatchObject({ feature: 'Acesso', name: 'Gerente entra', createdAt: source.tests()[0]!.createdAt })
   expect(fresh.tests()[0]!.steps[3]).toEqual(steps[3])
   expect(fresh.bug(1)).toMatchObject({ severity: 'alta', links: [{ label: 'QA-1' }] })

@@ -1,0 +1,171 @@
+{
+  "change": "0015-relatorio-de-testes-em-html",
+  "title": "Relatório de testes em HTML",
+  "lane": "product",
+  "why": "Exportar um relatório das últimas execuções dos testes em HTML",
+  "requirements": [
+    {
+      "capability": "exportacao",
+      "requirement": "Quando o usuário exporta o relatório, o sistema deve gravar um HTML único com o resultado mais recente de cada teste e o motivo no passo que falhou."
+    },
+    {
+      "capability": "exportacao",
+      "requirement": "O relatório não deve conter senhas, scripts nem recursos externos."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "exportacao",
+      "criterion": "O relatório traz totais e o motivo da falha, sem senha nem código do site testado",
+      "proof": "test/report-tests.test.ts"
+    },
+    {
+      "capability": "exportacao",
+      "criterion": "O botão grava o arquivo com o resultado da última execução",
+      "proof": "test/e2e-tests.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Relatório",
+      "kind": "run",
+      "command": "npx vitest run test/report-tests.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Botão e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "README.md",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:47.033Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:47.279Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:47.517Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:47.756Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:47.994Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:48.235Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:48.482Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:48.716Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:48.975Z"
+      },
+      {
+        "path": "test/profile.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:49.204Z"
+      },
+      {
+        "path": "src/main/scheduler.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:49.502Z"
+      },
+      {
+        "path": "src/renderer/src/ScheduleForm.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:49.712Z"
+      },
+      {
+        "path": "src/renderer/src/StepEditor.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:49.919Z"
+      },
+      {
+        "path": "src/shared/editing.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:50.125Z"
+      },
+      {
+        "path": "src/shared/report.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:50.353Z"
+      },
+      {
+        "path": "src/shared/schedule.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:50.578Z"
+      },
+      {
+        "path": "test/e2e-tests.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:50.829Z"
+      },
+      {
+        "path": "test/editing.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:51.056Z"
+      },
+      {
+        "path": "test/report-tests.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:51.292Z"
+      },
+      {
+        "path": "test/schedule.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:51.533Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

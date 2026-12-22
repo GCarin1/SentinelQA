@@ -86,6 +86,12 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 
 Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são gravados, e o aplicativo avisa quando isso acontece. Menus que só aparecem ao passar o mouse podem falhar na execução. A senha digitada fica guardada no computador, sem criptografia, e não aparece no Gherkin nem vai nas exportações.
 
+## Editar, agendar e compartilhar
+
+- **Editar passos** muda valores, ordem e verificações de um teste salvo, e acrescenta passos que não dependem de um elemento. Para trocar o elemento de um passo, grave de novo ou use a correção com IA.
+- **Agendamento** executa todos os testes, ou os de uma funcionalidade, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
+- **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.
+
 ## Usar os agentes
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.

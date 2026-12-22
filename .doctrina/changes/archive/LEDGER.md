@@ -12,3 +12,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0010-gravar-teste-ia-partir — Gravar um teste sem IA a partir do uso do navegador embutido (specs: testes MODIFIED)
 - 2026-12-22 — 0011-levar-login-navegador-embutido — Levar o login do navegador embutido para os navegadores externos (specs: navegador MODIFIED)
 - 2026-12-22 — 0012-importar-openapi-swagger-como — Importar OpenAPI e Swagger como especificação resumida (specs: base-de-conhecimento MODIFIED)
+- 2026-12-22 — 0013-editar-passos-do-teste — Editar passos do teste (specs: testes MODIFIED)
+- 2026-12-22 — 0014-agendar-execucao-dos-testes — Agendar execução dos testes (specs: testes MODIFIED)
+- 2026-12-22 — 0015-relatorio-de-testes-em-html — Relatório de testes em HTML (specs: exportacao MODIFIED)

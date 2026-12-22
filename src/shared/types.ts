@@ -4,7 +4,8 @@ import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { History } from './metrics'
 import type { Recording } from './recording'
-import type { Target, TestCase } from './steps'
+import { DEFAULT_SCHEDULE, type BatchResult, type Schedule } from './schedule'
+import type { Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
 
 export interface Viewport {
@@ -122,6 +123,7 @@ export interface Settings {
   testWindow: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
   testLogin: boolean
+  schedule: Schedule
   jira: JiraSettings
   businessmap: BusinessmapSettings
   /** Pasta do cofre do Obsidian. */
@@ -138,6 +140,7 @@ export const DEFAULT_SETTINGS: Settings = {
   testBrowser: 'embutido',
   testWindow: true,
   testLogin: false,
+  schedule: DEFAULT_SCHEDULE,
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',
@@ -295,13 +298,18 @@ export interface Api {
   removeAgent(id: number): Promise<void>
   listTests(): Promise<TestCase[]>
   runTest(id: number): Promise<TestCase>
+  /** Executa em grupo os testes de uma funcionalidade, ou todos quando ela é vazia. */
+  runTests(feature: string): Promise<BatchResult>
   stopTest(id: number): Promise<void>
+  updateSteps(id: number, steps: Step[]): Promise<TestCase>
   renameTest(id: number, feature: string, name: string): Promise<TestCase>
   setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
   deleteTest(id: number): Promise<void>
   proposeRepair(id: number): Promise<Repair>
   applyRepair(id: number, repair: Repair): Promise<TestCase>
   exportTest(id: number): Promise<string | null>
+  /** Salva em HTML o último resultado dos testes de uma funcionalidade, ou de todos. */
+  exportReport(feature: string): Promise<string | null>
   listKnowledge(): Promise<KnowledgeDoc[]>
   saveKnowledge(doc: Omit<KnowledgeDoc, 'id'> & { id: number | null }): Promise<KnowledgeDoc[]>
   importKnowledge(): Promise<KnowledgeDoc[]>
@@ -337,6 +345,8 @@ export interface Events {
   testProgress: TestProgress[]
   /** Gravação em andamento, ou null. */
   recording: Recording | null
+  /** Fim de uma execução agendada. */
+  scheduled: { ok: boolean; text: string }
   /** Fila de tarefas da IDE. */
   ideTasks: IdeTask[]
   /** Agentes de IDE conectados agora. */

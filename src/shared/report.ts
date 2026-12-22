@@ -1,0 +1,63 @@
+import { BROWSER_LABEL } from './browsers'
+import { maskText } from './mask'
+import { gherkinLines, type TestCase } from './steps'
+
+const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+
+/** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. */
+export function testReport(tests: TestCase[], mask: boolean, now = new Date()): string {
+  const text = (value: string) => escape(mask ? maskText(value) : value)
+  const when = (date: string | Date) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+  const passed = tests.filter(({ lastRun }) => lastRun?.ok).length
+  const failed = tests.filter(({ lastRun }) => lastRun && !lastRun.ok).length
+  const features = [...new Set(tests.map(({ feature }) => feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+
+  const scenario = ({ id, name, steps, viewport, lastRun }: TestCase): string => {
+    const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
+    const details = [
+      lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}, ${seconds(lastRun.durationMs)}`,
+      viewport && `${viewport.width} x ${viewport.height}`,
+      `teste ${id}`,
+    ].filter(Boolean)
+    const lines = gherkinLines(steps).map((line, index) => {
+      const broken = lastRun && !lastRun.ok && lastRun.failedStep === index
+      return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}</p>` : ''}</li>`
+    })
+    return `<details class="${!lastRun ? 'none' : lastRun.ok ? 'ok' : 'bad'}"${lastRun && !lastRun.ok ? ' open' : ''}>
+<summary><b>${state}</b> ${text(name)}<small>${escape(details.join(', '))}</small></summary>
+<ol>${lines.join('')}</ol>
+</details>`
+  }
+
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Relatório de testes</title>
+<style>
+body { max-width: 900px; margin: 32px auto; padding: 0 20px; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #232427; background: #fff; }
+h1 { margin: 0; font-size: 24px; } h2 { margin: 28px 0 8px; font-size: 17px; }
+small { display: block; color: #5c6066; font-size: 13px; }
+dl { display: flex; gap: 32px; margin: 20px 0; } dt { color: #5c6066; } dd { margin: 0; font-size: 24px; font-weight: 600; }
+details { margin: 8px 0; border: 1px solid #d6d8dc; border-left-width: 4px; border-radius: 6px; padding: 8px 14px; break-inside: avoid; }
+.ok { border-left-color: #3b6ea5; } .bad { border-left-color: #b0483d; } .none { border-left-color: #a5a8ad; }
+summary { cursor: pointer; } summary b { display: inline-block; min-width: 110px; } .bad b, .broken { color: #96352b; }
+ol { list-style: none; margin: 10px 0 4px; padding: 0; font: 13px/1.7 Consolas, monospace; overflow-wrap: anywhere; }
+p { margin: 0 0 4px; font-family: "Segoe UI", system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Relatório de testes</h1>
+<small>Gerado pelo SentinelQA em ${when(now)}. Mostra a execução mais recente de cada teste.</small>
+<dl>
+<div><dt>Passaram</dt><dd>${passed}</dd></div>
+<div><dt>Falharam</dt><dd>${failed}</dd></div>
+<div><dt>Não executados</dt><dd>${tests.length - passed - failed}</dd></div>
+</dl>
+${features.map((feature) => `<h2>${text(feature)}</h2>\n${tests.filter((test) => test.feature === feature).map(scenario).join('\n')}`).join('\n')}
+</body>
+</html>
+`
+}

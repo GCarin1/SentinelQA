@@ -1,0 +1,171 @@
+{
+  "change": "0013-editar-passos-do-teste",
+  "title": "Editar passos do teste",
+  "lane": "product",
+  "why": "Editar os passos de um teste salvo sem IA",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário salva os passos editados de um teste, o sistema deve conferir cada passo e descartar o resultado da versão anterior."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve salvar um passo incompleto; deve dizer qual passo tem problema e manter a edição aberta."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Um passo vazio é recusado com o número dele",
+      "proof": "test/editing.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste que falhava passa depois de ter passos editados, acrescentados e reordenados",
+      "proof": "test/e2e-tests.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Regras de um teste editado",
+      "kind": "run",
+      "command": "npx vitest run test/editing.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Editor e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "README.md",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:35.111Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:35.347Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:35.594Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:35.888Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:36.125Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:36.350Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:36.568Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:36.776Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:36.981Z"
+      },
+      {
+        "path": "test/profile.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:37.182Z"
+      },
+      {
+        "path": "src/main/scheduler.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:37.387Z"
+      },
+      {
+        "path": "src/renderer/src/ScheduleForm.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:37.601Z"
+      },
+      {
+        "path": "src/renderer/src/StepEditor.tsx",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:37.826Z"
+      },
+      {
+        "path": "src/shared/editing.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:38.035Z"
+      },
+      {
+        "path": "src/shared/report.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:38.249Z"
+      },
+      {
+        "path": "src/shared/schedule.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:38.465Z"
+      },
+      {
+        "path": "test/e2e-tests.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:38.681Z"
+      },
+      {
+        "path": "test/editing.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:38.922Z"
+      },
+      {
+        "path": "test/report-tests.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:39.158Z"
+      },
+      {
+        "path": "test/schedule.test.ts",
+        "reason": "Beta 6, entregue em conjunto",
+        "at": "2026-12-22T02:33:39.375Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
