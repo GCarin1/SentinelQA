@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { ExamplesEditor } from './ExamplesEditor'
+import { secretColumns, type Examples } from '../../shared/data'
 import { describeStep, KEYS, METHODS, type Step } from '../../shared/steps'
 
 /** Passos que não dependem de escolher um elemento na página. */
@@ -20,13 +22,17 @@ const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
 
 interface Props {
   steps: Step[]
-  save: (steps: Step[]) => void
+  examples: Examples | null
+  /** Nomes de dados dos ambientes. */
+  data: string[]
+  save: (steps: Step[], examples: Examples | null) => void
   cancel: () => void
 }
 
-export function StepEditor({ steps, save, cancel }: Props) {
+export function StepEditor({ steps, examples, data, save, cancel }: Props) {
   const nextKey = useRef(steps.length)
   const [items, setItems] = useState(() => steps.map((step, key) => ({ key, step })))
+  const [table, setTable] = useState(examples)
   const [adding, setAdding] = useState(0)
   const change = (index: number, step: Step) => setItems(items.with(index, { ...items[index]!, step }))
   const swap = (a: number, b: number) => setItems(items.with(a, items[b]!).with(b, items[a]!))
@@ -37,7 +43,7 @@ export function StepEditor({ steps, save, cancel }: Props) {
       aria-label="Editar passos"
       onSubmit={(event) => {
         event.preventDefault()
-        save(items.map(({ step }) => step))
+        save(items.map(({ step }) => step), table)
       }}
     >
       <ol>
@@ -71,6 +77,27 @@ export function StepEditor({ steps, save, cancel }: Props) {
           Acrescentar
         </button>
       </div>
+      <h3>Exemplos</h3>
+      <p className="hint">
+        Escreva o nome da coluna entre {'< >'} no valor de um passo, como {'<usuário>'}. O teste roda uma vez por linha.
+        {data.length > 0 && ` Dados dos ambientes que também pode usar: ${data.map((name) => `<${name}>`).join(', ')}.`}
+      </p>
+      {table ? (
+        <>
+          <ExamplesEditor examples={table} hidden={secretColumns({ steps: items.map(({ step }) => step), examples: table })} change={setTable} />
+          <div>
+            <button type="button" onClick={() => setTable(null)}>
+              Tirar exemplos
+            </button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <button type="button" onClick={() => setTable({ columns: [''], rows: [['']] })}>
+            Usar exemplos
+          </button>
+        </div>
+      )}
       <p className="hint">Salvar apaga o último resultado, porque ele era do teste anterior.</p>
       <div className="row wrap">
         <button className="primary">Salvar passos</button>
@@ -97,7 +124,7 @@ function StepFields({ step, change }: { step: Step; change: (step: Step) => void
         <label>
           {step.action === 'preencher' ? 'Preencher' : 'Selecionar em'} "{step.target.label}"
           <input
-            type={step.action === 'preencher' && step.secret ? 'password' : 'text'}
+            type={step.action === 'preencher' && step.secret && !/^<[^<>]*>?$/.test(step.value) ? 'password' : 'text'}
             value={step.value}
             onChange={({ target }) => change({ ...step, value: target.value })}
           />

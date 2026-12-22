@@ -1,10 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
+import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
 import { checkEnvironments } from '../shared/environments'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
-import { KEYS, METHODS, toGherkin, toPlaywright, withoutSecrets, type Step, type TestCase } from '../shared/steps'
+import { KEYS, METHODS, toGherkin, toPlaywright, type Step, type TestCase } from '../shared/steps'
 import { DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { fileBase } from './exporter'
 import type { Store } from './store'
@@ -29,12 +30,13 @@ export function exportProfile(store: Store): Uint8Array {
   // Uma captura que sumiu do disco não pode impedir a pessoa de levar o resto.
   const saved = store.bugs().map((bug) => ({ ...bug, images: bug.images.filter(({ name }) => store.hasImage(bug.id, name)) }))
   const bugs = settings.mask ? saved.map(maskBug) : saved
-  const tests = store.tests().map((test) => ({ ...test, steps: withoutSecrets(test.steps) }))
+  const names = dataNames(settings.environments)
+  const tests = store.tests().map((test) => withoutSecrets(test, names))
   const files: Zippable = { 'LEIA-ME.txt': strToU8(README) }
   for (const test of tests) {
     const base = `testes/${fileBase('teste', test.id, test.name)}`
     files[`${base}.feature`] = strToU8(toGherkin(test))
-    files[`${base}.spec.ts`] = strToU8(toPlaywright(test))
+    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, names))
   }
   for (const bug of bugs) {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
@@ -45,8 +47,14 @@ export function exportProfile(store: Store): Uint8Array {
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
-    preferencias: preferences,
-    testes: tests.map(({ feature, name, steps, viewport, createdAt }) => ({ feature, name, steps, viewport, createdAt })),
+    preferencias: {
+      ...preferences,
+      environments: settings.environments.map((item) => ({
+        ...item,
+        data: (item.data ?? []).map((datum) => (datum.secret ? { ...datum, value: '' } : datum)),
+      })),
+    },
+    testes: tests.map(({ feature, name, steps, examples, viewport, createdAt }) => ({ feature, name, steps, examples, viewport, createdAt })),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
     bugs,
   }
@@ -93,8 +101,12 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   )
 
   const summary: ImportSummary = { tests: 0, knowledge: 0, bugs: 0 }
-  const testKey = (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>) =>
-    JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], withoutSecrets(test.steps).map((step) => Object.entries(step).sort())])
+  const { environments } = store.settings()
+  const testKey = (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>) => {
+    const { steps, examples } = withoutSecrets(test, dataNames(environments))
+    const table = examples ? [examples.columns, examples.rows] : null
+    return JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], steps.map((step) => Object.entries(step).sort()), table])
+  }
   const added: number[] = []
   try {
     store.transaction(() => {
@@ -124,7 +136,22 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     for (const id of added) store.deleteBug(id)
     throw error
   }
-  return { summary, settings: profile.settings }
+  // O arquivo não traz senhas: as que já estão neste computador continuam.
+  const saved = (environment: string, datum: string) =>
+    environments.find(({ name }) => name === environment)?.data?.find(({ name, secret }) => secret && name === datum)?.value ?? ''
+  const { settings } = profile
+  return {
+    summary,
+    settings: settings.environments
+      ? {
+          ...settings,
+          environments: settings.environments.map((item) => ({
+            ...item,
+            data: (item.data ?? []).map((datum) => (datum.secret && !datum.value ? { ...datum, value: saved(item.name, datum.name) } : datum)),
+          })),
+        }
+      : settings,
+  }
 }
 
 // ---- Validação ----
@@ -249,6 +276,20 @@ const bug = object({
   createdAt: date,
 })
 
+const table = object({ columns: array(string), rows: array(array(string)) })
+const testCase: Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'viewport' | 'createdAt'>> = (value, where) => {
+  const test = object({ feature: string, name: string, steps: array(step), viewport: nullable(viewport), createdAt: date })(value, where)
+  // Ausente em perfis de versões anteriores.
+  const examples = record(value, where)['examples']
+  if (examples === undefined || examples === null) return { ...test, examples: null }
+  const parsed = table(examples, where)
+  try {
+    return { ...test, examples: checkExamples(parsed, test.steps) }
+  } catch {
+    throw damaged(where)
+  }
+}
+
 function readData(file: Uint8Array | undefined) {
   let raw: unknown
   try {
@@ -260,7 +301,7 @@ function readData(file: Uint8Array | undefined) {
   if (number(source['formato'], 'formato') > FORMAT) throw new Error('Este perfil veio de uma versão mais nova. Atualize o SentinelQA e importe de novo.')
   return {
     settings: readSettings(source['preferencias']),
-    tests: array(object({ feature: string, name: string, steps: array(step), viewport: nullable(viewport), createdAt: date }))(source['testes'], 'teste'),
+    tests: array(testCase)(source['testes'], 'teste'),
     knowledge: array(object({ title: string, content: string }))(source['especificacoes'], 'especificação'),
     bugs: array(bug)(source['bugs'], 'bug'),
   }
@@ -283,7 +324,7 @@ function readSettings(value: unknown): Partial<Settings> {
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,
     testLogin: boolean,
-    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string }))(item, where)),
+    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     environment: string,
     jira: texts(DEFAULT_SETTINGS.jira),
     businessmap: texts(DEFAULT_SETTINGS.businessmap),

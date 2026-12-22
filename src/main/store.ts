@@ -24,6 +24,7 @@ interface TestRow {
   feature: string
   name: string
   steps: string
+  examples: string
   viewport: string
   last_run: string
   created_at: string
@@ -52,6 +53,7 @@ export class Store {
         feature TEXT NOT NULL,
         name TEXT NOT NULL,
         steps TEXT NOT NULL,
+        examples TEXT NOT NULL DEFAULT 'null',
         viewport TEXT NOT NULL,
         last_run TEXT NOT NULL DEFAULT 'null',
         created_at TEXT NOT NULL
@@ -79,6 +81,10 @@ export class Store {
     // Banco criado antes da exportação para Jira e Businessmap.
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'links'").get()) {
       this.db.exec("ALTER TABLE bugs ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
+    }
+    // Banco criado antes das tabelas de exemplos.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = 'examples'").get()) {
+      this.db.exec("ALTER TABLE tests ADD COLUMN examples TEXT NOT NULL DEFAULT 'null'")
     }
     // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
     this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
@@ -196,13 +202,14 @@ export class Store {
 
   // ---- Testes ----
 
-  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
     const { lastInsertRowid } = this.db
-      .prepare('INSERT INTO tests (feature, name, steps, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .prepare('INSERT INTO tests (feature, name, steps, examples, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(
         test.feature,
         test.name,
         JSON.stringify(test.steps),
+        JSON.stringify(test.examples ?? null),
         JSON.stringify(test.viewport),
         JSON.stringify(lastRun),
         createdAt,
@@ -221,11 +228,11 @@ export class Store {
   }
 
   /** Um resultado novo, ou a falta dele, troca também a captura da falha. */
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; lastRun?: TestRun | null }, failure: Uint8Array | null = null): TestCase {
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; lastRun?: TestRun | null }, failure: Uint8Array | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     this.db
-      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, last_run = ? WHERE id = ?')
-      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.lastRun), id)
+      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, last_run = ? WHERE id = ?')
+      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
       if (failure) {
         mkdirSync(join(this.dir, 'falhas'), { recursive: true })
@@ -342,6 +349,7 @@ function toTest(row: TestRow): TestCase {
     feature: row.feature,
     name: row.name,
     steps: JSON.parse(row.steps),
+    examples: JSON.parse(row.examples),
     viewport: JSON.parse(row.viewport),
     lastRun: JSON.parse(row.last_run),
     createdAt: row.created_at,

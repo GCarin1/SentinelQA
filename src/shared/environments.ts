@@ -1,3 +1,4 @@
+import { checkName, type Datum } from './data'
 import type { Step } from './steps'
 
 export interface Environment {
@@ -6,6 +7,8 @@ export interface Environment {
   site: string
   /** Vazio quando a API está no endereço do site. */
   api: string
+  /** Ausente em ambientes salvos por uma versão anterior. */
+  data?: Datum[]
 }
 
 function origin(address: string, where: string): string {
@@ -16,15 +19,25 @@ function origin(address: string, where: string): string {
   return url.origin
 }
 
+function checkData(data: Datum[], environment: string): Datum[] {
+  const names = new Set<string>()
+  return data.map((item) => {
+    const name = checkName(item.name)
+    if (names.has(name)) throw new Error(`${environment} já tem o dado ${name}.`)
+    names.add(name)
+    return { ...item, name }
+  })
+}
+
 /** Confere e normaliza os ambientes antes de salvar. */
 export function checkEnvironments(list: Environment[]): Environment[] {
   const names = new Set<string>()
-  return list.map(({ name, site, api }) => {
+  return list.map(({ name, site, api, data = [] }) => {
     const label = name.trim()
     if (!label) throw new Error('Dê um nome ao ambiente.')
     if (names.has(label.toLowerCase())) throw new Error(`Já existe um ambiente chamado ${label}.`)
     names.add(label.toLowerCase())
-    return { name: label, site: origin(site, `Site de ${label}`), api: api.trim() ? origin(api, `API de ${label}`) : '' }
+    return { name: label, site: origin(site, `Site de ${label}`), api: api.trim() ? origin(api, `API de ${label}`) : '', data: checkData(data, label) }
   })
 }
 
@@ -42,7 +55,9 @@ export function inEnvironment(steps: Step[], environments: Environment[], name: 
     if (!URL.canParse(text)) return text
     const { origin: from, href } = new URL(text)
     const to = origins.get(from)
-    return to ? to + href.slice(from.length) : text
+    if (!to) return text
+    // O texto original mantém nomes de dados, como <pedido>, que a normalização codificaria.
+    return to + (text.toLowerCase().startsWith(from) ? text : href).slice(from.length)
   }
   const hosts = new Map([...origins].map(([from, to]) => [new URL(from).host, new URL(to).host]))
   const known = [...origins.keys(), ...hosts.keys()].map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))

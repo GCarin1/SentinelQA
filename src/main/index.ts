@@ -326,8 +326,12 @@ async function createWindow(): Promise<void> {
       const image = store.failureImage(id)
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
     },
-    runTests: (feature) => automation.runTests(testsOf(feature)),
-    updateSteps: async (id, steps) => automation.updateSteps(id, steps),
+    runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
+    updateSteps: async (id, steps, examples) => automation.updateSteps(id, steps, examples),
+    async duplicateTest(id) {
+      const test = store.test(id)
+      return store.addTest({ ...test, name: `${test.name} (cópia)` })
+    },
     stopTest: async (id) => automation.stopTest(id),
     async renameTest(id, feature, name) {
       if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
@@ -349,14 +353,14 @@ async function createWindow(): Promise<void> {
       shell.showItemInFolder(file)
       return file
     },
-    async exportReport(feature) {
+    async exportReport(ids) {
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
         title: 'Exportar relatório',
         defaultPath: join(app.getPath('documents'), `relatorio-de-testes-${new Date().toLocaleDateString('sv')}.html`),
         filters: [{ name: 'Página HTML', extensions: ['html'] }],
       })
       if (canceled || !filePath) return null
-      writeFileSync(filePath, testReport(testsOf(feature), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null))
+      writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null))
       shell.showItemInFolder(filePath)
       return filePath
     },

@@ -18,3 +18,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0016-captura-de-tela-na-falha — Captura de tela na falha (specs: testes MODIFIED)
 - 2026-12-22 — 0017-ambientes-de-teste — Ambientes de teste (specs: testes MODIFIED)
 - 2026-12-22 — 0018-historico-e-testes-instaveis — Histórico e testes instáveis (specs: testes MODIFIED)
+- 2026-12-22 — 0019-esquema-do-cenario-com-exemplos — Esquema do cenário com exemplos (specs: testes MODIFIED)
+- 2026-12-22 — 0020-dados-por-ambiente — Dados por ambiente (specs: testes MODIFIED)
+- 2026-12-22 — 0021-buscar-duplicar-e-repetir-falhas — Buscar duplicar e repetir falhas (specs: testes MODIFIED)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
-import { gherkinLines, toPlaywright, type TestCase } from '../../shared/steps'
+import { dataNames, secretColumns, withoutSecrets } from '../../shared/data'
+import { gherkinLines, scenarioKeyword, toPlaywright, type TestCase } from '../../shared/steps'
 import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { Repair, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
@@ -32,6 +33,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [feature, setFeature] = useState('')
+  const [search, setSearch] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
     Promise.all([sentinel.listTests(), sentinel.testHistory()])
@@ -60,11 +62,13 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
   const features = [...new Set(tests.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
   // A funcionalidade escolhida pode ter sido renomeada ou excluída.
   const chosen = features.includes(feature) ? feature : ''
-  const listed = tests.filter((item) => !chosen || item.feature === chosen)
-  const test = listed.find(({ id }) => id === selected) ?? listed[0]!
-  const runAll = () =>
+  const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const listed = tests.filter((item) => (!chosen || item.feature === chosen) && plain(`${item.name} ${item.feature} ${item.id}`).includes(plain(search.trim())))
+  const broken = listed.filter(({ lastRun }) => lastRun && !lastRun.ok)
+  const test = listed.find(({ id }) => id === selected) ?? listed[0]
+  const run = (items: TestCase[]) =>
     sentinel
-      .runTests(chosen)
+      .runTests(items.map(({ id }) => id))
       .then((result) => notify({ kind: result.failed.length ? 'erro' : 'ok', text: describeBatch(result) }))
       .catch(fail)
 
@@ -78,18 +82,24 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
           <button
             onClick={() =>
               sentinel
-                .exportReport(chosen)
+                .exportReport(listed.map(({ id }) => id))
                 .then((file) => file && notify({ kind: 'ok', text: `Relatório salvo em ${file}` }))
                 .catch(fail)
             }
           >
             Relatório
           </button>
-          <button disabled={progress.length > 0} onClick={runAll}>
+          <button disabled={progress.length > 0 || listed.length === 0} onClick={() => run(listed)}>
             Executar todos
           </button>
         </div>
         <div className="run-options">
+          <input type="search" aria-label="Buscar testes" placeholder="Buscar testes" value={search} onChange={({ target }) => setSearch(target.value)} />
+          {broken.length > 0 && (
+            <button disabled={progress.length > 0} onClick={() => run(broken)}>
+              Repetir {broken.length === 1 ? 'a falha' : `as ${broken.length} falhas`}
+            </button>
+          )}
           {features.length > 1 && (
             <label>
               Funcionalidade
@@ -150,7 +160,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
             const { label, className } = status(item)
             return (
               <li key={item.id}>
-                <button aria-current={item.id === test.id ? 'true' : undefined} onClick={() => select(item.id)}>
+                <button aria-current={item.id === test?.id ? 'true' : undefined} onClick={() => select(item.id)}>
                   <span>{item.name}</span>
                   <small>
                     <i className={`dot ${className}`} /> {progress.some(({ testId }) => testId === item.id) ? 'Executando' : label}
@@ -162,6 +172,9 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
           })}
         </ul>
       </div>
+      {!test ? (
+        <p className="empty">Nenhum teste corresponde à busca.</p>
+      ) : (
       <TestDetail
         key={test.id}
         test={test}
@@ -171,7 +184,13 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
         notify={notify}
         reload={load}
         replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
+        open={async (id) => {
+          setSearch('')
+          await load()
+          select(id)
+        }}
       />
+      )}
     </div>
   )
 }
@@ -181,9 +200,11 @@ interface DetailProps extends Pick<Props, 'progress' | 'settings' | 'notify'> {
   history: PastRun[]
   reload: () => Promise<void>
   replace: (test: TestCase) => void
+  /** Relê a lista e mostra outro teste. */
+  open: (id: number) => Promise<void>
 }
 
-function TestDetail({ test, history, progress, settings, notify, reload, replace }: DetailProps) {
+function TestDetail({ test, history, progress, settings, notify, reload, replace, open }: DetailProps) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [editingSteps, setEditingSteps] = useState(false)
@@ -192,7 +213,9 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
   const current = progress.find(({ testId }) => testId === test.id)
   const running = current !== undefined && !repairing
   const busy = current !== undefined || repairing
-  const { lastRun } = test
+  const { lastRun, examples } = test
+  const names = dataNames(settings.environments)
+  const hidden = secretColumns(test)
   const failedStep = lastRun && !lastRun.ok ? lastRun.failedStep : null
   const failed = failedStep === null ? undefined : test.steps[failedStep]
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -270,6 +293,9 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
         <button disabled={busy || editingSteps} onClick={() => setEditingSteps(true)}>
           Editar passos
         </button>
+        <button disabled={editingSteps} onClick={() => sentinel.duplicateTest(test.id).then(({ id }) => open(id)).catch(fail)}>
+          Duplicar
+        </button>
         <button onClick={() => setEditing({ feature: test.feature, name: test.name })}>Renomear</button>
         <button
           className="danger"
@@ -285,10 +311,12 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
       {editingSteps ? (
         <StepEditor
           steps={test.steps}
+          examples={examples ?? null}
+          data={names}
           cancel={() => setEditingSteps(false)}
-          save={(steps) =>
+          save={(steps, table) =>
             void sentinel
-              .updateSteps(test.id, steps)
+              .updateSteps(test.id, steps, table)
               .then((next) => {
                 replace(next)
                 setRepair(null)
@@ -299,12 +327,12 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
           }
         />
       ) : showCode ? (
-        <pre className="code">{toPlaywright(test)}</pre>
+        <pre className="code">{toPlaywright(withoutSecrets(test, names), names)}</pre>
       ) : (
         <ol className="steps">
           <li className="heading"># language: pt</li>
           <li className="heading">Funcionalidade: {test.feature}</li>
-          <li className="heading">Cenário: {test.name}</li>
+          <li className="heading">{scenarioKeyword(test)}: {test.name}</li>
           {gherkinLines(test.steps).map((line, index) => {
             const done = running
               ? index < current.step
@@ -325,6 +353,34 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
               </li>
             )
           })}
+          {examples && (
+            <li className="heading">
+              Exemplos{running && `: ${current.example + 1} de ${examples.rows.length}`}
+              <table className="examples">
+                <thead>
+                  <tr>
+                    <th />
+                    {examples.columns.map((name) => (
+                      <th key={name}>{name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {examples.rows.map((row, line) => {
+                    const failedRow = !running && lastRun?.failedExamples?.includes(line)
+                    return (
+                      <tr key={line}>
+                        <td>{!running && lastRun ? <><i className={`dot ${failedRow ? 'critica' : 'ok'}`} /> {failedRow ? 'Falhou' : 'Passou'}</> : line + 1}</td>
+                        {row.map((cell, column) => (
+                          <td key={column}>{hidden.includes(examples.columns[column]!) ? '(senha)' : cell}</td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </li>
+          )}
         </ol>
       )}
 

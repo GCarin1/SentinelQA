@@ -1,7 +1,8 @@
+import { withoutSecrets } from '../src/shared/data'
 import { describe, expect, it } from 'vitest'
 import { buildAgentPrompt, parseTurn, toStep } from '../src/main/agents/protocol'
 import { selectKnowledge, TESTING_KNOWLEDGE } from '../src/shared/knowledge'
-import { toGherkin, toPlaywright, withoutSecrets, type Step } from '../src/shared/steps'
+import { toGherkin, toPlaywright, type Step } from '../src/shared/steps'
 
 const target = (label: string, ...selectors: string[]) => ({ label, selectors })
 const steps: Step[] = [
@@ -36,8 +37,8 @@ Funcionalidade: Loja
     expect(() => new Function('test', 'expect', body)).not.toThrow()
   })
   it('retira só o valor da senha', () => {
-    expect(withoutSecrets(steps)[1]).toMatchObject({ value: '', secret: true })
-    expect(withoutSecrets(steps)[0]).toEqual(steps[0])
+    expect(withoutSecrets({ steps: steps }).steps[1]).toMatchObject({ value: '', secret: true })
+    expect(withoutSecrets({ steps: steps }).steps[0]).toEqual(steps[0])
   })
 })
 

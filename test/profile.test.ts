@@ -122,7 +122,7 @@ it('abre um banco criado por uma versão anterior', () => {
 })
 
 it('leva os ambientes, e só aceita o escolhido se ele estiver na lista', () => {
-  const environments = [{ name: 'Homologação', site: 'https://hml.app.test', api: '' }]
+  const environments = [{ name: 'Homologação', site: 'https://hml.app.test', api: '', data: [] }]
   source.saveSettings({ environments, environment: 'Homologação' })
   expect(importProfile(fresh, exportProfile(source)).settings).toMatchObject({ environments, environment: 'Homologação' })
   const other = importProfile(fresh, edited((data) => (data.preferencias.environment = 'Outro'))).settings
@@ -130,4 +130,22 @@ it('leva os ambientes, e só aceita o escolhido se ele estiver na lista', () => 
   const broken = importProfile(fresh, edited((data) => (data.preferencias.environments[0].site = 'file:///x'))).settings
   expect(broken).not.toHaveProperty('environments')
   expect(broken).not.toHaveProperty('environment')
+})
+
+it('leva a tabela de exemplos e os dados dos ambientes sem as senhas, e não apaga as que já estão aqui', () => {
+  const data = (value: string) => [{ name: 'senha', value, secret: true }, { name: 'usuário', value: 'ana', secret: false }]
+  const environments = (value: string) => [{ name: 'Homologação', site: 'https://hml.app.test', api: '', data: data(value) }]
+  source.saveSettings({ environments: environments('hml-secreta') })
+  const outline: Step[] = [steps[0]!, { action: 'preencher', target, value: '<chave>', secret: true }, { action: 'ver-texto', value: '<nome>' }]
+  source.addTest({ feature: 'Acesso', name: 'Esquema', steps: outline, examples: { columns: ['chave', 'nome'], rows: [['linha-secreta', 'Ana']] }, viewport: null })
+  const file = exportProfile(source)
+  const text = Object.values(unzipSync(file)).map((content) => strFromU8(content)).join()
+  expect(text).not.toMatch(/hml-secreta|linha-secreta/)
+  expect(importProfile(fresh, file).settings).toMatchObject({ environments: environments('') })
+  expect(fresh.tests().find(({ name }) => name === 'Esquema')).toMatchObject({ name: 'Esquema', steps: outline, examples: { columns: ['chave', 'nome'], rows: [['', 'Ana']] } })
+  expect(importProfile(fresh, file).summary.tests).toBe(0)
+  const back = importProfile(source, file)
+  expect(back.summary.tests).toBe(0)
+  expect(back.settings).toMatchObject({ environments: environments('hml-secreta') })
+  expect(() => importProfile(fresh, edited((all) => (all.testes[0].examples = { columns: ['x'], rows: [[1]] })))).toThrow('danificado')
 })

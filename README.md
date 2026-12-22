@@ -94,9 +94,14 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 
 ## Ambientes, falhas e histórico
 
-- **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, escolha onde executar. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Usuário e senha são os gravados no teste, então precisam existir nos dois lugares.
+- **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, escolha onde executar. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Em **Dados deste ambiente**, guarde o que muda de um para o outro, como usuário e senha, e use nos passos como `<usuário>` e `<senha>`.
+- **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`.
 - **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
 - **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
+
+- **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. **Executar todos** e **Relatório** valem para os testes que estão na lista.
+
+As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Use só contas de teste.
 
 ## Usar os agentes
 

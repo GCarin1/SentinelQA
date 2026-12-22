@@ -2,7 +2,8 @@ import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../../shared/knowledge'
 import { bugToMarkdown } from '../../shared/markdown'
 import { maskText } from '../../shared/mask'
-import { toGherkin, withoutSecrets, type TestCase } from '../../shared/steps'
+import { toGherkin, type TestCase } from '../../shared/steps'
+import { dataNames, withoutSecrets } from '../../shared/data'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
 import type { Automation, IdeAgent } from '../automation'
 import { BUG_FORMAT } from '../agents/organize'
@@ -108,7 +109,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
     },
     salvar_teste(args) {
       const test = running().save({ feature: string(args, 'funcionalidade'), name: string(args, 'cenario') })
-      return `Teste ${test.id} salvo.\n\n${clean(toGherkin({ ...test, steps: withoutSecrets(test.steps) }))}`
+      return `Teste ${test.id} salvo.\n\n${clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))}`
     },
     async navegador_encerrar() {
       await running().finish()
@@ -119,7 +120,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
       clean(store.tests().map((test) => `${test.id}. ${test.feature}: ${test.name} (${lastRun(test)})`).join('\n')) || 'Nenhum teste salvo.',
     ver_teste(args) {
       const test = store.test(integer(args, 'id'))
-      return clean(toGherkin({ ...test, steps: withoutSecrets(test.steps) }))
+      return clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))
     },
     async executar_teste(args) {
       const test = await automation.runTest(integer(args, 'id'))

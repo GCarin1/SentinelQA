@@ -268,3 +268,15 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .environment p { margin: 0; overflow-wrap: anywhere; }
 .environment-form { display: grid; gap: 8px; justify-items: start; }
 .environment-form label { width: 100%; }
+
+.examples { width: max-content; max-width: 100%; margin-top: 6px; border-collapse: collapse; }
+.examples :is(th, td) { padding: 4px 10px 4px 0; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.steps .examples :is(th, td) { padding-right: 24px; }
+.steps .examples tbody { color: var(--text); }
+.step-editor h3 { margin: 8px 0 0; }
+.step-editor .examples { margin: 0; }
+.environment-data summary { cursor: pointer; color: var(--muted); }
+.environment-data > :not(summary) { margin-top: 8px; }
+.environment-data form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; align-items: end; }
+.environment-data form .check { height: 32px; white-space: nowrap; }
+.connector > .environment-data { grid-column: 1 / -1; }

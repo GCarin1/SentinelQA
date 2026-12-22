@@ -1,0 +1,120 @@
+import type { Environment } from './environments'
+import type { Step, TestCase } from './steps'
+
+/** Tabela de exemplos de um Esquema do Cenário. */
+export interface Examples {
+  columns: string[]
+  /** Uma execução por linha, com um valor por coluna. */
+  rows: string[][]
+}
+
+/** Valor próprio de um ambiente, usado nos passos como <nome>. */
+export interface Datum {
+  name: string
+  value: string
+  secret: boolean
+}
+
+const PLACEHOLDER = /<([^<>]+)>/g
+
+export function checkName(name: string): string {
+  const text = name.trim()
+  if (!text) throw new Error('Dê um nome ao dado.')
+  if (/[<>|"\n]/.test(text)) throw new Error(`O nome ${text} não pode ter < > | nem aspas.`)
+  return text
+}
+
+/** Textos do passo em que um dado pode aparecer. */
+function texts(step: Step): string[] {
+  switch (step.action) {
+    case 'abrir':
+      return [step.url]
+    case 'requisicao':
+      return [step.url, step.body ?? '', step.contains ?? '']
+    default:
+      return 'value' in step ? [step.value] : []
+  }
+}
+
+const uses = (step: Step, name: string): boolean => texts(step).some((text) => text.includes(`<${name}>`))
+
+/** Confere a tabela contra os passos que a usam. */
+export function checkExamples({ columns, rows }: Examples, steps: Step[]): Examples {
+  const names = columns.map(checkName)
+  if (names.length === 0) throw new Error('A tabela de exemplos precisa de ao menos uma coluna.')
+  if (rows.length === 0) throw new Error('A tabela de exemplos precisa de ao menos uma linha.')
+  const repeated = names.find((name, index) => names.indexOf(name) !== index)
+  if (repeated) throw new Error(`A coluna ${repeated} está repetida.`)
+  const unused = names.find((name) => !steps.some((step) => uses(step, name)))
+  if (unused) throw new Error(`Nenhum passo usa a coluna ${unused}. Escreva <${unused}> no valor de um passo.`)
+  return { columns: names, rows: rows.map((row) => names.map((_, index) => row[index] ?? '')) }
+}
+
+/** Nomes que algum ambiente define. */
+export const dataNames = (environments: Environment[]): string[] => [
+  ...new Set(environments.flatMap(({ data }) => (data ?? []).map(({ name }) => name))),
+]
+
+/** Passos prontos para executar, uma lista por linha de exemplo. */
+export function resolveSteps({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>, environments: Environment[], environment: string): Step[][] {
+  const known = new Set(dataNames(environments))
+  const data = new Map((environments.find(({ name }) => name === environment)?.data ?? []).map((item) => [item.name, item]))
+  const fill = (row: Map<string, string>) => (text: string, encode: (value: string) => string = String) =>
+    text.replace(PLACEHOLDER, (literal, name: string) => {
+      const example = row.get(name)
+      if (example !== undefined) return encode(example)
+      // Um texto como <script> faz parte do teste, não é um dado.
+      if (!known.has(name)) return literal
+      if (!environment) throw new Error(`Este teste usa o dado ${name}. Escolha um ambiente para executar.`)
+      const item = data.get(name)
+      if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Configurações.`)
+      return encode(item.value)
+    })
+  const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
+  return (examples?.rows ?? [[]]).map((row) => {
+    const swap = fill(new Map((examples?.columns ?? []).map((name, index) => [name, row[index] ?? ''])))
+    return steps.map((step): Step => {
+      switch (step.action) {
+        case 'abrir':
+          return { ...step, url: swap(step.url) }
+        case 'requisicao':
+          return {
+            ...step,
+            url: swap(step.url),
+            ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }),
+            ...(step.contains === undefined ? {} : { contains: swap(step.contains) }),
+          }
+        default:
+          return 'value' in step ? { ...step, value: swap(step.value) } : step
+      }
+    })
+  })
+}
+
+/** Colunas digitadas em campos de senha. */
+export const secretColumns = ({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>): string[] =>
+  (examples?.columns ?? []).filter((name) => steps.some((step) => step.action === 'preencher' && step.secret && uses(step, name)))
+
+/** Senhas não acompanham um teste que sai do computador. `data` são os nomes de dados dos ambientes. */
+export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(test: T, data: string[] = []): T {
+  const { examples } = test
+  const names = [...(examples?.columns ?? []), ...data].map((name) => `<${name}>`)
+  const hidden = secretColumns(test)
+  return {
+    ...test,
+    // O nome do dado pode sair; o valor, não.
+    steps: test.steps.map((step) => (step.action === 'preencher' && step.secret && !names.includes(step.value) ? { ...step, value: '' } : step)),
+    ...(examples && hidden.length
+      ? { examples: { ...examples, rows: examples.rows.map((row) => row.map((cell, index) => (hidden.includes(examples.columns[index]!) ? '' : cell))) } }
+      : {}),
+  }
+}
+
+/** Tira as senhas usadas na execução de uma mensagem que será guardada. */
+export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples'>, data: Datum[]): string {
+  const hidden = secretColumns(test)
+  const cells = (test.examples?.rows ?? []).flatMap((row) => row.filter((_, index) => hidden.includes(test.examples!.columns[index]!)))
+  const secrets = [...cells, ...data.filter(({ secret }) => secret).map(({ value }) => value)]
+  // Trocar um valor de um ou dois caracteres estragaria a mensagem sem proteger nada.
+  return secrets.filter((value) => value.length > 2).reduce((text, value) => text.replaceAll(value, 'a senha de teste'), message)
+}

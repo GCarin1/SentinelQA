@@ -1,5 +1,6 @@
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
+import { checkExamples, redact, resolveSteps, type Examples } from '../shared/data'
 import { checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
@@ -67,7 +68,7 @@ const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).m
 /** Coordena agentes e testes. Os navegadores externos rodam em paralelo; o embutido atende um por vez. */
 export class Automation {
   private sessions: Session[] = []
-  private tests = new Map<number, { controller: AbortController; step: number }>()
+  private tests = new Map<number, { controller: AbortController; step: number; example: number }>()
   private embeddedBusy = false
   private batch = false
   private nextId = 1
@@ -123,18 +124,19 @@ export class Automation {
 
   // ---- Testes ----
 
-  /** Reserva o teste, para que ele não rode nem seja corrigido duas vezes ao mesmo tempo. */
-  private async withTest<T>(id: number, work: (test: TestCase, target: Target, controller: AbortController, environment: string) => Promise<T>): Promise<T> {
+  /** `rounds` são os passos com os dados no lugar, um por linha de exemplo. Reserva o teste, para que ele não rode nem seja corrigido duas vezes ao mesmo tempo. */
+  private async withTest<T>(id: number, work: (test: TestCase, rounds: Step[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     const saved = this.store.test(id)
     const { testBrowser, testWindow, testLogin, environments, environment } = this.store.settings()
     const test = { ...saved, steps: inEnvironment(saved.steps, environments, environment) }
+    const rounds = resolveSteps(test, environments, environment)
     const controller = new AbortController()
-    this.tests.set(id, { controller, step: 0 })
+    this.tests.set(id, { controller, step: 0, example: 0 })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work(test, { browser: testBrowser, viewport, visible: testWindow, position: null, login: testLogin }, controller, environment)
+      return await work(test, rounds, { browser: testBrowser, viewport, visible: testWindow, position: null, login: testLogin }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -142,7 +144,7 @@ export class Automation {
   }
 
   private emitProgress(): void {
-    this.emit('testProgress', [...this.tests].map(([testId, { step }]) => ({ testId, step })))
+    this.emit('testProgress', [...this.tests].map(([testId, { step, example }]) => ({ testId, step, example })))
   }
 
   stopTest(id: number): void {
@@ -181,24 +183,35 @@ export class Automation {
     }
   }
 
-  updateSteps(id: number, steps: Step[]): TestCase {
+  updateSteps(id: number, steps: Step[], examples: Examples | null): TestCase {
     if (this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
-    return this.store.updateTest(id, { steps: checkSteps(steps), lastRun: null })
+    const checked = checkSteps(steps)
+    return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
   }
 
   runTest(id: number): Promise<TestCase> {
-    return this.withTest(id, async (test, target, controller, environment) => {
+    return this.withTest(id, async (test, rounds, target, controller) => {
+      const { environments, environment } = this.store.settings()
       const started = Date.now()
-      const { failedStep, message, image } = await this.withBrowser(target, controller, async (port) => {
-        const result = await new Driver(port).runAll(test.steps, controller.signal, (step) => {
-          this.tests.get(id)!.step = step
-          this.emitProgress()
+      const failures: { example: number; failedStep: number; message: string; image: Buffer | null }[] = []
+      for (const [example, steps] of rounds.entries()) {
+        // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
+        await this.withBrowser(target, controller, async (port) => {
+          const { failedStep, message } = await new Driver(port).runAll(steps, controller.signal, (step) => {
+            Object.assign(this.tests.get(id)!, { step, example })
+            this.emitProgress()
+          })
+          if (failedStep === null || controller.signal.aborted) return
+          // Sem a imagem, o resultado continua valendo.
+          failures.push({ example, failedStep, message: message ?? 'Falhou.', image: await port.screenshot().catch(() => null) })
         })
-        // Sem a imagem, o resultado continua valendo.
-        const image = result.failedStep === null || controller.signal.aborted ? null : await port.screenshot().catch(() => null)
-        return { ...result, image }
-      })
-      if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
+        if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
+      }
+      const first = failures[0]
+      const failedStep = first?.failedStep ?? null
+      const data = environments.find(({ name }) => name === environment)?.data ?? []
+      const detail = first && redact(first.message, test, data)
+      const message = !first ? null : test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail!
       const run = {
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
@@ -207,6 +220,7 @@ export class Automation {
         message,
         browser: target.browser,
         environment,
+        ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
       }
       this.store.addRun({
         kind: 'teste',
@@ -225,17 +239,18 @@ export class Automation {
           .slice(0, failedStep === null ? undefined : failedStep + 1)
           .map((step, index) => ({ text: describeStep(step), ok: index !== failedStep })),
       })
-      return this.store.updateTest(id, { lastRun: run }, image)
+      return this.store.updateTest(id, { lastRun: run }, first?.image)
     })
   }
 
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
   proposeRepair(id: number): Promise<Repair> {
-    return this.withTest(id, async (test, target, controller) => {
+    return this.withTest(id, async (test, rounds, target, controller) => {
       const { signal } = controller
+      const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
       const { failedStep, page } = await this.withBrowser(target, controller, async (port) => {
         const driver = new Driver(port)
-        const result = await driver.runAll(test.steps, signal)
+        const result = await driver.runAll(steps, signal)
         if (signal.aborted) throw new Error(abortMessage(signal))
         return { ...result, page: await driver.snapshot() }
       })

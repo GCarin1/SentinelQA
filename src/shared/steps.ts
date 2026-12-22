@@ -1,4 +1,5 @@
 import type { BrowserId } from './browsers'
+import type { Examples } from './data'
 import type { Viewport } from './types'
 
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
@@ -28,6 +29,8 @@ export interface TestCase {
   feature: string
   name: string
   steps: Step[]
+  /** Uma execução por linha. Ausente ou null executa uma vez. */
+  examples?: Examples | null
   viewport: Viewport | null
   createdAt: string
   lastRun: TestRun | null
@@ -43,6 +46,8 @@ export interface TestRun {
   browser: BrowserId
   /** Ausente ou vazio quando usou os endereços gravados. */
   environment?: string
+  /** Índices das linhas de exemplo que falharam. */
+  failedExamples?: number[]
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`
@@ -93,16 +98,25 @@ export function gherkinLines(steps: Step[]): string[] {
   })
 }
 
-type Scenario = Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>
+type Scenario = Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+export const scenarioKeyword = ({ examples }: Pick<TestCase, 'examples'>): string => (examples ? 'Esquema do Cenário' : 'Cenário')
+
+function table({ columns, rows }: Examples): string[] {
+  const lines = [columns, ...rows].map((row) => row.map((cell) => oneLine(cell).replace(/\\/g, '\\\\').replace(/\|/g, '\\|')))
+  const widths = columns.map((_, index) => Math.max(...lines.map((row) => row[index]!.length)))
+  return lines.map((row) => `      | ${row.map((cell, index) => cell.padEnd(widths[index]!)).join(' | ')} |`)
+}
 
 export function toGherkin(test: Scenario): string {
   return [
     '# language: pt',
     `Funcionalidade: ${oneLine(test.feature)}`,
     '',
-    `  Cenário: ${oneLine(test.name)}`,
+    `  ${scenarioKeyword(test)}: ${oneLine(test.name)}`,
     ...gherkinLines(test.steps).map((line) => `    ${line}`),
+    ...(test.examples ? ['', '    Exemplos:', ...table(test.examples)] : []),
     '',
   ].join('\n')
 }
@@ -114,16 +128,29 @@ function locator(target: Target): string {
   return `page.locator(${JSON.stringify(text[1])}).filter({ hasText: ${JSON.stringify(text[2])} }).first()`
 }
 
-export function toPlaywright(test: Scenario): string {
+/** `data` são os nomes de dados dos ambientes: no código exportado, eles vêm de variáveis de ambiente. */
+export function toPlaywright(test: Scenario, data: string[] = []): string {
+  const columns = test.examples?.columns ?? []
+  const hasData = (text: string) => [...columns, ...data].some((name) => text.includes(`<${name}>`))
+  /** Texto do passo como expressão, com os dados no lugar dos nomes. */
+  const js = (text: string, json = false): string => {
+    if (!hasData(text)) return JSON.stringify(text)
+    const parts = text.split(/<([^<>]+)>/).map((part, index) => {
+      if (index % 2 === 0) return part && JSON.stringify(part)
+      const value = columns.includes(part) ? `exemplo[${JSON.stringify(part)}]` : data.includes(part) ? `(process.env[${JSON.stringify(part)}] ?? '')` : null
+      if (value === null) return JSON.stringify(`<${part}>`)
+      return json ? `JSON.stringify(${value}).slice(1, -1)` : value
+    })
+    return parts.filter(Boolean).join(' + ')
+  }
   const lines = test.steps.flatMap((step): string[] => {
-    const js = JSON.stringify
     switch (step.action) {
       case 'abrir':
         return [`await page.goto(${js(step.url)})`]
       case 'clicar':
         return [`await ${locator(step.target)}.click()`]
       case 'preencher':
-        return [`await ${locator(step.target)}.fill(${step.secret ? "process.env.SENHA_DE_TESTE ?? ''" : js(step.value)})`]
+        return [`await ${locator(step.target)}.fill(${step.secret && !hasData(step.value) ? "process.env.SENHA_DE_TESTE ?? ''" : js(step.value)})`]
       case 'selecionar':
         return [`await ${locator(step.target)}.selectOption({ label: ${js(step.value)} })`]
       case 'tecla':
@@ -138,7 +165,7 @@ export function toPlaywright(test: Scenario): string {
         return [`await expect.poll(() => page.url()).toContain(${js(step.value)})`]
       case 'requisicao': {
         const options = [`method: ${js(step.method)}`]
-        if (step.body) options.push(`headers: { 'Content-Type': 'application/json' }`, `data: ${js(step.body)}`)
+        if (step.body) options.push(`headers: { 'Content-Type': 'application/json' }`, `data: ${js(step.body, true)}`)
         return [
           '{',
           `  const response = await page.request.fetch(${js(step.url)}, { ${options.join(', ')} })`,
@@ -149,18 +176,20 @@ export function toPlaywright(test: Scenario): string {
       }
     }
   })
+  const body = (title: string) => [`test(${title}, async ({ page }) => {`, ...lines.map((line) => `  ${line}`), '})']
   return [
     "import { expect, test } from '@playwright/test'",
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
-    `test(${JSON.stringify(oneLine(test.name))}, async ({ page }) => {`,
-    ...lines.map((line) => `  ${line}`),
-    '})',
+    ...(test.examples ? rowsAsCode(test.examples) : []),
+    ...(test.examples
+      ? ['for (const [indice, exemplo] of exemplos.entries()) {', ...body(`${JSON.stringify(`${oneLine(test.name)}, exemplo `)} + (indice + 1)`).map((line) => `  ${line}`), '}']
+      : body(JSON.stringify(oneLine(test.name)))),
     '',
   ].join('\n')
 }
 
-/** Senhas não acompanham um teste que sai do computador. */
-export function withoutSecrets(steps: Step[]): Step[] {
-  return steps.map((step) => (step.action === 'preencher' && step.secret ? { ...step, value: '' } : step))
+function rowsAsCode({ columns, rows }: Examples): string[] {
+  const row = (cells: string[]) => `  ${JSON.stringify(Object.fromEntries(columns.map((name, index) => [name, cells[index] ?? ''])))},`
+  return ['const exemplos = [', ...rows.map(row), ']', '']
 }

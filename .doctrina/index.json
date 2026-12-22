@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.8.0",
+        "version": "0.11.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -476,6 +476,48 @@
           }
         ],
         "lane": "product (confident; signals: opens with \"mostrar\")"
+      },
+      {
+        "id": "0019-esquema-do-cenario-com-exemplos",
+        "title": "Esquema do cenário com exemplos",
+        "path": ".doctrina/changes/archive/2026-12-22-0019-esquema-do-cenario-com-exemplos",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0020-dados-por-ambiente",
+        "title": "Dados por ambiente",
+        "path": ".doctrina/changes/archive/2026-12-22-0020-dados-por-ambiente",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0021-buscar-duplicar-e-repetir-falhas",
+        "title": "Buscar duplicar e repetir falhas",
+        "path": ".doctrina/changes/archive/2026-12-22-0021-buscar-duplicar-e-repetir-falhas",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

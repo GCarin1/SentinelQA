@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.8.0
+**Version:** 0.11.0
 
 ## Purpose
 
@@ -35,6 +35,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o resultado de um teste muda ou é descartado, o sistema deve apagar a captura da falha anterior.
 - Quando o usuário escolhe um ambiente, o sistema deve executar os testes nos endereços dele, sem alterar os testes salvos.
 - Quando o resultado de um teste muda duas ou mais vezes nas mesmas condições, o sistema deve apontá-lo como instável.
+- Quando um teste tem tabela de exemplos, o sistema deve executá-lo uma vez por linha, em um navegador novo, e indicar as linhas que falharam.
+- Quando o usuário exporta um teste com exemplos, o sistema deve gerar um Esquema do Cenário e um código que roda um teste por linha.
+- Quando um passo usa um dado do ambiente, o sistema deve preenchê-lo com o valor do ambiente escolhido.
+- Quando o usuário busca, executa em grupo ou exporta o relatório, o sistema deve considerar só os testes listados.
+- Quando o usuário pede para repetir as falhas, o sistema deve executar só os testes listados cujo último resultado é falha.
 
 ### Unwanted-behavior (must-not)
 
@@ -42,6 +47,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve expor a gravação ao site testado nem mostrar no Gherkin a senha digitada.
 - O sistema não deve salvar um passo incompleto; deve dizer qual passo tem problema e manter a edição aberta.
 - O sistema não deve executar um teste em outro endereço quando o ambiente escolhido não existe mais; deve avisar.
+- O sistema não deve salvar uma tabela com coluna que nenhum passo usa.
+- O sistema não deve executar um teste com dado sem valor, nem incluir senhas de ambientes ou de tabelas nas exportações, no relatório ou nas mensagens de falha.
 
 ## Acceptance criteria
 
@@ -63,6 +70,13 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 16. [verified] Os ambientes acompanham o perfil exportado — verified by `test/profile.test.ts`
 17. [verified] Um defeito corrigido ou uma diferença entre navegadores ou ambientes não conta como instabilidade — verified by `test/test-history.test.ts`
 18. [verified] Um teste que alterna no mesmo ambiente aparece como instável — verified by `test/e2e-environments.test.ts`
+19. [verified] O código exportado roda uma vez por linha com os valores dela — verified by `test/data.test.ts`
+20. [verified] Cada linha envia os próprios dados ao sistema, e só a linha errada falha — verified by `test/e2e-examples.test.ts`
+21. [verified] A senha do ambiente chega ao sistema testado e não aparece na interface — verified by `test/e2e-examples.test.ts`
+22. [verified] O perfil exportado não contém as senhas, e importá-lo não apaga as deste computador — verified by `test/profile.test.ts`
+23. [verified] Um texto como <script> continua no teste como foi escrito — verified by `test/data.test.ts`
+24. [verified] A execução em grupo roda só os testes pedidos — verified by `test/batch.test.ts`
+25. [verified] A busca ignora acentos, a cópia abre pronta para editar e só a falha se repete — verified by `test/e2e-examples.test.ts`
 
 ## Maturity
 

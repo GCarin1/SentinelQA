@@ -1,0 +1,116 @@
+import { join } from 'node:path'
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { Store } from '../src/main/store'
+import { TestApp } from './app'
+import { ExampleSystem } from './system'
+
+process.env['SENTINELQA_CHROME'] ??= '/opt/pw-browsers/chromium'
+
+const system = new ExampleSystem()
+const sentinel = new TestApp('return {}')
+let ui: TestApp['ui']
+const button = (name: string) => ui.getByRole('button', { name, exact: true })
+const input = (label: string) => ui.getByLabel(label, { exact: true })
+const listed = () => ui.locator('.bug-list li span').allInnerTexts()
+const field = (label: string, id: string) => ({ label, selectors: [`#${id}`] })
+
+beforeAll(async () => {
+  await system.start()
+  const store = new Store(join(sentinel.dir, 'dados'))
+  const open = { action: 'abrir' as const, url: `${system.origin}/login` }
+  store.addTest({ feature: 'Conta', name: 'Mostra a página', viewport: null, steps: [open, { action: 'ver-texto', value: 'Senha' }] })
+  store.addTest({
+    feature: 'Acesso',
+    name: 'Perfil entra',
+    viewport: null,
+    steps: [
+      open,
+      { action: 'preencher', target: field('E-mail', 'email'), value: 'ana@empresa.com' },
+      { action: 'preencher', target: field('Senha', 'senha'), value: 'troque', secret: true },
+      { action: 'selecionar', target: field('Perfil', 'perfil'), value: 'Gerente' },
+      { action: 'clicar', target: field('Entrar', 'entrar') },
+      { action: 'ver-texto', value: 'Bem-vinda, Gerente' },
+    ],
+  })
+  store.saveSettings({ testBrowser: 'chrome', testWindow: false, environments: [{ name: 'Homologação', site: system.origin, api: '' }], environment: 'Homologação' })
+  store.close()
+  await sentinel.launch()
+  ui = sentinel.ui
+}, 60_000)
+beforeEach(() => sentinel.explainFailure())
+afterAll(async () => {
+  await sentinel.app?.close()
+  system.stop()
+}, 20_000)
+
+it('guarda a senha do ambiente sem mostrá-la', async () => {
+  await button('Configurações').click()
+  await ui.getByText('Dados deste ambiente: 0').click()
+  await ui.getByLabel('Nome do dado').fill('senha')
+  await ui.getByLabel('É senha').check()
+  await input('Valor').fill('s3nh4-hml')
+  await button('Guardar dado').click()
+  await ui.getByText('senha: (senha)').waitFor()
+  await ui.getByText('Dados deste ambiente: 1').scrollIntoViewIfNeeded()
+  await sentinel.uiShot('dados-do-ambiente')
+  expect(await ui.locator('body').innerText()).not.toContain('s3nh4-hml')
+})
+
+it('transforma o teste em esquema e envia os dados de cada linha', async () => {
+  await button('Testes').click()
+  await button('Perfil entra Não executado, Acesso').click()
+  await button('Editar passos').click()
+  await ui.getByText('também pode usar: <senha>').waitFor()
+  await input('Preencher "Senha"').fill('<senha>')
+  await input('Selecionar em "Perfil"').fill('<perfil>')
+  await ui.getByLabel('Texto que aparece').fill('Bem-vinda, <mensagem>')
+  await button('Usar exemplos').click()
+  await input('Nome da coluna 1').fill('perfil')
+  await button('Nova coluna').click()
+  await input('Nome da coluna 2').fill('mensagm')
+  await input('perfil, linha 1').fill('Gerente')
+  await input('mensagm, linha 1').fill('Gerente')
+  await button('Nova linha').click()
+  await input('perfil, linha 2').fill('Cliente')
+  await input('mensagm, linha 2').fill('Outra')
+  await button('Salvar passos').click()
+  await ui.getByText('Nenhum passo usa a coluna mensagm.').waitFor()
+  await input('Nome da coluna 2').fill('mensagem')
+  await input('Nome da coluna 2').scrollIntoViewIfNeeded()
+  await sentinel.uiShot('editar-exemplos')
+  await button('Salvar passos').click()
+  await ui.getByText('Esquema do Cenário: Perfil entra').waitFor()
+  await button('Executar').click()
+  await ui.locator('.steps').getByText('1 de 2 exemplos falharam. Exemplo 2: O texto "Bem-vinda, Outra" não apareceu').waitFor({ timeout: 20_000 })
+  expect(system.received).toEqual([
+    { email: 'ana@empresa.com', senha: 's3nh4-hml', perfil: 'Gerente' },
+    { email: 'ana@empresa.com', senha: 's3nh4-hml', perfil: 'Cliente' },
+  ])
+  expect((await ui.locator('.steps .examples tbody tr').allInnerTexts()).map((row) => row.trim().split(/\s+/))).toEqual([
+    ['Passou', 'Gerente', 'Gerente'],
+    ['Falhou', 'Cliente', 'Outra'],
+  ])
+  await sentinel.uiShot('exemplos-resultado')
+  await button('Ver código').click()
+  expect(await ui.locator('pre.code').innerText()).toMatch(/exemplo\["perfil"\][\s\S]*for \(|for \([\s\S]*exemplo\["perfil"\]/)
+  expect(await ui.locator('pre.code').innerText()).toContain('process.env["senha"]')
+  await button('Ver Gherkin').click()
+}, 40_000)
+
+it('duplica, busca sem acento e repete só as falhas', async () => {
+  await button('Duplicar').click()
+  await ui.getByRole('heading', { name: 'Perfil entra (cópia)' }).waitFor()
+  expect(await listed()).toEqual(['Perfil entra (cópia)', 'Perfil entra', 'Mostra a página'])
+  await ui.getByLabel('Buscar testes').fill('PAGINA')
+  await vi.waitFor(async () => expect(await listed()).toEqual(['Mostra a página']))
+  await button('Executar todos').click()
+  await ui.getByText('O teste passou.').waitFor({ timeout: 15_000 })
+  await ui.getByLabel('Buscar testes').fill('nada disso')
+  await ui.getByText('Nenhum teste corresponde à busca.').waitFor()
+  await ui.getByLabel('Buscar testes').fill('')
+  system.received = []
+  await button('Repetir a falha').click()
+  await ui.getByText('1 de 1 falharam: Perfil entra.').waitFor({ timeout: 25_000 })
+  expect(system.received).toHaveLength(2)
+  expect(sentinel.errors).toEqual([])
+}, 50_000)

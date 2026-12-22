@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
-import { toGherkin, toPlaywright, withoutSecrets } from '../shared/steps'
+import { dataNames, withoutSecrets } from '../shared/data'
+import { toGherkin, toPlaywright } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
@@ -61,7 +62,8 @@ export function exportToVault(store: Store, id: number, vault: string, mask: boo
 /** Grava o Gherkin e o código Playwright do teste, sem as senhas. */
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
-  const safe = { ...test, steps: withoutSecrets(test.steps) }
+  const names = dataNames(store.settings().environments)
+  const safe = withoutSecrets(test, names)
   const base = fileBase('teste', id, test.name)
   let name = base
   for (let n = 2; existsSync(join(targetDir, `${name}.feature`)) || existsSync(join(targetDir, `${name}.spec.ts`)); n++) {
@@ -69,6 +71,6 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   }
   const file = join(targetDir, `${name}.feature`)
   writeFileSync(file, toGherkin(safe))
-  writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe))
+  writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names))
   return file
 }

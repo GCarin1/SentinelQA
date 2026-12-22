@@ -1,5 +1,6 @@
 import { BROWSER_LABEL } from './browsers'
 import { maskText } from './mask'
+import { withoutSecrets } from './data'
 import { gherkinLines, type TestCase } from './steps'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
@@ -13,7 +14,16 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
   const failed = tests.filter(({ lastRun }) => lastRun && !lastRun.ok).length
   const features = [...new Set(tests.map(({ feature }) => feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
-  const scenario = ({ id, name, steps, viewport, lastRun }: TestCase): string => {
+  const table = (test: TestCase): string => {
+    const { examples } = withoutSecrets(test)
+    if (!examples) return ''
+    const failed = test.lastRun?.failedExamples ?? []
+    const cells = (tag: string, row: string[]) => row.map((cell) => `<${tag}>${text(cell)}</${tag}>`).join('')
+    const rows = examples.rows.map((row, index) => `<tr${failed.includes(index) ? ' class="broken"' : ''}><td>${index + 1}</td>${cells('td', row)}</tr>`)
+    return `<table><tr><th>Exemplo</th>${cells('th', examples.columns)}</tr>${rows.join('')}</table>`
+  }
+  const scenario = (test: TestCase): string => {
+    const { id, name, steps, viewport, lastRun } = test
     const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
     const details = [
       lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,
@@ -27,7 +37,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     const shot = lastRun && !lastRun.ok ? image(id) : null
     return `<details class="${!lastRun ? 'none' : lastRun.ok ? 'ok' : 'bad'}"${lastRun && !lastRun.ok ? ' open' : ''}>
 <summary><b>${state}</b> ${text(name)}<small>${text(details.join(', '))}</small></summary>
-<ol>${lines.join('')}</ol>${shot ? `\n<img alt="Tela no momento da falha" src="data:image/jpeg;base64,${shot}">` : ''}
+<ol>${lines.join('')}</ol>${table(test)}${shot ? `\n<img alt="Tela no momento da falha" src="data:image/jpeg;base64,${shot}">` : ''}
 </details>`
   }
 
@@ -46,6 +56,7 @@ details { margin: 8px 0; border: 1px solid #d6d8dc; border-left-width: 4px; bord
 .ok { border-left-color: #3b6ea5; } .bad { border-left-color: #b0483d; } .none { border-left-color: #a5a8ad; }
 summary { cursor: pointer; } summary b { display: inline-block; min-width: 110px; } .bad b, .broken { color: #96352b; }
 ol { list-style: none; margin: 10px 0 4px; padding: 0; font: 13px/1.7 Consolas, monospace; overflow-wrap: anywhere; }
+table { margin: 8px 0; border-collapse: collapse; font-size: 13px; } th, td { padding: 3px 10px; border: 1px solid #d6d8dc; text-align: left; overflow-wrap: anywhere; }
 img { display: block; max-width: 100%; max-height: 520px; margin: 8px 0; border: 1px solid #d6d8dc; }
 p { margin: 0 0 4px; font-family: "Segoe UI", system-ui, sans-serif; }
 </style>

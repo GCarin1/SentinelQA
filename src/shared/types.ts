@@ -1,5 +1,6 @@
 import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
+import type { Examples } from './data'
 import type { Environment } from './environments'
 import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
@@ -227,6 +228,8 @@ export interface AgentState {
 export interface TestProgress {
   testId: number
   step: number
+  /** Linha de exemplo em execução. */
+  example: number
 }
 
 /** Registro para a observabilidade. */
@@ -312,18 +315,19 @@ export interface Api {
   /** Tela no momento da última falha, em data URL, ou null. */
   failureImage(id: number): Promise<string | null>
   runTest(id: number): Promise<TestCase>
-  /** Executa em grupo os testes de uma funcionalidade, ou todos quando ela é vazia. */
-  runTests(feature: string): Promise<BatchResult>
+  /** Executa os testes em grupo, na ordem dada. */
+  runTests(ids: number[]): Promise<BatchResult>
   stopTest(id: number): Promise<void>
-  updateSteps(id: number, steps: Step[]): Promise<TestCase>
+  updateSteps(id: number, steps: Step[], examples: Examples | null): Promise<TestCase>
+  duplicateTest(id: number): Promise<TestCase>
   renameTest(id: number, feature: string, name: string): Promise<TestCase>
   setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
   deleteTest(id: number): Promise<void>
   proposeRepair(id: number): Promise<Repair>
   applyRepair(id: number, repair: Repair): Promise<TestCase>
   exportTest(id: number): Promise<string | null>
-  /** Salva em HTML o último resultado dos testes de uma funcionalidade, ou de todos. */
-  exportReport(feature: string): Promise<string | null>
+  /** Salva em HTML o último resultado dos testes. */
+  exportReport(ids: number[]): Promise<string | null>
   listKnowledge(): Promise<KnowledgeDoc[]>
   saveKnowledge(doc: Omit<KnowledgeDoc, 'id'> & { id: number | null }): Promise<KnowledgeDoc[]>
   importKnowledge(): Promise<KnowledgeDoc[]>

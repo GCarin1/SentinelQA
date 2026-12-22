@@ -1,0 +1,148 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Troca dos dados e proteção das senhas",
+      "kind": "run",
+      "command": "npx vitest run test/data.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 668,
+      "fingerprint": "09ef7d53e00f24d88249a7489724601023533317baebf1086e5d18f7d344a8ff",
+      "at": "2026-12-22T02:51:14.916Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Interface e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 562,
+      "fingerprint": "09ef7d53e00f24d88249a7489724601023533317baebf1086e5d18f7d344a8ff",
+      "at": "2026-12-22T02:51:15.959Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "README.md",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:08.152Z"
+    },
+    {
+      "path": "src/main/automation.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:08.490Z"
+    },
+    {
+      "path": "src/main/exporter.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:08.803Z"
+    },
+    {
+      "path": "src/main/ide/tools.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:09.071Z"
+    },
+    {
+      "path": "src/main/index.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:09.345Z"
+    },
+    {
+      "path": "src/main/profile.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:09.605Z"
+    },
+    {
+      "path": "src/main/store.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:09.920Z"
+    },
+    {
+      "path": "src/preload/index.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:10.227Z"
+    },
+    {
+      "path": "src/renderer/src/EnvironmentSettings.tsx",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:10.491Z"
+    },
+    {
+      "path": "src/renderer/src/StepEditor.tsx",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:10.752Z"
+    },
+    {
+      "path": "src/renderer/src/TestsPage.tsx",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:11.070Z"
+    },
+    {
+      "path": "src/renderer/src/styles.css",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:11.404Z"
+    },
+    {
+      "path": "src/shared/environments.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:11.728Z"
+    },
+    {
+      "path": "src/shared/report.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:12.024Z"
+    },
+    {
+      "path": "src/shared/steps.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:12.262Z"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:12.544Z"
+    },
+    {
+      "path": "test/profile.test.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:12.826Z"
+    },
+    {
+      "path": "test/steps.test.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:13.155Z"
+    },
+    {
+      "path": "src/renderer/src/ExamplesEditor.tsx",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:13.476Z"
+    },
+    {
+      "path": "src/shared/data.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:13.732Z"
+    },
+    {
+      "path": "test/batch.test.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:14.061Z"
+    },
+    {
+      "path": "test/data.test.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:14.362Z"
+    },
+    {
+      "path": "test/e2e-examples.test.ts",
+      "reason": "Beta 8, entregue em conjunto",
+      "at": "2026-12-22T02:51:14.639Z"
+    }
+  ]
+}
