@@ -24,12 +24,13 @@ In scope:
 - Observabilidade de QA e da atividade do agente.
 - Exportação para Jira, Businessmap, Markdown e Obsidian.
 - Perfil local exportável, com os testes.
+- Aplicativos Android em celular ou emulador: tela espelhada, inspeção de elementos e mapa das telas.
 - Release automática no GitHub e atualização pelo próprio aplicativo.
 
 Out of scope (deferred or rejected):
 
 - Builds de Linux e macOS (adiado).
-- Teste de aplicativos móveis (adiado para depois do MVP).
+- Teste de aplicativos iOS (adiado: exige um Mac para assinar o componente de automação da Apple).
 - Execução de testes no GitHub Actions: o Actions é reservado à release (adiado).
 
 ## Non-goals
@@ -46,6 +47,7 @@ Out of scope (deferred or rejected):
 - [SC4] O QA acompanha em um só lugar as métricas de QA e a atividade do agente.
 - [SC5] O QA leva bugs, testes e perfil para fora da plataforma.
 - [SC6] Uma versão nova chega ao usuário pelo botão de atualização, sem visita ao GitHub.
+- [SC7] O QA testa um aplicativo Android em um celular ou emulador, inspeciona os elementos e leva o mapa das telas.
 
 ## Delivery order (walking skeleton)
 
@@ -62,7 +64,7 @@ Out of scope (deferred or rejected):
 11. Explicação da falha com classificação confirmada pelo usuário, aviso de bug parecido e avisos no Teams ou Slack.
 12. Testes manuais, sessão exploratória do QA, plano de teste e parecer de release.
 13. Testes de API gerados do contrato e desempenho da página como passo de teste.
-14. Depois do MVP: aplicativos móveis, com o que já existe para a web: navegação pelo agente, gravação, inspeção de elementos com XPath, captura de API, bugs e testes. Android por APK primeiro; iOS por IPA em seguida.
+14. Depois do MVP: aplicativos móveis, com o que já existe para a web: navegação pelo agente, gravação, inspeção de elementos com XPath, captura de API, bugs e testes. Android por APK primeiro (aparelho, inspeção e mapa na mudança 0055; bugs, gravação, agente e API em seguida); iOS por IPA depois.
 
 ## Open questions
 

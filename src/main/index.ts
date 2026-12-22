@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
@@ -7,6 +8,9 @@ import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
+import type { AndroidFrame } from '../shared/android'
+import { Android } from './android'
+import type { HelperFiles } from './android/helper'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -66,6 +70,29 @@ const secretOwners = ({ endpoints, jira, businessmap }: Settings): Record<Secret
   jira: `${siteOrigin(jira.site)} ${jira.email}`,
   businessmap: siteOrigin(businessmap.site),
 })
+
+/** O adb precisa de arquivos de verdade, fora do pacote do aplicativo. */
+function helperFiles(): HelperFiles {
+  const require = createRequire(__filename)
+  const manifest = require.resolve('appium-uiautomator2-server/package.json')
+  const { version } = require(manifest) as { version: string }
+  const folder = join(dirname(manifest).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'), 'apks')
+  return { version, server: join(folder, `appium-uiautomator2-server-v${version}.apk`), test: join(folder, 'appium-uiautomator2-server-debug-androidTest.apk') }
+}
+
+/** Captura do celular no tamanho da janela. Uma tela protegida chega toda preta, e não vira imagem. */
+function toFrame(png: Buffer): AndroidFrame {
+  const image = nativeImage.createFromBuffer(png)
+  const { width, height } = image.getSize()
+  if (!width || !height) return { dataUrl: null, width: 0, height: 0 }
+  // As barras do sistema aparecem mesmo quando o aplicativo se protege: só o miolo conta.
+  const middle = image.crop({ x: 0, y: Math.round(height * 0.15), width, height: Math.round(height * 0.7) }).toBitmap()
+  let dark = true
+  for (let at = 0; dark && at < middle.length; at += 4) dark = !middle[at] && !middle[at + 1] && !middle[at + 2]
+  if (dark) return { dataUrl: null, width, height }
+  const small = height > 1400 ? image.resize({ height: 1400, quality: 'good' }) : image
+  return { dataUrl: `data:image/jpeg;base64,${small.toJPEG(82).toString('base64')}`, width, height }
+}
 
 async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
@@ -306,7 +333,47 @@ async function createWindow(): Promise<void> {
     return store.settings().mask ? maskRequest(request) : request
   }
 
+  const android = new Android({
+    folder: join(app.getPath('userData'), 'android'),
+    files: helperFiles(),
+    request,
+    toFrame,
+    masked: () => store.settings().mask,
+    onState: (state) => emit('android', state),
+    onFrame: (frame) => emit('androidFrame', frame),
+    onNotice: (text) => emit('notice', { ok: false, text }),
+  })
+
   const api: Api = {
+    androidWatch: async (on) => android.watch(on === true),
+    androidDownload: () => android.download(),
+    androidTerms: () => shell.openExternal('https://developer.android.com/studio/terms'),
+    androidSelect: (serial) => android.select(serial),
+    androidApps: () => android.apps(),
+    async androidInstall(replace) {
+      if (replace === true) return android.install(null, true)
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Escolher o APK',
+        filters: [{ name: 'Aplicativo Android', extensions: ['apk'] }],
+        properties: ['openFile'],
+      })
+      return canceled || !filePaths[0] ? null : android.install(filePaths[0], false)
+    },
+    androidOpen: (name) => android.open(String(name)),
+    androidClear: () => android.clear(),
+    androidRemoveHelper: () => android.removeHelper(),
+    androidInput: (input) => android.input(input),
+    androidInspect: () => android.inspect(),
+    androidStartMap: () => android.startMap(),
+    androidStopMap: async () => android.stopMap(),
+    androidMapNow: () => android.mapNow(),
+    androidScreenImage: async (id) => android.screenImage(id),
+    androidRenameScreen: async (id, name) => android.renameScreen(id, String(name)),
+    androidRemoveScreen: async (id) => android.removeScreen(id),
+    async androidSaveMap() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: 'Pasta para o mapa', properties: ['openDirectory', 'createDirectory'] })
+      return canceled || !filePaths[0] ? null : android.saveMap(filePaths[0])
+    },
     async navigate(url) {
       recorder.opened(normalizeUrl(url))
       store.saveSettings({ lastUrl: await browser.navigate(url) })
@@ -820,6 +887,7 @@ async function createWindow(): Promise<void> {
     emit('simulations', browser.simulations)
     emit('unseenBugs', store.unseenBugs())
     emit('ide', desk.state)
+    emit('android', android.state)
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
@@ -829,7 +897,8 @@ async function createWindow(): Promise<void> {
     automation.stopAll()
     browser.view.webContents?.close()
     store.close()
-    app.quit()
+    // O auxiliar não fica aberto no celular. Um cabo solto não pode prender o encerramento.
+    void Promise.race([android.stop(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.quit())
   })
 
   await browser.start()

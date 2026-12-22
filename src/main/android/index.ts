@@ -1,0 +1,514 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import {
+  ANDROID_KEYS,
+  focusedField,
+  mapFiles,
+  NO_ANDROID,
+  readScreen,
+  screenFile,
+  ScreenMapper,
+  type AndroidApp,
+  type AndroidFrame,
+  type AndroidInput,
+  type AndroidState,
+  type AppScreen,
+} from '../../shared/android'
+import { Adb, downloadTool, findTool, shellQuote } from './adb'
+import { apkPackage, isPackage } from './apk'
+import { Helper, installProblem, type HelperFiles } from './helper'
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+const LAUNCHER = 'android.intent.category.LAUNCHER'
+
+interface Options {
+  /** Onde a ferramenta baixada fica. */
+  folder: string
+  files: HelperFiles
+  request: (url: string) => Promise<Response>
+  /** Reduz a captura para mostrar na janela. */
+  toFrame: (png: Buffer) => AndroidFrame
+  masked: () => boolean
+  onState: (state: AndroidState) => void
+  onFrame: (frame: AndroidFrame) => void
+  onNotice: (text: string) => void
+}
+
+export type InstallResult = { app: AndroidApp } | { conflict: string }
+
+/** Celular Android ligado ao computador: conexão, tela espelhada, toque, inspeção e mapa das telas. */
+export class Android {
+  state: AndroidState = NO_ANDROID
+  private adb: Adb | null
+  private helper: Helper | null = null
+  /** Muda a cada conexão: o que ficou da anterior percebe e para. */
+  private epoch = 0
+  private watching = false
+  private polling = false
+  private leaving: NodeJS.Timeout | undefined
+  private failures = 0
+  private connectedAt = 0
+  private actions: Promise<unknown> = Promise.resolve()
+  private lastApk: string | null = null
+  private mapper: ScreenMapper | null = null
+  private images = new Map<number, Buffer>()
+  private written = new Set<string>()
+
+  constructor(private options: Options) {
+    const path = findTool(options.folder)
+    this.adb = path ? new Adb(path) : null
+    if (path) this.state = { ...NO_ANDROID, tool: 'pronta' }
+  }
+
+  private update(patch: Partial<AndroidState>): void {
+    this.state = { ...this.state, ...patch }
+    this.options.onState(this.state)
+  }
+
+  private get connected(): boolean {
+    return this.state.link === 'conectado'
+  }
+
+  private need(): { adb: Adb; helper: Helper; at: string[] } {
+    if (!this.adb || !this.helper || !this.connected) throw new Error('Nenhum celular conectado.')
+    return { adb: this.adb, helper: this.helper, at: ['-s', this.state.serial!] }
+  }
+
+  private shell(command: string, timeout?: number): Promise<string> {
+    const { adb, at } = this.need()
+    return adb.run([...at, 'shell', command], timeout)
+  }
+
+  // ---- Conexão ----
+
+  async download(): Promise<void> {
+    if (this.state.tool !== 'ausente') return
+    this.update({ tool: 'baixando', percent: 0 })
+    try {
+      this.adb = new Adb(await downloadTool(this.options.request, this.options.folder, (percent) => percent !== this.state.percent && this.update({ percent })))
+      this.update({ tool: 'pronta' })
+    } catch (error) {
+      this.update({ tool: 'ausente' })
+      throw error
+    }
+    if (this.watching) void this.poll()
+  }
+
+  /** A página do aplicativo está à vista. Fora dela, a conexão é solta depois de um tempo. */
+  watch(on: boolean): void {
+    this.watching = on
+    clearTimeout(this.leaving)
+    if (on) {
+      this.options.onState(this.state)
+      void this.poll()
+      if (this.connected) void this.mirror(this.epoch)
+    } else {
+      this.leaving = setTimeout(() => !this.state.map?.running && this.release(), 60_000)
+    }
+  }
+
+  private async poll(): Promise<void> {
+    if (this.polling || !this.adb) return
+    this.polling = true
+    try {
+      while (this.watching || this.state.map?.running) {
+        try {
+          await this.look()
+        } catch (error) {
+          this.update({ problem: (error as Error).message })
+        }
+        await sleep(2000)
+      }
+    } finally {
+      this.polling = false
+    }
+  }
+
+  private async look(): Promise<void> {
+    const devices = await this.adb!.devices()
+    if (JSON.stringify(devices) !== JSON.stringify(this.state.devices)) this.update({ devices })
+    const { serial, link } = this.state
+    const mine = devices.find((device) => device.serial === serial)
+    if (serial && (link === 'conectado' || link === 'conectando')) {
+      if (mine?.state !== 'pronto') this.drop()
+      return
+    }
+    if (link === 'caiu' && mine?.state === 'pronto') return void (await this.connect(serial!))
+    // Depois de uma falha, só tenta de novo quando a pessoa pede.
+    if (link !== 'nenhum' || this.state.problem) return
+    const first = (mine?.state === 'pronto' ? mine : null) ?? devices.find((device) => device.state === 'pronto')
+    if (first) await this.connect(first.serial)
+  }
+
+  private stopping: Promise<void> = Promise.resolve()
+  private close(): void {
+    const { helper } = this
+    this.helper = null
+    if (helper) this.stopping = this.stopping.then(() => helper.stop())
+  }
+
+  /** O cabo saiu. O mapa e o aplicativo escolhido continuam, para retomar quando ele voltar. */
+  private drop(): void {
+    this.epoch++
+    this.close()
+    this.update({ link: 'caiu' })
+  }
+
+  release(): void {
+    this.epoch++
+    this.close()
+    if (this.state.link !== 'nenhum') this.update({ link: 'nenhum' })
+  }
+
+  async select(serial: string): Promise<void> {
+    if (!this.state.devices.some((device) => device.serial === serial && device.state === 'pronto')) throw new Error('Este celular não está pronto para uso.')
+    if (serial !== this.state.serial) {
+      if (this.state.map?.running) throw new Error('Termine o mapa antes de trocar de celular.')
+      this.release()
+      this.update({ app: null })
+    }
+    this.failures = 0
+    await this.connect(serial)
+  }
+
+  private async connect(serial: string): Promise<void> {
+    this.release()
+    const epoch = ++this.epoch
+    const adb = this.adb!
+    this.update({ serial, link: 'conectando', problem: null })
+    const helper = new Helper(adb, serial, this.options.files)
+    try {
+      // O encerramento do auxiliar anterior não pode alcançar o novo.
+      await this.stopping
+      const [sdk, release] = (await adb.run(['-s', serial, 'shell', 'getprop ro.build.version.sdk; getprop ro.build.version.release'])).split(/\r?\n/)
+      if (Number(sdk) < 26) throw new Error(`Este celular usa o Android ${release?.trim()}. É preciso o 8 ou mais novo.`)
+      if (epoch !== this.epoch) return
+      this.helper = helper
+      await helper.start()
+      if (epoch !== this.epoch) return
+      helper.onExit = () => epoch === this.epoch && this.restart()
+      this.connectedAt = Date.now()
+      this.update({ link: 'conectado', android: release!.trim() })
+    } catch (error) {
+      if (epoch !== this.epoch) return
+      this.close()
+      this.update({ link: 'nenhum', problem: (error as Error).message })
+      return
+    }
+    if (this.watching) void this.mirror(epoch)
+    if (this.state.map?.running) void this.follow(epoch)
+  }
+
+  /** O Android pode encerrar o auxiliar para economizar memória, ou outra ferramenta tomar o lugar dele. */
+  private restart(): void {
+    if (Date.now() - this.connectedAt > 60_000) this.failures = 0
+    if (++this.failures > 3) {
+      this.release()
+      this.update({ problem: 'O auxiliar fechou várias vezes no celular. Veja se outra ferramenta de testes está usando o mesmo aparelho.' })
+      return
+    }
+    // Tirar o cabo também encerra o auxiliar: a busca de aparelhos decide o que houve.
+    this.drop()
+  }
+
+  // ---- Tela ----
+
+  private async png(): Promise<Buffer | null> {
+    const { adb, at } = this.need()
+    const output = await adb.bytes([...at, 'exec-out', 'screencap', '-p'], 15_000)
+    // Alguns aparelhos escrevem um aviso antes da imagem.
+    const start = output.indexOf(PNG)
+    return start < 0 ? null : output.subarray(start)
+  }
+
+  private async frame(): Promise<AndroidFrame> {
+    const png = await this.png()
+    return png ? this.options.toFrame(png) : { dataUrl: null, width: 0, height: 0 }
+  }
+
+  private mirrored = 0
+  private async mirror(epoch: number): Promise<void> {
+    const turn = ++this.mirrored
+    while (this.watching && this.connected && epoch === this.epoch && turn === this.mirrored) {
+      await this.frame().then(this.options.onFrame, () => {})
+      await sleep(150)
+    }
+  }
+
+  private async read(): Promise<AppScreen> {
+    return readScreen(await this.need().helper.source())
+  }
+
+  /** Imagem e elementos do mesmo momento. */
+  async inspect(): Promise<{ frame: AndroidFrame; screen: AppScreen }> {
+    for (let attempt = 0; ; attempt++) {
+      const before = await this.read()
+      const frame = await this.frame()
+      const screen = await this.read()
+      if (attempt === 2 || shape(before) === shape(screen)) return { frame, screen }
+    }
+  }
+
+  /** Na ordem em que a pessoa fez, mesmo que o celular demore. */
+  input(input: AndroidInput): Promise<void> {
+    const next = this.actions.then(() => this.act(input))
+    this.actions = next.catch(() => {})
+    return next
+  }
+
+  private async act(input: AndroidInput): Promise<void> {
+    const { helper } = this.need()
+    const whole = (value: number) => {
+      const rounded = Math.round(value)
+      if (!Number.isSafeInteger(rounded) || rounded < 0 || rounded > 20_000) throw new Error('Posição inválida.')
+      return rounded
+    }
+    switch (input.type) {
+      case 'tocar':
+        await helper.tap(whole(input.x), whole(input.y))
+        return
+      case 'segurar':
+        await helper.hold(whole(input.x), whole(input.y))
+        return
+      case 'arrastar':
+        await this.shell(['input swipe', input.from.x, input.from.y, input.to.x, input.to.y, Math.min(5000, input.ms)].map((part) => (typeof part === 'number' ? whole(part) : part)).join(' '))
+        return
+      case 'tecla':
+        if (!Object.hasOwn(ANDROID_KEYS, input.key)) throw new Error('Tecla não suportada.')
+        await this.shell(`input keyevent ${ANDROID_KEYS[input.key]}`)
+        return
+      case 'texto': {
+        const text = String(input.text).slice(0, 1000)
+        if (/^[\x20-\x7e]+$/.test(text)) {
+          // O comando troca %s por espaço: um %s digitado pela pessoa vai em dois pedaços.
+          for (const part of text.split(/(?<=%)(?=s)/)) await this.shell(`input text ${shellQuote(part.replace(/ /g, '%s'))}`)
+          return
+        }
+        const focused = focusedField(await helper.source())
+        if (!focused) throw new Error('Toque em um campo antes de digitar.')
+        if (focused.password) throw new Error('Este campo de senha não aceita acentos por aqui. Digite no celular.')
+        await helper.setText(focused.text + text)
+      }
+    }
+  }
+
+  // ---- Aplicativo ----
+
+  async apps(): Promise<string[]> {
+    const own = /^io\.appium\./
+    return [...(await this.shell('pm list packages -3')).matchAll(/^package:(\S+)/gm)].map(([, name]) => name!).filter((name) => !own.test(name)).sort()
+  }
+
+  private async describe(name: string): Promise<AndroidApp> {
+    return { package: name, version: /versionName=(\S+)/.exec(await this.shell(`dumpsys package ${name}`))?.[1] ?? '' }
+  }
+
+  async open(name: string): Promise<AndroidApp> {
+    if (!isPackage(name)) throw new Error('Aplicativo inválido.')
+    if (this.state.map?.running && this.state.map.package !== name) throw new Error('Termine o mapa antes de trocar de aplicativo.')
+    const entry = (await this.shell(`cmd package resolve-activity --brief -c ${LAUNCHER} ${name}`)).trim().split(/\r?\n/).at(-1)!
+    if (!/^[\w.]+\/[\w.$]+$/.test(entry)) throw new Error('Este aplicativo não tem uma tela inicial para abrir.')
+    const output = await this.shell(`am start -n ${shellQuote(entry)}`)
+    if (/^Error/m.test(output)) throw new Error('O celular não abriu o aplicativo.')
+    const app = await this.describe(name)
+    this.update({ app })
+    return app
+  }
+
+  async install(path: string | null, replace: boolean): Promise<InstallResult> {
+    const { adb, at } = this.need()
+    const file = path ?? this.lastApk
+    if (!file) throw new Error('Escolha o APK de novo.')
+    const name = apkPackage(file)
+    this.lastApk = file
+    if (replace) await adb.run([...at, 'uninstall', name], 60_000)
+    try {
+      // -t aceita o APK que o Android Studio gera para testes.
+      const output = await adb.run([...at, 'install', '-r', '-t', file], 600_000)
+      if (/Failure \[/.test(output)) throw new Error(output)
+    } catch (error) {
+      const { message } = error as Error
+      if (/VERSION_DOWNGRADE/.test(message)) {
+        const { version } = await this.describe(name)
+        return { conflict: `O celular tem uma versão mais nova${version && ` (${version})`}. Desinstale-a para usar a deste arquivo. Os dados dela serão perdidos.` }
+      }
+      if (/UPDATE_INCOMPATIBLE|INCONSISTENT_CERTIFICATES/.test(message)) {
+        return { conflict: 'O aplicativo instalado tem outra assinatura. Desinstale-o para continuar. Os dados dele serão perdidos.' }
+      }
+      throw new Error(installProblem(message))
+    }
+    return { app: await this.open(name) }
+  }
+
+  async clear(): Promise<void> {
+    const { app } = this.state
+    if (!app) throw new Error('Escolha um aplicativo.')
+    if (!/Success/.test(await this.shell(`pm clear ${app.package}`))) throw new Error('O celular não limpou os dados do aplicativo.')
+    await this.open(app.package)
+  }
+
+  /** Devolve o celular como estava, sem o auxiliar. */
+  async removeHelper(): Promise<void> {
+    if (this.state.map?.running) throw new Error('Termine o mapa antes de remover o auxiliar.')
+    const { helper } = this.need()
+    this.release()
+    this.update({ problem: 'O auxiliar foi removido do celular. Conecte de novo para instalá-lo.' })
+    await this.stopping
+    await helper.uninstall()
+  }
+
+  // ---- Mapa ----
+
+  private async activity(): Promise<{ package: string; name: string }> {
+    const output = await this.shell("dumpsys activity activities | grep -E 'ResumedActivity'")
+    const [, name = '', activity = ''] = /\s([\w.]+)\/([\w.$]+)/.exec(output) ?? []
+    return { package: name, name: activity.startsWith('.') ? name + activity : activity }
+  }
+
+  async startMap(): Promise<void> {
+    if (this.state.map?.running) return
+    const front = (await this.read()).package
+    // Sem um aplicativo escolhido, vale o que a pessoa abriu no celular.
+    const app = this.state.app ?? (isPackage(front) && !/launcher|systemui/i.test(front) ? await this.describe(front) : null)
+    if (!app) throw new Error('Abra o aplicativo que você quer mapear.')
+    this.mapper = new ScreenMapper(this.options.masked())
+    this.images.clear()
+    this.written.clear()
+    const device = this.state.devices.find(({ serial }) => serial === this.state.serial)
+    this.update({
+      app,
+      mapFolder: null,
+      map: { package: app.package, version: app.version, device: `${device?.model ?? 'Android'}, Android ${this.state.android}`, startedAt: new Date().toISOString(), running: true, outside: false, screens: [] },
+    })
+    void this.follow(this.epoch)
+  }
+
+  stopMap(): void {
+    if (this.state.map) this.update({ map: { ...this.state.map, running: false, outside: false } })
+  }
+
+  private publish(patch: { outside?: boolean } = {}): void {
+    const { map } = this.state
+    if (map && this.mapper) this.update({ map: { ...map, ...patch, screens: structuredClone(this.mapper.screens) } })
+  }
+
+  private following = 0
+  /** Acompanha a navegação, feita aqui ou com o dedo no celular, e guarda cada tela quando ela fica parada. */
+  private async follow(epoch: number): Promise<void> {
+    const turn = ++this.following
+    let known = ''
+    let attempts = 0
+    const going = () => this.state.map?.running && this.connected && epoch === this.epoch && turn === this.following
+    while (going()) {
+      try {
+        const view = await this.read()
+        const outside = view.package !== this.state.map!.package
+        if (outside !== this.state.map?.outside && going()) this.publish({ outside })
+        const now = JSON.stringify(view.elements)
+        if (outside || now === known) {
+          await sleep(400)
+          continue
+        }
+        const done = await this.capture(view, false, ++attempts >= 4, going)
+        if (done) {
+          known = now
+          attempts = 0
+        }
+      } catch {
+        // Uma leitura pode falhar no meio de uma transição. A próxima volta resolve.
+        await sleep(600)
+      }
+    }
+  }
+
+  /** Só guarda se a tela não mudou enquanto era lida e fotografada. */
+  private async capture(view: AppScreen, force: boolean, anyway: boolean, going: () => unknown): Promise<boolean> {
+    const activity = await this.activity()
+    const png = await this.png()
+    if (!anyway && shape(await this.read()) !== shape(view)) return false
+    if (!going() || !this.mapper) return false
+    const { screen, isNew, changed } = this.mapper.add(view, activity.package === view.package ? activity.name : '', force)
+    if (isNew && png) this.images.set(screen.id, png)
+    if (changed) {
+      this.publish()
+      this.write()
+    }
+    return true
+  }
+
+  /** Guarda a tela de agora como nova, quando o reconhecimento automático a juntou com outra. */
+  async mapNow(): Promise<void> {
+    const { map } = this.state
+    if (!map?.running) throw new Error('Comece um mapa primeiro.')
+    for (let attempt = 1; ; attempt++) {
+      const view = await this.read()
+      if (view.package !== map.package) throw new Error('A tela aberta é de outro aplicativo.')
+      if (await this.capture(view, true, attempt >= 3, () => this.state.map?.running)) return
+      if (attempt >= 3) return
+    }
+  }
+
+  screenImage(id: number): string | null {
+    const png = this.images.get(id)
+    return png ? this.options.toFrame(png).dataUrl : null
+  }
+
+  renameScreen(id: number, name: string): void {
+    this.mapper?.rename(id, name)
+    this.publish()
+    this.write()
+  }
+
+  removeScreen(id: number): void {
+    this.mapper?.remove(id)
+    this.images.delete(id)
+    this.publish()
+    this.write()
+  }
+
+  /** Daqui em diante, cada tela nova entra na pasta sozinha. */
+  saveMap(parent: string): string {
+    const { map } = this.state
+    if (!map) throw new Error('Não há um mapa para salvar.')
+    const at = new Date()
+    const two = (value: number) => String(value).padStart(2, '0')
+    const stamp = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}`
+    const folder = join(parent, `mapa-${map.package}-${stamp}`)
+    mkdirSync(join(folder, 'telas'), { recursive: true })
+    this.written.clear()
+    this.update({ mapFolder: folder })
+    this.write(true)
+    return folder
+  }
+
+  private write(strict = false): void {
+    const { map, mapFolder } = this.state
+    if (!map || !mapFolder) return
+    try {
+      const images = new Map(map.screens.flatMap((screen) => (this.images.has(screen.id) ? [[screenFile(screen), this.images.get(screen.id)!] as const] : [])))
+      // Uma tela removida ou renomeada não deixa a imagem antiga para trás.
+      for (const name of this.written) if (!images.has(name)) rmSync(join(mapFolder, 'telas', name), { force: true })
+      for (const [name, png] of images) if (!this.written.has(name)) writeFileSync(join(mapFolder, 'telas', name), png)
+      this.written = new Set(images.keys())
+      for (const [name, text] of Object.entries(mapFiles(map))) writeFileSync(join(mapFolder, name), text)
+    } catch (error) {
+      this.update({ mapFolder: null })
+      const text = `O mapa não foi salvo em ${basename(mapFolder)}. Escolha a pasta de novo. ${(error as Error).message}`
+      if (strict) throw new Error(text)
+      this.options.onNotice(text)
+    }
+  }
+
+  async stop(): Promise<void> {
+    clearTimeout(this.leaving)
+    this.watching = false
+    this.stopMap()
+    this.release()
+    await this.stopping
+    this.adb?.stop()
+  }
+}
+
+/** Mesma tela no mesmo lugar, mesmo que um relógio ou contador tenha mudado. */
+const shape = ({ elements }: AppScreen) => elements.map(({ className, resourceId, box }) => `${className} ${resourceId} ${box.x} ${box.y} ${box.width} ${box.height}`).join('\n')

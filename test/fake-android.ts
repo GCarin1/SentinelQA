@@ -1,0 +1,171 @@
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { createServer, type Server, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
+
+/** PNG com faixas, para não parecer uma tela protegida. Com `black`, é toda preta. */
+export function stripes(width: number, height: number, tone: number, black = false): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length, 0)
+    body.copy(out, 4)
+    out.writeUInt32BE(crc32(body), body.length + 4)
+    return out
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 0], 8)
+  const rows = Buffer.concat(Array.from({ length: height }, (_, y) => Buffer.concat([Buffer.from([0]), Buffer.alloc(width, black ? 0 : y % 80 < 40 ? tone : 230)])))
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+}
+
+interface View {
+  tag: string
+  at?: Record<string, string>
+  box: [number, number, number, number]
+}
+
+export const WIDTH = 360
+export const HEIGHT = 720
+
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export function tree(views: View[], name = 'exemplo.loja'): string {
+  const node = ({ tag, at = {}, box: [x, y, width, height] }: View) => {
+    const all = { package: name, class: tag, text: '', clickable: 'false', password: 'false', focused: 'false', bounds: `[${x},${y}][${x + width},${y + height}]`, ...at }
+    return `<${tag} ${Object.entries(all).map(([key, value]) => (value.includes('"') ? `${key}='${escape(value).replace(/'/g, '&apos;')}'` : `${key}="${escape(value)}"`)).join(' ')} />`
+  }
+  return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\r\n<hierarchy index="0" class="hierarchy" rotation="0" width="${WIDTH}" height="${HEIGHT}">\n<android.widget.FrameLayout package="${name}" class="android.widget.FrameLayout" text="" bounds="[0,0][${WIDTH},${HEIGHT}]">${views.map(node).join('\n')}</android.widget.FrameLayout></hierarchy>`
+}
+
+/** Celular de mentira: um adb que pergunta a este servidor, e o servidor de automação que rodaria no aparelho. */
+export class FakeAndroid {
+  readonly dir = mkdtempSync(join(tmpdir(), 'sentinel-adb-'))
+  readonly adb = join(this.dir, 'adb')
+  readonly commands: string[] = []
+  readonly calls: { path: string; body: any }[] = []
+  devices = ''
+  /** O aplicativo em primeiro plano, a tela dele e o texto digitado. */
+  front = 'launcher.exemplo'
+  screen: 'inicio' | 'carrinho' = 'inicio'
+  typed = ''
+  scrolled = 0
+  black = false
+  installReply: string[] = []
+  private server!: Server
+  private runners = new Set<ServerResponse>()
+
+  get running(): boolean {
+    return this.runners.size > 0
+  }
+
+  async start(): Promise<void> {
+    this.server = createServer((request, response) => {
+      let body = ''
+      request.on('data', (part) => (body += part))
+      request.on('end', () => (request.url === '/adb' ? this.command(JSON.parse(body), response) : this.automation(request.url!, body, response)))
+    })
+    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve))
+    writeFileSync(
+      this.adb,
+      `#!/usr/bin/env node
+const request = require('node:http').request({ host: '127.0.0.1', port: ${this.port}, path: '/adb', method: 'POST' }, (response) => {
+  response.on('error', () => {})
+  response.pipe(process.stdout)
+  response.on('end', () => (process.exitCode = Number(response.headers['x-exit'])))
+})
+request.end(JSON.stringify(process.argv.slice(2)))`,
+    )
+    chmodSync(this.adb, 0o755)
+  }
+
+  stop(): void {
+    this.server.closeAllConnections()
+    this.server.close()
+  }
+
+  private get port(): number {
+    return (this.server.address() as AddressInfo).port
+  }
+
+  plug(state = 'device'): void {
+    this.devices = `NX2-4471               ${state} product:nimbo model:Nimbo_X2 device:nimbo transport_id:1`
+  }
+
+  unplug(): void {
+    this.devices = ''
+    this.stopRunners()
+  }
+
+  private stopRunners(): void {
+    for (const response of this.runners) response.end()
+    this.runners.clear()
+  }
+
+  xml(): string {
+    if (this.front !== 'exemplo.loja') return tree([{ tag: 'android.widget.TextView', at: { text: 'Atalhos' }, box: [0, 40, 200, 40] }], this.front)
+    if (this.screen === 'carrinho')
+      return tree([
+        { tag: 'android.widget.TextView', at: { text: 'Carrinho' }, box: [20, 40, 200, 40] },
+        { tag: 'android.widget.EditText', at: { 'resource-id': 'exemplo.loja:id/cupom', text: this.typed || 'Cupom', hint: 'Cupom', 'showing-hint': String(!this.typed), clickable: 'true', focused: 'true' }, box: [20, 120, 320, 50] },
+        { tag: 'android.widget.Button', at: { 'content-desc': 'Aplicar cupom', clickable: 'true' }, box: [20, 200, 120, 50] },
+      ])
+    return tree([
+      { tag: 'android.widget.TextView', at: { text: 'Produtos' }, box: [20, 40, 200, 40] },
+      { tag: 'android.widget.Button', at: { 'resource-id': 'exemplo.loja:id/carrinho', text: 'Ver carrinho', clickable: 'true' }, box: [20, 100, 200, 50] },
+      ...Array.from({ length: 5 }, (_, index) => ({ tag: 'android.widget.TextView', at: { text: `Item ${index + 1 + this.scrolled}` }, box: [20, 200 + index * 90, 320, 60] as View['box'] })),
+    ])
+  }
+
+  private command(args: string[], response: ServerResponse): void {
+    const line = args.join(' ')
+    this.commands.push(line)
+    const reply = (text: string | Buffer, exit = 0) => response.writeHead(200, { 'x-exit': String(exit) }).end(text)
+    const shell = line.startsWith('-s NX2-4471 shell ') ? line.slice(18) : null
+    if (line === 'devices -l') return void reply(`List of devices attached\n${this.devices}\n\n`)
+    if (!this.devices && args[0] === '-s') return void reply('error: device not found', 1)
+    if (shell?.startsWith('am instrument')) {
+      response.writeHead(200, { 'x-exit': '0' }).write('\n')
+      this.runners.add(response)
+      response.on('close', () => this.runners.delete(response))
+      return
+    }
+    if (shell?.startsWith('am force-stop')) this.stopRunners()
+    if (shell?.startsWith('am start')) this.front = 'exemplo.loja'
+    if (shell === 'input keyevent 3') this.front = 'launcher.exemplo'
+    if (shell === 'input keyevent 4') this.screen = 'inicio'
+    if (shell?.startsWith('input swipe')) this.scrolled += 3
+    if (shell?.startsWith('input text ')) this.typed += shell.slice(12, -1).replace(/%s/g, ' ')
+    if (line.includes(' forward tcp:0')) return void reply(`${this.port}\n`)
+    if (line.endsWith('exec-out screencap -p')) return void reply(stripes(WIDTH, HEIGHT, this.screen === 'inicio' ? 90 : 160, this.black))
+    if (args[2] === 'install' && args.at(-1)!.includes('loja')) {
+      const failure = this.installReply.shift()
+      return void reply(failure ? `Failure [${failure}]` : 'Success', failure ? 1 : 0)
+    }
+    if (shell?.startsWith('getprop')) return void reply('35\n15\n')
+    if (shell?.startsWith('dumpsys package io.appium')) return void reply('    versionName=11.7.23\n')
+    if (shell?.startsWith('dumpsys package')) return void reply('    versionName=3.4.1\n')
+    if (shell?.startsWith('dumpsys activity')) return void reply(`  topResumedActivity=ActivityRecord{1 u0 ${this.front}/.${this.screen === 'inicio' ? 'Inicio' : 'Carrinho'}Activity t6}\n`)
+    if (shell?.startsWith('pm list')) return void reply('package:io.appium.uiautomator2.server\npackage:exemplo.loja\npackage:exemplo.agenda\n')
+    if (shell?.startsWith('cmd package resolve-activity')) return void reply('priority=0\nexemplo.loja/.InicioActivity\n')
+    reply('Success\n')
+  }
+
+  private automation(path: string, body: string, response: ServerResponse): void {
+    const value = (value: unknown) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ sessionId: '1', value }))
+    if (!this.running) return void response.destroy()
+    if (path === '/status') return void value({ ready: true })
+    if (path === '/session') return void value({ sessionId: '1' })
+    const command = path.replace('/session/1', '')
+    const data = body ? JSON.parse(body) : null
+    if (command !== '/source') this.calls.push({ path: command, body: data })
+    if (command === '/source') return void value(this.xml())
+    if (command === '/element/active') return void value({ ELEMENT: 'campo' })
+    if (command === '/element/campo/value') this.typed = data.text
+    if (command === '/appium/gestures/click' && this.screen === 'inicio' && data.offset.y >= 100 && data.offset.y < 150) this.screen = 'carrinho'
+    value(null)
+  }
+}

@@ -7,6 +7,7 @@ files:
   - package.json
 asarUnpack:
   - node_modules/playwright-core/**
+  - node_modules/appium-uiautomator2-server/**
 npmRebuild: false
 electronLanguages: [pt-BR, en-US]
 win:

@@ -1,0 +1,104 @@
+{
+  "change": "0055-aplicativo-android-aparelho-inspecao-e-mapa",
+  "title": "Aplicativo Android: aparelho, inspeção e mapa",
+  "lane": "product",
+  "why": "Testar aplicativos Android: conectar um celular, instalar o APK, usar a tela espelhada, inspecionar elementos e mapear as telas enquanto a pessoa navega",
+  "requirements": [],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A página orienta a conectar e autorizar, e conecta sozinha",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Um arquivo de ferramenta diferente do oficial é descartado",
+      "proof": "test/android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O APK é instalado e aberto, e a desinstalação de uma versão incompatível exige confirmação",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Toque, toque longo, rolagem e texto com acentos chegam ao celular na posição certa",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A inspeção mostra e copia os dados do elemento, com mouse e teclado, sem tocar no aplicativo",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O localizador preferido é o identificador, depois a descrição e o texto únicos, e o de posição é marcado como frágil",
+      "proof": "test/android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Cada tela nova entra na lista e na pasta durante a navegação, sem repetir a tela ao voltar nem ao rolar",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O texto digitado e outros aplicativos ficam fora do mapa",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O mapa é retomado quando o cabo volta",
+      "proof": "test/e2e-android.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Fechar o aplicativo encerra o auxiliar no celular",
+      "proof": "test/e2e-android.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Conexão, espelho, inspeção e mapa",
+      "kind": "run",
+      "command": "npx vitest run test/android.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Página Aplicativo",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/android/index.ts",
+      "src/main/android/adb.ts",
+      "src/main/android/helper.ts",
+      "src/main/android/apk.ts",
+      "src/shared/android.ts",
+      "src/renderer/src/AppPage.tsx",
+      "src/renderer/src/DeviceMirror.tsx",
+      "src/renderer/src/MapPanel.tsx",
+      "test/e2e-android.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

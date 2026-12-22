@@ -16,6 +16,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
 - **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word, PDFs e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
+- **Aplicativos Android (versão de teste):** instale o APK em um celular ou emulador, use o aplicativo pela tela espelhada e veja o identificador, a descrição e o XPath de cada elemento. Com o mapa ligado, cada tela em que você entra vai para uma pasta com a imagem e os localizadores. [Ver como](#aplicativo-android).
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
@@ -66,6 +67,30 @@ As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais
 ### O que ainda não foi conferido em uso real
 
 A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows, cada versão só é publicada depois de instalar e abrir. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
+
+## Aplicativo Android
+
+Disponível na versão de teste. Precisa de um celular com Android 8 ou mais novo, ou de um emulador aberto no mesmo computador.
+
+1. Abra **Aplicativo** e use **Baixar a ferramenta**. É a oficial do Google. Se você tem o Android Studio, o SentinelQA usa a dele.
+2. No celular, ligue a **Depuração USB** nas Opções do desenvolvedor, conecte o cabo e autorize o computador. Na primeira vez, o SentinelQA instala dois aplicativos auxiliares; **Mais > Remover o auxiliar do celular** os desinstala.
+3. Escolha um aplicativo instalado ou use **Instalar arquivo .apk**.
+
+Clique na imagem para tocar, segure para um toque longo e use a roda para rolar. O teclado digita no campo em foco, e Ctrl+V cola. **Inspecionar elemento** para a imagem e mostra os dados do elemento que você escolher.
+
+**Mapear telas** acompanha a sua navegação, feita no SentinelQA ou no próprio celular. Em **Salvar em uma pasta**, escolha onde quer receber o mapa: cada tela nova entra lá sozinha.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `mapa.md` | Resumo de cada tela, com imagem, elementos e XPaths |
+| `mapa.csv` | Os mesmos elementos em planilha |
+| `mapa.json` | Os mesmos dados para outras ferramentas |
+| `localizadores.py` | Uma classe por tela, com localizadores para o Appium em Python |
+| `telas/` | A imagem de cada tela |
+
+O texto digitado nos campos não entra na lista de elementos, mas pode aparecer nas imagens. Enquanto a página está aberta, o auxiliar aceita comandos também pela rede do celular, então use um Wi-Fi de confiança.
+
+Ainda não há relato de bug, gravação de teste, agente nem chamadas de API para aplicativos. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
 
 ## Conectar a IA
 

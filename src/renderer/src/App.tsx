@@ -9,6 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings as SettingsIcon,
+  Smartphone,
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -16,8 +17,10 @@ import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../
 import type { ElementMeasures } from '../../shared/element-style'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
+import { NO_ANDROID } from '../../shared/android'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
+import { AppPage } from './AppPage'
 import { BugsPage, type Retest } from './BugsPage'
 import { CoveragePage } from './CoveragePage'
 import { IdeBar } from './IdeBar'
@@ -31,13 +34,14 @@ import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
-export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
+export type Page = 'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
 
 const GROUPS = [
   {
     title: 'Testar',
     pages: [
       { id: 'navegador', label: 'Navegador', Icon: Globe },
+      { id: 'aplicativo', label: 'Aplicativo', Icon: Smartphone },
       { id: 'agente', label: 'Agente', Icon: Bot },
       { id: 'testes', label: 'Testes', Icon: ListChecks },
       { id: 'bugs', label: 'Bugs', Icon: BugIcon },
@@ -90,6 +94,7 @@ export function App() {
   const testProgress = useEvent('testProgress', [])
   const batch = useEvent('batch', null)
   const recording = useEvent('recording', null)
+  const android = useEvent('android', NO_ANDROID)
   const [previews, setPreviews] = useState<Record<number, string>>({})
   const [chosenAgent, setChosenAgent] = useState<number | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
@@ -213,6 +218,7 @@ export function App() {
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
+                {id === 'aplicativo' && android.map?.running && <i className="dot critica running" title="Mapeando as telas" />}
                 {id === 'bugs' && unseenBugs > 0 && (
                   <small id="bugs-novos" className="count" aria-hidden title={unseenBugs === 1 ? '1 bug novo' : `${unseenBugs} bugs novos`}>
                     {unseenBugs}
@@ -302,6 +308,7 @@ export function App() {
           setTestDraft={setTestDraft}
           notify={setNotice}
         />
+        {page === 'aplicativo' && <AppPage state={android} notify={setNotice} />}
         {page === 'testes' && (
           <TestsPage
             selected={openTest}

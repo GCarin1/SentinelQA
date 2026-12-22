@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
+    "appium-uiautomator2-server": "11.7.23",
     "axe-core": "^4.14.1",
     "electron-updater": "^6.8.11",
     "fflate": "^0.8.4",

@@ -1,0 +1,355 @@
+import {
+  ArrowLeft,
+  ChevronDown,
+  Download,
+  Eraser,
+  House,
+  LoaderCircle,
+  MapPlus,
+  PackageMinus,
+  RefreshCw,
+  Smartphone,
+  SquareMousePointer,
+} from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { AndroidFrame, AndroidInput, AndroidState, AppElement, AppScreen } from '../../shared/android'
+import type { Notice } from './App'
+import { AppInfo } from './AppInfo'
+import { AppPicker } from './AppPicker'
+import { messageOf, sentinel } from './bridge'
+import { DeviceMirror } from './DeviceMirror'
+import { ElementPanel } from './ElementPanel'
+import { MapPanel } from './MapPanel'
+import { confirmAction } from './ui/Dialog'
+import { EmptyState } from './ui/EmptyState'
+import { Menu, MenuItem } from './ui/Menu'
+
+interface Props {
+  state: AndroidState
+  notify: (notice: Notice | null) => void
+}
+
+export interface Still {
+  frame: AndroidFrame
+  screen: AppScreen
+  at: Date
+}
+
+const Waiting = ({ children }: { children: ReactNode }) => (
+  <p className="row center" role="status">
+    <LoaderCircle size={15} className="spin" aria-hidden /> {children}
+  </p>
+)
+
+export function AppPage({ state, notify }: Props) {
+  const { devices, serial, link, app, map, problem, android } = state
+  const [still, setStill] = useState<Still | null>(null)
+  const [reading, setReading] = useState(false)
+  const [selected, setSelected] = useState<AppElement | null>(null)
+  const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa'>(map ? 'mapa' : 'aplicativo')
+  const [size, setSize] = useState('')
+  const asked = useRef(0)
+  const connected = link === 'conectado'
+
+  useEffect(() => {
+    void sentinel.androidWatch(true)
+    return () => void sentinel.androidWatch(false)
+  }, [])
+  const release = () => {
+    asked.current++
+    setReading(false)
+    setStill(null)
+    setSelected(null)
+  }
+  useEffect(() => {
+    if (!connected) release()
+  }, [connected])
+
+  const act = async (work: Promise<unknown>) => {
+    try {
+      await work
+      return true
+    } catch (error) {
+      notify({ kind: 'erro', text: messageOf(error) })
+      return false
+    }
+  }
+  const send = (input: AndroidInput) => void act(sentinel.androidInput(input))
+  const inspect = async () => {
+    const turn = ++asked.current
+    setReading(true)
+    setSelected(null)
+    try {
+      const next = await sentinel.androidInspect()
+      if (turn === asked.current) setStill({ ...next, at: new Date() })
+    } catch (error) {
+      if (turn === asked.current) notify({ kind: 'erro', text: messageOf(error) })
+    } finally {
+      if (turn === asked.current) setReading(false)
+    }
+  }
+
+  const startMap = async () => {
+    const lost = map && map.screens.length > 0 && !state.mapFolder
+    if (
+      lost &&
+      !(await confirmAction({
+        title: 'Começar outro mapa?',
+        text: 'O mapa atual não foi salvo em uma pasta e será perdido.',
+        action: 'Começar outro',
+      }))
+    )
+      return
+    release()
+    if (await act(sentinel.androidStartMap())) setPanel('mapa')
+  }
+  const clear = async () => {
+    const yes = await confirmAction({
+      title: 'Limpar os dados do aplicativo?',
+      text: 'Logins e tudo o que foi salvo nele neste celular serão perdidos.',
+      action: 'Limpar os dados',
+    })
+    if (yes) await act(sentinel.androidClear())
+  }
+  const removeHelper = async () => {
+    const yes = await confirmAction({
+      title: 'Remover o auxiliar do celular?',
+      text: 'O SentinelQA instala dois aplicativos auxiliares para ler as telas. Eles voltam na próxima conexão.',
+      action: 'Remover',
+    })
+    if (yes) await act(sentinel.androidRemoveHelper())
+  }
+
+  if (!connected && link !== 'caiu') return <Connect state={state} act={act} />
+
+  const showPicker = panel === 'escolher' || (!app && panel !== 'mapa')
+  return (
+    <div className="column app-page">
+      <div className="toolbar" role="toolbar" aria-label="Celular">
+        <button
+          className="icon"
+          aria-label="Voltar no celular"
+          title="Voltar"
+          disabled={!connected || !!still}
+          onClick={() => send({ type: 'tecla', key: 'voltar' })}
+        >
+          <ArrowLeft size={16} />
+        </button>
+        <button
+          className="icon"
+          aria-label="Início do celular"
+          title="Início"
+          disabled={!connected || !!still}
+          onClick={() => send({ type: 'tecla', key: 'inicio' })}
+        >
+          <House size={16} />
+        </button>
+        <select
+          className="target"
+          aria-label="Celular"
+          value={serial ?? ''}
+          disabled={map?.running}
+          onChange={({ target }) => void act(sentinel.androidSelect(target.value))}
+        >
+          {!devices.some((device) => device.serial === serial) && <option value={serial ?? ''}>Desconectado</option>}
+          {devices.map((device) => (
+            <option key={device.serial} value={device.serial} disabled={device.state !== 'pronto'}>
+              {device.model}
+              {device.serial === serial && android && `, Android ${android}`}
+              {device.state === 'sem-autorizacao' && ', sem autorização'}
+              {device.state === 'indisponivel' && ', indisponível'}
+            </option>
+          ))}
+        </select>
+        <button className="chosen-app" disabled={!connected || map?.running} onClick={() => (release(), setPanel('escolher'))}>
+          <span>{app ? `${app.package} ${app.version}` : 'Escolher aplicativo'}</span> <ChevronDown size={14} aria-hidden />
+        </button>
+        <span className="spacer" />
+        <Menu label="Mais">
+          <MenuItem icon={<PackageMinus size={15} />} disabled={!connected || map?.running} onClick={() => void removeHelper()}>
+            Remover o auxiliar do celular
+          </MenuItem>
+          <MenuItem icon={<Eraser size={15} />} danger disabled={!connected || !app || map?.running} onClick={() => void clear()}>
+            Limpar os dados do aplicativo
+          </MenuItem>
+        </Menu>
+        {!map?.running && (
+          <button disabled={!connected} onClick={() => void startMap()}>
+            <MapPlus size={15} aria-hidden /> <span className="label">Mapear telas</span>
+          </button>
+        )}
+        <button
+          className={map?.running ? undefined : 'primary'}
+          aria-pressed={!!still || reading}
+          disabled={!connected}
+          onClick={() => (still || reading ? release() : void inspect())}
+        >
+          <SquareMousePointer size={15} aria-hidden />{' '}
+          <span className="label">{still || reading ? 'Parar de inspecionar' : 'Inspecionar elemento'}</span>
+        </button>
+      </div>
+      <div className="browser">
+        <div className="column">
+          <DeviceMirror
+            still={still}
+            lost={!connected}
+            selected={selected}
+            select={setSelected}
+            stop={release}
+            send={send}
+            onSize={setSize}
+          />
+          <div className="statusbar">
+            <span role="status">
+              {reading ? (
+                'Lendo os elementos da tela'
+              ) : still ? (
+                <>
+                  Imagem parada às {still.at.toLocaleTimeString('pt-BR')} para inspecionar.{' '}
+                  {still.screen.webview && 'Parte desta tela é uma página web. Alguns elementos podem faltar. '}
+                  <button className="link" onClick={() => void inspect()}>
+                    <RefreshCw size={12} aria-hidden /> Atualizar
+                  </button>
+                </>
+              ) : (
+                connected && 'Clique para tocar, segure para segurar e arraste para rolar.'
+              )}
+            </span>
+            <span>{size}</span>
+          </div>
+        </div>
+        {still && selected ? (
+          <ElementPanel element={selected} screen={still.screen} select={setSelected} close={() => setSelected(null)} notify={notify} />
+        ) : showPicker ? (
+          <AppPicker current={app} connected={connected} done={() => setPanel(map ? 'mapa' : 'aplicativo')} notify={notify} />
+        ) : map && panel === 'mapa' ? (
+          <MapPanel
+            map={map}
+            folder={state.mapFolder}
+            connected={connected}
+            act={act}
+            notify={notify}
+            close={() => setPanel('aplicativo')}
+          />
+        ) : (
+          app && <AppInfo app={app} hasMap={!!map} openMap={() => setPanel('mapa')} startMap={() => void startMap()} />
+        )}
+      </div>
+      {problem && !connected && (
+        <p className="pad error-text" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** O que falta para usar o celular, uma etapa por vez. */
+function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unknown>) => Promise<boolean> }) {
+  const { tool, percent, devices, link, problem, serial } = state
+  const waiting = devices.find((device) => device.state === 'sem-autorizacao')
+  const ready =
+    devices.find((device) => device.serial === serial && device.state === 'pronto') ?? devices.find((device) => device.state === 'pronto')
+  if (tool !== 'pronta') {
+    return (
+      <div className="stage scroll">
+        <EmptyState
+          Icon={Smartphone}
+          title="Teste aplicativos Android"
+          text="Conecte um celular ou abra um emulador para usar o aplicativo aqui, inspecionar elementos e mapear as telas."
+        >
+          {tool === 'baixando' ? (
+            <div className="update-progress" role="progressbar" aria-label="Baixando a ferramenta" aria-valuenow={percent}>
+              <div style={{ width: `${percent}%` }} />
+              <span>Baixando a ferramenta, {percent}%</span>
+            </div>
+          ) : (
+            <button className="primary" onClick={() => void act(sentinel.androidDownload())}>
+              <Download size={15} aria-hidden /> Baixar a ferramenta
+            </button>
+          )}
+          <p className="hint">
+            É a ferramenta oficial do Google, com cerca de 8 MB. Ao baixar, você aceita a{' '}
+            <button className="link" onClick={() => void act(sentinel.androidTerms())}>
+              licença do Android SDK
+            </button>
+            .
+          </p>
+        </EmptyState>
+      </div>
+    )
+  }
+  if (link === 'conectando') {
+    return (
+      <div className="stage scroll">
+        <EmptyState
+          Icon={Smartphone}
+          title="Preparando o celular"
+          text="Na primeira vez, o SentinelQA instala dois aplicativos auxiliares. Se o celular pedir, autorize a instalação."
+        >
+          <Waiting>Conectando</Waiting>
+        </EmptyState>
+      </div>
+    )
+  }
+  if (problem) {
+    return (
+      <div className="stage scroll">
+        <EmptyState Icon={Smartphone} title="O celular não conectou" text={problem}>
+          {ready ? (
+            <button className="primary" onClick={() => void act(sentinel.androidSelect(ready.serial))}>
+              <RefreshCw size={15} aria-hidden /> Tentar de novo
+            </button>
+          ) : (
+            <Waiting>Procurando aparelhos</Waiting>
+          )}
+        </EmptyState>
+      </div>
+    )
+  }
+  if (waiting) {
+    return (
+      <div className="stage scroll">
+        <EmptyState
+          Icon={Smartphone}
+          title="Autorize este computador no celular"
+          text={`O aparelho ${waiting.model} está conectado e espera a sua resposta.`}
+        >
+          <ol className="guide">
+            <li>Desbloqueie o celular.</li>
+            <li>No aviso Permitir a depuração USB, marque Sempre permitir neste computador.</li>
+            <li>Toque em Permitir.</li>
+          </ol>
+          <Waiting>Esperando a autorização</Waiting>
+          <details>
+            <summary>O aviso não apareceu</summary>
+            <p>Desligue e ligue a Depuração USB no celular e reconecte o cabo.</p>
+          </details>
+        </EmptyState>
+      </div>
+    )
+  }
+  return (
+    <div className="stage scroll">
+      <EmptyState
+        Icon={Smartphone}
+        title="Conecte um celular"
+        text="Use um celular com Android 8 ou mais novo e a depuração USB ligada, ou abra um emulador neste computador."
+      >
+        <ol className="guide">
+          <li>No celular, abra Configurações, Sobre o telefone, e toque sete vezes em Número da versão.</li>
+          <li>Em Opções do desenvolvedor, ligue a Depuração USB.</li>
+          <li>Ligue o celular ao computador com o cabo USB.</li>
+        </ol>
+        <Waiting>Procurando aparelhos</Waiting>
+        <details>
+          <summary>Está conectado e não aparece</summary>
+          <p>
+            Troque o cabo: alguns só carregam. No celular, mude o modo do USB para Transferência de arquivos. Se continuar, instale no
+            Windows o driver USB do fabricante.
+          </p>
+        </details>
+      </EmptyState>
+    </div>
+  )
+}

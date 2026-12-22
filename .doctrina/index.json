@@ -12,6 +12,22 @@
     },
     "specs": [
       {
+        "id": "aplicativo-android",
+        "path": ".doctrina/specs/aplicativo-android/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
+        "realizes": [
+          "SC7"
+        ],
+        "source": [
+          "src/main/android/**",
+          "src/shared/android.ts",
+          "src/renderer/src/AppPage.tsx"
+        ]
+      },
+      {
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
@@ -278,6 +294,15 @@
         "status": "accepted",
         "date": "2026-12-22",
         "summary": "Analisar só o que o navegador já recebeu, sem pedidos adicionais."
+      },
+      {
+        "id": "0015",
+        "path": ".doctrina/decisions/0015-android-por-adb-e-uiautomator2-sem-appium.md",
+        "title": "Android por adb e UiAutomator2, sem Appium",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Falar com o celular pelo adb oficial do Google e pelo UiAutomator2 server do projeto Appium (Apache-2.0), instalado no aparelho como auxiliar.",
+        "landed": "2026-12-22 — `src/main/android/index.ts`, `test/e2e-android.test.ts`"
       }
     ],
     "changes": [
@@ -1091,6 +1116,20 @@
           {
             "capability": "navegador",
             "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0055-aplicativo-android-aparelho-inspecao-e-mapa",
+        "title": "Aplicativo Android: aparelho, inspeção e mapa",
+        "path": ".doctrina/changes/archive/2026-12-22-0055-aplicativo-android-aparelho-inspecao-e-mapa",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "ADDED"
           }
         ],
         "lane": "product"

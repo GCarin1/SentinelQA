@@ -1,3 +1,4 @@
+import type { AndroidApp, AndroidFrame, AndroidInput, AndroidState, AppScreen } from './android'
 import { DEFAULT_LIMITS, type ContextLimits, type ContextUse, type TokenUse } from './budget'
 import type { ElementMeasures } from './element-style'
 import type { Mark } from './marks'
@@ -426,6 +427,28 @@ export interface Repair {
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface Api {
+  /** A página do aplicativo está à vista: procura celulares e espelha a tela. */
+  androidWatch(on: boolean): Promise<void>
+  androidDownload(): Promise<void>
+  /** Abre a licença da ferramenta do Google no navegador da pessoa. */
+  androidTerms(): Promise<void>
+  androidSelect(serial: string): Promise<void>
+  androidApps(): Promise<string[]>
+  /** Pede o APK e instala. Com `replace`, desinstala antes e usa o último arquivo escolhido. Null quando a pessoa desiste. */
+  androidInstall(replace: boolean): Promise<{ app: AndroidApp } | { conflict: string } | null>
+  androidOpen(name: string): Promise<AndroidApp>
+  androidClear(): Promise<void>
+  androidRemoveHelper(): Promise<void>
+  androidInput(input: AndroidInput): Promise<void>
+  androidInspect(): Promise<{ frame: AndroidFrame; screen: AppScreen }>
+  androidStartMap(): Promise<void>
+  androidStopMap(): Promise<void>
+  androidMapNow(): Promise<void>
+  androidScreenImage(id: number): Promise<string | null>
+  androidRenameScreen(id: number, name: string): Promise<void>
+  androidRemoveScreen(id: number): Promise<void>
+  /** Escolhe uma pasta, que passa a receber cada tela nova. */
+  androidSaveMap(): Promise<string | null>
   /** Devolve false quando a página não carregou. O motivo chega no evento `page`. */
   navigate(url: string): Promise<boolean>
   goBack(): Promise<void>
@@ -664,6 +687,8 @@ export interface TestDraft {
 }
 
 export interface Events {
+  android: AndroidState
+  androidFrame: AndroidFrame
   page: PageState
   network: NetworkEntry[]
   console: ConsoleEntry[]

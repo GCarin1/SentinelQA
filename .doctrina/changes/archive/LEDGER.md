@@ -51,3 +51,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0052-agente-espera-o-login-da-pessoa — Agente espera o login da pessoa (specs: modo-agente MODIFIED)
 - 2026-12-22 — 0053-permissoes-e-login-no-embutido — Permissões e login no embutido (specs: navegador MODIFIED)
 - 2026-12-22 — 0054-perfil-proprio-no-edge-e-chrome — Perfil próprio no Edge e Chrome (specs: navegador MODIFIED)
+- 2026-12-22 — 0055-aplicativo-android-aparelho-inspecao-e-mapa — Aplicativo Android: aparelho, inspeção e mapa (specs: aplicativo-android ADDED)

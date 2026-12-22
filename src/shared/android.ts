@@ -1,0 +1,451 @@
+import { maskText } from './mask'
+
+export interface AndroidDevice {
+  serial: string
+  model: string
+  state: 'pronto' | 'sem-autorizacao' | 'indisponivel'
+}
+
+export interface AndroidApp {
+  package: string
+  version: string
+}
+
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Um elemento da tela do aplicativo, como o Android o descreve. */
+export interface AppElement {
+  id: number
+  parent: number | null
+  kind: string
+  className: string
+  package: string
+  resourceId: string
+  description: string
+  text: string
+  /** Nome para pessoas: o texto, a descrição ou o que está dentro dele. */
+  label: string
+  xpath: string
+  /** A forma mais estável de achar o elemento nesta tela. */
+  best: 'id' | 'descricao' | 'xpath'
+  /** Só a posição na árvore o distingue: qualquer mudança na tela pode quebrar o localizador. */
+  fragile: boolean
+  box: Box
+  /** Dá para tocar, digitar ou marcar. */
+  active: boolean
+  scrollable: boolean
+  password: boolean
+}
+
+export interface AppScreen {
+  width: number
+  height: number
+  package: string
+  /** Parte da tela é uma página web, e o Android pode não mostrar tudo o que há nela. */
+  webview: boolean
+  elements: AppElement[]
+}
+
+export interface MappedElement extends Pick<AppElement, 'kind' | 'className' | 'resourceId' | 'description' | 'text' | 'label' | 'xpath' | 'best' | 'fragile' | 'box' | 'active'> {
+  /** Nome para o código, sem repetição na tela. */
+  name: string
+}
+
+export interface MappedScreen {
+  id: number
+  name: string
+  activity: string
+  at: string
+  elements: MappedElement[]
+}
+
+export interface AppMap {
+  package: string
+  version: string
+  device: string
+  startedAt: string
+  running: boolean
+  /** A pessoa saiu do aplicativo, e o que está na tela não é guardado. */
+  outside: boolean
+  screens: MappedScreen[]
+}
+
+export interface AndroidState {
+  tool: 'ausente' | 'baixando' | 'pronta'
+  percent: number
+  devices: AndroidDevice[]
+  serial: string | null
+  link: 'nenhum' | 'conectando' | 'conectado' | 'caiu'
+  /** Por que a conexão não aconteceu. */
+  problem: string | null
+  android: string
+  app: AndroidApp | null
+  map: AppMap | null
+  /** Pasta que recebe cada tela nova do mapa. */
+  mapFolder: string | null
+}
+
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null }
+
+export interface AndroidFrame {
+  /** Null quando o aplicativo protege a tela contra cópia. */
+  dataUrl: string | null
+  width: number
+  height: number
+}
+
+export type AndroidInput =
+  | { type: 'tocar'; x: number; y: number }
+  | { type: 'segurar'; x: number; y: number }
+  | { type: 'arrastar'; from: { x: number; y: number }; to: { x: number; y: number }; ms: number }
+  | { type: 'texto'; text: string }
+  | { type: 'tecla'; key: keyof typeof ANDROID_KEYS }
+
+/** Códigos do Android para cada tecla. */
+export const ANDROID_KEYS = { voltar: 4, inicio: 3, apagar: 67, enter: 66, cima: 19, baixo: 20, esquerda: 21, direita: 22 } as const
+
+const KINDS: [RegExp, string][] = [
+  [/WebView$/, 'Página web'],
+  [/EditText$|AutoCompleteTextView$/, 'Campo'],
+  [/CheckBox$/, 'Caixa de seleção'],
+  [/Switch$|ToggleButton$/, 'Chave'],
+  [/RadioButton$/, 'Opção'],
+  [/Spinner$/, 'Lista'],
+  [/Button$/, 'Botão'],
+  [/ImageView$|\.Image$/, 'Imagem'],
+  [/TextView$/, 'Texto'],
+]
+
+const FIELD = /EditText$|AutoCompleteTextView$/
+
+const ENTITIES: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }
+const decodeXml = (text: string) =>
+  text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (all, name: string) => {
+    if (name[0] !== '#') return ENTITIES[name] ?? all
+    const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : Number(name.slice(1))
+    return code <= 0x10ffff ? String.fromCodePoint(code) : ''
+  })
+
+interface Node {
+  tag: string
+  at: Record<string, string>
+  children: Node[]
+}
+
+/** Lê só o que o UiAutomator escreve: marcas e atributos. O texto entre elas não interessa. */
+function parseTree(xml: string): Node {
+  const root: Node = { tag: '', at: {}, children: [] }
+  const open = [root]
+  // O Android usa aspas simples quando o texto tem aspas duplas.
+  for (const [, close, tag, rest, self] of xml.matchAll(/<(\/?)([\w.$:-]+)((?:\s+[\w:-]+=(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g)) {
+    if (close) {
+      if (open.length > 1) open.pop()
+      continue
+    }
+    const at = Object.fromEntries([...rest!.matchAll(/([\w:-]+)=(?:"([^"]*)"|'([^']*)')/g)].map(([, name, double, single]) => [name!, decodeXml(double ?? single!)]))
+    const node = { tag: tag!, at, children: [] }
+    open.at(-1)!.children.push(node)
+    if (!self) open.push(node)
+  }
+  return root
+}
+
+/** O XPath 1.0 não tem escape: um texto com os dois tipos de aspas precisa ser montado. */
+const quotedPath = (text: string) =>
+  !text.includes('"') ? `"${text}"` : !text.includes("'") ? `'${text}'` : `concat(${text.split('"').map((part) => `"${part}"`).join(`, '"', `)})`
+
+function boxOf(bounds = ''): Box {
+  const [left = 0, top = 0, right = 0, bottom = 0] = (bounds.match(/-?\d+/g) ?? []).map(Number)
+  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+}
+
+/** O que já está escrito no campo em foco. A dica do campo não conta. */
+export function focusedField(xml: string): { text: string; password: boolean } | null {
+  const find = (nodes: Node[]): Node | undefined => {
+    for (const node of nodes) {
+      if (node.at['focused'] === 'true' && FIELD.test(node.at['class'] || node.tag)) return node
+      const inside = find(node.children)
+      if (inside) return inside
+    }
+    return undefined
+  }
+  const at = find(parseTree(xml).children)?.at
+  return at ? { text: at['showing-hint'] === 'true' ? '' : (at['text'] ?? ''), password: at['password'] === 'true' } : null
+}
+
+export function readScreen(xml: string): AppScreen {
+  const hierarchy = parseTree(xml).children.find(({ tag }) => tag === 'hierarchy')
+  if (!hierarchy) throw new Error('O celular não informou os elementos desta tela.')
+  const elements: (AppElement & { path: string })[] = []
+  const count = new Map<string, number>()
+  const seen = (key: string) => count.set(key, (count.get(key) ?? 0) + 1)
+  const visit = (node: Node, parent: number | null, path: string): string => {
+    const { at, tag } = node
+    const className = at['class'] || tag
+    const password = at['password'] === 'true'
+    const field = FIELD.test(className)
+    // O que a pessoa digitou não descreve a tela, e pode ser uma senha ou um dado pessoal.
+    const text = field || password ? '' : (at['text'] ?? '').trim()
+    const description = (at['content-desc'] ?? '').trim()
+    const active = ['clickable', 'long-clickable', 'checkable'].some((name) => at[name] === 'true') || field
+    const element = {
+      id: elements.length,
+      parent,
+      kind: KINDS.find(([pattern]) => pattern.test(className))?.[1] ?? (active ? 'Item' : 'Bloco'),
+      className,
+      package: at['package'] ?? '',
+      resourceId: at['resource-id'] ?? '',
+      description,
+      text,
+      label: text || description || (field ? (at['hint'] || (at['showing-hint'] === 'true' ? at['text'] : '') || '').trim() : ''),
+      xpath: '',
+      best: 'xpath' as const,
+      fragile: false,
+      box: boxOf(at['bounds']),
+      active,
+      scrollable: at['scrollable'] === 'true',
+      password,
+      path,
+    }
+    elements.push(element)
+    seen(`id ${element.resourceId}`)
+    seen(`desc ${description}`)
+    seen(`${className} text ${text}`)
+    const inside = children(node, element.id, path)
+    if (!element.label && active) element.label = inside
+    return element.label
+  }
+  const children = (node: Node, parent: number | null, path: string): string => {
+    const order = new Map<string, number>()
+    const total = new Map<string, number>()
+    for (const { tag } of node.children) total.set(tag, (total.get(tag) ?? 0) + 1)
+    let label = ''
+    for (const child of node.children) {
+      const at = (order.get(child.tag) ?? 0) + 1
+      order.set(child.tag, at)
+      const found = visit(child, parent, `${path}/${child.tag}${total.get(child.tag)! > 1 ? `[${at}]` : ''}`)
+      label ||= found
+    }
+    return label
+  }
+  children(hierarchy, null, '/hierarchy')
+  const packages = elements.map((item) => item.package).filter(Boolean)
+  return {
+    width: Number(hierarchy.at['width']) || Math.max(0, ...elements.map(({ box }) => box.x + box.width)),
+    height: Number(hierarchy.at['height']) || Math.max(0, ...elements.map(({ box }) => box.y + box.height)),
+    package: packages[0] ?? '',
+    webview: elements.some(({ className }) => className.endsWith('WebView')),
+    elements: elements.map(({ path, ...item }) => {
+      const only = (key: string) => count.get(key) === 1
+      const { resourceId, description, text, className } = item
+      if (resourceId && only(`id ${resourceId}`)) return { ...item, best: 'id', xpath: `//${className}[@resource-id=${quotedPath(resourceId)}]` }
+      if (description && only(`desc ${description}`)) return { ...item, best: 'descricao', xpath: `//${className}[@content-desc=${quotedPath(description)}]` }
+      if (text && only(`${className} text ${text}`)) return { ...item, xpath: `//${className}[@text=${quotedPath(text)}]` }
+      return { ...item, xpath: path, fragile: true }
+    }),
+  }
+}
+
+/** Do menor ao maior: o que a pessoa vê naquele ponto é o elemento de dentro. */
+export function elementAt({ elements }: AppScreen, x: number, y: number): AppElement | null {
+  const inside = elements.filter(({ box }) => x >= box.x && y >= box.y && x < box.x + box.width && y < box.y + box.height)
+  const area = ({ box }: AppElement) => box.width * box.height
+  return inside.reduce<AppElement | null>((best, item) => (!best || area(item) <= area(best) ? item : best), null)
+}
+
+// ---- Mapa das telas ----
+
+/** O que vale a pena guardar: o que se usa e o que se lê. Os blocos de organização ficam de fora. */
+const useful = (element: AppElement) => element.box.width > 0 && element.box.height > 0 && (element.active || element.text !== '' || element.description !== '')
+
+/** Números e datas mudam a cada visita e não dizem qual é a tela. */
+const steady = (text: string) => text.replace(/\d+/g, '#').toLowerCase()
+
+/** O que identifica a tela, sem os textos que mudam a cada visita. */
+function signs(elements: AppElement[]): Map<string, Box> {
+  const found = new Map<string, Box>()
+  for (const { resourceId, description, text, className, active, box } of elements) {
+    if (/^android:id\//.test(resourceId) && !active) continue
+    const sign = resourceId || (description && steady(description)) || (active && text && steady(text))
+    if (sign) found.set(`${className} ${sign}`, box)
+  }
+  if (!found.size) for (const { text, className, box } of elements) if (text) found.set(`${className} ${steady(text)}`, box)
+  return found
+}
+
+function alike(a: Map<string, Box>, b: Map<string, Box>): boolean {
+  if (!a.size || !b.size) return a.size === b.size
+  const shared = [...a.keys()].filter((sign) => b.has(sign))
+  if (shared.length / (a.size + b.size - shared.length) >= 0.7) return true
+  // Ao rolar, o que continua à vista sobe ou desce. Ao trocar de aba, a barra comum não sai do lugar.
+  return shared.some((sign) => a.get(sign)!.x === b.get(sign)!.x && a.get(sign)!.y !== b.get(sign)!.y && a.get(sign)!.height === b.get(sign)!.height)
+}
+
+const slug = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([a-z\d])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .replace(/[^a-z\d]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40)
+
+function unique(wanted: string, taken: Set<string>): string {
+  const base = /^\d/.test(wanted) ? `n_${wanted}` : wanted || 'elemento'
+  let name = base
+  for (let index = 2; taken.has(name); index++) name = `${base}_${index}`
+  taken.add(name)
+  return name
+}
+
+/** Junta as telas visitadas. Rolar completa a mesma tela; voltar a uma tela conhecida não a repete. */
+export class ScreenMapper {
+  private seen: { screen: MappedScreen; signs: Map<string, Box>; last: Map<string, Box> }[] = []
+  private nextId = 1
+  private variants = new Map<string, number>()
+
+  constructor(private masked: boolean) {}
+
+  get screens(): MappedScreen[] {
+    return this.seen.map(({ screen }) => screen)
+  }
+
+  /** `force` guarda como tela nova mesmo que pareça uma já conhecida. */
+  add(view: AppScreen, activity: string, force = false): { screen: MappedScreen; isNew: boolean; changed: boolean } {
+    const now = signs(view.elements)
+    // A mais recente primeiro: é nela que a pessoa costuma estar rolando.
+    const known = force ? undefined : [...this.seen].reverse().find((item) => item.screen.activity === activity && (alike(item.last, now) || alike(item.signs, now)))
+    if (known) {
+      const before = known.screen.elements.length
+      known.last = now
+      for (const [sign, box] of now) known.signs.set(sign, box)
+      this.fill(known.screen, view)
+      return { screen: known.screen, isNew: false, changed: known.screen.elements.length > before }
+    }
+    const names = new Set(this.screens.map(({ name }) => name.toLowerCase()))
+    const title = this.titleOf(view, activity)
+    let name = title
+    for (let index = 2; names.has(name.toLowerCase()); index++) name = `${title} ${index}`
+    const screen: MappedScreen = { id: this.nextId++, name, activity, at: new Date().toISOString(), elements: [] }
+    this.fill(screen, view)
+    this.seen.push({ screen, signs: new Map(now), last: now })
+    return { screen, isNew: true, changed: true }
+  }
+
+  rename(id: number, name: string): void {
+    const found = this.screens.find((screen) => screen.id === id)
+    if (found && name.trim()) found.name = name.trim().slice(0, 80)
+  }
+
+  remove(id: number): void {
+    this.seen = this.seen.filter(({ screen }) => screen.id !== id)
+  }
+
+  /** O primeiro texto do alto da tela costuma ser o título. */
+  private titleOf({ elements, height }: AppScreen, activity: string): string {
+    const top = elements
+      .filter(({ text, active, box }) => text && !active && box.y < height * 0.25)
+      .sort((a, b) => a.box.y - b.box.y || b.box.height - a.box.height)[0]
+    const text = top ? this.visible(top.text) : ''
+    return (text.length <= 40 ? text : '') || activity.split('.').at(-1)!.replace(/Activity$/, '') || 'Tela'
+  }
+
+  private visible = (text: string) => (this.masked ? maskText(text) : text)
+
+  private fill(screen: MappedScreen, view: AppScreen): void {
+    const keyOf = (item: Pick<AppElement, 'className' | 'resourceId' | 'description' | 'text' | 'xpath' | 'fragile'>) =>
+      item.fragile ? `${item.className} ${item.resourceId} ${item.description} ${item.text}`.trim() + (item.text || item.description || item.resourceId ? '' : item.xpath) : item.xpath
+    const known = new Set(screen.elements.map(keyOf))
+    const taken = new Set(screen.elements.map(({ name }) => name))
+    for (const element of view.elements.filter(useful)) {
+      const { kind, className, resourceId, best, fragile, box, active } = element
+      const [description, text, label, xpath] = [element.description, element.text, element.label, element.xpath].map(this.visible) as [string, string, string, string]
+      const item = { kind, className, resourceId, description, text, label, xpath, best, fragile, box, active }
+      const key = keyOf(item)
+      if (known.has(key)) continue
+      known.add(key)
+      if (!resourceId && !description && text) {
+        // Um relógio ou contador muda de texto sem parar: guarda os primeiros e ignora o resto.
+        const same = `${screen.id} ${className} ${box.x} ${box.y} ${box.width} ${steady(text)}`
+        const times = (this.variants.get(same) ?? 0) + 1
+        this.variants.set(same, times)
+        if (times > 3) continue
+      }
+      screen.elements.push({ ...item, name: unique(slug(resourceId.split('/').at(-1) || label || kind), taken) })
+    }
+  }
+}
+
+const cell = (text: string) => text.replace(/\s+/g, ' ').replace(/\|/g, '\\|')
+/** Uma planilha executa o que começa com estes sinais. */
+const csv = (text: string) => `"${(/^[=+\-@\t]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`
+
+const BEST = { id: 'Identificador', descricao: 'Descrição', xpath: 'XPath' } as const
+export const locatorOf = ({ best, resourceId, description, xpath }: Pick<MappedElement, 'best' | 'resourceId' | 'description' | 'xpath'>): string =>
+  best === 'id' ? resourceId : best === 'descricao' ? description : xpath
+
+/** Nome do arquivo da imagem de uma tela. */
+export const screenFile = ({ id, name }: Pick<MappedScreen, 'id' | 'name'>): string => `${String(id).padStart(2, '0')}-${slug(name).replace(/_/g, '-') || 'tela'}.png`
+
+/** Os mesmos dados em quatro formas: para ler, para planilha, para ferramentas e para testes em Python. */
+export function mapFiles(map: AppMap): Record<string, string> {
+  const head = `${map.package}${map.version ? ` ${map.version}` : ''}, ${map.device}`
+  const markdown = [
+    `# Mapa de ${map.package}`,
+    '',
+    `Versão ${map.version || 'não informada'}, ${map.device}. ${map.screens.length} ${map.screens.length === 1 ? 'tela' : 'telas'}.`,
+    ...map.screens.flatMap((screen) => [
+      '',
+      `## ${screen.name}`,
+      '',
+      `Activity: \`${screen.activity}\``,
+      '',
+      `![${cell(screen.name)}](telas/${screenFile(screen)})`,
+      '',
+      '| Elemento | Tipo | Como localizar | Localizador | XPath |',
+      '|---|---|---|---|---|',
+      ...screen.elements.map((item) => `| ${cell(item.label) || item.name} | ${item.kind} | ${BEST[item.best]}${item.fragile ? ', frágil' : ''} | \`${cell(locatorOf(item))}\` | \`${cell(item.xpath)}\` |`),
+    ]),
+  ]
+  const rows = map.screens.flatMap((screen) =>
+    screen.elements.map((item) =>
+      [screen.name, item.name, item.label, item.kind, item.resourceId, item.description, item.text, item.className, item.xpath, BEST[item.best], item.fragile ? 'sim' : 'não', item.box.x, item.box.y, item.box.width, item.box.height]
+        .map((value) => csv(String(value)))
+        .join(';'),
+    ),
+  )
+  const classes = new Set<string>()
+  const python = [
+    `"""Localizadores de ${head.replace(/["\\]/g, '')}. Arquivo gerado pelo SentinelQA."""`,
+    'from appium.webdriver.common.appiumby import AppiumBy',
+    ...map.screens.flatMap((screen) => {
+      const name = slug(screen.name).split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('')
+      const title = unique(/^\d/.test(name) || !name ? `Tela${name}` : name, classes)
+      return [
+        '',
+        '',
+        `class ${title}:`,
+        ...(screen.elements.length ? [] : ['    pass']),
+        ...screen.elements.map((item) => {
+          const by = { id: 'ID', descricao: 'ACCESSIBILITY_ID', xpath: 'XPATH' }[item.best]
+          // Um texto em JSON é também um texto válido em Python.
+          return `    ${item.name.toUpperCase()} = (AppiumBy.${by}, ${JSON.stringify(locatorOf(item))})${item.fragile ? '  # frágil: depende da posição' : ''}`
+        }),
+      ]
+    }),
+  ]
+  const { running: _running, outside: _outside, ...data } = map
+  return {
+    'mapa.md': markdown.join('\n') + '\n',
+    // O Excel só reconhece os acentos com esta marca no começo.
+    'mapa.csv': '\ufeff' + ['Tela;Nome;Elemento;Tipo;Identificador;Descrição;Texto;Classe;XPath;Como localizar;Frágil;X;Y;Largura;Altura', ...rows].join('\r\n') + '\r\n',
+    'mapa.json': JSON.stringify(data, null, 2) + '\n',
+    'localizadores.py': python.join('\n') + '\n',
+  }
+}
