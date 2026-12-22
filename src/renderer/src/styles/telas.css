@@ -451,3 +451,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .canvas-area { display: grid; place-items: center; padding: 20px; background: var(--bg); border-radius: 8px; cursor: crosshair; touch-action: none; }
 .canvas-area canvas { display: block; min-width: 0; max-width: 100%; max-height: calc(94vh - 200px); }
 .dialog.editor .hint { max-width: 90ch; }
+
+/* ---- Status do bug e reteste ---- */
+.detail-head label.inline { display: flex; align-items: center; gap: 8px; }
+.suggestion { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); animation: rise var(--base) var(--ease); }
+.suggestion p { margin: 0; }

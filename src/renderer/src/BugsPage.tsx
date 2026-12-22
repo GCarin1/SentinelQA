@@ -1,7 +1,18 @@
-import { Bug as BugIcon, Flag, Plug, Search, Trash2 } from 'lucide-react'
+import { Bug as BugIcon, Flag, Plug, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { SEVERITIES, SEVERITY_LABEL, type Bug, type Settings, type Severity } from '../../shared/types'
+import {
+  BUG_STATUSES,
+  BUG_STATUS_LABEL,
+  SEVERITIES,
+  SEVERITY_LABEL,
+  type Bug,
+  type BugStatus,
+  type Settings,
+  type Severity,
+} from '../../shared/types'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
+import { BROWSER_LABEL } from '../../shared/browsers'
+import type { TestCase, TestRun } from '../../shared/steps'
 import { IDE_PROMPT, type IdeTask } from '../../shared/ide'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -17,6 +28,17 @@ import { ago } from './ui/time'
 import { Zoom } from './ui/Zoom'
 
 const SEVERITY_TONE: Record<Severity, Tone> = { baixa: 'neutro', media: 'destaque', alta: 'aviso', critica: 'erro' }
+const STATUS_TONE: Record<BugStatus, Tone> = { aberto: 'neutro', corrigido: 'andamento', validado: 'ok' }
+/** O que ainda pede trabalho é o que a página mostra primeiro. */
+const PENDING = 'pendentes'
+
+export interface Retest {
+  bugId: number
+  testId: number
+  /** Null enquanto o teste roda. */
+  run: TestRun | null
+}
+
 const plain = (text: string) =>
   text
     .normalize('NFD')
@@ -31,15 +53,41 @@ interface Props {
   ideTasks: IdeTask[]
   ideOnline: string[]
   openIde: () => void
+  retest: Retest | null
+  runRetest: (bugId: number, testId: number) => void
+  endRetest: () => void
+  /** Já há teste em execução. */
+  testing: boolean
+  browserBusy: boolean
+  openPage: (url: string, notice: string) => void
   notify: (notice: Notice | null) => void
 }
 
-export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline, openIde, notify }: Props) {
+export function BugsPage({
+  selected,
+  select,
+  settings,
+  save,
+  ideTasks,
+  ideOnline,
+  openIde,
+  retest,
+  runRetest,
+  endRetest,
+  testing,
+  browserBusy,
+  openPage,
+  notify,
+}: Props) {
   const ides = [...new Set(ideOnline)]
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
   const [severity, setSeverity] = useState<Severity | ''>('')
+  const [status, setStatus] = useState<BugStatus | typeof PENDING | ''>(PENDING)
+  /** O bug aberto por outra página, ou que acabou de mudar de status, continua na lista até a pessoa escolher outro. */
+  const [kept, setKept] = useState(selected)
+  const [tests, setTests] = useState<TestCase[]>([])
   const [sending, setSending] = useState<TrackerId | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listBugs().then(setBugs).catch(fail)
@@ -69,6 +117,7 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
 
   useEffect(() => {
     void load()
+    void sentinel.listTests().then(setTests, fail)
     // A IDE reescreveu o bug: o formulário recomeça com o texto novo.
     return sentinel.on('bugChanged', () => void load().then(() => setRevision((value) => value + 1)))
   }, [])
@@ -84,7 +133,10 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
     )
   }
   const listed = bugs.filter(
-    (item) => (!severity || item.severity === severity) && plain(`${item.title} ${item.id}`).includes(plain(search.trim())),
+    (item) =>
+      (!status || item.id === kept || (status === PENDING ? item.status !== 'validado' : item.status === status)) &&
+      (!severity || item.severity === severity) &&
+      plain(`${item.title} ${item.id}`).includes(plain(search.trim())),
   )
   const bug = listed.find(({ id }) => id === selected) ?? listed[0]
   const remove = async (id: number) => {
@@ -95,6 +147,23 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
     })
     if (yes) await sentinel.deleteBug(id).then(load).catch(fail)
   }
+
+  const changeStatus = async (id: number, next: BugStatus) => {
+    try {
+      await sentinel.setBugStatus(id, next)
+      setKept(id)
+      select(id)
+      if (retest?.bugId === id) endRetest()
+      await load()
+      notify({ kind: 'ok', text: `Bug ${id}: ${BUG_STATUS_LABEL[next].toLowerCase()}.` })
+    } catch (error) {
+      fail(error)
+    }
+  }
+  /** O teste pode ter sido excluído, ou o bug pode ter vindo de outro computador. */
+  const linked = bug?.evidence.test && tests.find(({ id }) => id === bug.evidence.test!.id)
+  const mine = bug && retest?.bugId === bug.id ? retest : null
+  const suggestion: BugStatus = mine?.run?.ok ? 'validado' : 'aberto'
 
   const task = ideTasks.find(({ bugId }) => bug && bugId === bug.id)
   const sendToIde = async (id: number, ide: string | null) => {
@@ -143,16 +212,38 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filtrar por status"
+            value={status}
+            onChange={({ target }) => {
+              setKept(null)
+              setStatus(target.value as typeof status)
+            }}
+          >
+            <option value={PENDING}>Não validados ({bugs.filter((saved) => saved.status !== 'validado').length})</option>
+            <option value="">Todos os status</option>
+            {BUG_STATUSES.map((item) => (
+              <option key={item} value={item}>
+                {BUG_STATUS_LABEL[item]} ({bugs.filter((saved) => saved.status === item).length})
+              </option>
+            ))}
+          </select>
         </header>
         <ul className="bug-list scroll">
           {listed.map((item) => (
             <li key={item.id}>
-              <button aria-current={item.id === bug?.id ? 'true' : undefined} onClick={() => select(item.id)}>
+              <button
+                aria-current={item.id === bug?.id ? 'true' : undefined}
+                onClick={() => {
+                  if (item.id !== kept) setKept(null)
+                  select(item.id)
+                }}
+              >
                 <i className={`edge ${item.severity}`} aria-hidden />
                 <div>
                   <span>{item.title}</span>
                   <small>
-                    {SEVERITY_LABEL[item.severity]}, nº {item.id}, {ago(item.createdAt)}
+                    {BUG_STATUS_LABEL[item.status]}, {SEVERITY_LABEL[item.severity].toLowerCase()}, nº {item.id}, {ago(item.createdAt)}
                   </small>
                 </div>
               </button>
@@ -161,7 +252,18 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
         </ul>
       </div>
       {!bug ? (
-        <p className="empty">Nenhum bug corresponde ao filtro.</p>
+        <div className="empty">
+          <p>{status === PENDING && !search && !severity ? 'Todos os bugs estão validados.' : 'Nenhum bug corresponde ao filtro.'}</p>
+          <button
+            onClick={() => {
+              setSearch('')
+              setSeverity('')
+              setStatus('')
+            }}
+          >
+            Mostrar todos
+          </button>
+        </div>
       ) : (
         <section className="bug-detail scroll" key={`${bug.id}-${revision}`}>
           <header className="detail-head">
@@ -170,6 +272,7 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
               <Badge tone={SEVERITY_TONE[bug.severity]} icon={Flag}>
                 {SEVERITY_LABEL[bug.severity]}
               </Badge>
+              <Badge tone={STATUS_TONE[bug.status]}>{BUG_STATUS_LABEL[bug.status]}</Badge>
               <div className="spacer" />
               <Menu label="Mais">
                 {(ides.length > 1 ? ides : [null]).map((ide) => (
@@ -186,6 +289,70 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
               Bug {bug.id}, relatado em {new Date(bug.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, em{' '}
               {bug.evidence.pageTitle || bug.evidence.pageUrl}
             </p>
+            <div className="row wrap">
+              <label className="inline">
+                Status
+                <select
+                  aria-label="Status do bug"
+                  value={bug.status}
+                  onChange={({ target }) => void changeStatus(bug.id, target.value as BugStatus)}
+                >
+                  {BUG_STATUSES.map((item) => (
+                    <option key={item} value={item}>
+                      {BUG_STATUS_LABEL[item]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {linked ? (
+                <button
+                  disabled={testing}
+                  title={`Executa o teste ${linked.id}, ${linked.name}`}
+                  onClick={() => runRetest(bug.id, linked.id)}
+                >
+                  <RotateCcw size={14} aria-hidden /> Retestar
+                </button>
+              ) : (
+                <button
+                  disabled={browserBusy || !/^https?:/i.test(bug.evidence.pageUrl)}
+                  title="Abre no Navegador a página em que o bug foi relatado"
+                  onClick={() => {
+                    const { width, height } = bug.evidence.viewport
+                    openPage(
+                      bug.evidence.pageUrl,
+                      `Página do bug ${bug.id} aberta. O relato foi feito em ${width} x ${height}. Confira e marque o status na página Bugs.`,
+                    )
+                  }}
+                >
+                  <RotateCcw size={14} aria-hidden /> Retestar
+                </button>
+              )}
+            </div>
+            {mine && !mine.run && (
+              <p className="hint" role="status">
+                Executando o teste {mine.testId}. Acompanhe em Testes.
+              </p>
+            )}
+            {mine?.run && (
+              <div className="suggestion" role="group" aria-label="Resultado do reteste">
+                <p>
+                  O teste {mine.run.ok ? 'passou' : 'falhou'} no {BROWSER_LABEL[mine.run.browser]}
+                  {mine.run.environment && `, em ${mine.run.environment}`}.{' '}
+                  {suggestion === bug.status
+                    ? `O bug continua ${BUG_STATUS_LABEL[bug.status].toLowerCase()}.`
+                    : `Sugestão: marcar como ${BUG_STATUS_LABEL[suggestion].toLowerCase()}.`}
+                </p>
+                {mine.run.message && <p className="hint">{mine.run.message}</p>}
+                <div className="row wrap">
+                  {suggestion !== bug.status && (
+                    <button className="primary" onClick={() => void changeStatus(bug.id, suggestion)}>
+                      Marcar como {BUG_STATUS_LABEL[suggestion].toLowerCase()}
+                    </button>
+                  )}
+                  <button onClick={endRetest}>{suggestion === bug.status ? 'Fechar' : 'Deixar como está'}</button>
+                </div>
+              </div>
+            )}
             {task && (
               <p className="hint">
                 Texto pedido à IDE{(task.takenBy ?? task.target) && ` (${task.takenBy ?? task.target})`}:{' '}

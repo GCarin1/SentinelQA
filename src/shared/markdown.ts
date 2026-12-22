@@ -1,5 +1,5 @@
 import { maskEvidence, maskText } from './mask'
-import { SEVERITY_LABEL, type Bug, type Evidence } from './types'
+import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type Evidence } from './types'
 
 /** Cerca maior que qualquer sequência de crases do conteúdo, para o bloco não fechar antes da hora. */
 function fence(content: string, lang = ''): string {
@@ -118,5 +118,6 @@ export function bugReport(bug: Bug, mask: boolean): { title: string; body: strin
 export function bugToMarkdown(bug: Bug, mask: boolean, imagePath = (name: string) => name): string {
   const { title, body } = bugReport(bug, mask)
   const images = bug.images.map((image) => `![${image.label}](${imagePath(image.name)})`)
-  return [`# ${title}`, '', body, ...(images.length ? ['', '## Capturas de tela', '', images.join('\n\n')] : []), ''].join('\n')
+  // O status só vale aqui: um item já criado no Jira ou no Businessmap não acompanha as mudanças.
+  return [`# ${title}`, '', `- Status: ${BUG_STATUS_LABEL[bug.status]}`, body, ...(images.length ? ['', '## Capturas de tela', '', images.join('\n\n')] : []), ''].join('\n')
 }

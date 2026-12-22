@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
-import { type AiChoice, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
+import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -309,6 +309,10 @@ async function createWindow(): Promise<void> {
     },
     listBugs: async () => store.bugs(),
     updateBug: async (id, text) => store.updateBug(id, checkText(text)),
+    async setBugStatus(id, status) {
+      if (!BUG_STATUSES.includes(status)) throw new Error('Este status não existe.')
+      return store.setBugStatus(id, status)
+    },
     deleteBug: async (id) => store.deleteBug(id),
     bugImage: async (id, name) => `data:image/png;base64,${store.image(id, name).toString('base64')}`,
     async replaceBugImage(id, name, dataUrl, covers) {

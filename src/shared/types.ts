@@ -122,8 +122,13 @@ export interface Draft {
   images: (BugImage & { dataUrl: string })[]
 }
 
+export const BUG_STATUSES = ['aberto', 'corrigido', 'validado'] as const
+export type BugStatus = (typeof BUG_STATUSES)[number]
+export const BUG_STATUS_LABEL: Record<BugStatus, string> = { aberto: 'Aberto', corrigido: 'Corrigido', validado: 'Validado' }
+
 export interface Bug extends BugText {
   id: number
+  status: BugStatus
   evidence: Evidence
   images: BugImage[]
   /** Itens criados em outras ferramentas, do mais antigo ao mais novo. */
@@ -385,6 +390,8 @@ export interface Api {
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
   updateBug(id: number, text: BugText): Promise<Bug>
+  /** Só a pessoa muda o status: um reteste apenas sugere. */
+  setBugStatus(id: number, status: BugStatus): Promise<Bug>
   deleteBug(id: number): Promise<void>
   bugImage(id: number, name: string): Promise<string>
   /** Troca a captura pela versão marcada. A anterior não fica guardada. */

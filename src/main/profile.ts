@@ -13,7 +13,7 @@ import { callMethod, checkMethodName, editedMethod, findMethod, type Method } fr
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../shared/steps'
-import { DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
+import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
 
@@ -160,6 +160,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
         const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, bug.createdAt)
         added.push(id)
         for (const link of bug.links) store.addLink(id, link)
+        store.setBugStatus(id, bug.status)
         summary.bugs++
       }
     })
@@ -368,6 +369,8 @@ const bug = object({
   title: string,
   description: string,
   severity: oneOf(SEVERITIES),
+  // Ausente em perfis de versões anteriores.
+  status: (value, where) => (value === undefined ? 'aberto' : oneOf(BUG_STATUSES)(value, where)),
   evidence,
   images: array(object({ name: matching(/^[\w-]+\.png$/), label: string })),
   links: array(object({ target: oneOf(['jira', 'businessmap']), label: string, url: webUrl, createdAt: date })),

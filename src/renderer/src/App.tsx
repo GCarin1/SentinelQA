@@ -18,7 +18,7 @@ import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
-import { BugsPage } from './BugsPage'
+import { BugsPage, type Retest } from './BugsPage'
 import { CoveragePage } from './CoveragePage'
 import { IdePage } from './IdePage'
 import { KnowledgePage } from './KnowledgePage'
@@ -74,6 +74,7 @@ export function App() {
   const [openBug, setOpenBug] = useState<number | null>(null)
   const [openTest, setOpenTest] = useState<number | null>(null)
   const [showDoubts, setShowDoubts] = useState(false)
+  const [retest, setRetest] = useState<Retest | null>(null)
   const update = useEvent('update')
   /** Versão que a pessoa deixou para depois, até fechar o aplicativo. */
   const [postponed, setPostponed] = useState<string | null>(null)
@@ -132,6 +133,19 @@ export function App() {
       .setSettings(patch)
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
+
+  /** Fica aqui, e não na página: a pessoa pode sair dela enquanto o teste roda. */
+  const runRetest = async (bugId: number, testId: number) => {
+    setRetest({ bugId, testId, run: null })
+    try {
+      const { lastRun } = await sentinel.runTest(testId)
+      setRetest(lastRun && { bugId, testId, run: lastRun })
+      if (lastRun) setNotice({ kind: 'ok', text: `Reteste do bug ${bugId} terminou: o teste ${lastRun.ok ? 'passou' : 'falhou'}.` })
+    } catch (error) {
+      setRetest(null)
+      setNotice({ kind: 'erro', text: messageOf(error) })
+    }
+  }
 
   // O marcador desliza até a página escolhida.
   const nav = useRef<HTMLElement>(null)
@@ -260,6 +274,18 @@ export function App() {
             ideTasks={ideTasks}
             ideOnline={ideOnline}
             openIde={() => setPage('ide')}
+            retest={retest}
+            runRetest={(bugId, testId) => void runRetest(bugId, testId)}
+            endRetest={() => setRetest(null)}
+            testing={testing}
+            browserBusy={embeddedInUse || recording !== null}
+            openPage={(url, text) => {
+              setPage('navegador')
+              void sentinel.navigate(url).then(
+                () => setNotice({ kind: 'ok', text }),
+                (error) => setNotice({ kind: 'erro', text: messageOf(error) }),
+              )
+            }}
             selected={openBug}
             select={setOpenBug}
             settings={settings}

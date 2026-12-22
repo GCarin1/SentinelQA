@@ -12,7 +12,7 @@ import type { Step, TestCase, TestRun } from '../shared/steps'
 import { FAILURE_IMAGE } from '../shared/test-bug'
 import { markedPng } from './png'
 import type { BugLink } from '../shared/trackers'
-import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
+import { DEFAULT_SETTINGS, type Bug, type BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
 
 interface BugRow {
@@ -23,6 +23,7 @@ interface BugRow {
   evidence: string
   images: string
   links: string
+  status: Bug['status']
   created_at: string
 }
 
@@ -123,6 +124,10 @@ export class Store {
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'links'").get()) {
       this.db.exec("ALTER TABLE bugs ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
     }
+    // Banco criado antes do status do bug: o que já estava salvo continua aberto.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'status'").get()) {
+      this.db.exec("ALTER TABLE bugs ADD COLUMN status TEXT NOT NULL DEFAULT 'aberto'")
+    }
     // Banco criado antes das tabelas de exemplos.
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = 'examples'").get()) {
       this.db.exec("ALTER TABLE tests ADD COLUMN examples TEXT NOT NULL DEFAULT 'null'")
@@ -219,6 +224,11 @@ export class Store {
     this.db
       .prepare('UPDATE bugs SET title = ?, description = ?, severity = ? WHERE id = ?')
       .run(text.title, text.description, text.severity, id)
+    return this.bug(id)
+  }
+
+  setBugStatus(id: number, status: BugStatus): Bug {
+    this.db.prepare('UPDATE bugs SET status = ? WHERE id = ?').run(status, id)
     return this.bug(id)
   }
 
@@ -537,6 +547,7 @@ function toBug(row: BugRow): Bug {
     evidence: JSON.parse(row.evidence),
     images: JSON.parse(row.images),
     links: JSON.parse(row.links),
+    status: row.status,
     createdAt: row.created_at,
   }
 }
