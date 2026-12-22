@@ -40,6 +40,11 @@ jobs:
           npm run dist -- -c.extraMetadata.version=${{ steps.plan.outputs.version }}
           node scripts/release.mjs notes ${{ steps.plan.outputs.version }}
 
+      - name: Instalar, abrir e desinstalar no Windows
+        if: steps.plan.outputs.version != ''
+        timeout-minutes: 10
+        run: node scripts/check-install.mjs ${{ steps.plan.outputs.version }}
+
       - name: Publicar a release
         if: steps.plan.outputs.version != ''
         env:

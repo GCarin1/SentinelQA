@@ -31,7 +31,8 @@ Publicar releases automáticas por branch com SHA256, instalar por comando no te
 
 ## Scope boundaries
 
-- Não assina o instalador e não executa testes no GitHub Actions
+- Não assina o instalador.
+- No GitHub Actions, só instala, abre e desinstala o aplicativo antes de publicar (pedido do dono do projeto). Os testes de unidade e de ponta a ponta continuam fora de lá.
 
 ## Verification
 
