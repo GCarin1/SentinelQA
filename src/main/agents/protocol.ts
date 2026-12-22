@@ -89,6 +89,7 @@ Ações disponíveis ("ref" é o número do elemento na lista atual):
 {"acao":"ver-texto","valor":"texto que deve aparecer"}
 {"acao":"nao-ver-texto","valor":"texto que não pode aparecer"}
 {"acao":"ver-elemento","ref":3}
+{"acao":"ver-valor","ref":3,"valor":"R$ 10,00"} (o elemento mostra este texto)
 {"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
 {"acao":"ver-url","valor":"trecho do endereço"}
 {"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
@@ -364,6 +365,7 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       return { action, target, value: text(value['valor']), ...(kind === 'input password' ? { secret: true } : {}) }
     }
     case 'selecionar':
+    case 'ver-valor':
       return { action, target: element().target, value: needed('valor') }
     case 'tecla':
     case 'ver-texto':

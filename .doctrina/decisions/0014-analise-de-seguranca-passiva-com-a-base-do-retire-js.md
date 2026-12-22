@@ -1,6 +1,6 @@
 # ADR 0014 — Análise de segurança passiva com a base do Retire.js
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Deciders:** GCarin1 (dono do produto)
 - **Supersedes:** —

@@ -106,10 +106,10 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-estado', 'ver-url', 'requisicao', 'simular', 'parar-simulacao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
-            ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento e ver-estado'),
+            ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento, ver-valor e ver-estado'),
             valor: text(`Texto a preencher, opção, trecho esperado, tecla (${KEYS.join(', ')}) ou estado (${STATES.join(', ')})`),
             url: text('Endereço, em abrir e requisicao, ou trecho do endereço da API, em simular'),
             metodo: text(`${METHODS.join(', ')}, em requisicao e simular, ou o nome do método, em usar-metodo`),

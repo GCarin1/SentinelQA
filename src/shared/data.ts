@@ -244,6 +244,7 @@ export function nameValues<T extends Step>(steps: T[], values: { name: string; v
         return { ...step, value: names.get(step.value) ?? step.value }
       case 'ver-texto':
       case 'nao-ver-texto':
+      case 'ver-valor':
         return { ...step, value: inside(step.value) }
       case 'requisicao':
         return {

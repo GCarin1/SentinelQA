@@ -24,6 +24,7 @@ import { BROWSER_LABEL } from '../../shared/browsers'
 import { dataNames, secretColumns, withoutSecrets, type Examples } from '../../shared/data'
 import { withoutDocuments } from '../../shared/documents'
 import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
+import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
 import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
@@ -514,7 +515,7 @@ export function TestDetail({
           {repair.method && (
             <p className="hint">O elemento faz parte do método "{repair.method}". A correção vale para todos os testes que o usam.</p>
           )}
-          <pre>{`Antes:  ${failed.target.selectors[0]}\nDepois: ${repair.target.selectors[0]}`}</pre>
+          <pre>{`Antes:  ${shownLocator(failed.target.selectors[0])}\nDepois: ${shownLocator(repair.target.selectors[0])}`}</pre>
           <div className="row wrap">
             <button
               className="primary"
@@ -663,6 +664,11 @@ function SecretField({ onSave }: { onSave: (value: string) => void }) {
       <button disabled={!value}>Salvar senha</button>
     </form>
   )
+}
+
+const shownLocator = (selector = '') => {
+  const { how, detail } = describeLocator(selector)
+  return `${how}: ${detail}`
 }
 
 const needsSecret = (step: Step): boolean =>

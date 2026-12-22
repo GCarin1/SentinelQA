@@ -3,7 +3,7 @@ import { checkField } from '../shared/response'
 import { secretHeader } from '../shared/data'
 import type { Simulation } from '../shared/simulate'
 import type { BrowserPort } from './browsers/port'
-import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
+import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
 
 const STEP_TIMEOUT = 6_000
 /** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite. */
@@ -116,6 +116,13 @@ export class Driver {
           signal,
           async () => !['ausente', 'escondido'].includes((await this.locate(step.target)).state),
           () => `O elemento "${step.target.label}" não apareceu na página.`,
+        )
+        return
+      case 'ver-valor':
+        await this.until(
+          signal,
+          async () => !['ausente', 'escondido', 'repetido'].includes((await this.locate(step.target)).state) && (await this.browser.evaluate<boolean>(TARGET_HAS(step.value))),
+          () => `"${step.target.label}" não mostra "${step.value}".`,
         )
         return
       case 'ver-estado':

@@ -13,12 +13,73 @@ export const HELPERS = `
     return rect.width > 0 && rect.height > 0 && css.visibility !== 'hidden' && css.display !== 'none'
   }
   const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim()
-  const matches = (selector) => {
-    const text = /^texto=([^|]*)\\|([\\s\\S]*)$/.exec(selector)
+  const roleOf = (el) => {
+    const written = (el.getAttribute('role') || '').trim().split(/\\s+/)[0]
+    if (written) return written
+    const tag = el.localName
+    if (/^h[1-6]$/.test(tag)) return 'heading'
+    if (tag === 'a') return el.hasAttribute('href') ? 'link' : ''
+    if (tag === 'select') return el.multiple || el.size > 1 ? 'listbox' : 'combobox'
+    if (tag === 'img') return el.getAttribute('alt') === '' ? '' : 'img'
+    if (tag === 'input') {
+      if (/^(button|submit|reset|image)$/.test(el.type)) return 'button'
+      if (/^(text|email|tel|url|search)$/.test(el.type)) return el.list ? 'combobox' : el.type === 'search' ? 'searchbox' : 'textbox'
+      return { checkbox: 'checkbox', radio: 'radio', range: 'slider', number: 'spinbutton' }[el.type] || ''
+    }
+    return { button: 'button', textarea: 'textbox', option: 'option', nav: 'navigation', main: 'main', dialog: 'dialog', table: 'table', progress: 'progressbar' }[tag] || ''
+  }
+  /** Texto como o leitor de tela lê: sem o que está escondido, com o texto das imagens e o que o CSS escreve. */
+  const spoken = (node, own) => {
+    if (node.nodeType === 3) return node.data
+    if (node.nodeType !== 1 || node === own || /^(script|style|noscript|template)$/.test(node.localName)) return ''
+    const css = getComputedStyle(node)
+    if (node.getAttribute('aria-hidden') === 'true' || css.display === 'none' || css.visibility === 'hidden') return ''
+    const label = clean(node.getAttribute('aria-label'))
+    if (label) return label
+    if (node.localName === 'img') return node.alt || ''
+    if (own && /^(input|select|textarea)$/.test(node.localName)) return node.localName === 'input' ? node.value : ''
+    const written = (pseudo) => (/^"(.*)"$/.exec(getComputedStyle(node, pseudo).content) || ['', ''])[1]
+    const text = written('::before') + [...node.childNodes].map((child) => spoken(child, own)).join('') + written('::after')
+    return css.display === 'inline' ? text : ' ' + text + ' '
+  }
+  const NAMED_BY_CONTENT = /^(button|cell|checkbox|columnheader|gridcell|heading|link|menuitem|menuitemcheckbox|menuitemradio|option|radio|row|rowheader|switch|tab|tooltip|treeitem)$/
+  const labelledBy = (el) => (el.getAttribute('aria-labelledby') || '').split(/\\s+/).map((id) => id && document.getElementById(id)).filter(Boolean)
+  /** Nome acessível, para o mesmo elemento ser achado aqui e pelo getByRole do Playwright. */
+  const accessibleName = (el) => {
+    const by = labelledBy(el).map((item) => spoken(item, null)).join(' ')
+    if (clean(by)) return clean(by)
+    const button = el.localName === 'input' && /^(button|submit|reset|image)$/.test(el.type)
+    return clean(
+      clean(el.getAttribute('aria-label')) ||
+      (!button && el.labels && el.labels.length ? clean([...el.labels].map((label) => spoken(label, el)).join(' ')) : '') ||
+      (button ? (el.type === 'image' ? el.alt : el.value) || el.title || { submit: 'Submit', image: 'Submit', reset: 'Reset' }[el.type] : '') ||
+      (el.localName === 'img' ? el.alt : '') ||
+      (NAMED_BY_CONTENT.test(roleOf(el)) && !/^(input|select|textarea)$/.test(el.localName) ? clean(spoken(el, null)) : '') ||
+      el.getAttribute('title') || (/^(input|textarea)$/.test(el.localName) ? el.placeholder : '')
+    )
+  }
+  const rawText = (el) => clean([...el.querySelectorAll('script,style,noscript')].reduce((text, inner) => text.replace(inner.textContent, ''), el.textContent))
+  const labelsOf = (el) => [...[...(el.labels || []), ...labelledBy(el)].map(rawText), clean(el.getAttribute('aria-label'))].filter(Boolean)
+  const ROLE_TAGS = { button: 'button,input', link: 'a', textbox: 'input,textarea', searchbox: 'input', spinbutton: 'input', checkbox: 'input', radio: 'input', slider: 'input', combobox: 'select,input', listbox: 'select', heading: 'h1,h2,h3,h4,h5,h6', img: 'img', option: 'option', navigation: 'nav', main: 'main', dialog: 'dialog', table: 'table', progressbar: 'progress' }
+  const matches = (selector, root = document) => {
+    const [, kind, rest] = /^(papel|rotulo|texto|dentro)=([\\s\\S]*)$/.exec(selector) || []
+    const all = (css) => [...root.querySelectorAll(css)]
     try {
-      return text
-        ? [...document.querySelectorAll(text[1])].filter((el) => clean(el.innerText) === text[2])
-        : [...document.querySelectorAll(selector)]
+      if (kind === 'dentro') {
+        const at = rest.indexOf(' >> ')
+        return [...new Set(matches(rest.slice(0, at), root).flatMap((scope) => matches(rest.slice(at + 4), scope)))]
+      }
+      if (kind === 'rotulo') return all('input,select,textarea,button,meter,progress,output,[aria-label],[aria-labelledby]').filter((el) => labelsOf(el).includes(rest))
+      if (!kind) return all(selector)
+      const at = rest.indexOf('|')
+      const [first, text] = [rest.slice(0, at), rest.slice(at + 1)]
+      if (kind === 'papel') {
+        const css = [ROLE_TAGS[first], '[role~=' + JSON.stringify(first) + ']'].filter(Boolean).join(',')
+        return all(css).filter((el) => roleOf(el) === first && !el.closest('[aria-hidden=true]') && accessibleName(el) === text)
+      }
+      if (first) return all(first).filter((el) => clean(el.innerText) === text)
+      const whole = all('*').filter((el) => !/^(script|style|noscript|title|head|html)$/.test(el.localName) && el.textContent.length >= text.length && rawText(el) === text)
+      return whole.filter((el) => !whole.some((other) => other !== el && el.contains(other)))
     } catch { return [] }
   }
   const find = (selector) => matches(selector).filter(visible)
@@ -50,7 +111,29 @@ export const DESCRIBE = `
     const attribute = (tag, attr, value, operator = '=') => tag + '[' + attr + operator + JSON.stringify(value) + ']'
     const TEST_IDS = ['data-testid', 'data-test', 'data-cy']
     const stable = (node, attr) => { const value = node.getAttribute(attr); return value && !generated(value) ? value : null }
+    /** Um nome com contagem, como "Notificações. 3 não lidas", muda sozinho e fica para o fim. */
+    const counts = (name) => /\\d/.test(name) && name.split(/\\d/)[0].trim().length >= 8
+    const usable = (name) => name && name.length <= 80 && !generated(name) && !/[\\ue000-\\uf8ff]| >> /.test(name)
+    const role = roleOf(el)
+    const name = accessibleName(el)
+    const isField = /^(input|select|textarea)$/.test(el.localName)
+    // A ordem do Playwright: o que a pessoa enxerga vem antes do que só está no código.
+    const seen = [
+      role && usable(name) && !counts(name) && 'papel=' + role + '|' + name,
+      ...labelsOf(el).slice(0, 1).filter((label) => (isField || role) && usable(label) && !counts(label)).map((label) => 'rotulo=' + label),
+      !isField && usable(rawText(el)) && !counts(rawText(el)) && 'texto=|' + rawText(el),
+    ].filter(Boolean)
+    seen.forEach(add)
     for (const attr of TEST_IDS) if (stable(el, attr)) add(attribute('', attr, stable(el, attr)))
+    if (!out.length) {
+      // O nome se repete na página: vale dentro da menor parte com nome próprio em que ele é único.
+      for (let node = el.parentElement; node && !out.length; node = node.parentElement) {
+        const attr = TEST_IDS.find((item) => stable(node, item))
+        const title = /^(dialog|navigation|region|form|table)$/.test(roleOf(node)) && accessibleName(node)
+        const scope = attr ? attribute('', attr, stable(node, attr)) : stable(node, 'id') ? '#' + CSS.escape(node.id) : usable(title) ? 'papel=' + roleOf(node) + '|' + title : null
+        if (scope && matches(scope).length === 1) seen.forEach((selector) => add('dentro=' + scope + ' >> ' + selector))
+      }
+    }
     if (stable(el, 'id')) add('#' + CSS.escape(el.id))
     for (const attr of ['name', 'formcontrolname', 'aria-label', 'placeholder']) {
       const value = el.getAttribute(attr)
@@ -61,7 +144,7 @@ export const DESCRIBE = `
       if (!generated(value)) add(attribute(el.localName, attr, value))
     }
     const text = clean(el.innerText)
-    if (text && text.length <= 80 && !/^(input|select|textarea)$/.test(el.localName)) add('texto=' + el.localName + '|' + text)
+    if (text && text.length <= 80 && !isField) add('texto=' + el.localName + '|' + text)
     const href = el.localName === 'a' && stable(el, 'href')
     if (href && !/^#|^javascript:|[?]/i.test(href)) add(attribute('a', 'href', href))
     if (stable(el, 'title')) add(attribute(el.localName, 'title', el.title))
@@ -179,6 +262,27 @@ export const SELECT_OPTION = (label: string) => `(() => {
 export const HAS_TEXT = (text: string) => `(() => {
   const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
   return clean(document.body && document.body.innerText).includes(clean(${JSON.stringify(text)}))
+})()`
+
+/** O último elemento achado mostra o texto. Num campo, vale o que está escrito nele. */
+export const TARGET_HAS = (text: string) => `(() => {
+  const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
+  const el = window.__sentinelTarget
+  const shown = el.localName === 'select' ? el.selectedOptions[0] && el.selectedOptions[0].text : /^(input|textarea)$/.test(el.localName) ? el.value : el.innerText
+  return clean(shown).includes(clean(${JSON.stringify(text)}))
+})()`
+
+/** Quantos elementos visíveis cada forma de achar encontra, na ordem delas. */
+export const COUNT_MATCHES = (elements: string[][]) => `(() => {
+  ${HELPERS}
+  return ${JSON.stringify(elements)}.map((selectors) => selectors.map((selector) => find(selector).length))
+})()`
+
+/** O elemento que o teste usaria, para destacar na página. */
+export const FIND_TARGET = (selectors: string[]) => `(() => {
+  ${HELPERS}
+  const found = ${JSON.stringify(selectors)}.map(find)
+  return found.find((hits) => hits.length === 1)?.[0] || null
 })()`
 
 export const IS_REFUSED = `window.__sentinelTarget.matches(${JSON.stringify(REFUSED)})`

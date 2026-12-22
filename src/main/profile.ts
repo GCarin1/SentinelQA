@@ -12,7 +12,7 @@ import { checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
-import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../shared/steps'
+import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
@@ -257,7 +257,10 @@ const object =
   }
 
 const viewport = object({ width: number, height: number })
-const target = object({ label: string, selectors: array(string) })
+const target: Check<Target> = (value, where) => {
+  const { element } = record(value, where)
+  return { ...object({ label: string, selectors: array(string) })(value, where), ...(element === undefined ? {} : { element: string(element, where) }) }
+}
 const webUrl = matching(/^https?:\/\//i)
 
 const fieldPath: Check<string> = (value, where) => {
@@ -283,6 +286,7 @@ const leafStep: Check<LeafStep> = (value, where) => {
     case 'preencher':
       return { action, target: target(source['target'], where), value: text('value'), ...(source['secret'] === true ? { secret: true } : {}) }
     case 'selecionar':
+    case 'ver-valor':
       return { action, target: target(source['target'], where), value: text('value') }
     case 'tecla':
       return { action, value: oneOf(KEYS)(source['value'], where) }

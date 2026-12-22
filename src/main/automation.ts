@@ -9,7 +9,7 @@ import { addCovers, matchRules } from '../shared/coverage'
 import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
-import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, identity, openMethods, reuseMethods, type Method } from '../shared/methods'
+import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
@@ -822,10 +822,13 @@ export class Automation {
   /** Teste salvo que faz exatamente o mesmo, na mesma tela. */
   private sameTest(scenario: Pick<TestCase, 'steps' | 'examples' | 'viewport'>): TestCase | undefined {
     const methods = this.store.methods()
-    const key = ({ steps, examples, viewport }: typeof scenario) =>
-      JSON.stringify([expandSteps(steps, methods).steps.map(identity), examples ?? null, viewport && [viewport.width, viewport.height]])
-    const wanted = key(scenario)
-    return this.store.tests().find((test) => key(test) === wanted)
+    const key = ({ examples, viewport }: typeof scenario) => JSON.stringify([examples ?? null, viewport && [viewport.width, viewport.height]])
+    const wanted = expandSteps(scenario.steps, methods).steps
+    return this.store.tests().find((test) => {
+      if (key(test) !== key(scenario)) return false
+      const steps = expandSteps(test.steps, methods).steps
+      return steps.length === wanted.length && steps.every((step, index) => sameStep(step, wanted[index]!))
+    })
   }
 
   /** Um método que não serve não impede o teste de ser salvo. */

@@ -1,4 +1,5 @@
 import { checkName, mapTexts, nameValues, secretValues } from './data'
+import { sameElement } from './locators'
 import { isCheck, type LeafStep, type Step, type TestCase, type UseStep } from './steps'
 
 /** Sequência de passos com nome, guardada uma vez e usada por vários testes. */
@@ -106,6 +107,12 @@ export function openMethods(test: TestCase, methods: Method[]): TestCase {
 export const identity = (step: LeafStep): string =>
   JSON.stringify(Object.entries('target' in step ? { ...step, target: step.target.selectors[0] } : step).sort(([a], [b]) => a.localeCompare(b)))
 
+/** Os dois passos fazem o mesmo. Um teste antigo e uma gravação nova podem achar o mesmo elemento em ordem diferente. */
+export function sameStep(a: LeafStep, b: LeafStep): boolean {
+  if (!('target' in a) || !('target' in b)) return identity(a) === identity(b)
+  return sameElement(a.target, b.target) && identity(a) === identity({ ...b, target: a.target })
+}
+
 const textsOf = (step: LeafStep): { text: string; json: boolean }[] => {
   const out: { text: string; json: boolean }[] = []
   mapTexts(step, (text, encode) => {
@@ -147,7 +154,7 @@ function valuesFor({ params, steps }: Method, actual: Step[]): Record<string, st
     }
   }
   // A volta ao passo original é a prova de que nada muda para o teste.
-  return steps.every((step, index) => identity(fill(step, params, values)) === identity(leaves[index]!)) ? values : null
+  return steps.every((step, index) => sameStep(fill(step, params, values), leaves[index]!)) ? values : null
 }
 
 /** Troca por métodos as sequências que eles já cobrem. O que o teste faz continua igual. */

@@ -1,3 +1,4 @@
+import { sameElement } from './locators'
 import type { Step, Target } from './steps'
 
 /** O que a página conta enquanto o usuário grava um teste. */
@@ -32,7 +33,7 @@ export interface Picked {
 }
 
 const same = (step: Step | undefined, target: Target): boolean =>
-  step !== undefined && 'target' in step && step.target.selectors[0] === target.selectors[0]
+  step !== undefined && 'target' in step && sameElement(step.target, target)
 
 /** Acrescenta o que aconteceu, juntando o que na prática é um passo só. */
 export function addRecorded(steps: Step[], event: Exclude<Recorded, { type: 'aviso' }>): Step[] {

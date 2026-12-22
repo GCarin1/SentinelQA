@@ -1,6 +1,6 @@
 # ADR 0012 — A pasta do projeto é a origem dos testes
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Deciders:** GCarin1 (dono do produto)
 - **Supersedes:** —

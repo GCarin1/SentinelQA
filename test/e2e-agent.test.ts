@@ -55,7 +55,7 @@ it('mostra o teste em Gherkin e o código só quando pedido', async () => {
   expect(await ui.locator('.code').count()).toBe(0)
   await ui.getByRole('button', { name: 'Ver código' }).click()
   const code = await ui.locator('.code').innerText()
-  expect(code).toContain('page.locator("#entrar").click()')
+  expect(code).toContain('page.getByRole("button", { name: "Entrar", exact: true }).click()')
   expect(code).not.toContain('s3nh4')
   await ui.getByRole('button', { name: 'Ver Gherkin' }).click()
 })

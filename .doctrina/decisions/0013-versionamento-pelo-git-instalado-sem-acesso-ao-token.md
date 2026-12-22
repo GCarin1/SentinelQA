@@ -1,6 +1,6 @@
 # ADR 0013 — Versionamento pelo Git instalado, sem acesso ao token
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-22
 - **Deciders:** GCarin1 (dono do produto)
 - **Supersedes:** —

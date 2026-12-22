@@ -1,6 +1,7 @@
 import type { BrowserId } from './browsers'
 import type { Cover } from './coverage'
 import { secretHeader, type Examples } from './data'
+import { locatorCode } from './locators'
 import type { Method } from './methods'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
@@ -10,8 +11,10 @@ import type { Viewport } from './types'
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
 export interface Target {
   label: string
-  /** CSS, ou `texto=<tag>|<texto exato>`. */
+  /** Formas de achar o elemento, da preferida para a última. Ver `locators.ts`. */
   selectors: string[]
+  /** Elemento de uma tela guardada, de onde vêm o nome e os seletores. */
+  element?: string
 }
 
 /** Situação de um campo ou botão que um teste pode conferir. */
@@ -30,6 +33,8 @@ export type LeafStep =
   | { action: 'ver-texto'; value: string }
   | { action: 'nao-ver-texto'; value: string }
   | { action: 'ver-elemento'; target: Target }
+  /** O elemento contém o texto. */
+  | { action: 'ver-valor'; target: Target; value: string }
   | { action: 'ver-estado'; target: Target; state: ElementState }
   | { action: 'ver-url'; value: string }
   | {
@@ -130,6 +135,8 @@ export function describeStep(step: Step): string {
       return `não vejo o texto ${quote(step.value)}`
     case 'ver-elemento':
       return `vejo o elemento ${quote(step.target.label)}`
+    case 'ver-valor':
+      return `vejo ${quote(step.value)} em ${quote(step.target.label)}`
     case 'ver-estado':
       return `vejo ${quote(step.target.label)} ${step.state}`
     case 'ver-url':
@@ -199,12 +206,7 @@ export function toGherkin(test: Scenario): string {
   ].join('\n')
 }
 
-function locator(target: Target, js: (text: string) => string): string {
-  const selector = target.selectors[0] ?? 'body'
-  const text = /^texto=([^|]*)\|([\s\S]*)$/.exec(selector)
-  if (!text) return `page.locator(${js(selector)})`
-  return `page.locator(${JSON.stringify(text[1])}).filter({ hasText: ${js(text[2]!)} }).first()`
-}
+const locator = (target: Target, js: (text: string) => string): string => locatorCode(target.selectors[0] ?? 'body', js)
 
 /** Expressão que traz o valor de um nome escrito como <nome>, ou null quando o texto é literal. */
 type Lookup = (name: string) => string | null
@@ -250,6 +252,10 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       return [`await expect(page.locator('body')).not.toContainText(${js(step.value)})`]
     case 'ver-elemento':
       return [`await expect(${locator(step.target, js)}).toBeVisible()`]
+    case 'ver-valor': {
+      const place = locator(step.target, js)
+      return [`await expect.poll(() => ${place}.evaluate((el) => ('value' in el && el.localName !== 'button' ? String(el.value) : el.textContent ?? '').replace(/\\s+/g, ' '))).toContain(${js(step.value)})`]
+    }
     case 'ver-estado':
       if (step.state !== 'recusado') return [`await expect(${locator(step.target, js)}).${step.state === 'habilitado' ? 'toBeEnabled' : 'toBeDisabled'}()`]
       return [`await expect.poll(() => ${locator(step.target, js)}.evaluate((el) => el.matches(${JSON.stringify(REFUSED)}))).toBe(true)`]

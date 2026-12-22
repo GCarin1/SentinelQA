@@ -1,0 +1,18 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Localizadores por papel, rótulo e texto na gravação, na execução e no código",
+      "kind": "run",
+      "command": "npx vitest run test/locators.test.ts test/data.test.ts test/methods.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2252,
+      "fingerprint": "52f3d2d22e0eb2fcf4bde14b6486288e164940115d072951098e52d63045269d",
+      "at": "2026-12-22T19:33:08.923Z",
+      "runs": 1
+    }
+  }
+}
