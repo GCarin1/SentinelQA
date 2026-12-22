@@ -134,7 +134,7 @@ function main([command, value]) {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`)
   } else if (command === 'notes') {
     const files = readdirSync('dist')
-      .filter((name) => /^(SentinelQA-Setup-.+\.exe(\.blockmap)?|latest\.yml|beta\.yml)$/.test(name))
+      .filter((name) => /^(SentinelQA-Setup-.+\.exe(\.blockmap)?|latest\.yml)$/.test(name))
       .map((name) => {
         const path = join('dist', name)
         return { name, size: statSync(path).size, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') }

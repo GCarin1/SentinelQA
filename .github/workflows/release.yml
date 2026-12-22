@@ -46,8 +46,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
-          flags=(--latest) channel=latest
-          if [[ "$VERSION" == *-* ]]; then flags=(--prerelease --latest=false) channel=beta; fi
+          flags=(--latest)
+          if [[ "$VERSION" == *-* ]]; then flags=(--prerelease --latest=false); fi
           gh release create "v$VERSION" \
-            dist/SentinelQA-Setup-*.exe dist/SentinelQA-Setup-*.exe.blockmap "dist/$channel.yml" dist/SHA256SUMS.txt \
+            dist/SentinelQA-Setup-*.exe dist/SentinelQA-Setup-*.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt \
             --title "SentinelQA $VERSION" --notes-file release-notes.md --target "$GITHUB_SHA" "${flags[@]}"
