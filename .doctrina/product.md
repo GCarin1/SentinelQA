@@ -29,6 +29,7 @@ In scope:
 Out of scope (deferred or rejected):
 
 - Builds de Linux e macOS (adiado).
+- Teste de aplicativos móveis (adiado para depois do MVP).
 - Execução de testes no GitHub Actions: o Actions é reservado à release (adiado).
 
 ## Non-goals
@@ -55,6 +56,13 @@ Out of scope (deferred or rejected):
 5. Observabilidade.
 6. Exportação para Jira, Businessmap e Obsidian.
 7. Conectores de API e de modelo local.
+8. Construção de testes sem código e projeto Playwright em pasta (mudanças 0039 e 0040).
+9. Versionamento e linhagem (0041).
+10. Segurança passiva e acessibilidade como passos de teste (0042 e 0043).
+11. Explicação da falha com classificação confirmada pelo usuário, aviso de bug parecido e avisos no Teams ou Slack.
+12. Testes manuais, sessão exploratória do QA, plano de teste e parecer de release.
+13. Testes de API gerados do contrato e desempenho da página como passo de teste.
+14. Depois do MVP: aplicativos móveis, com o que já existe para a web: navegação pelo agente, gravação, inspeção de elementos com XPath, captura de API, bugs e testes. Android por APK primeiro; iOS por IPA em seguida.
 
 ## Open questions
 
