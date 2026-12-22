@@ -1,5 +1,44 @@
 {
+  "name": "sentinelqa",
+  "productName": "SentinelQA",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plataforma desktop para o dia a dia do QA",
+  "author": "GCarin1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GCarin1/SentinelQA.git"
+  },
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "typecheck": "tsc --noEmit",
+    "build": "electron-vite build",
+    "test": "vitest run --exclude test/e2e.test.ts",
+    "test:e2e": "vitest run test/e2e.test.ts",
+    "dist": "npm run build && electron-builder --win --publish never"
+  },
   "dependencies": {
-    "doctrina-cli": "^0.29.3"
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "doctrina-cli": "^0.29.3",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.94.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

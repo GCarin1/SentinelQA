@@ -1,0 +1,191 @@
+import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Draft, Settings, Viewport } from '../../shared/types'
+import type { Notice } from './App'
+import { messageOf, sentinel, useEvent } from './bridge'
+import { LogsPanel } from './LogsPanel'
+import { ReportPanel } from './ReportPanel'
+
+const PRESETS: { label: string; size: Viewport }[] = [
+  { label: 'Desktop 1920 x 1080', size: { width: 1920, height: 1080 } },
+  { label: 'Desktop 1440 x 900', size: { width: 1440, height: 900 } },
+  { label: 'Notebook 1366 x 768', size: { width: 1366, height: 768 } },
+  { label: 'Tablet 768 x 1024', size: { width: 768, height: 1024 } },
+  { label: 'Celular 390 x 844', size: { width: 390, height: 844 } },
+  { label: 'Celular 360 x 800', size: { width: 360, height: 800 } },
+]
+
+interface Props {
+  visible: boolean
+  settings: Settings
+  save: (patch: Partial<Settings>) => Promise<void>
+  draft: Draft | null
+  setDraft: (draft: Draft | null) => void
+  notify: (notice: Notice | null) => void
+}
+
+export function BrowserPage({ visible, settings, save, draft, setDraft, notify }: Props) {
+  const page = useEvent('page')
+  const [address, setAddress] = useState(settings.lastUrl)
+  const [viewport, setViewport] = useState(settings.viewport)
+  const [custom, setCustom] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
+
+  const act = (work: Promise<unknown>) => work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+
+  useEffect(() => {
+    if (page?.url) setAddress(page.url)
+  }, [page?.url])
+
+  // O site é uma camada nativa sobre a janela: o processo principal precisa saber onde ela cabe.
+  useLayoutEffect(() => {
+    const element = stage.current
+    if (!visible || !element) {
+      void sentinel.setBounds(null)
+      return
+    }
+    const sync = () => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      void sentinel.setBounds({ x, y, width, height })
+    }
+    const observer = new ResizeObserver(sync)
+    observer.observe(element)
+    // Um aviso no topo desloca a área sem mudar a largura dela.
+    window.addEventListener('resize', sync)
+    sync()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', sync)
+    }
+  }, [visible])
+
+  const applyViewport = (size: Viewport | null) => {
+    setViewport(size)
+    void act(sentinel.setViewport(size))
+  }
+  const preset = PRESETS.findIndex(
+    ({ size }) => size.width === viewport?.width && size.height === viewport.height,
+  )
+  const isCustom = custom || (viewport !== null && preset < 0)
+
+  return (
+    <div className="browser" hidden={!visible}>
+      <div className="column">
+        <form
+          className="toolbar"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void act(sentinel.navigate(address))
+          }}
+        >
+          <button type="button" className="icon" aria-label="Voltar" disabled={!page?.canGoBack} onClick={() => act(sentinel.goBack())}>
+            <ArrowLeft size={16} />
+          </button>
+          <button type="button" className="icon" aria-label="Avançar" disabled={!page?.canGoForward} onClick={() => act(sentinel.goForward())}>
+            <ArrowRight size={16} />
+          </button>
+          <button type="button" className="icon" aria-label="Recarregar" disabled={!page?.url} onClick={() => act(sentinel.reload())}>
+            <RotateCw size={16} />
+          </button>
+          <input
+            className="address"
+            aria-label="Endereço"
+            placeholder="Endereço do sistema testado"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <select
+            aria-label="Viewport"
+            value={isCustom ? 'custom' : preset < 0 ? 'livre' : String(preset)}
+            onChange={({ target }) => {
+              setCustom(target.value === 'custom')
+              if (target.value === 'custom') applyViewport(viewport ?? { width: 1280, height: 720 })
+              else applyViewport(target.value === 'livre' ? null : PRESETS[Number(target.value)]!.size)
+            }}
+          >
+            <option value="livre">Ajustar à janela</option>
+            {PRESETS.map(({ label }, index) => (
+              <option key={label} value={index}>
+                {label}
+              </option>
+            ))}
+            <option value="custom">Personalizado</option>
+          </select>
+          {isCustom && viewport && (
+            <>
+              {(['width', 'height'] as const).map((side) => (
+                <input
+                  key={side}
+                  className="size"
+                  type="number"
+                  min={100}
+                  max={7680}
+                  aria-label={side === 'width' ? 'Largura' : 'Altura'}
+                  defaultValue={viewport[side]}
+                  onBlur={({ target }) => {
+                    const value = Number(target.value)
+                    if (value !== viewport[side]) applyViewport({ ...viewport, [side]: value })
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return
+                    event.preventDefault()
+                    event.currentTarget.blur()
+                  }}
+                />
+              ))}
+            </>
+          )}
+          <button
+            type="button"
+            className="primary"
+            aria-pressed={page?.inspecting ?? false}
+            disabled={!page?.url || draft !== null}
+            title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
+            onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
+          >
+            <MousePointerClick size={15} />
+            {page?.inspecting ? 'Clique no elemento' : 'Relatar elemento'}
+          </button>
+        </form>
+        <div className="stage" ref={stage}>
+          {!page?.url && (
+            <div className="empty">
+              <h2>Abra o sistema que você vai testar</h2>
+              <p>Digite o endereço acima. As requisições e o console aparecem no painel de baixo.</p>
+            </div>
+          )}
+        </div>
+        <div className="statusbar">
+          {page?.error ? (
+            <span className="error-text">{page.error}</span>
+          ) : (
+            <span>{page?.loading ? 'Carregando' : page?.title}</span>
+          )}
+          {page?.url && (
+            <span>
+              {page.viewport.width} x {page.viewport.height}
+              {page.scale < 1 && `, exibido em ${Math.round(page.scale * 100)}%`}
+            </span>
+          )}
+        </div>
+        <LogsPanel canReport={draft === null} onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))} />
+      </div>
+      {draft && (
+        <ReportPanel
+          key={draft.id}
+          draft={draft}
+          settings={settings}
+          save={save}
+          onSaved={(bug) => {
+            setDraft(null)
+            notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
+          }}
+          onDiscard={() => {
+            void sentinel.discardDraft(draft.id)
+            setDraft(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
