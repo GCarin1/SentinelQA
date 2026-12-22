@@ -15,7 +15,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -94,7 +94,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -346,6 +346,48 @@
         "specs_affected": [
           {
             "capability": "perfil",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0010-gravar-teste-ia-partir",
+        "title": "Gravar um teste sem IA a partir do uso do navegador embutido",
+        "path": ".doctrina/changes/archive/2026-12-22-0010-gravar-teste-ia-partir",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0011-levar-login-navegador-embutido",
+        "title": "Levar o login do navegador embutido para os navegadores externos",
+        "path": ".doctrina/changes/archive/2026-12-22-0011-levar-login-navegador-embutido",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0012-importar-openapi-swagger-como",
+        "title": "Importar OpenAPI e Swagger como especificação resumida",
+        "path": ".doctrina/changes/archive/2026-12-22-0012-importar-openapi-swagger-como",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
             "operation": "MODIFIED"
           }
         ],

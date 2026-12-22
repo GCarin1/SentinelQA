@@ -3,7 +3,7 @@
  * protocolo DevTools, por isso cada uma precisa ser autocontida.
  */
 
-const HELPERS = `
+export const HELPERS = `
   const visible = (el) => {
     const rect = el.getBoundingClientRect()
     const css = getComputedStyle(el)
@@ -21,11 +21,8 @@ const HELPERS = `
   }
 `
 
-/** Lista o que dá para usar na página, com nomes e seletores candidatos. */
-export const SNAPSHOT = `(() => {
-  ${HELPERS}
-  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable=true],[onclick],' +
-    ['button','link','checkbox','radio','tab','menuitem','option','switch','combobox','textbox'].map((r) => '[role=' + r + ']').join(',')
+/** Nome para pessoas e seletores candidatos de um elemento. Depende de HELPERS. */
+export const DESCRIBE = `
   // Um rótulo que envolve o campo traz junto o texto dele (as opções de um select, por exemplo).
   const labelText = (el) => {
     if (!el.labels || !el.labels[0]) return ''
@@ -63,6 +60,14 @@ export const SNAPSHOT = `(() => {
     add(path.join(' > '))
     return out
   }
+`
+
+/** Lista o que dá para usar na página, com nomes e seletores candidatos. */
+export const SNAPSHOT = `(() => {
+  ${HELPERS}
+  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable=true],[onclick],' +
+    ['button','link','checkbox','radio','tab','menuitem','option','switch','combobox','textbox'].map((r) => '[role=' + r + ']').join(',')
+  ${DESCRIBE}
   const elements = [...document.querySelectorAll(query)].filter(visible).slice(0, 150).map((el) => ({
     kind: el.getAttribute('role') || (el.localName === 'input' ? 'input ' + el.type : el.localName),
     label: nameOf(el),

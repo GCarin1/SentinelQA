@@ -1,0 +1,225 @@
+{
+  "change": "0010-gravar-teste-ia-partir",
+  "title": "Gravar um teste sem IA a partir do uso do navegador embutido",
+  "lane": "product",
+  "why": "Gravar um teste sem IA a partir do uso do navegador embutido",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário grava um teste, o sistema deve transformar as ações dele no navegador embutido em passos, sem chamar um modelo."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando uma ação não pode ser gravada, o sistema deve avisar o usuário durante a gravação."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve expor a gravação ao site testado nem mostrar no Gherkin a senha digitada."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Um login feito à mão vira um teste em Gherkin que, reexecutado, envia os mesmos dados",
+      "proof": "test/e2e-record.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um clique dentro de iframe mostra o aviso de que não foi gravado",
+      "proof": "test/e2e-record.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "A página testada não encontra nenhum sinal da gravação no próprio contexto",
+      "proof": "test/e2e-record.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Captura na página e conversão em passos",
+      "kind": "run",
+      "command": "npx vitest run test/recording.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Painel de gravação e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "package-lock.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:07.601Z"
+      },
+      {
+        "path": "package.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:07.821Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:08.037Z"
+      },
+      {
+        "path": "src/main/browsers/embedded.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:08.251Z"
+      },
+      {
+        "path": "src/main/browsers/external.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:08.477Z"
+      },
+      {
+        "path": "src/main/driver-scripts.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:08.697Z"
+      },
+      {
+        "path": "src/main/ide/tools.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:08.914Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:09.134Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:09.353Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:09.568Z"
+      },
+      {
+        "path": "src/renderer/src/AgentPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:09.786Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:10.006Z"
+      },
+      {
+        "path": "src/renderer/src/BrowserPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:10.229Z"
+      },
+      {
+        "path": "src/renderer/src/KnowledgePage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:10.449Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:10.664Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:10.887Z"
+      },
+      {
+        "path": "src/shared/ide.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:11.101Z"
+      },
+      {
+        "path": "src/shared/steps.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:11.315Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:11.538Z"
+      },
+      {
+        "path": "src/main/browsers/login.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:11.761Z"
+      },
+      {
+        "path": "src/main/recorder-script.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:11.982Z"
+      },
+      {
+        "path": "src/main/recorder.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:12.204Z"
+      },
+      {
+        "path": "src/renderer/src/RecordPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:12.419Z"
+      },
+      {
+        "path": "src/shared/openapi.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:12.639Z"
+      },
+      {
+        "path": "src/shared/recording.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:12.863Z"
+      },
+      {
+        "path": "test/e2e-record.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:13.081Z"
+      },
+      {
+        "path": "test/login.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:13.296Z"
+      },
+      {
+        "path": "test/openapi.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:13.514Z"
+      },
+      {
+        "path": "test/recording.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:13.730Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

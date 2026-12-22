@@ -18,6 +18,7 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
   goToAgent: () => void
+  goToBrowser: () => void
 }
 
 function status(test: TestCase): { label: string; className: string } {
@@ -25,7 +26,7 @@ function status(test: TestCase): { label: string; className: string } {
   return test.lastRun.ok ? { label: 'Passou', className: 'ok' } : { label: 'Falhou', className: 'critica' }
 }
 
-export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent }: Props) {
+export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listTests().then(setTests).catch(fail)
@@ -37,10 +38,11 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
     return (
       <div className="empty">
         <h2>Nenhum teste salvo</h2>
-        <p>Peça um teste ao agente. Ele percorre o cenário uma vez, e depois você reexecuta quando quiser, sem usar IA.</p>
+        <p>Peça um teste ao agente ou grave você mesmo no navegador. Depois, reexecute quando quiser, sem usar IA.</p>
         <button className="primary" onClick={goToAgent}>
           Pedir um teste
         </button>
+        <button onClick={goToBrowser}>Gravar no navegador</button>
       </div>
     )
   }
@@ -80,14 +82,24 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
             notify={notify}
           />
           {settings.testBrowser !== 'embutido' && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={settings.testWindow}
-                onChange={({ target }) => void save({ testWindow: target.checked })}
-              />
-              Mostrar a janela
-            </label>
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.testWindow}
+                  onChange={({ target }) => void save({ testWindow: target.checked })}
+                />
+                Mostrar a janela
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.testLogin}
+                  onChange={({ target }) => void save({ testLogin: target.checked })}
+                />
+                Usar o login do navegador embutido
+              </label>
+            </>
           )}
         </div>
         <ul className="bug-list scroll">

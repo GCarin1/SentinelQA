@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request } from 'playwright-core'
 import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
 import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
+import type { Login } from './login'
 import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido'>
@@ -61,6 +62,8 @@ export interface LaunchOptions {
   visible: boolean
   /** Monitor e posição da janela, quando o navegador permite escolher. */
   position: Pick<Rect, 'x' | 'y'> | null
+  /** Sessão do embutido, ou null para abrir sem login. */
+  login: Login | null
 }
 
 /** Navegador instalado na máquina, com janela e sessão próprias a cada execução. */
@@ -81,7 +84,7 @@ export class ExternalBrowser implements BrowserPort {
     readonly viewport: Viewport,
   ) {}
 
-  static async launch({ id, viewport, visible, position }: LaunchOptions): Promise<ExternalBrowser> {
+  static async launch({ id, viewport, visible, position, login }: LaunchOptions): Promise<ExternalBrowser> {
     const executablePath = executableOf(id)
     if (!executablePath) throw new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`)
     const chromiumBased = id === 'chrome' || id === 'edge'
@@ -94,7 +97,9 @@ export class ExternalBrowser implements BrowserPort {
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
     })
     try {
-      const context = await browser.newContext({ viewport })
+      const context = await browser.newContext({ viewport, ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}) })
+      // Um a um: um cookie que este navegador recusa não pode derrubar os outros.
+      await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
       const self = new ExternalBrowser(browser, context, viewport)
       // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
       context.on('page', (page) => self.attach(page))

@@ -72,9 +72,12 @@ export function describeStep(step: Step): string {
   }
 }
 
+/** Passo que confere um resultado, em vez de agir. */
+export const isCheck = (step: Step): boolean => /^(ver-|nao-ver|requisicao)/.test(step.action)
+
 function keyword(step: Step): string {
   if (step.action === 'abrir') return 'Dado que'
-  return /^(ver-|nao-ver|requisicao)/.test(step.action) ? 'Então' : 'Quando'
+  return isCheck(step) ? 'Então' : 'Quando'
 }
 
 /** Uma linha de Gherkin por passo, na mesma ordem dos passos. */

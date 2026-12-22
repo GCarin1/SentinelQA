@@ -9,3 +9,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0007-pagina-observabilidade-metricas-qa — Página de observabilidade com métricas de QA e atividade dos agentes por período (specs: observabilidade MODIFIED)
 - 2026-12-22 — 0008-exportar-bugs-jira-businessmap — Exportar bugs para Jira, Businessmap e Obsidian (specs: exportacao MODIFIED)
 - 2026-12-22 — 0009-exportar-importar-perfil-credenciais — Exportar e importar o perfil sem credenciais (specs: perfil MODIFIED)
+- 2026-12-22 — 0010-gravar-teste-ia-partir — Gravar um teste sem IA a partir do uso do navegador embutido (specs: testes MODIFIED)
+- 2026-12-22 — 0011-levar-login-navegador-embutido — Levar o login do navegador embutido para os navegadores externos (specs: navegador MODIFIED)
+- 2026-12-22 — 0012-importar-openapi-swagger-como — Importar OpenAPI e Swagger como especificação resumida (specs: base-de-conhecimento MODIFIED)

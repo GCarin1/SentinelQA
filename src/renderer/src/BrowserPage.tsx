@@ -1,9 +1,12 @@
-import { ArrowLeft, ArrowRight, MousePointerClick, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, MousePointerClick, RotateCw } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Recording } from '../../shared/recording'
+import type { TestCase } from '../../shared/steps'
 import type { Draft, Settings, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { LogsPanel } from './LogsPanel'
+import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
 import { PRESETS } from './viewports'
 
@@ -11,6 +14,8 @@ interface Props {
   visible: boolean
   /** O navegador está sob controle do agente ou de um teste. */
   automated: boolean
+  recording: Recording | null
+  onRecorded: (test: TestCase) => void
   /** Painel que ocupa o lugar do relato de bug. */
   side: ReactNode
   /** Conteúdo que ocupa o lugar do navegador embutido. */
@@ -22,7 +27,7 @@ interface Props {
   notify: (notice: Notice | null) => void
 }
 
-export function BrowserPage({ visible, automated, side, cover, settings, save, draft, setDraft, notify }: Props) {
+export function BrowserPage({ visible, automated, recording, onRecorded, side, cover, settings, save, draft, setDraft, notify }: Props) {
   const page = useEvent('page')
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
@@ -77,13 +82,13 @@ export function BrowserPage({ visible, automated, side, cover, settings, save, d
             void act(sentinel.navigate(address))
           }}
         >
-          <button type="button" className="icon" aria-label="Voltar" disabled={!page?.canGoBack} onClick={() => act(sentinel.goBack())}>
+          <button type="button" className="icon" aria-label="Voltar" disabled={!page?.canGoBack || recording !== null} onClick={() => act(sentinel.goBack())}>
             <ArrowLeft size={16} />
           </button>
-          <button type="button" className="icon" aria-label="Avançar" disabled={!page?.canGoForward} onClick={() => act(sentinel.goForward())}>
+          <button type="button" className="icon" aria-label="Avançar" disabled={!page?.canGoForward || recording !== null} onClick={() => act(sentinel.goForward())}>
             <ArrowRight size={16} />
           </button>
-          <button type="button" className="icon" aria-label="Recarregar" disabled={!page?.url} onClick={() => act(sentinel.reload())}>
+          <button type="button" className="icon" aria-label="Recarregar" disabled={!page?.url || recording !== null} onClick={() => act(sentinel.reload())}>
             <RotateCw size={16} />
           </button>
           <input
@@ -136,14 +141,22 @@ export function BrowserPage({ visible, automated, side, cover, settings, save, d
           )}
           <button
             type="button"
+            disabled={!page?.url || draft !== null || automated || recording !== null}
+            title="Transforma o que você fizer no site em um teste, sem IA"
+            onClick={() => act(sentinel.startRecording())}
+          >
+            <CircleDot size={15} /> Gravar teste
+          </button>
+          <button
+            type="button"
             className="primary"
-            aria-pressed={page?.inspecting ?? false}
-            disabled={!page?.url || draft !== null || automated}
+            aria-pressed={recording === null && (page?.inspecting ?? false)}
+            disabled={!page?.url || draft !== null || automated || recording !== null}
             title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
             onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
           >
             <MousePointerClick size={15} />
-            {page?.inspecting ? 'Clique no elemento' : 'Relatar elemento'}
+            {page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}
           </button>
         </form>
         <div className="stage" ref={stage}>
@@ -170,6 +183,9 @@ export function BrowserPage({ visible, automated, side, cover, settings, save, d
         <LogsPanel canReport={draft === null} onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))} />
       </div>
       {side}
+      {recording && !draft && !side && (
+        <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} />
+      )}
       {draft && !side && (
         <ReportPanel
           key={draft.id}

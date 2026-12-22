@@ -1,0 +1,69 @@
+import type { Step, Target } from './steps'
+
+/** O que a página conta enquanto o usuário grava um teste. */
+export type Recorded =
+  | { type: 'clicar'; target: Target }
+  | { type: 'preencher'; target: Target; value: string; secret: boolean }
+  | { type: 'selecionar'; target: Target; value: string }
+  /** `target` é o campo em que a tecla foi usada, quando há um. */
+  | { type: 'tecla'; value: string; target: Target | null }
+  | { type: 'aviso'; reason: keyof typeof WARNINGS }
+
+export const WARNINGS = {
+  arquivo: 'O envio de arquivo não é gravado.',
+  dialogo: 'Você cancelou uma caixa de confirmação. Na execução, o SentinelQA sempre confirma.',
+  elemento: 'Não foi possível identificar esse elemento, e a ação não foi gravada.',
+  multipla: 'Listas com mais de uma opção marcada não são gravadas.',
+  quadro: 'O que está dentro de um quadro (iframe) não é gravado.',
+  sombra: 'Esse componente isola os próprios elementos (shadow DOM), e a ação não foi gravada.',
+}
+
+export interface Recording {
+  /** Linhas em Gherkin, sem a senha. */
+  lines: string[]
+  hasCheck: boolean
+  warning: string | null
+}
+
+/** O que o clique em "Verificar elemento" encontrou. */
+export interface Picked {
+  text: string
+  target: Target
+}
+
+const same = (step: Step | undefined, target: Target): boolean =>
+  step !== undefined && 'target' in step && step.target.selectors[0] === target.selectors[0]
+
+/** Acrescenta o que aconteceu, juntando o que na prática é um passo só. */
+export function addRecorded(steps: Step[], event: Exclude<Recorded, { type: 'aviso' }>): Step[] {
+  const last = steps.at(-1)
+  switch (event.type) {
+    case 'clicar':
+    case 'selecionar': {
+      const { type: action, ...rest } = event
+      return [...steps, { action, ...rest } as Step]
+    }
+    case 'preencher': {
+      const { target, value, secret } = event
+      // Cada letra digitada chega aqui, e o clique que deu foco ao campo já está contido no preenchimento.
+      const merge = (last?.action === 'preencher' || last?.action === 'clicar') && same(last, target)
+      return [...(merge ? steps.slice(0, -1) : steps), { action: 'preencher', target, value, ...(secret ? { secret } : {}) }]
+    }
+    case 'tecla': {
+      const { target, value } = event
+      // A tecla vai para o campo com foco: se nenhum passo anterior o focou, um clique faz isso.
+      const focused = !target || same(steps.findLast(({ action }) => action !== 'tecla'), target)
+      return [...steps, ...(focused ? [] : [{ action: 'clicar', target } as Step]), { action: 'tecla', value }]
+    }
+  }
+}
+
+const MAX_TEXT = 120
+
+/** Texto curto é a verificação mais clara. Sem texto, basta o elemento estar na tela. */
+export function checkFrom({ text, target }: Picked): Step {
+  if (!text) return { action: 'ver-elemento', target }
+  if (text.length <= MAX_TEXT) return { action: 'ver-texto', value: text }
+  const cut = text.slice(0, MAX_TEXT)
+  return { action: 'ver-texto', value: cut.slice(0, Math.max(cut.lastIndexOf(' '), 0) || MAX_TEXT) }
+}

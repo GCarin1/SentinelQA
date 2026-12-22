@@ -3,6 +3,7 @@ import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId
 import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { History } from './metrics'
+import type { Recording } from './recording'
 import type { Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
 
@@ -119,6 +120,8 @@ export interface Settings {
   /** Navegador e janela usados na reexecução dos testes. */
   testBrowser: BrowserId
   testWindow: boolean
+  /** Leva o login do embutido para o navegador externo dos testes. */
+  testLogin: boolean
   jira: JiraSettings
   businessmap: BusinessmapSettings
   /** Pasta do cofre do Obsidian. */
@@ -134,6 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastUrl: '',
   testBrowser: 'embutido',
   testWindow: true,
+  testLogin: false,
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',
@@ -186,6 +190,8 @@ export interface AgentOptions {
   displayId: number | null
   /** Navegadores externos podem trabalhar sem janela. */
   showWindow: boolean
+  /** Leva ao navegador externo o login feito no embutido. */
+  useLogin: boolean
 }
 
 export interface DisplayInfo {
@@ -244,6 +250,13 @@ export interface Api {
   setViewport(viewport: Viewport | null): Promise<void>
   setInspecting(on: boolean): Promise<void>
   clearLogs(): Promise<void>
+  /** Começa a transformar o uso do navegador embutido em teste. */
+  startRecording(): Promise<void>
+  /** O próximo elemento clicado vira uma verificação. */
+  recordCheck(): Promise<void>
+  undoRecording(): Promise<void>
+  finishRecording(feature: string, name: string): Promise<TestCase>
+  discardRecording(): Promise<void>
   requestDetail(id: number): Promise<NetworkDetail | null>
   reportRequest(id: number): Promise<Draft>
   discardDraft(id: string): Promise<void>
@@ -322,6 +335,8 @@ export interface Events {
   /** Imagem atual do navegador de um agente. */
   preview: { agentId: number; dataUrl: string }
   testProgress: TestProgress[]
+  /** Gravação em andamento, ou null. */
+  recording: Recording | null
   /** Fila de tarefas da IDE. */
   ideTasks: IdeTask[]
   /** Agentes de IDE conectados agora. */

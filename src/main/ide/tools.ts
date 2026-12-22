@@ -91,7 +91,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
       await agent?.finish()
       agent = null
       const started = await automation.startIde(
-        { goal: string(args, 'objetivo'), browser, viewport, showWindow: args['mostrar_janela'] !== false },
+        { goal: string(args, 'objetivo'), browser, viewport, showWindow: args['mostrar_janela'] !== false, useLogin: args['usar_login'] === true },
         browser === 'embutido' ? null : events.windowPosition(),
         url,
       )

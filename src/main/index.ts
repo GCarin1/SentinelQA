@@ -15,6 +15,9 @@ import { siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
+import { summarizeOpenApi } from '../shared/openapi'
+import { normalizeUrl } from './browsers/port'
+import { Recorder } from './recorder'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
 import { Trackers } from './trackers'
@@ -90,6 +93,12 @@ async function createWindow(): Promise<void> {
     return { connector: connectors[connector], model: models[connector] }
   }
   const automation = new Automation(browser, store, emit, selected)
+  const recorder = new Recorder(
+    browser,
+    () => automation.holdEmbedded(),
+    (test) => store.addTest(test),
+    (state) => emit('recording', state),
+  )
   const updater = new Updater((state) => emit('update', state))
 
   const handshakeFile = join(app.getPath('userData'), 'ponte.json')
@@ -161,6 +170,7 @@ async function createWindow(): Promise<void> {
 
   const api: Api = {
     async navigate(url) {
+      recorder.opened(normalizeUrl(url))
       store.saveSettings({ lastUrl: await browser.navigate(url) })
     },
     goBack: async () => browser.goBack(),
@@ -172,6 +182,11 @@ async function createWindow(): Promise<void> {
       store.saveSettings({ viewport })
     },
     setInspecting: (on) => browser.setInspecting(on),
+    startRecording: () => recorder.start(),
+    recordCheck: () => recorder.check(),
+    undoRecording: async () => recorder.undo(),
+    finishRecording: (feature, name) => recorder.finish(feature, name),
+    discardRecording: () => recorder.discard(),
     clearLogs: async () => browser.clearLogs(),
     requestDetail: async (id) => browser.detail(id),
     async reportRequest(id) {
@@ -315,8 +330,13 @@ async function createWindow(): Promise<void> {
         properties: ['openFile', 'multiSelections'],
       })
       for (const file of canceled ? [] : filePaths) {
-        if (statSync(file).size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)
-        store.saveKnowledge({ id: null, title: basename(file), content: readFileSync(file, 'utf8') })
+        // Um contrato de API é resumido, então pode ser maior que um texto que entra inteiro.
+        const { size } = statSync(file)
+        if (size > 20 * 1024 * 1024) throw new Error(`${basename(file)} passa de 20 MB.`)
+        const content = readFileSync(file, 'utf8')
+        const api = summarizeOpenApi(content)
+        if (!api && size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)
+        store.saveKnowledge({ id: null, ...(api ?? { title: basename(file), content }) })
       }
       return store.knowledge()
     },
@@ -383,6 +403,7 @@ async function createWindow(): Promise<void> {
     browser.emitPage()
     emit('update', updater.state)
     emit('agents', automation.agents)
+    emit('recording', recorder.state)
     emitTasks()
     emit('ideOnline', ideOnline)
   })

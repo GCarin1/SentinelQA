@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Purpose
 
@@ -25,10 +25,13 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário reexecuta um teste salvo, o sistema deve executar a automação sem chamar um modelo.
 - Quando um seletor deixa de funcionar e o usuário aciona a IA, o sistema deve propor a correção para aprovação do usuário.
 - Quando o usuário escolhe um navegador, o sistema deve reexecutar os testes nele.
+- Quando o usuário grava um teste, o sistema deve transformar as ações dele no navegador embutido em passos, sem chamar um modelo.
+- Quando uma ação não pode ser gravada, o sistema deve avisar o usuário durante a gravação.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve alterar um teste salvo por correção da IA sem a aprovação do usuário.
+- O sistema não deve expor a gravação ao site testado nem mostrar no Gherkin a senha digitada.
 
 ## Acceptance criteria
 
@@ -36,6 +39,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 2. [verified] Um teste salvo é reexecutado com todos os conectores de IA desligados. — verified by `test/e2e-agent.test.ts`
 3. [verified] Uma correção proposta para um seletor quebrado só altera o teste depois da aprovação. — verified by `test/e2e-agent.test.ts`
 4. [verified] Os testes salvos rodam no Chrome, em paralelo e sem IA — verified by `test/e2e-parallel.test.ts`
+5. [verified] Um login feito à mão vira um teste em Gherkin que, reexecutado, envia os mesmos dados — verified by `test/e2e-record.test.ts`
+6. [verified] Um clique dentro de iframe mostra o aviso de que não foi gravado — verified by `test/e2e-record.test.ts`
+7. [verified] A página testada não encontra nenhum sinal da gravação no próprio contexto — verified by `test/e2e-record.test.ts`
 
 ## Maturity
 

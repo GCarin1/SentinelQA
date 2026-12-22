@@ -1,6 +1,6 @@
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
-import { describeStep, type Step, type TestCase } from '../shared/steps'
+import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
 import type { BrowserId } from '../shared/browsers'
 import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
@@ -14,7 +14,6 @@ import type { Store } from './store'
 const MAX_TURNS = 25
 /** Cada navegador externo consome algumas centenas de MB de memória. */
 const MAX_AGENTS = 6
-const CHECKS = /^(ver-|nao-ver|requisicao)/
 
 type Emit = <K extends 'agents' | 'preview' | 'testProgress'>(event: K, payload: Events[K]) => void
 type AskModel = { connector: Connector; model: string }
@@ -25,6 +24,8 @@ interface Target {
   viewport: Viewport
   visible: boolean
   position: Position | null
+  /** Leva ao navegador externo o login feito no embutido. */
+  login: boolean
 }
 
 interface Session {
@@ -80,22 +81,29 @@ export class Automation {
     for (const { controller } of [...this.sessions, ...this.tests.values()]) controller.abort(new Cancelled())
   }
 
+  /** Reserva o navegador embutido, que atende um trabalho por vez, e devolve como liberar. */
+  holdEmbedded(): () => void {
+    if (this.embeddedBusy) throw new Error('O navegador embutido já está em uso. Escolha outro navegador ou espere terminar.')
+    this.embeddedBusy = true
+    return () => (this.embeddedBusy = false)
+  }
+
   /** Abre o navegador escolhido, entrega ao trabalho e fecha no fim. */
   private async withBrowser<T>(
-    { browser, viewport, visible, position }: Target,
+    { browser, viewport, visible, position, login }: Target,
     controller: AbortController,
     work: (port: BrowserPort) => Promise<T>,
   ): Promise<T> {
     if (browser === 'embutido') {
-      if (this.embeddedBusy) throw new Error('O navegador embutido já está em uso. Escolha outro navegador ou espere terminar.')
-      this.embeddedBusy = true
+      const release = this.holdEmbedded()
       try {
         return await this.embedded.automate(viewport, () => work(this.embedded))
       } finally {
-        this.embeddedBusy = false
+        release()
       }
     }
-    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position })
+    const session = login ? await this.embedded.login() : null
+    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session })
     external.onClosed = () => controller.abort(new Error('A janela do navegador foi fechada.'))
     const close = () => void external.close()
     controller.signal.addEventListener('abort', close)
@@ -113,13 +121,13 @@ export class Automation {
   private async withTest<T>(id: number, work: (test: TestCase, target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     const test = this.store.test(id)
-    const { testBrowser, testWindow } = this.store.settings()
+    const { testBrowser, testWindow, testLogin } = this.store.settings()
     const controller = new AbortController()
     this.tests.set(id, { controller, step: 0 })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work(test, { browser: testBrowser, viewport, visible: testWindow, position: null }, controller)
+      return await work(test, { browser: testBrowser, viewport, visible: testWindow, position: null, login: testLogin }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -239,7 +247,7 @@ export class Automation {
       if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
       return answer
     }
-    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position }
+    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
     void this.run(session, target, () => ({ connector: connector.name, model: model || null, costUsd: cost }), async (context) => {
       const named = await this.loop(context, ask)
       if (options.mode !== 'tarefa') this.saveSteps(context, target.viewport, named, options.mode === 'teste')
@@ -249,13 +257,13 @@ export class Automation {
 
   /** Abre um navegador para o agente da IDE. Ele aparece entre os agentes e pode ser interrompido como os outros. */
   startIde(
-    { goal, browser, viewport, showWindow }: Pick<AgentOptions, 'goal' | 'browser' | 'viewport' | 'showWindow'>,
+    { goal, browser, viewport, showWindow, useLogin }: Pick<AgentOptions, 'goal' | 'browser' | 'viewport' | 'showWindow' | 'useLogin'>,
     position: Position | null,
     url: string,
   ): Promise<IdeAgent> {
     const session = this.open({ goal, mode: 'tarefa', browser, viewport }, 'ide')
     const { signal } = session.controller
-    const target = { browser, viewport: session.state.viewport, visible: showWindow, position }
+    const target = { browser, viewport: session.state.viewport, visible: showWindow, position, login: useLogin }
     return new Promise((resolve, reject) => {
       const ended: Promise<void> = this.run(session, target, () => ({ connector: 'IDE', model: null, costUsd: null }), (context) =>
         new Promise<void>((finish) => {
@@ -447,7 +455,7 @@ export class Automation {
     // Sem um endereço inicial o teste dependeria da página em que o usuário estava.
     const useful = first < 0 ? [] : steps.slice(first)
     if (useful.length < 2) throw new Error('Nenhum teste foi salvo: o agente não percorreu um caminho completo.')
-    if (needsCheck && !useful.some((step) => CHECKS.test(step.action))) {
+    if (needsCheck && !useful.some(isCheck)) {
       throw new Error('Nenhum teste foi salvo: o agente não verificou nenhum resultado.')
     }
     const test = this.store.addTest({

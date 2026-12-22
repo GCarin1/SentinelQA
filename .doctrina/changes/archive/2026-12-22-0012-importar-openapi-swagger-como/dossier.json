@@ -1,0 +1,213 @@
+{
+  "change": "0012-importar-openapi-swagger-como",
+  "title": "Importar OpenAPI e Swagger como especificação resumida",
+  "lane": "product",
+  "why": "Importar OpenAPI e Swagger como especificação resumida",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário importa um contrato OpenAPI 3 ou Swagger 2, o sistema deve guardar um resumo por operação com parâmetros, corpo, limites, respostas e autenticação."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Um contrato em YAML e o mesmo em JSON geram o mesmo resumo, com campos obrigatórios e limites",
+      "proof": "test/openapi.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "De um contrato com centenas de operações, a IA recebe a que o pedido menciona",
+      "proof": "test/openapi.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Resumo do contrato",
+      "kind": "run",
+      "command": "npx vitest run test/openapi.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Importação na página Conhecimento",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/openapi.ts",
+      "package.json",
+      "package-lock.json",
+      "src/main/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "package-lock.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:29.096Z"
+      },
+      {
+        "path": "package.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:29.364Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:29.743Z"
+      },
+      {
+        "path": "src/main/browsers/embedded.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:30.099Z"
+      },
+      {
+        "path": "src/main/browsers/external.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:30.377Z"
+      },
+      {
+        "path": "src/main/driver-scripts.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:30.681Z"
+      },
+      {
+        "path": "src/main/ide/tools.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:30.933Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:31.213Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:31.538Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:31.775Z"
+      },
+      {
+        "path": "src/renderer/src/AgentPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:32.106Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:32.397Z"
+      },
+      {
+        "path": "src/renderer/src/BrowserPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:32.712Z"
+      },
+      {
+        "path": "src/renderer/src/KnowledgePage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:33.032Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:33.351Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:33.639Z"
+      },
+      {
+        "path": "src/shared/ide.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:33.967Z"
+      },
+      {
+        "path": "src/shared/steps.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:34.263Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:34.582Z"
+      },
+      {
+        "path": "src/main/browsers/login.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:34.880Z"
+      },
+      {
+        "path": "src/main/recorder-script.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:35.184Z"
+      },
+      {
+        "path": "src/main/recorder.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:35.467Z"
+      },
+      {
+        "path": "src/renderer/src/RecordPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:35.814Z"
+      },
+      {
+        "path": "src/shared/openapi.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:36.126Z"
+      },
+      {
+        "path": "src/shared/recording.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:36.426Z"
+      },
+      {
+        "path": "test/e2e-record.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:36.754Z"
+      },
+      {
+        "path": "test/login.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:37.048Z"
+      },
+      {
+        "path": "test/openapi.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:37.342Z"
+      },
+      {
+        "path": "test/recording.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:26:37.599Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

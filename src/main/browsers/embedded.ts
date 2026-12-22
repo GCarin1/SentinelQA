@@ -12,10 +12,15 @@ import type {
   Rect,
   Viewport,
 } from '../../shared/types'
+import type { Picked, Recorded } from '../../shared/recording'
+import { BINDING, PICK, RECORDER } from '../recorder-script'
+import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { outline } from './image'
 import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
 
+/** Contexto de execução da gravação: o site não enxerga o que roda nele. */
+const RECORDER_WORLD = 'sentinel-gravacao'
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
 
 type Emit = <K extends 'page' | 'network' | 'console' | 'draft'>(event: K, payload: Events[K]) => void
@@ -48,6 +53,9 @@ export class SiteBrowser implements BrowserPort {
   private flushTimer: NodeJS.Timeout | null = null
   private metricsKey = ''
   private automations = 0
+  private recording: { scriptId: string; onEvent: (event: Recorded) => void } | null = null
+  /** Espera um clique para verificar, em vez de relatar um bug. */
+  private onPick: ((picked: Picked) => void) | null = null
 
   constructor(
     window: BaseWindow,
@@ -286,10 +294,45 @@ export class SiteBrowser implements BrowserPort {
     }
   }
 
+  /** Cookies de todos os sites e o armazenamento local da página aberta. */
+  async login(): Promise<Login> {
+    const cookies = await this.view.webContents.session.cookies.get({})
+    // Páginas sem origem própria negam o acesso ao armazenamento.
+    const storage = this.url ? await this.evaluate<Record<string, string>>('({ ...localStorage })').catch(() => ({})) : {}
+    return toLogin(cookies, this.url, storage)
+  }
+
+  // ---- Gravação ----
+
+  async startCapture(onEvent: (event: Recorded) => void): Promise<void> {
+    await this.setInspecting(false)
+    await this.send('Runtime.addBinding', { name: BINDING, executionContextName: RECORDER_WORLD })
+    const { identifier } = (await this.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: RECORDER,
+      worldName: RECORDER_WORLD,
+      runImmediately: true,
+    })) as { identifier: string }
+    this.recording = { scriptId: identifier, onEvent }
+  }
+
+  async stopCapture(): Promise<void> {
+    const identifier = this.recording?.scriptId
+    this.recording = null
+    await this.setInspecting(false)
+    if (identifier) await this.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    await this.send('Runtime.removeBinding', { name: BINDING })
+  }
+
+  async pickElement(onPick: (picked: Picked) => void): Promise<void> {
+    await this.setInspecting(true)
+    this.onPick = onPick
+  }
+
   // ---- Inspeção e evidências ----
 
   async setInspecting(on: boolean): Promise<void> {
     this.inspecting = on
+    this.onPick = null
     await this.send('Overlay.setInspectMode', {
       mode: on ? 'searchForNode' : 'none',
       highlightConfig: {
@@ -304,9 +347,20 @@ export class SiteBrowser implements BrowserPort {
   }
 
   private async onNodePicked(backendNodeId: number): Promise<void> {
+    const { onPick } = this
     await this.setInspecting(false)
     await this.send('Overlay.hideHighlight')
     const { object } = (await this.send('DOM.resolveNode', { backendNodeId })) as { object: { objectId: string } }
+    if (onPick) {
+      const { result } = (await this.send('Runtime.callFunctionOn', {
+        objectId: object.objectId,
+        functionDeclaration: PICK,
+        returnByValue: true,
+      })) as { result: { value: Picked | Extract<Recorded, { type: 'aviso' }>['reason'] } }
+      if (typeof result.value === 'string') this.recording?.onEvent({ type: 'aviso', reason: result.value })
+      else onPick(result.value)
+      return
+    }
     const { result } = (await this.send('Runtime.callFunctionOn', {
       objectId: object.objectId,
       functionDeclaration: DESCRIBE_ELEMENT,
@@ -378,6 +432,12 @@ export class SiteBrowser implements BrowserPort {
       case 'Page.javascriptDialogOpening':
         // Um alerta pararia a automação à espera de um clique que ninguém dará.
         if (this.automations > 0) void this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
+        return
+      case 'Page.javascriptDialogClosed':
+        if (!params.result) this.recording?.onEvent({ type: 'aviso', reason: 'dialogo' })
+        return
+      case 'Runtime.bindingCalled':
+        if (params.name === BINDING) this.recording?.onEvent(JSON.parse(params.payload) as Recorded)
         return
       case 'Overlay.inspectNodeRequested':
         this.onNodePicked(params.backendNodeId).catch((error: Error) =>

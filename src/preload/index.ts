@@ -4,6 +4,7 @@ import type { Api, Bridge } from '../shared/types'
 // A lista fecha a ponte: a interface só alcança estes canais.
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
+  'startRecording', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
   'requestDetail', 'reportRequest', 'discardDraft', 'saveBug', 'listBugs', 'updateBug', 'deleteBug', 'bugImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',

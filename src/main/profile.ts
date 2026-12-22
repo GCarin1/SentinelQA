@@ -281,6 +281,7 @@ function readSettings(value: unknown): Partial<Settings> {
     viewport: nullable(viewport),
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,
+    testLogin: boolean,
     jira: texts(DEFAULT_SETTINGS.jira),
     businessmap: texts(DEFAULT_SETTINGS.businessmap),
   }

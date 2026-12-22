@@ -65,6 +65,7 @@ export const IDE_TOOLS = [
       largura: integer('Largura do viewport'),
       altura: integer('Altura do viewport'),
       mostrar_janela: { type: 'boolean', description: 'Vale para navegadores externos. Padrão: true' },
+      usar_login: { type: 'boolean', description: 'Leva ao navegador externo o login feito no embutido. Só use quando o teste não é do próprio login. Padrão: false' },
     },
     ['url', 'objetivo'],
   ),

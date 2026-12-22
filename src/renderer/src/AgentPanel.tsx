@@ -106,13 +106,14 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   const [displays, setDisplays] = useState<DisplayInfo[]>([])
   const [displayId, setDisplayId] = useState<number | null>(null)
   const [showWindow, setShowWindow] = useState(true)
+  const [useLogin, setUseLogin] = useState(false)
 
   useEffect(() => void sentinel.displays().then(setDisplays), [])
 
   const start = () => {
     if (!goal.trim()) return
     sentinel
-      .startAgent({ goal, mode, browser, viewport, displayId, showWindow })
+      .startAgent({ goal, mode, browser, viewport, displayId, showWindow, useLogin })
       .then(started)
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
@@ -180,7 +181,15 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
               </select>
             </label>
           )}
-          <p className="hint">Cada agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.</p>
+          <label className="check">
+            <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
+            Usar o login do navegador embutido
+          </label>
+          <p className="hint">
+            {useLogin
+              ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
+              : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
+          </p>
         </>
       )}
       <p className="hint">

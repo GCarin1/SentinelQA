@@ -40,6 +40,7 @@ export function App() {
   const update = useEvent('update')
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
+  const recording = useEvent('recording', null)
   const ideTasks = useEvent('ideTasks', [])
   const ideOnline = useEvent('ideOnline', [])
   const [previews, setPreviews] = useState<Record<number, string>>({})
@@ -85,6 +86,7 @@ export function App() {
         {PAGES.map(({ id, label, Icon }) => (
           <button key={id} className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
             <Icon size={16} /> {label}
+            {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
             {id === 'agente' && running.length > 0 && <small className="running">{running.length} ativo{running.length > 1 && 's'}</small>}
             {id === 'testes' && testProgress.length > 0 && <small className="running">{testProgress.length} ativo{testProgress.length > 1 && 's'}</small>}
           </button>
@@ -120,6 +122,12 @@ export function App() {
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
+          recording={recording}
+          onRecorded={(test) => {
+            setOpenTest(test.id)
+            setPage('testes')
+            setNotice({ kind: 'ok', text: `Teste ${test.id} salvo. Execute para conferir.` })
+          }}
           cover={
             page === 'agente' && agent && agent.browser !== 'embutido' ? (
               <AgentGrid agents={external} previews={previews} selected={agent.id} select={setChosenAgent} />
@@ -155,6 +163,7 @@ export function App() {
             save={save}
             notify={setNotice}
             goToAgent={() => setPage('agente')}
+            goToBrowser={() => setPage('navegador')}
           />
         )}
         {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}

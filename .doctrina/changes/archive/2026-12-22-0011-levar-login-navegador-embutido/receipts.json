@@ -1,0 +1,178 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Leitura do login e abertura do navegador externo com ele",
+      "kind": "run",
+      "command": "npx vitest run test/login.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 734,
+      "fingerprint": "3204090a81cc8b7e977c5f38ecbd2dab8ef1c3e7636a248be110ea21cff9136d",
+      "at": "2026-12-22T02:29:20.620Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Opções na interface e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 663,
+      "fingerprint": "3204090a81cc8b7e977c5f38ecbd2dab8ef1c3e7636a248be110ea21cff9136d",
+      "at": "2026-12-22T02:29:21.296Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "package-lock.json",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:47.954Z"
+    },
+    {
+      "path": "package.json",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:48.174Z"
+    },
+    {
+      "path": "src/main/automation.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:48.395Z"
+    },
+    {
+      "path": "src/main/browsers/embedded.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:48.620Z"
+    },
+    {
+      "path": "src/main/browsers/external.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:48.840Z"
+    },
+    {
+      "path": "src/main/driver-scripts.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:49.051Z"
+    },
+    {
+      "path": "src/main/ide/tools.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:49.283Z"
+    },
+    {
+      "path": "src/main/index.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:49.509Z"
+    },
+    {
+      "path": "src/main/profile.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:49.727Z"
+    },
+    {
+      "path": "src/preload/index.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:49.940Z"
+    },
+    {
+      "path": "src/renderer/src/AgentPanel.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:50.158Z"
+    },
+    {
+      "path": "src/renderer/src/App.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:50.376Z"
+    },
+    {
+      "path": "src/renderer/src/BrowserPage.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:50.592Z"
+    },
+    {
+      "path": "src/renderer/src/KnowledgePage.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:50.819Z"
+    },
+    {
+      "path": "src/renderer/src/TestsPage.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:51.048Z"
+    },
+    {
+      "path": "src/renderer/src/styles.css",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:51.261Z"
+    },
+    {
+      "path": "src/shared/ide.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:51.479Z"
+    },
+    {
+      "path": "src/shared/steps.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:51.694Z"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:51.904Z"
+    },
+    {
+      "path": "src/main/browsers/login.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:52.117Z"
+    },
+    {
+      "path": "src/main/recorder-script.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:52.334Z"
+    },
+    {
+      "path": "src/main/recorder.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:52.547Z"
+    },
+    {
+      "path": "src/renderer/src/RecordPanel.tsx",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:52.765Z"
+    },
+    {
+      "path": "src/shared/openapi.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:52.981Z"
+    },
+    {
+      "path": "src/shared/recording.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:53.192Z"
+    },
+    {
+      "path": "test/e2e-record.test.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:53.403Z"
+    },
+    {
+      "path": "test/login.test.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:53.623Z"
+    },
+    {
+      "path": "test/openapi.test.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:53.846Z"
+    },
+    {
+      "path": "test/recording.test.ts",
+      "reason": "Beta 5, entregue em conjunto",
+      "at": "2026-12-22T02:25:54.064Z"
+    }
+  ]
+}

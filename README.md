@@ -11,8 +11,9 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
 - **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha.
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
+- **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
-- **Base de conhecimento** com as especificações do seu sistema, somada às práticas de teste que já vêm no aplicativo.
+- **Base de conhecimento** com as especificações do seu sistema, inclusive contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade e o que cada agente fez, com duração e custo.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
@@ -76,9 +77,18 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 
 [Ollama](https://ollama.com) ou [LM Studio](https://lmstudio.ai) com o servidor local ligado. Modelos pequenos organizam bem o texto de um bug, mas podem se perder ao operar o navegador.
 
+## Gravar um teste
+
+1. Abra o sistema na aba **Navegador** e clique em **Gravar teste**.
+2. Use o site. Cliques, textos, opções e teclas aparecem ao lado como passos. **Desfazer** tira o último.
+3. Clique em **Verificar elemento** e depois no resultado que o teste deve conferir.
+4. Dê um nome e salve. O teste roda em qualquer dos navegadores.
+
+Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são gravados, e o aplicativo avisa quando isso acontece. Menus que só aparecem ao passar o mouse podem falhar na execução. A senha digitada fica guardada no computador, sem criptografia, e não aparece no Gherkin nem vai nas exportações.
+
 ## Usar os agentes
 
-- O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa.
+- O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
 - O pedido vai à IA como você escreveu, sem mascaramento. Use sempre credenciais de teste: a senha usada pelo agente fica guardada no computador, sem criptografia, para o teste poder ser reexecutado. Ela não vai para os arquivos exportados.
 

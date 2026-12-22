@@ -1,0 +1,210 @@
+{
+  "change": "0011-levar-login-navegador-embutido",
+  "title": "Levar o login do navegador embutido para os navegadores externos",
+  "lane": "product",
+  "why": "Levar o login do navegador embutido para os navegadores externos",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Quando o usuário pede para usar o login do navegador embutido, o sistema deve abrir o navegador externo com os cookies dele e o armazenamento local da página aberta."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "O sistema não deve levar o login a outro navegador sem o pedido do usuário, nem gravá-lo em arquivo ou enviá-lo à IA."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "O mesmo teste falha no Chrome com sessão limpa e passa quando o login é levado",
+      "proof": "test/e2e-record.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Leitura do login e abertura do navegador externo com ele",
+      "kind": "run",
+      "command": "npx vitest run test/login.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Opções na interface e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "package-lock.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:47.954Z"
+      },
+      {
+        "path": "package.json",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:48.174Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:48.395Z"
+      },
+      {
+        "path": "src/main/browsers/embedded.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:48.620Z"
+      },
+      {
+        "path": "src/main/browsers/external.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:48.840Z"
+      },
+      {
+        "path": "src/main/driver-scripts.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:49.051Z"
+      },
+      {
+        "path": "src/main/ide/tools.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:49.283Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:49.509Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:49.727Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:49.940Z"
+      },
+      {
+        "path": "src/renderer/src/AgentPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:50.158Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:50.376Z"
+      },
+      {
+        "path": "src/renderer/src/BrowserPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:50.592Z"
+      },
+      {
+        "path": "src/renderer/src/KnowledgePage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:50.819Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:51.048Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:51.261Z"
+      },
+      {
+        "path": "src/shared/ide.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:51.479Z"
+      },
+      {
+        "path": "src/shared/steps.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:51.694Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:51.904Z"
+      },
+      {
+        "path": "src/main/browsers/login.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:52.117Z"
+      },
+      {
+        "path": "src/main/recorder-script.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:52.334Z"
+      },
+      {
+        "path": "src/main/recorder.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:52.547Z"
+      },
+      {
+        "path": "src/renderer/src/RecordPanel.tsx",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:52.765Z"
+      },
+      {
+        "path": "src/shared/openapi.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:52.981Z"
+      },
+      {
+        "path": "src/shared/recording.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:53.192Z"
+      },
+      {
+        "path": "test/e2e-record.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:53.403Z"
+      },
+      {
+        "path": "test/login.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:53.623Z"
+      },
+      {
+        "path": "test/openapi.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:53.846Z"
+      },
+      {
+        "path": "test/recording.test.ts",
+        "reason": "Beta 5, entregue em conjunto",
+        "at": "2026-12-22T02:25:54.064Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
