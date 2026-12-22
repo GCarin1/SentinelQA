@@ -120,7 +120,15 @@ export class Store {
     return this.settings()
   }
 
-  addBug(draft: Pick<Draft, 'evidence' | 'images'>, text: BugText, createdAt = new Date().toISOString()): Bug {
+  /** O instante identifica o bug ao importar um perfil, e agentes em paralelo podem criar dois no mesmo milissegundo. */
+  private nextInstant(): string {
+    const taken = this.db.prepare('SELECT 1 FROM bugs WHERE created_at = ?')
+    let time = Date.now()
+    while (taken.get(new Date(time).toISOString())) time++
+    return new Date(time).toISOString()
+  }
+
+  addBug(draft: Pick<Draft, 'evidence' | 'images'>, text: BugText, createdAt = this.nextInstant()): Bug {
     const images = draft.images.map(({ name, label }) => ({ name, label }))
     const { lastInsertRowid } = this.db
       .prepare(

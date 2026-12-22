@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { exportProfile, importProfile } from '../src/main/profile'
 import { Store } from '../src/main/store'
 import type { Step } from '../src/shared/steps'
@@ -58,6 +58,19 @@ it('restaura tudo em uma instalação limpa e não duplica ao repetir', () => {
   expect(importProfile(fresh, file).summary).toEqual({ tests: 0, knowledge: 0, bugs: 0 })
   // De volta à origem, onde a senha do teste e os dados originais continuam.
   expect(importProfile(source, file).summary).toEqual({ tests: 0, knowledge: 0, bugs: 0 })
+})
+
+it('distingue bugs criados no mesmo milissegundo', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-22T12:00:00Z') })
+  try {
+    for (const title of ['Primeiro', 'Segundo']) source.addBug({ evidence, images: [] }, { ...bug, title })
+  } finally {
+    vi.useRealTimers()
+  }
+  const file = exportProfile(source)
+  source.deleteBug(3)
+  expect(importProfile(source, file).summary.bugs).toBe(1)
+  expect(source.bugs().map(({ title }) => title)).toContain('Segundo')
 })
 
 it('leva os testes em formatos abertos e nenhuma credencial', () => {
