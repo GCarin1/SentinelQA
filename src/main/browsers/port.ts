@@ -23,6 +23,8 @@ export interface BrowserPort {
   consoleErrors(): string[]
   /** Evidência do estado atual, para bugs relatados pela IA. */
   draft(title: string, requestId?: number): Promise<Draft>
+  /** Página como está agora, em JPEG. */
+  screenshot(): Promise<Buffer>
   /** Miniatura da página em data URL. */
   preview(): Promise<string>
 }

@@ -15,3 +15,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0013-editar-passos-do-teste — Editar passos do teste (specs: testes MODIFIED)
 - 2026-12-22 — 0014-agendar-execucao-dos-testes — Agendar execução dos testes (specs: testes MODIFIED)
 - 2026-12-22 — 0015-relatorio-de-testes-em-html — Relatório de testes em HTML (specs: exportacao MODIFIED)
+- 2026-12-22 — 0016-captura-de-tela-na-falha — Captura de tela na falha (specs: testes MODIFIED)
+- 2026-12-22 — 0017-ambientes-de-teste — Ambientes de teste (specs: testes MODIFIED)
+- 2026-12-22 — 0018-historico-e-testes-instaveis — Histórico e testes instáveis (specs: testes MODIFIED)

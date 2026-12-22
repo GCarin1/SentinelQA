@@ -278,6 +278,10 @@ export class ExternalBrowser implements BrowserPort {
     }
   }
 
+  screenshot(): Promise<Buffer> {
+    return this.page.screenshot({ type: 'jpeg', quality: 80, scale: 'css', timeout: 5_000 })
+  }
+
   async preview(): Promise<string> {
     const shot = await this.page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })
     return `data:image/jpeg;base64,${shot.toString('base64')}`

@@ -41,6 +41,8 @@ export interface TestRun {
   failedStep: number | null
   message: string | null
   browser: BrowserId
+  /** Ausente ou vazio quando usou os endereços gravados. */
+  environment?: string
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`

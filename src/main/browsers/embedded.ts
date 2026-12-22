@@ -247,6 +247,10 @@ export class SiteBrowser implements BrowserPort {
     await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
   }
 
+  async screenshot(): Promise<Buffer> {
+    return (await this.capture()).toJPEG(80)
+  }
+
   async preview(): Promise<string> {
     const shot = await this.capture()
     return `data:image/jpeg;base64,${shot.resize({ width: 640 }).toJPEG(70).toString('base64')}`

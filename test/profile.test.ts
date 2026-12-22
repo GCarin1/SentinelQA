@@ -120,3 +120,14 @@ it('abre um banco criado por uma versão anterior', () => {
   expect(store.bugs()).toMatchObject([{ title: 'antigo', links: [] }])
   store.close()
 })
+
+it('leva os ambientes, e só aceita o escolhido se ele estiver na lista', () => {
+  const environments = [{ name: 'Homologação', site: 'https://hml.app.test', api: '' }]
+  source.saveSettings({ environments, environment: 'Homologação' })
+  expect(importProfile(fresh, exportProfile(source)).settings).toMatchObject({ environments, environment: 'Homologação' })
+  const other = importProfile(fresh, edited((data) => (data.preferencias.environment = 'Outro'))).settings
+  expect(other).toMatchObject({ environments, environment: '' })
+  const broken = importProfile(fresh, edited((data) => (data.preferencias.environments[0].site = 'file:///x'))).settings
+  expect(broken).not.toHaveProperty('environments')
+  expect(broken).not.toHaveProperty('environment')
+})

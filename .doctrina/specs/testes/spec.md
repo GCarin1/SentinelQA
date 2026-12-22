@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.8.0
 
 ## Purpose
 
@@ -18,6 +18,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 
 - O sistema deve armazenar em Gherkin todos os testes criados pela IA.
 - O sistema deve manter o código da automação oculto até que o usuário peça para vê-lo.
+- O sistema deve mostrar as últimas 10 execuções de cada teste, com navegador e ambiente.
 
 ### Event-driven
 
@@ -30,12 +31,17 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário salva os passos editados de um teste, o sistema deve conferir cada passo e descartar o resultado da versão anterior.
 - Quando chega o dia e o horário agendados com o aplicativo aberto, o sistema deve executar os testes escolhidos e avisar o resultado.
 - Quando o computador volta de uma suspensão que cobriu horários agendados, o sistema deve executar uma única vez.
+- Quando um teste falha, o sistema deve guardar a tela daquele momento, mostrá-la junto do resultado e incluí-la no relatório em HTML.
+- Quando o resultado de um teste muda ou é descartado, o sistema deve apagar a captura da falha anterior.
+- Quando o usuário escolhe um ambiente, o sistema deve executar os testes nos endereços dele, sem alterar os testes salvos.
+- Quando o resultado de um teste muda duas ou mais vezes nas mesmas condições, o sistema deve apontá-lo como instável.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve alterar um teste salvo por correção da IA sem a aprovação do usuário.
 - O sistema não deve expor a gravação ao site testado nem mostrar no Gherkin a senha digitada.
 - O sistema não deve salvar um passo incompleto; deve dizer qual passo tem problema e manter a edição aberta.
+- O sistema não deve executar um teste em outro endereço quando o ambiente escolhido não existe mais; deve avisar.
 
 ## Acceptance criteria
 
@@ -50,6 +56,13 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 9. [verified] Um teste que falhava passa depois de ter passos editados, acrescentados e reordenados — verified by `test/e2e-tests.test.ts`
 10. [verified] O próximo horário respeita os dias escolhidos, e horários perdidos na suspensão geram uma só execução — verified by `test/schedule.test.ts`
 11. [verified] No horário, o aplicativo executa a funcionalidade agendada e mostra o resultado — verified by `test/e2e-tests.test.ts`
+12. [verified] A captura existe só enquanto a falha é o último resultado — verified by `test/failure-image.test.ts`
+13. [verified] Uma falha no Chrome e outra no navegador embutido mostram a tela do momento — verified by `test/e2e-environments.test.ts`
+14. [verified] Site e API são trocados pelos do ambiente, e endereços de terceiros ficam como estão — verified by `test/environments.test.ts`
+15. [verified] O mesmo teste passa em homologação e falha em produção, onde a tela é outra — verified by `test/e2e-environments.test.ts`
+16. [verified] Os ambientes acompanham o perfil exportado — verified by `test/profile.test.ts`
+17. [verified] Um defeito corrigido ou uma diferença entre navegadores ou ambientes não conta como instabilidade — verified by `test/test-history.test.ts`
+18. [verified] Um teste que alterna no mesmo ambiente aparece como instável — verified by `test/e2e-environments.test.ts`
 
 ## Maturity
 

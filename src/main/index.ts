@@ -17,6 +17,7 @@ import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
 import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
+import { checkEnvironments } from '../shared/environments'
 import { testReport } from '../shared/report'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
@@ -320,6 +321,11 @@ async function createWindow(): Promise<void> {
     removeAgent: async (id) => automation.remove(id),
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
+    testHistory: async () => store.testHistory(),
+    async failureImage(id) {
+      const image = store.failureImage(id)
+      return image && `data:image/jpeg;base64,${image.toString('base64')}`
+    },
     runTests: (feature) => automation.runTests(testsOf(feature)),
     updateSteps: async (id, steps) => automation.updateSteps(id, steps),
     stopTest: async (id) => automation.stopTest(id),
@@ -350,7 +356,7 @@ async function createWindow(): Promise<void> {
         filters: [{ name: 'Página HTML', extensions: ['html'] }],
       })
       if (canceled || !filePath) return null
-      writeFileSync(filePath, testReport(testsOf(feature), store.settings().mask))
+      writeFileSync(filePath, testReport(testsOf(feature), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null))
       shell.showItemInFolder(filePath)
       return filePath
     },
@@ -424,7 +430,12 @@ async function createWindow(): Promise<void> {
     },
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
-    setSettings: async (patch) => applySettings(patch),
+    async setSettings(patch) {
+      if (!patch.environments) return applySettings(patch)
+      const environments = checkEnvironments(patch.environments)
+      const chosen = patch.environment ?? store.settings().environment
+      return applySettings({ ...patch, environments, environment: environments.some(({ name }) => name === chosen) ? chosen : '' })
+    },
     version: async () => app.getVersion(),
     update: () => updater.install(),
   }

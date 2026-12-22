@@ -1,0 +1,163 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Histórico por teste e regra de instabilidade",
+      "kind": "run",
+      "command": "npx vitest run test/test-history.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 468,
+      "fingerprint": "14c8525f773d6e7a1177a73bbe64dd297cd46a62e3bd67ce0dd0a92621cda3df",
+      "at": "2026-12-22T02:43:03.430Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Interface e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 419,
+      "fingerprint": "14c8525f773d6e7a1177a73bbe64dd297cd46a62e3bd67ce0dd0a92621cda3df",
+      "at": "2026-12-22T02:43:04.137Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "README.md",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:57.629Z"
+    },
+    {
+      "path": "src/main/automation.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:57.880Z"
+    },
+    {
+      "path": "src/main/browsers/embedded.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:58.113Z"
+    },
+    {
+      "path": "src/main/browsers/external.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:58.335Z"
+    },
+    {
+      "path": "src/main/browsers/port.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:58.561Z"
+    },
+    {
+      "path": "src/main/ide/tools.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:58.791Z"
+    },
+    {
+      "path": "src/main/index.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:59.034Z"
+    },
+    {
+      "path": "src/main/profile.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:59.250Z"
+    },
+    {
+      "path": "src/main/store.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:59.481Z"
+    },
+    {
+      "path": "src/preload/index.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:59.707Z"
+    },
+    {
+      "path": "src/renderer/src/SettingsPage.tsx",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:42:59.928Z"
+    },
+    {
+      "path": "src/renderer/src/TestsPage.tsx",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:00.147Z"
+    },
+    {
+      "path": "src/renderer/src/styles.css",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:00.381Z"
+    },
+    {
+      "path": "src/shared/report.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:00.615Z"
+    },
+    {
+      "path": "src/shared/steps.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:00.833Z"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:01.053Z"
+    },
+    {
+      "path": "test/e2e-record.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:01.266Z"
+    },
+    {
+      "path": "test/profile.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:01.476Z"
+    },
+    {
+      "path": "src/renderer/src/EnvironmentSettings.tsx",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:01.690Z"
+    },
+    {
+      "path": "src/renderer/src/TestHistory.tsx",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:01.890Z"
+    },
+    {
+      "path": "src/shared/environments.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:02.108Z"
+    },
+    {
+      "path": "src/shared/history.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:02.336Z"
+    },
+    {
+      "path": "test/e2e-environments.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:02.557Z"
+    },
+    {
+      "path": "test/environments.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:02.763Z"
+    },
+    {
+      "path": "test/failure-image.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:02.977Z"
+    },
+    {
+      "path": "test/test-history.test.ts",
+      "reason": "Beta 7, entregue em conjunto",
+      "at": "2026-12-22T02:43:03.192Z"
+    }
+  ]
+}

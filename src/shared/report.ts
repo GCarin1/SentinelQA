@@ -5,8 +5,8 @@ import { gherkinLines, type TestCase } from './steps'
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
 
-/** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. */
-export function testReport(tests: TestCase[], mask: boolean, now = new Date()): string {
+/** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. `image` dá a captura da falha, um JPEG em base64. */
+export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date()): string {
   const text = (value: string) => escape(mask ? maskText(value) : value)
   const when = (date: string | Date) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   const passed = tests.filter(({ lastRun }) => lastRun?.ok).length
@@ -16,7 +16,7 @@ export function testReport(tests: TestCase[], mask: boolean, now = new Date()): 
   const scenario = ({ id, name, steps, viewport, lastRun }: TestCase): string => {
     const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
     const details = [
-      lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}, ${seconds(lastRun.durationMs)}`,
+      lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,
       viewport && `${viewport.width} x ${viewport.height}`,
       `teste ${id}`,
     ].filter(Boolean)
@@ -24,9 +24,10 @@ export function testReport(tests: TestCase[], mask: boolean, now = new Date()): 
       const broken = lastRun && !lastRun.ok && lastRun.failedStep === index
       return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}</p>` : ''}</li>`
     })
+    const shot = lastRun && !lastRun.ok ? image(id) : null
     return `<details class="${!lastRun ? 'none' : lastRun.ok ? 'ok' : 'bad'}"${lastRun && !lastRun.ok ? ' open' : ''}>
-<summary><b>${state}</b> ${text(name)}<small>${escape(details.join(', '))}</small></summary>
-<ol>${lines.join('')}</ol>
+<summary><b>${state}</b> ${text(name)}<small>${text(details.join(', '))}</small></summary>
+<ol>${lines.join('')}</ol>${shot ? `\n<img alt="Tela no momento da falha" src="data:image/jpeg;base64,${shot}">` : ''}
 </details>`
   }
 
@@ -45,6 +46,7 @@ details { margin: 8px 0; border: 1px solid #d6d8dc; border-left-width: 4px; bord
 .ok { border-left-color: #3b6ea5; } .bad { border-left-color: #b0483d; } .none { border-left-color: #a5a8ad; }
 summary { cursor: pointer; } summary b { display: inline-block; min-width: 110px; } .bad b, .broken { color: #96352b; }
 ol { list-style: none; margin: 10px 0 4px; padding: 0; font: 13px/1.7 Consolas, monospace; overflow-wrap: anywhere; }
+img { display: block; max-width: 100%; max-height: 520px; margin: 8px 0; border: 1px solid #d6d8dc; }
 p { margin: 0 0 4px; font-family: "Segoe UI", system-ui, sans-serif; }
 </style>
 </head>

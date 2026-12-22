@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.8.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -434,6 +434,48 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0016-captura-de-tela-na-falha",
+        "title": "Captura de tela na falha",
+        "path": ".doctrina/changes/archive/2026-12-22-0016-captura-de-tela-na-falha",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0017-ambientes-de-teste",
+        "title": "Ambientes de teste",
+        "path": ".doctrina/changes/archive/2026-12-22-0017-ambientes-de-teste",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0018-historico-e-testes-instaveis",
+        "title": "Histórico e testes instáveis",
+        "path": ".doctrina/changes/archive/2026-12-22-0018-historico-e-testes-instaveis",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (confident; signals: opens with \"mostrar\")"
       }
     ],
     "skills": [],

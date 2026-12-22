@@ -257,3 +257,14 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .step-editor .row.wrap select { width: auto; }
 .request-step { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px; gap: 8px; }
 .request-step label:nth-child(n + 4) { grid-column: 1 / -1; }
+
+.failure { display: grid; gap: 6px; justify-items: start; margin: 0; }
+.failure img { max-width: min(100%, 760px); max-height: 460px; border: 1px solid var(--line); border-radius: 6px; }
+.test-history summary { cursor: pointer; color: var(--muted); }
+.test-history p { margin: 8px 0 0; }
+.test-history ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.test-history li { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 0 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.test-history .error-text { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+.environment p { margin: 0; overflow-wrap: anywhere; }
+.environment-form { display: grid; gap: 8px; justify-items: start; }
+.environment-form label { width: 100%; }

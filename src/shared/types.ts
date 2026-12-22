@@ -1,5 +1,7 @@
 import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
+import type { Environment } from './environments'
+import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { History } from './metrics'
@@ -123,6 +125,9 @@ export interface Settings {
   testWindow: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
   testLogin: boolean
+  environments: Environment[]
+  /** Nome do ambiente das execuções. Vazio usa os endereços gravados em cada teste. */
+  environment: string
   schedule: Schedule
   jira: JiraSettings
   businessmap: BusinessmapSettings
@@ -140,6 +145,8 @@ export const DEFAULT_SETTINGS: Settings = {
   testBrowser: 'embutido',
   testWindow: true,
   testLogin: false,
+  environments: [],
+  environment: '',
   schedule: DEFAULT_SCHEDULE,
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
@@ -235,6 +242,9 @@ export interface Run {
   model: string | null
   costUsd: number | null
   browser: BrowserId | null
+  /** Só em execuções de teste. */
+  testId?: number
+  environment?: string
   actions: { text: string; ok: boolean }[]
 }
 
@@ -297,6 +307,10 @@ export interface Api {
   stopAgent(id: number): Promise<void>
   removeAgent(id: number): Promise<void>
   listTests(): Promise<TestCase[]>
+  /** Últimas execuções por número do teste, da mais nova para a mais antiga. */
+  testHistory(): Promise<Record<number, PastRun[]>>
+  /** Tela no momento da última falha, em data URL, ou null. */
+  failureImage(id: number): Promise<string | null>
   runTest(id: number): Promise<TestCase>
   /** Executa em grupo os testes de uma funcionalidade, ou todos quando ela é vazia. */
   runTests(feature: string): Promise<BatchResult>

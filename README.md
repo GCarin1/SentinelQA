@@ -92,6 +92,12 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 - **Agendamento** executa todos os testes, ou os de uma funcionalidade, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
 - **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.
 
+## Ambientes, falhas e histórico
+
+- **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, escolha onde executar. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Usuário e senha são os gravados no teste, então precisam existir nos dois lugares.
+- **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
+- **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
+
 ## Usar os agentes
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.

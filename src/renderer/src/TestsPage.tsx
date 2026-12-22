@@ -7,8 +7,10 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { describeBatch } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
+import { isUnstable, type PastRun } from '../../shared/history'
 import { ScheduleForm } from './ScheduleForm'
 import { StepEditor } from './StepEditor'
+import { TestHistory } from './TestHistory'
 
 interface Props {
   selected: number | null
@@ -28,9 +30,16 @@ function status(test: TestCase): { label: string; className: string } {
 
 export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
+  const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [feature, setFeature] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
-  const load = () => sentinel.listTests().then(setTests).catch(fail)
+  const load = () =>
+    Promise.all([sentinel.listTests(), sentinel.testHistory()])
+      .then(([list, runs]) => {
+        setTests(list)
+        setHistory(runs)
+      })
+      .catch(fail)
 
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
   useEffect(() => void load(), [progress.length])
@@ -92,6 +101,17 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
               </select>
             </label>
           )}
+          {settings.environments.length > 0 && (
+            <label>
+              Ambiente
+              <select value={settings.environment} onChange={({ target }) => void save({ environment: target.value })}>
+                <option value="">Endereços gravados no teste</option>
+                {settings.environments.map(({ name }) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <BrowserSelect
             label="Navegador"
             value={settings.testBrowser}
@@ -133,7 +153,8 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
                 <button aria-current={item.id === test.id ? 'true' : undefined} onClick={() => select(item.id)}>
                   <span>{item.name}</span>
                   <small>
-                    <i className={`dot ${className}`} /> {progress.some(({ testId }) => testId === item.id) ? 'Executando' : label}, {item.feature}
+                    <i className={`dot ${className}`} /> {progress.some(({ testId }) => testId === item.id) ? 'Executando' : label}
+                    {isUnstable(history[item.id] ?? []) && ', instável'}, {item.feature}
                   </small>
                 </button>
               </li>
@@ -144,6 +165,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
       <TestDetail
         key={test.id}
         test={test}
+        history={history[test.id] ?? []}
         progress={progress}
         settings={settings}
         notify={notify}
@@ -156,11 +178,12 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
 
 interface DetailProps extends Pick<Props, 'progress' | 'settings' | 'notify'> {
   test: TestCase
+  history: PastRun[]
   reload: () => Promise<void>
   replace: (test: TestCase) => void
 }
 
-function TestDetail({ test, progress, settings, notify, reload, replace }: DetailProps) {
+function TestDetail({ test, history, progress, settings, notify, reload, replace }: DetailProps) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [editingSteps, setEditingSteps] = useState(false)
@@ -212,7 +235,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
             {test.feature}
             {test.viewport && `, ${test.viewport.width} x ${test.viewport.height}`}
             {lastRun &&
-              `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
+              `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
           </p>
         </div>
       )}
@@ -305,6 +328,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
         </ol>
       )}
 
+      {lastRun && !lastRun.ok && !running && !editingSteps && <FailureImage key={lastRun.startedAt} id={test.id} />}
       {failed && 'target' in failed && !running && !repair && !editingSteps && (
         <div className="row wrap">
           <button
@@ -356,7 +380,20 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
           </div>
         </div>
       )}
+      {!editingSteps && <TestHistory runs={history} />}
     </section>
+  )
+}
+
+function FailureImage({ id }: { id: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => void sentinel.failureImage(id).then(setUrl, () => {}), [id])
+  if (!url) return null
+  return (
+    <figure className="failure">
+      <figcaption className="hint">Tela no momento da falha</figcaption>
+      <img src={url} alt="Tela no momento da falha" />
+    </figure>
   )
 }
 

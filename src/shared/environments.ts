@@ -1,0 +1,58 @@
+import type { Step } from './steps'
+
+export interface Environment {
+  name: string
+  /** Endereços sem caminho, como https://homologacao.exemplo.com. */
+  site: string
+  /** Vazio quando a API está no endereço do site. */
+  api: string
+}
+
+function origin(address: string, where: string): string {
+  const text = address.trim()
+  if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) throw new Error(`${where}: informe um endereço completo, com http ou https.`)
+  const url = new URL(text)
+  if (url.pathname !== '/' || url.search || url.hash || url.username) throw new Error(`${where}: informe só o endereço do servidor, sem caminho.`)
+  return url.origin
+}
+
+/** Confere e normaliza os ambientes antes de salvar. */
+export function checkEnvironments(list: Environment[]): Environment[] {
+  const names = new Set<string>()
+  return list.map(({ name, site, api }) => {
+    const label = name.trim()
+    if (!label) throw new Error('Dê um nome ao ambiente.')
+    if (names.has(label.toLowerCase())) throw new Error(`Já existe um ambiente chamado ${label}.`)
+    names.add(label.toLowerCase())
+    return { name: label, site: origin(site, `Site de ${label}`), api: api.trim() ? origin(api, `API de ${label}`) : '' }
+  })
+}
+
+/** Troca os endereços de qualquer ambiente conhecido pelos do escolhido. Nome vazio mantém os gravados. */
+export function inEnvironment(steps: Step[], environments: Environment[], name: string): Step[] {
+  if (!name) return steps
+  const chosen = environments.find((item) => item.name === name)
+  if (!chosen) throw new Error(`O ambiente ${name} não existe mais. Escolha outro.`)
+  const origins = new Map<string, string>()
+  // O site tem prioridade quando o mesmo endereço aparece como site de um ambiente e API de outro.
+  for (const { api } of environments) if (api) origins.set(api, chosen.api || chosen.site)
+  for (const { site } of environments) origins.set(site, chosen.site)
+
+  const url = (text: string): string => {
+    if (!URL.canParse(text)) return text
+    const { origin: from, href } = new URL(text)
+    const to = origins.get(from)
+    return to ? to + href.slice(from.length) : text
+  }
+  const hosts = new Map([...origins].map(([from, to]) => [new URL(from).host, new URL(to).host]))
+  const known = [...origins.keys(), ...hosts.keys()].map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const pattern = new RegExp(`(?<![\\w.-])(?:${known.join('|')})(?![\\w.:-])`, 'gi')
+  // O trecho conferido pode ser só uma parte do endereço, como "loja.exemplo.com/painel".
+  const fragment = (text: string) => text.replace(pattern, (found) => origins.get(found.toLowerCase()) ?? hosts.get(found.toLowerCase()) ?? found)
+
+  return steps.map((step) => {
+    if (step.action === 'abrir' || step.action === 'requisicao') return { ...step, url: url(step.url) }
+    if (step.action === 'ver-url') return { ...step, value: fragment(step.value) }
+    return step
+  })
+}

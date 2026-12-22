@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { IdeTask } from '../shared/ide'
 import type { KnowledgeDoc } from '../shared/knowledge'
+import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import type { BugLink } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
@@ -219,16 +220,34 @@ export class Store {
     return (this.db.prepare('SELECT * FROM tests ORDER BY id DESC').all() as unknown as TestRow[]).map(toTest)
   }
 
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; lastRun?: TestRun | null }): TestCase {
+  /** Um resultado novo, ou a falta dele, troca também a captura da falha. */
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; lastRun?: TestRun | null }, failure: Uint8Array | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     this.db
       .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, last_run = ? WHERE id = ?')
       .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.lastRun), id)
+    if (patch.lastRun !== undefined) {
+      if (failure) {
+        mkdirSync(join(this.dir, 'falhas'), { recursive: true })
+        writeFileSync(this.failureFile(id), failure)
+      } else rmSync(this.failureFile(id), { force: true })
+    }
     return next
   }
 
   deleteTest(id: number): void {
     this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
+    rmSync(this.failureFile(id), { force: true })
+  }
+
+  /** Tela no momento da última falha, em JPEG. */
+  failureImage(id: number): Buffer | null {
+    const file = this.failureFile(id)
+    return existsSync(file) ? readFileSync(file) : null
+  }
+
+  private failureFile(id: number): string {
+    return join(this.dir, 'falhas', `${Number(id)}.jpg`)
   }
 
   // ---- Conhecimento ----
@@ -278,6 +297,25 @@ export class Store {
   runs(since: string): Run[] {
     const rows = this.db.prepare('SELECT id, data FROM runs WHERE started_at >= ? ORDER BY started_at DESC, id DESC').all(since)
     return (rows as { id: number; data: string }[]).map((row) => ({ ...JSON.parse(row.data), id: row.id }))
+  }
+
+  /** Últimas execuções de cada teste, da mais nova para a mais antiga. */
+  testHistory(): Record<number, PastRun[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT test, data FROM (
+          SELECT json_extract(data, '$.testId') AS test, data, id,
+            ROW_NUMBER() OVER (PARTITION BY json_extract(data, '$.testId') ORDER BY id DESC) AS position
+          FROM runs WHERE json_extract(data, '$.testId') IS NOT NULL
+        ) WHERE position <= ? ORDER BY id DESC`,
+      )
+      .all(HISTORY_SIZE) as { test: number; data: string }[]
+    const history: Record<number, PastRun[]> = {}
+    for (const { test, data } of rows) {
+      const { startedAt, durationMs, ok, message, browser, environment = '' } = JSON.parse(data) as Run & { browser: PastRun['browser'] }
+      ;(history[test] ??= []).push({ startedAt, durationMs, ok, message, browser, environment })
+    }
+    return history
   }
 
   private imageDir(id: number): string {

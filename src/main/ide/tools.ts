@@ -33,7 +33,7 @@ const bugText = (args: Args): BugText => {
   if (!SEVERITIES.includes(severity)) throw new Error(`"severidade" deve ser ${SEVERITIES.join(', ')}.`)
   return { title: string(args, 'titulo'), description: string(args, 'descricao'), severity }
 }
-const lastRun = ({ lastRun: run }: TestCase) => (!run ? 'nunca executado' : run.ok ? 'passou' : `falhou: ${run.message}`)
+const lastRun = ({ lastRun: run }: TestCase) => (!run ? 'nunca executado' : (run.ok ? 'passou' : `falhou: ${run.message}`) + (run.environment ? `, em ${run.environment}` : ''))
 
 /** Ferramentas que o agente da IDE usa. Rodam no mesmo motor dos agentes do aplicativo. */
 export function createIdeSession(store: Store, automation: Automation, events: IdeEvents): IdeSession {

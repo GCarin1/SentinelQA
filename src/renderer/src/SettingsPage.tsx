@@ -3,6 +3,7 @@ import { CONNECTOR_GROUPS, CONNECTOR_NAME, DEFAULT_ENDPOINTS, hasEndpoint, needs
 import type { ConnectorStatus, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { EnvironmentSettings } from './EnvironmentSettings'
 import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 
@@ -124,6 +125,7 @@ export function SettingsPage({ settings, save, reload, notify }: Props) {
         ))}
         <p className="hint">Sem nenhuma dessas opções, a página IDE usa a IA que já vem na sua IDE.</p>
       </section>
+      <EnvironmentSettings settings={settings} save={save} notify={notify} />
       <TrackerSettings settings={settings} save={save} keys={keys} setKey={setKey} reloadKeys={loadKeys} reloadSettings={reload} notify={notify} />
       <section>
         <h2>Privacidade</h2>

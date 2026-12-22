@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
+import { checkEnvironments } from '../shared/environments'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { KEYS, METHODS, toGherkin, toPlaywright, withoutSecrets, type Step, type TestCase } from '../shared/steps'
@@ -282,6 +283,8 @@ function readSettings(value: unknown): Partial<Settings> {
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,
     testLogin: boolean,
+    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string }))(item, where)),
+    environment: string,
     jira: texts(DEFAULT_SETTINGS.jira),
     businessmap: texts(DEFAULT_SETTINGS.businessmap),
   }
@@ -293,6 +296,10 @@ function readSettings(value: unknown): Partial<Settings> {
       continue
     }
   }
+  // O ambiente escolhido só vale junto com a lista de que ele faz parte.
+  const environments = settings['environments'] as Settings['environments'] | undefined
+  if (!environments) delete settings['environment']
+  else if (!environments.some(({ name }) => name === settings['environment'])) settings['environment'] = ''
   // Este endereço não aparece na tela, então não pode mudar por um arquivo.
   if (settings['endpoints']) (settings['endpoints'] as Settings['endpoints']).anthropic = DEFAULT_SETTINGS.endpoints.anthropic
   return settings

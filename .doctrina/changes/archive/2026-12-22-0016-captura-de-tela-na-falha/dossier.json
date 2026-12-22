@@ -1,0 +1,201 @@
+{
+  "change": "0016-captura-de-tela-na-falha",
+  "title": "Captura de tela na falha",
+  "lane": "product",
+  "why": "Guardar a captura de tela do momento em que um teste falha",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste falha, o sistema deve guardar a tela daquele momento, mostrá-la junto do resultado e incluí-la no relatório em HTML."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o resultado de um teste muda ou é descartado, o sistema deve apagar a captura da falha anterior."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "A captura existe só enquanto a falha é o último resultado",
+      "proof": "test/failure-image.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma falha no Chrome e outra no navegador embutido mostram a tela do momento",
+      "proof": "test/e2e-environments.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Guardar e exportar a captura",
+      "kind": "run",
+      "command": "npx vitest run test/failure-image.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Interface e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "README.md",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:43.005Z"
+      },
+      {
+        "path": "src/main/automation.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:43.239Z"
+      },
+      {
+        "path": "src/main/browsers/embedded.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:43.483Z"
+      },
+      {
+        "path": "src/main/browsers/external.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:43.703Z"
+      },
+      {
+        "path": "src/main/browsers/port.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:43.952Z"
+      },
+      {
+        "path": "src/main/ide/tools.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:44.176Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:44.391Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:44.610Z"
+      },
+      {
+        "path": "src/main/store.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:44.829Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:45.050Z"
+      },
+      {
+        "path": "src/renderer/src/SettingsPage.tsx",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:45.278Z"
+      },
+      {
+        "path": "src/renderer/src/TestsPage.tsx",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:45.501Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:45.717Z"
+      },
+      {
+        "path": "src/shared/report.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:45.931Z"
+      },
+      {
+        "path": "src/shared/steps.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:46.167Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:46.391Z"
+      },
+      {
+        "path": "test/e2e-record.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:46.615Z"
+      },
+      {
+        "path": "test/profile.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:46.830Z"
+      },
+      {
+        "path": "src/renderer/src/EnvironmentSettings.tsx",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:47.052Z"
+      },
+      {
+        "path": "src/renderer/src/TestHistory.tsx",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:47.272Z"
+      },
+      {
+        "path": "src/shared/environments.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:47.502Z"
+      },
+      {
+        "path": "src/shared/history.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:47.730Z"
+      },
+      {
+        "path": "test/e2e-environments.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:47.951Z"
+      },
+      {
+        "path": "test/environments.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:48.169Z"
+      },
+      {
+        "path": "test/failure-image.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:48.385Z"
+      },
+      {
+        "path": "test/test-history.test.ts",
+        "reason": "Beta 7, entregue em conjunto",
+        "at": "2026-12-22T02:42:48.601Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
