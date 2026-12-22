@@ -1,0 +1,53 @@
+name: Release
+
+# develop publica a versão de teste (vX.Y.Z-beta.N); main publica a estável (vX.Y.Z).
+on:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Definir a versão
+        id: plan
+        run: node scripts/release.mjs plan ${{ github.ref_name == 'main' && 'stable' || 'beta' }}
+
+      - name: Gerar o instalador
+        if: steps.plan.outputs.version != ''
+        run: |
+          npm ci
+          npm run typecheck
+          npm run dist -- -c.extraMetadata.version=${{ steps.plan.outputs.version }}
+          node scripts/release.mjs notes ${{ steps.plan.outputs.version }}
+
+      - name: Publicar a release
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          flags=(--latest) channel=latest
+          if [[ "$VERSION" == *-* ]]; then flags=(--prerelease --latest=false) channel=beta; fi
+          gh release create "v$VERSION" \
+            dist/SentinelQA-Setup-*.exe dist/SentinelQA-Setup-*.exe.blockmap "dist/$channel.yml" dist/SHA256SUMS.txt \
+            --title "SentinelQA $VERSION" --notes-file release-notes.md --target "$GITHUB_SHA" "${flags[@]}"

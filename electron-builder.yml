@@ -1,0 +1,23 @@
+appId: com.gcarin1.sentinelqa
+productName: SentinelQA
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+npmRebuild: false
+electronLanguages: [pt-BR, en-US]
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  # Instala só para o usuário atual, sem assistente e sem pedir administrador.
+  oneClick: true
+  perMachine: false
+  artifactName: SentinelQA-Setup-${version}.${ext}
+publish:
+  provider: github
+  owner: GCarin1
+  repo: SentinelQA
