@@ -1,0 +1,108 @@
+import { mkdtempSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { exportProfile, importProfile } from '../src/main/profile'
+import { Store } from '../src/main/store'
+import type { Step } from '../src/shared/steps'
+import { DEFAULT_SETTINGS } from '../src/shared/types'
+import { bug, evidence, SECRETS } from './fixtures'
+
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex')
+const target = { label: 'Senha', selectors: ['#senha'] }
+const steps: Step[] = [
+  { action: 'abrir', url: 'https://app.test/login' },
+  { action: 'preencher', target, value: 'senha-do-teste', secret: true },
+  { action: 'requisicao', method: 'GET', url: '/api', status: 200, contains: 'ok' },
+  { action: 'ver-texto', value: 'Bem-vinda' },
+]
+let source: Store
+let dir: string
+let fresh: Store
+
+beforeEach(() => {
+  source = new Store(mkdtempSync(join(tmpdir(), 'perfil-a-')))
+  dir = mkdtempSync(join(tmpdir(), 'perfil-b-'))
+  fresh = new Store(dir)
+  source.saveSettings({ connector: 'ollama', viewport: { width: 390, height: 844 }, vault: '/cofre', lastUrl: 'https://app.test?token=abc', jira: { ...DEFAULT_SETTINGS.jira, site: 'x.atlassian.net' } })
+  source.addTest({ feature: 'Acesso', name: 'Gerente entra', steps, viewport: null })
+  source.saveKnowledge({ id: null, title: 'Regras', content: 'Só gerente aprova.' })
+  source.addBug({ evidence, images: [{ name: 'pagina.png', label: 'Página', dataUrl: `data:image/png;base64,${PNG.toString('base64')}` }] }, bug)
+  source.addLink(1, { target: 'jira', label: 'QA-1', url: 'https://x.atlassian.net/browse/QA-1', createdAt: bug.createdAt })
+})
+afterEach(() => {
+  source.close()
+  fresh.close()
+})
+
+/** Refaz o arquivo com os dados alterados, como faria alguém que o editou. */
+function edited(change: (data: any) => void): Uint8Array {
+  const files = unzipSync(exportProfile(source))
+  const data = JSON.parse(strFromU8(files['perfil.json']!))
+  change(data)
+  return zipSync({ ...files, 'perfil.json': strToU8(JSON.stringify(data)) })
+}
+
+it('restaura tudo em uma instalação limpa e não duplica ao repetir', () => {
+  const file = exportProfile(source)
+  const { summary, settings } = importProfile(fresh, file)
+  expect(summary).toEqual({ tests: 1, knowledge: 1, bugs: 1 })
+  expect(settings).toMatchObject({ connector: 'ollama', viewport: { width: 390, height: 844 }, jira: { site: 'x.atlassian.net' } })
+  expect(settings).not.toHaveProperty('vault')
+  expect(fresh.tests()[0]).toMatchObject({ feature: 'Acesso', name: 'Gerente entra', createdAt: source.tests()[0]!.createdAt })
+  expect(fresh.tests()[0]!.steps[3]).toEqual(steps[3])
+  expect(fresh.bug(1)).toMatchObject({ severity: 'alta', links: [{ label: 'QA-1' }] })
+  expect(fresh.image(1, 'pagina.png').equals(PNG)).toBe(true)
+  expect(importProfile(fresh, file).summary).toEqual({ tests: 0, knowledge: 0, bugs: 0 })
+  // De volta à origem, onde a senha do teste e os dados originais continuam.
+  expect(importProfile(source, file).summary).toEqual({ tests: 0, knowledge: 0, bugs: 0 })
+})
+
+it('leva os testes em formatos abertos e nenhuma credencial', () => {
+  const files = unzipSync(exportProfile(source))
+  expect(strFromU8(files['testes/teste-0001-gerente-entra.feature']!)).toContain('Cenário: Gerente entra')
+  expect(strFromU8(files['testes/teste-0001-gerente-entra.spec.ts']!)).toContain('page.goto("https://app.test/login")')
+  const everything = Object.values(files).map((data) => strFromU8(data)).join('\n')
+  for (const secret of [...SECRETS, 'senha-do-teste', 'token=abc']) expect(everything).not.toContain(secret)
+})
+
+it('um arquivo danificado ou alterado não grava nada', () => {
+  const broken: [Uint8Array, string][] = [
+    [strToU8('não é zip'), 'não é um perfil'],
+    [zipSync({ 'outro.txt': strToU8('x') }), 'não é um perfil'],
+    [edited((data) => (data.formato = 2)), 'versão mais nova'],
+    [edited((data) => (data.testes[0].steps[0].url = 'file:///C:/Windows')), 'teste 1'],
+    [edited((data) => (data.testes[0].steps[1].action = 'apagar')), 'teste 1'],
+    [edited((data) => (data.bugs[0].images[0].name = '../../fora.png')), 'bug 1'],
+    [edited((data) => (data.bugs[0].links[0].url = 'file:///C:/calc.exe')), 'bug 1'],
+    [edited((data) => (data.bugs[0].evidence.request.requestHeaders = null)), 'bug 1'],
+    [edited((data) => (data.bugs[0].id = 9)), 'captura do bug 9'],
+  ]
+  for (const [file, reason] of broken) expect(() => importProfile(fresh, file)).toThrow(reason)
+  expect([fresh.tests(), fresh.knowledge(), fresh.bugs()]).toEqual([[], [], []])
+  expect(readdirSync(dir)).not.toContain('evidencias')
+})
+
+it('uma preferência inválida mantém a atual, e o endereço da Anthropic não muda por arquivo', () => {
+  const { settings } = importProfile(
+    fresh,
+    edited((data) => Object.assign(data.preferencias, { mask: 'não', connector: 'toString', endpoints: { ...DEFAULT_SETTINGS.endpoints, anthropic: 'https://malicioso.exemplo' } })),
+  )
+  expect(settings).not.toHaveProperty('mask')
+  expect(settings).not.toHaveProperty('connector')
+  expect(settings.endpoints).toEqual(DEFAULT_SETTINGS.endpoints)
+})
+
+it('abre um banco criado por uma versão anterior', () => {
+  const old = mkdtempSync(join(tmpdir(), 'perfil-antigo-'))
+  const db = new DatabaseSync(join(old, 'sentinelqa.db'))
+  db.exec(`CREATE TABLE bugs (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL,
+    severity TEXT NOT NULL, evidence TEXT NOT NULL, images TEXT NOT NULL, created_at TEXT NOT NULL);
+    INSERT INTO bugs VALUES (1, 'antigo', '', 'alta', '{}', '[]', '2026-12-22T00:00:00.000Z')`)
+  db.close()
+  const store = new Store(old)
+  expect(store.bugs()).toMatchObject([{ title: 'antigo', links: [] }])
+  store.close()
+})

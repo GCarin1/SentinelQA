@@ -2,11 +2,11 @@
 
 **Capability:** observabilidade
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC4
 **Depends on:** captura-de-bugs, testes, modo-agente
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -22,12 +22,14 @@ Página que mostra a saúde do trabalho de QA e o que o agente fez.
 ### Event-driven
 
 - Quando o conector não informa o custo, o sistema deve indicar que o custo não está disponível.
+- Quando o usuário escolhe um período, o sistema deve recalcular todos os números e gráficos da página para ele.
 
 ## Acceptance criteria
 
-1. [unverified] Os totais de bugs e de execuções coincidem com os registros do banco local.
-2. [unverified] Uma execução do agente aparece com ações e duração.
-3. [unverified] Uma execução sem custo informado mostra custo indisponível em vez de zero.
+1. [verified] Os totais de bugs e de execuções coincidem com os registros do banco local. — verified by `test/e2e-data.test.ts`
+2. [verified] Uma execução do agente aparece com ações e duração. — verified by `test/e2e-data.test.ts`
+3. [verified] Uma execução sem custo informado mostra custo indisponível em vez de zero. — verified by `test/metrics.test.ts`
+4. [verified] As execuções são somadas pelo dia local, e a soma da tabela é igual ao total — verified by `test/e2e-data.test.ts`
 
 ## Maturity
 

@@ -1,0 +1,183 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Cálculo das métricas e página",
+      "kind": "run",
+      "command": "npx vitest run test/metrics.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 491,
+      "fingerprint": "a913cbe7fa39647881431ae48ae9a59990814e35a15cabc038d273ba4d8ba016",
+      "at": "2026-12-22T02:14:17.915Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Prova no aplicativo e documentação",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 477,
+      "fingerprint": "a913cbe7fa39647881431ae48ae9a59990814e35a15cabc038d273ba4d8ba016",
+      "at": "2026-12-22T02:14:18.662Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "package-lock.json",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:11.115Z"
+    },
+    {
+      "path": "package.json",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:11.334Z"
+    },
+    {
+      "path": "src/main/agents/api.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:11.554Z"
+    },
+    {
+      "path": "src/main/exporter.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:11.774Z"
+    },
+    {
+      "path": "src/main/index.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:11.992Z"
+    },
+    {
+      "path": "src/main/store.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:12.217Z"
+    },
+    {
+      "path": "src/main/vault.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:12.436Z"
+    },
+    {
+      "path": "src/preload/index.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:12.661Z"
+    },
+    {
+      "path": "src/renderer/src/App.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:12.884Z"
+    },
+    {
+      "path": "src/renderer/src/BugsPage.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:13.110Z"
+    },
+    {
+      "path": "src/renderer/src/SettingsPage.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:13.338Z"
+    },
+    {
+      "path": "src/renderer/src/styles.css",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:13.560Z"
+    },
+    {
+      "path": "src/shared/connectors.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:13.782Z"
+    },
+    {
+      "path": "src/shared/markdown.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:14.010Z"
+    },
+    {
+      "path": "src/shared/types.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:14.240Z"
+    },
+    {
+      "path": "test/fixtures.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:14.465Z"
+    },
+    {
+      "path": "src/main/http.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:14.692Z"
+    },
+    {
+      "path": "src/main/profile.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:14.935Z"
+    },
+    {
+      "path": "src/main/trackers.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:15.197Z"
+    },
+    {
+      "path": "src/renderer/src/ObservabilityPage.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:15.418Z"
+    },
+    {
+      "path": "src/renderer/src/TextSetting.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:15.644Z"
+    },
+    {
+      "path": "src/renderer/src/TrackerSettings.tsx",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:15.861Z"
+    },
+    {
+      "path": "src/shared/blocks.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:16.083Z"
+    },
+    {
+      "path": "src/shared/metrics.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:16.326Z"
+    },
+    {
+      "path": "src/shared/trackers.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:16.548Z"
+    },
+    {
+      "path": "test/e2e-data.test.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:16.774Z"
+    },
+    {
+      "path": "test/metrics.test.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:16.995Z"
+    },
+    {
+      "path": "test/profile.test.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:17.215Z"
+    },
+    {
+      "path": "test/tracker-server.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:17.436Z"
+    },
+    {
+      "path": "test/trackers.test.ts",
+      "reason": "Beta 4, entregue em conjunto",
+      "at": "2026-12-22T02:14:17.665Z"
+    }
+  ]
+}

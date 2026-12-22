@@ -1,19 +1,23 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { needsKey, type ConnectorId, type KeyId } from '../shared/connectors'
+import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
+import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, screen, session, shell } from 'electron'
-import { SEVERITIES, type Api, type BugText, type Draft, type Events } from '../shared/types'
+import { SEVERITIES, type Api, type BugText, type Draft, type Events, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, listBrowsers } from './browsers/external'
-import { exportBug, exportTest } from './exporter'
+import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
+import { siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
+import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
+import { Trackers } from './trackers'
 import { Updater } from './updater'
 import { Vault } from './vault'
 
@@ -24,22 +28,43 @@ function checkText(text: BugText): BugText {
   return { title, description: String(text.description).trim(), severity: text.severity }
 }
 
-const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : url)
+/** A quem cada credencial pertence. Se o dono muda, ela não vale mais e não pode seguir para outro endereço. */
+const secretOwners = ({ endpoints, jira, businessmap }: Settings): Record<SecretId, string> => ({
+  anthropic: siteOrigin(endpoints.anthropic),
+  openai: siteOrigin(endpoints.openai),
+  jira: `${siteOrigin(jira.site)} ${jira.email}`,
+  businessmap: siteOrigin(businessmap.site),
+})
 
 async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
   const drafts = new Map<string, Draft>()
   const vault = new Vault(join(app.getPath('userData'), 'chaves.json'), safeStorage)
+  // A rede do Chromium respeita o proxy configurado no Windows.
+  const request = (url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: 'omit' })
   const connectors: Record<ConnectorId, Connector> = {
     ...cliConnectors,
     ...createApiConnectors({
       key: (id) => vault.get(id),
       endpoint: (id) => store.settings().endpoints[id],
-      // A rede do Chromium respeita o proxy configurado no Windows.
-      fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
+      fetch: request,
     }),
   }
-  const savedKeys = () => (Object.keys(connectors) as ConnectorId[]).filter(needsKey).filter((id) => vault.has(id))
+  const trackers = new Trackers({
+    key: (id) => vault.get(id),
+    settings: () => store.settings(),
+    image: (bugId, name) => store.image(bugId, name),
+    fetch: request,
+  })
+  const sending = new Set<string>()
+  const savedKeys = () => SECRET_IDS.filter((id) => vault.has(id))
+  const applySettings = (patch: Partial<Settings>): Settings => {
+    const before = secretOwners(store.settings())
+    const saved = store.saveSettings(patch)
+    const after = secretOwners(saved)
+    for (const id of SECRET_IDS) if (after[id] !== before[id] && vault.has(id)) vault.set(id, '')
+    return saved
+  }
 
   const window = new BrowserWindow({
     width: 1440,
@@ -171,6 +196,69 @@ async function createWindow(): Promise<void> {
       shell.showItemInFolder(file)
       return file
     },
+    async exportObsidian(id) {
+      const { vault: folder, mask } = store.settings()
+      return exportToVault(store, id, folder, mask)
+    },
+    async sendBug(id, target) {
+      const task = `${target} ${id}`
+      if (sending.has(task)) throw new Error('Este bug já está sendo enviado.')
+      sending.add(task)
+      try {
+        const sent = await trackers.send(target, store.bug(id), store.settings().mask)
+        store.addLink(id, sent.link)
+        return sent
+      } finally {
+        sending.delete(task)
+      }
+    },
+    async openLink(id, url) {
+      if (!store.bug(id).links.some((link) => link.url === url) || !/^https?:/.test(url)) throw new Error('Endereço não encontrado no bug.')
+      await shell.openExternal(url)
+    },
+    jiraProjects: () => trackers.jiraProjects(),
+    jiraTypes: (project) => trackers.jiraTypes(project),
+    boards: () => trackers.boards(),
+    boardPlaces: (board) => trackers.boardPlaces(board),
+    async chooseVault() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Escolha a pasta do cofre do Obsidian',
+        buttonLabel: 'Usar este cofre',
+        properties: ['openDirectory'],
+      })
+      const folder = canceled ? undefined : filePaths[0]
+      if (!folder) return store.settings()
+      if (!insideVault(folder)) throw new Error('Esta pasta não é um cofre do Obsidian. Escolha a pasta que você abre nele.')
+      return applySettings({ vault: folder })
+    },
+    async history(days) {
+      const since = periodStart(days).toISOString()
+      const bugs = store.bugs().filter(({ createdAt }) => createdAt >= since)
+      return { runs: store.runs(since), bugs: bugs.map(({ severity, createdAt }) => ({ severity, createdAt })) }
+    },
+    async exportProfile() {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Exportar perfil',
+        defaultPath: join(app.getPath('documents'), `sentinelqa-perfil-${new Date().toLocaleDateString('sv')}.zip`),
+        filters: [{ name: 'Perfil do SentinelQA', extensions: ['zip'] }],
+      })
+      if (canceled || !filePath) return null
+      writeFileSync(filePath, exportProfile(store))
+      shell.showItemInFolder(filePath)
+      return filePath
+    },
+    async importProfile() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Importar perfil',
+        filters: [{ name: 'Perfil do SentinelQA', extensions: ['zip'] }],
+        properties: ['openFile'],
+      })
+      const file = canceled ? undefined : filePaths[0]
+      if (!file) return null
+      const { summary, settings } = importProfile(store, readFileSync(file))
+      browser.setViewport(applySettings(settings).viewport)
+      return summary
+    },
     askDraft: (draftId, note) => ask(note, draftById(draftId).evidence),
     askBug: (id, note) => ask(note, store.bug(id).evidence),
     browsers: async () => listBrowsers(),
@@ -249,8 +337,8 @@ async function createWindow(): Promise<void> {
         ),
       ),
     savedKeys: async () => savedKeys(),
-    async setKey(id: KeyId, key) {
-      if (!needsKey(id)) throw new Error('Esta conexão não usa chave.')
+    async setKey(id, key) {
+      if (!SECRET_IDS.includes(id)) throw new Error('Esta conexão não usa chave.')
       vault.set(id, key)
       return savedKeys()
     },
@@ -279,13 +367,7 @@ async function createWindow(): Promise<void> {
     },
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
-    async setSettings(patch) {
-      const before = store.settings().endpoints.openai
-      const saved = store.saveSettings(patch)
-      // Uma chave pertence ao servidor para o qual foi criada: não segue para outro endereço.
-      if (originOf(saved.endpoints.openai) !== originOf(before)) vault.set('openai', '')
-      return saved
-    },
+    setSettings: async (patch) => applySettings(patch),
     version: async () => app.getVersion(),
     update: () => updater.install(),
   }

@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { IdeTask } from '../shared/ide'
 import type { KnowledgeDoc } from '../shared/knowledge'
 import type { Step, TestCase, TestRun } from '../shared/steps'
+import type { BugLink } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
 
 interface BugRow {
@@ -13,6 +14,7 @@ interface BugRow {
   severity: Bug['severity']
   evidence: string
   images: string
+  links: string
   created_at: string
 }
 
@@ -41,6 +43,7 @@ export class Store {
         severity TEXT NOT NULL,
         evidence TEXT NOT NULL,
         images TEXT NOT NULL,
+        links TEXT NOT NULL DEFAULT '[]',
         created_at TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS tests (
@@ -72,12 +75,28 @@ export class Store {
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
+    // Banco criado antes da exportação para Jira e Businessmap.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'links'").get()) {
+      this.db.exec("ALTER TABLE bugs ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
+    }
     // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
     this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
   }
 
   close(): void {
     this.db.close()
+  }
+
+  /** Grava tudo ou nada. */
+  transaction(work: () => void): void {
+    this.db.exec('BEGIN')
+    try {
+      work()
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   settings(): Settings {
@@ -88,6 +107,8 @@ export class Store {
       ...saved,
       models: { ...DEFAULT_SETTINGS.models, ...saved.models },
       endpoints: { ...DEFAULT_SETTINGS.endpoints, ...saved.endpoints },
+      jira: { ...DEFAULT_SETTINGS.jira, ...saved.jira },
+      businessmap: { ...DEFAULT_SETTINGS.businessmap, ...saved.businessmap },
     }
   }
 
@@ -99,7 +120,7 @@ export class Store {
     return this.settings()
   }
 
-  addBug(draft: Draft, text: BugText): Bug {
+  addBug(draft: Pick<Draft, 'evidence' | 'images'>, text: BugText, createdAt = new Date().toISOString()): Bug {
     const images = draft.images.map(({ name, label }) => ({ name, label }))
     const { lastInsertRowid } = this.db
       .prepare(
@@ -111,7 +132,7 @@ export class Store {
         text.severity,
         JSON.stringify(draft.evidence),
         JSON.stringify(images),
-        new Date().toISOString(),
+        createdAt,
       )
     const id = Number(lastInsertRowid)
     try {
@@ -134,6 +155,12 @@ export class Store {
     return this.bug(id)
   }
 
+  addLink(id: number, link: BugLink): Bug {
+    const links = [...this.bug(id).links, link]
+    this.db.prepare('UPDATE bugs SET links = ? WHERE id = ?').run(JSON.stringify(links), id)
+    return this.bug(id)
+  }
+
   deleteBug(id: number): void {
     this.db.prepare('DELETE FROM bugs WHERE id = ?').run(id)
     rmSync(this.imageDir(id), { recursive: true, force: true })
@@ -149,6 +176,10 @@ export class Store {
     return (this.db.prepare('SELECT * FROM bugs ORDER BY id DESC').all() as unknown as BugRow[]).map(toBug)
   }
 
+  hasImage(id: number, name: string): boolean {
+    return existsSync(join(this.imageDir(id), name))
+  }
+
   image(id: number, name: string): Buffer {
     if (!this.bug(id).images.some((image) => image.name === name)) throw new Error('Imagem não encontrada.')
     return readFileSync(join(this.imageDir(id), name))
@@ -156,7 +187,7 @@ export class Store {
 
   // ---- Testes ----
 
-  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>, lastRun: TestRun | null = null): TestCase {
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
     const { lastInsertRowid } = this.db
       .prepare('INSERT INTO tests (feature, name, steps, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(
@@ -165,7 +196,7 @@ export class Store {
         JSON.stringify(test.steps),
         JSON.stringify(test.viewport),
         JSON.stringify(lastRun),
-        new Date().toISOString(),
+        createdAt,
       )
     return this.test(Number(lastInsertRowid))
   }
@@ -237,7 +268,7 @@ export class Store {
   }
 
   runs(since: string): Run[] {
-    const rows = this.db.prepare('SELECT id, data FROM runs WHERE started_at >= ? ORDER BY id DESC').all(since)
+    const rows = this.db.prepare('SELECT id, data FROM runs WHERE started_at >= ? ORDER BY started_at DESC, id DESC').all(since)
     return (rows as { id: number; data: string }[]).map((row) => ({ ...JSON.parse(row.data), id: row.id }))
   }
 
@@ -254,6 +285,7 @@ function toBug(row: BugRow): Bug {
     severity: row.severity,
     evidence: JSON.parse(row.evidence),
     images: JSON.parse(row.images),
+    links: JSON.parse(row.links),
     createdAt: row.created_at,
   }
 }

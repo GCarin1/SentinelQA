@@ -45,6 +45,5 @@ deleted and the capability is recorded in the change archive only.
 
 ```ops
 cite-criterion 1: test/report.test.ts
-set-header Implementation: partial — só Markdown
 bump-version minor
 ```

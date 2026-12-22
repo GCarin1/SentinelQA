@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { bugToMarkdown } from '../shared/markdown'
+import { dirname, join } from 'node:path'
+import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { toGherkin, toPlaywright, withoutSecrets } from '../shared/steps'
+import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
 export function slug(text: string): string {
@@ -17,19 +18,43 @@ export function slug(text: string): string {
   )
 }
 
+export const fileBase = (kind: 'bug' | 'teste', id: number, title: string) => `${kind}-${String(id).padStart(4, '0')}-${slug(title)}`
+
 /** Grava uma pasta nova com o Markdown e as capturas. Nunca sobrescreve uma exportação anterior. */
 export function exportBug(store: Store, id: number, targetDir: string, mask: boolean): string {
   const bug = store.bug(id)
   // O título vira nome de pasta, então também precisa respeitar o mascaramento.
-  const markdown = bugToMarkdown(bug, mask)
-  const title = markdown.slice(2, markdown.indexOf('\n'))
-  const base = `bug-${String(id).padStart(4, '0')}-${slug(title)}`
+  const base = fileBase('bug', id, bugReport(bug, mask).title)
   let dir = join(targetDir, base)
   for (let n = 2; existsSync(dir); n++) dir = join(targetDir, `${base}-${n}`)
   mkdirSync(dir)
   for (const image of bug.images) writeFileSync(join(dir, image.name), store.image(id, image.name))
   const file = join(dir, 'bug.md')
-  writeFileSync(file, markdown)
+  writeFileSync(file, bugToMarkdown(bug, mask))
+  return file
+}
+
+/** O cofre é a pasta que tem `.obsidian`. A pasta escolhida pode estar dentro dele. */
+export function insideVault(folder: string): boolean {
+  if (existsSync(join(folder, '.obsidian'))) return true
+  const parent = dirname(folder)
+  return parent !== folder && insideVault(parent)
+}
+
+/** Grava uma nota nova na pasta do cofre. Uma nota anterior pode ter anotações da pessoa, então fica como está. */
+export function exportToVault(store: Store, id: number, vault: string, mask: boolean): string {
+  if (!vault) throw new Error('Escolha a pasta do cofre do Obsidian em Configurações.')
+  if (!existsSync(vault) || !insideVault(vault)) throw new Error('A pasta do cofre do Obsidian não existe mais. Escolha de novo em Configurações.')
+  const bug = store.bug(id)
+  const folder = join(vault, 'SentinelQA')
+  const base = fileBase('bug', id, bugReport(bug, mask).title)
+  let name = base
+  for (let n = 2; existsSync(join(folder, `${name}.md`)) || existsSync(join(folder, 'anexos', name)); n++) name = `${base}-${n}`
+  mkdirSync(join(folder, 'anexos', name), { recursive: true })
+  for (const image of bug.images) writeFileSync(join(folder, 'anexos', name, image.name), store.image(id, image.name))
+  const properties = ['---', 'tags:', '  - bug', `severidade: ${SEVERITY_LABEL[bug.severity]}`, `criado: ${bug.createdAt}`, '---', '']
+  const file = join(folder, `${name}.md`)
+  writeFileSync(file, properties.join('\n') + bugToMarkdown(bug, mask, (image) => `anexos/${name}/${image}`))
   return file
 }
 
@@ -37,7 +62,7 @@ export function exportBug(store: Store, id: number, targetDir: string, mask: boo
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
   const safe = { ...test, steps: withoutSecrets(test.steps) }
-  const base = `teste-${String(id).padStart(4, '0')}-${slug(test.name)}`
+  const base = fileBase('teste', id, test.name)
   let name = base
   for (let n = 2; existsSync(join(targetDir, `${name}.feature`)) || existsSync(join(targetDir, `${name}.spec.ts`)); n++) {
     name = `${base}-${n}`

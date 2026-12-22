@@ -69,23 +69,28 @@ export function evidenceToMarkdown(e: Evidence): string {
   return out.join('\n')
 }
 
-export function bugToMarkdown(bug: Bug, mask: boolean): string {
+/** Título e corpo do relato, sem as imagens, que cada destino recebe do seu jeito. */
+export function bugReport(bug: Bug, mask: boolean): { title: string; body: string } {
   const text = mask ? maskText : (value: string) => value
   const evidence = mask ? maskEvidence(bug.evidence) : bug.evidence
-  const images = bug.images.map((image) => `![${image.label}](${image.name})`)
-  return [
-    `# ${text(bug.title)}`,
-    '',
-    `- Bug: ${bug.id}`,
-    `- Severidade: ${SEVERITY_LABEL[bug.severity]}`,
-    `- Criado em: ${bug.createdAt}`,
-    '',
-    '## Descrição',
-    '',
-    text(bug.description) || 'Sem descrição.',
-    '',
-    evidenceToMarkdown(evidence),
-    ...(images.length ? ['', '## Capturas de tela', '', images.join('\n\n')] : []),
-    '',
-  ].join('\n')
+  return {
+    title: text(bug.title).replace(/\s+/g, ' ').trim(),
+    body: [
+      `- Bug: ${bug.id}`,
+      `- Severidade: ${SEVERITY_LABEL[bug.severity]}`,
+      `- Criado em: ${bug.createdAt}`,
+      '',
+      '## Descrição',
+      '',
+      text(bug.description) || 'Sem descrição.',
+      '',
+      evidenceToMarkdown(evidence),
+    ].join('\n'),
+  }
+}
+
+export function bugToMarkdown(bug: Bug, mask: boolean, imagePath = (name: string) => name): string {
+  const { title, body } = bugReport(bug, mask)
+  const images = bug.images.map((image) => `![${image.label}](${imagePath(image.name)})`)
+  return [`# ${title}`, '', body, ...(images.length ? ['', '## Capturas de tela', '', images.join('\n\n')] : []), ''].join('\n')
 }

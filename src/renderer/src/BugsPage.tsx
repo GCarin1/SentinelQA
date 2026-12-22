@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SEVERITY_LABEL, type Bug, type Settings } from '../../shared/types'
+import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { BugForm } from './BugForm'
@@ -14,8 +15,25 @@ export function BugsPage({ settings, save, notify }: Props) {
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
+  const [sending, setSending] = useState<TrackerId | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listBugs().then(setBugs).catch(fail)
+  const send = async (bug: Bug, target: TrackerId) => {
+    const previous = bug.links.findLast((link) => link.target === target)
+    if (previous && !confirm(`O bug ${bug.id} já está no ${TRACKER_NAME[target]} (${previous.label}). Criar outro item?`)) return
+    setSending(target)
+    try {
+      const { link, warning } = await sentinel.sendBug(bug.id, target)
+      const text = `Bug ${bug.id} criado no ${TRACKER_NAME[target]}: ${link.label}.`
+      // Anexo recusado pede ação da pessoa, então o aviso fica até ser fechado.
+      notify({ kind: warning && target === 'jira' ? 'erro' : 'ok', text: warning ? `${text} ${warning}` : text })
+      await load()
+    } catch (error) {
+      fail(error)
+    } finally {
+      setSending(null)
+    }
+  }
 
   useEffect(() => {
     void load()
@@ -69,17 +87,6 @@ export function BugsPage({ settings, save, notify }: Props) {
                 type="button"
                 onClick={() =>
                   sentinel
-                    .exportMarkdown(bug.id)
-                    .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
-                    .catch(fail)
-                }
-              >
-                Exportar Markdown
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  sentinel
                     .addIdeTask(`Organize o texto do bug ${bug.id}`, bug.id)
                     .then(() => notify({ kind: 'ok', text: 'Bug na fila da IDE. Na página IDE você copia o pedido para o agente.' }))
                     .catch(fail)
@@ -100,6 +107,38 @@ export function BugsPage({ settings, save, notify }: Props) {
             </>
           }
         />
+        <div className="exports" role="group" aria-label="Exportar">
+          <h3>Exportar</h3>
+          <p className="hint">Usa o texto salvo do bug.</p>
+          <div className="row wrap">
+            <button
+              onClick={() =>
+                sentinel
+                  .exportMarkdown(bug.id)
+                  .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
+                  .catch(fail)
+              }
+            >
+              Exportar Markdown
+            </button>
+            <button onClick={() => sentinel.exportObsidian(bug.id).then((file) => notify({ kind: 'ok', text: `Nota criada em ${file}` })).catch(fail)}>
+              Enviar para o Obsidian
+            </button>
+            {(['jira', 'businessmap'] as const).map((target) => (
+              <button key={target} disabled={sending !== null} onClick={() => void send(bug, target)}>
+                {sending === target ? 'Enviando' : `Enviar para o ${TRACKER_NAME[target]}`}
+              </button>
+            ))}
+          </div>
+          {bug.links.map((link) => (
+            <p key={link.url}>
+              {TRACKER_NAME[link.target]} {link.label}, {new Date(link.createdAt).toLocaleDateString('pt-BR')}
+              <button className="link" onClick={() => sentinel.openLink(bug.id, link.url).catch(fail)}>
+                Abrir
+              </button>
+            </p>
+          ))}
+        </div>
       </section>
     </div>
   )

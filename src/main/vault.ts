@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import type { KeyId } from '../shared/connectors'
+import type { SecretId } from '../shared/connectors'
 
 /** A criptografia do sistema operacional. No Windows, a DPAPI do usuário atual. */
 export interface Cipher {
@@ -15,7 +15,7 @@ export class Vault {
     private cipher: Cipher,
   ) {}
 
-  private read(): Partial<Record<KeyId, string>> {
+  private read(): Partial<Record<SecretId, string>> {
     if (!existsSync(this.file)) return {}
     try {
       return JSON.parse(readFileSync(this.file, 'utf8'))
@@ -24,11 +24,11 @@ export class Vault {
     }
   }
 
-  has(id: KeyId): boolean {
+  has(id: SecretId): boolean {
     return id in this.read()
   }
 
-  get(id: KeyId): string | null {
+  get(id: SecretId): string | null {
     const saved = this.read()[id]
     if (!saved) return null
     try {
@@ -39,7 +39,7 @@ export class Vault {
   }
 
   /** Grava a chave, ou apaga quando o texto é vazio. */
-  set(id: KeyId, key: string): void {
+  set(id: SecretId, key: string): void {
     const { [id]: _old, ...others } = this.read()
     const text = key.trim()
     if (text && !this.cipher.isEncryptionAvailable()) {

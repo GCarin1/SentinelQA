@@ -36,5 +36,6 @@ export const bug: Bug = {
   severity: 'alta',
   evidence,
   images: [{ name: 'pagina.png', label: 'Página' }],
+  links: [],
   createdAt: '2026-12-22T10:00:00.000Z',
 }

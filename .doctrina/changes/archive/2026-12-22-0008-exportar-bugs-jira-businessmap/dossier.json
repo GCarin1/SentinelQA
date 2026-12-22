@@ -1,0 +1,232 @@
+{
+  "change": "0008-exportar-bugs-jira-businessmap",
+  "title": "Exportar bugs para Jira, Businessmap e Obsidian",
+  "lane": "product",
+  "why": "Exportar bugs para Jira, Businessmap e Obsidian",
+  "requirements": [
+    {
+      "capability": "exportacao",
+      "requirement": "Quando a ferramenta cria o item mas recusa parte do conteúdo, o sistema deve guardar o endereço e dizer o que ficou de fora."
+    },
+    {
+      "capability": "exportacao",
+      "requirement": "O sistema não deve enviar uma credencial por conexão sem criptografia, nem a um site ou conta diferente daquele em que ela foi informada."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "exportacao",
+      "criterion": "Um anexo recusado mantém o endereço do item e mostra o motivo",
+      "proof": "test/trackers.test.ts"
+    },
+    {
+      "capability": "exportacao",
+      "criterion": "Mudar a conta ou o site apaga a credencial guardada",
+      "proof": "test/e2e-data.test.ts"
+    },
+    {
+      "capability": "exportacao",
+      "criterion": "Com o mascaramento ligado, nenhum dado sensível reconhecido chega ao Jira, ao Businessmap ou ao Obsidian",
+      "proof": "test/trackers.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Conversão do relato e clientes do Jira, do Businessmap e do Obsidian",
+      "kind": "run",
+      "command": "npx vitest run test/trackers.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Configuração dos destinos e envio pela interface",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/trackers.ts",
+      "src/main/exporter.ts",
+      "src/main/http.ts",
+      "src/main/vault.ts",
+      "src/main/store.ts",
+      "src/main/agents/api.ts",
+      "src/shared/**",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "package-lock.json",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:52.153Z"
+      },
+      {
+        "path": "package.json",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:52.375Z"
+      },
+      {
+        "path": "src/main/agents/api.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:52.596Z"
+      },
+      {
+        "path": "src/main/exporter.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:52.817Z"
+      },
+      {
+        "path": "src/main/index.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:53.040Z"
+      },
+      {
+        "path": "src/main/store.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:53.259Z"
+      },
+      {
+        "path": "src/main/vault.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:53.474Z"
+      },
+      {
+        "path": "src/preload/index.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:53.706Z"
+      },
+      {
+        "path": "src/renderer/src/App.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:53.925Z"
+      },
+      {
+        "path": "src/renderer/src/BugsPage.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:54.148Z"
+      },
+      {
+        "path": "src/renderer/src/SettingsPage.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:54.367Z"
+      },
+      {
+        "path": "src/renderer/src/styles.css",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:54.586Z"
+      },
+      {
+        "path": "src/shared/connectors.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:54.808Z"
+      },
+      {
+        "path": "src/shared/markdown.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:55.024Z"
+      },
+      {
+        "path": "src/shared/types.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:55.246Z"
+      },
+      {
+        "path": "test/fixtures.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:55.459Z"
+      },
+      {
+        "path": "src/main/http.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:55.671Z"
+      },
+      {
+        "path": "src/main/profile.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:55.885Z"
+      },
+      {
+        "path": "src/main/trackers.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:56.104Z"
+      },
+      {
+        "path": "src/renderer/src/ObservabilityPage.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:56.321Z"
+      },
+      {
+        "path": "src/renderer/src/TextSetting.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:56.523Z"
+      },
+      {
+        "path": "src/renderer/src/TrackerSettings.tsx",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:56.735Z"
+      },
+      {
+        "path": "src/shared/blocks.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:56.950Z"
+      },
+      {
+        "path": "src/shared/metrics.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:57.181Z"
+      },
+      {
+        "path": "src/shared/trackers.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:57.421Z"
+      },
+      {
+        "path": "test/e2e-data.test.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:57.640Z"
+      },
+      {
+        "path": "test/metrics.test.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:57.858Z"
+      },
+      {
+        "path": "test/profile.test.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:58.076Z"
+      },
+      {
+        "path": "test/tracker-server.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:58.299Z"
+      },
+      {
+        "path": "test/trackers.test.ts",
+        "reason": "Beta 4, entregue em conjunto",
+        "at": "2026-12-22T02:14:58.520Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

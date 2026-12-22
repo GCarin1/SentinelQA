@@ -13,10 +13,10 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
 - **Base de conhecimento** com as especificações do seu sistema, somada às práticas de teste que já vêm no aplicativo.
-- **Exportação** de bugs em Markdown, com as capturas, e de testes em `.feature` e Playwright.
+- **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade e o que cada agente fez, com duração e custo.
+- **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
+- **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.
-
-Observabilidade e exportação para Jira, Businessmap e Obsidian estão especificados em [`.doctrina/product.md`](.doctrina/product.md) e ainda não foram construídos.
 
 ## Instalar
 
@@ -81,6 +81,23 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa.
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
 - O pedido vai à IA como você escreveu, sem mascaramento. Use sempre credenciais de teste: a senha usada pelo agente fica guardada no computador, sem criptografia, para o teste poder ser reexecutado. Ela não vai para os arquivos exportados.
+
+## Exportar bugs
+
+Configure cada destino uma vez em **Configurações** e envie pela página **Bugs**. O SentinelQA só cria o item: mudanças de status feitas lá não voltam.
+
+| Destino | O que informar | O que vai |
+|---|---|---|
+| Jira Cloud | Site, e-mail e [token de API](https://id.atlassian.com/manage-profile/security/api-tokens), projeto e tipo de item | Item com o relato, `bug.md` e capturas em anexo |
+| Businessmap | Site e chave de API, quadro, coluna e raia | Cartão com o relato e a prioridade. As capturas não vão: a API não recebe arquivos |
+| Obsidian | Pasta do cofre | Nota na subpasta `SentinelQA`, com as capturas |
+| Markdown | A pasta, a cada exportação | `bug.md` e capturas |
+
+As credenciais ficam criptografadas pelo Windows e são apagadas se você mudar o site ou a conta.
+
+## Levar o perfil para outro computador
+
+Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados.
 
 ## Desenvolver
 

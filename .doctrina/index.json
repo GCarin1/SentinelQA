@@ -62,9 +62,9 @@
         "id": "exportacao",
         "path": ".doctrina/specs/exportacao/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
-        "implementation": "planned — especificado antes do código",
+        "implementation": "partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian",
         "realizes": [
           "SC5"
         ],
@@ -105,9 +105,9 @@
         "id": "observabilidade",
         "path": ".doctrina/specs/observabilidade/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
-        "implementation": "planned — especificado antes do código",
+        "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
           "SC4"
         ],
@@ -121,9 +121,9 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
-        "implementation": "planned — especificado antes do código",
+        "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
           "SC5"
         ],
@@ -304,6 +304,48 @@
         "specs_affected": [
           {
             "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0007-pagina-observabilidade-metricas-qa",
+        "title": "Página de observabilidade com métricas de QA e atividade dos agentes por período",
+        "path": ".doctrina/changes/archive/2026-12-22-0007-pagina-observabilidade-metricas-qa",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "observabilidade",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0008-exportar-bugs-jira-businessmap",
+        "title": "Exportar bugs para Jira, Businessmap e Obsidian",
+        "path": ".doctrina/changes/archive/2026-12-22-0008-exportar-bugs-jira-businessmap",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "exportacao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0009-exportar-importar-perfil-credenciais",
+        "title": "Exportar e importar o perfil sem credenciais",
+        "path": ".doctrina/changes/archive/2026-12-22-0009-exportar-importar-perfil-credenciais",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "perfil",
             "operation": "MODIFIED"
           }
         ],

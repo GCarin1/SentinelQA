@@ -1,8 +1,13 @@
+import type { TrackerId } from './trackers'
+
 export type CliConnectorId = 'claude' | 'cursor'
 export type ApiConnectorId = 'anthropic' | 'openai' | 'ollama' | 'lmstudio'
 export type ConnectorId = CliConnectorId | ApiConnectorId
 /** Conexões que usam uma chave guardada no cofre. */
 export type KeyId = 'anthropic' | 'openai'
+/** Tudo o que o cofre guarda: chaves de IA e das ferramentas de exportação. */
+export type SecretId = KeyId | TrackerId
+export const SECRET_IDS: SecretId[] = ['anthropic', 'openai', 'jira', 'businessmap']
 
 export const CONNECTOR_NAME: Record<ConnectorId | 'ide', string> = {
   claude: 'Claude',

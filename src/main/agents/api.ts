@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { CONNECTOR_NAME, type ApiConnectorId, type KeyId } from '../../shared/connectors'
 import type { ConnectorStatus, ModelOption } from '../../shared/types'
+import { secureBase } from '../http'
 import type { Answer, Connector } from './connectors'
 
 const STATUS_TIMEOUT = 10_000
@@ -30,16 +31,7 @@ class HttpError extends Error {
 }
 
 export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, Connector> {
-  /** Chave só trafega com criptografia, exceto para um servidor no próprio computador. */
-  const base = (id: ApiConnectorId, key: string | null): string => {
-    const text = access.endpoint(id).trim().replace(/\/+$/, '')
-    if (!URL.canParse(text) || !/^https?:/.test(text)) throw new Error('O endereço do servidor não é válido.')
-    const { protocol, hostname } = new URL(text)
-    if (key && protocol !== 'https:' && !/^(localhost|127\.[\d.]+|\[::1\])$/.test(hostname)) {
-      throw new Error('Use um endereço https: a chave não é enviada sem criptografia.')
-    }
-    return text
-  }
+  const base = (id: ApiConnectorId, key: string | null) => secureBase(access.endpoint(id), key !== null)
 
   const request = async (id: ApiConnectorId, path: string, signal: AbortSignal, body?: unknown): Promise<Json> => {
     const key = id === 'openai' ? access.key('openai') : null

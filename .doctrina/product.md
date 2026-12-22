@@ -61,6 +61,7 @@ Out of scope (deferred or rejected):
 - A Anthropic permite que outro aplicativo comande o Claude Code oficial com a assinatura do próprio usuário? A documentação não responde de forma direta. O dono do produto decidiu seguir, com o conector isolado e sem tocar em login ou token. (owner: dono do produto, antes de divulgar ao público)
 - O CLI do Cursor responde com uma conta real? As opções foram conferidas na ajuda do CLI oficial, mas falta o teste com login. (owner: dono do produto, no teste da beta)
 - As ferramentas aparecem no Cursor e no VS Code reais depois da conexão pela interface? O formato veio da documentação e foi testado com um cliente MCP e com o Claude Code. (owner: dono do produto, no teste da beta)
+- O envio funciona com contas reais do Jira e do Businessmap? Os pedidos seguem as especificações públicas e foram testados com servidores simulados. O endereço do cartão do Businessmap não consta na especificação. (owner: dono do produto, no teste da beta)
 - O perfil exportado deve levar credenciais? Escolha atual: não leva, e o usuário as informa de novo. (owner: dono do produto)
 - Quando assinar o instalador digitalmente? As primeiras versões saem sem assinatura, e o Windows pode exibir um alerta. (owner: dono do produto)
 - O idioma da interface será só português? Escolha atual: português. (owner: dono do produto)

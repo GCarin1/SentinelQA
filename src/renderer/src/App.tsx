@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Bug as BugIcon, Download, Globe, ListChecks, Plug, Settings as SettingsIcon } from 'lucide-react'
+import { BookOpen, Bot, Bug as BugIcon, ChartColumn, Download, Globe, ListChecks, Plug, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import { messageOf, sentinel, useEvent } from './bridge'
@@ -8,16 +8,18 @@ import { AgentPanel } from './AgentPanel'
 import { BugsPage } from './BugsPage'
 import { IdePage } from './IdePage'
 import { KnowledgePage } from './KnowledgePage'
+import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
 import { TestsPage } from './TestsPage'
 
-export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'conhecimento' | 'ide' | 'configuracoes'
+export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'conhecimento' | 'ide' | 'configuracoes'
 
 const PAGES = [
   { id: 'navegador', label: 'Navegador', Icon: Globe },
   { id: 'agente', label: 'Agente', Icon: Bot },
   { id: 'testes', label: 'Testes', Icon: ListChecks },
   { id: 'bugs', label: 'Bugs', Icon: BugIcon },
+  { id: 'observabilidade', label: 'Observabilidade', Icon: ChartColumn },
   { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
   { id: 'ide', label: 'IDE', Icon: Plug },
   { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
@@ -48,12 +50,14 @@ export function App() {
   const embeddedInUse =
     running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
 
-  useEffect(() => {
+  const reload = () =>
     sentinel
       .getSettings()
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
-      .finally(() => setReady(true))
+
+  useEffect(() => {
+    void reload().finally(() => setReady(true))
     const stops = [
       sentinel.on('draft', setDraft),
       sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
@@ -156,7 +160,8 @@ export function App() {
         {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
         {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
         {page === 'bugs' && <BugsPage settings={settings} save={save} notify={setNotice} />}
-        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} notify={setNotice} />}
+        {page === 'observabilidade' && <ObservabilityPage activity={running.length + testProgress.length} notify={setNotice} />}
+        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} notify={setNotice} />}
       </main>
     </div>
   )

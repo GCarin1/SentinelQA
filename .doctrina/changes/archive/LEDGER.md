@@ -6,3 +6,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0002-navegador-embutido — Navegador embutido (specs: navegador MODIFIED)
 - 2026-12-22 — 0004-modo-agente-base-conhecimento — Modo agente com base de conhecimento e testes reexecutáveis, com escolha do navegador e vários agentes em paralelo (specs: base-de-conhecimento MODIFIED, modo-agente MODIFIED, testes MODIFIED)
 - 2026-12-22 — 0005-ponte-com-a-ide — Ponte com a IDE (specs: ponte-ide MODIFIED)
+- 2026-12-22 — 0007-pagina-observabilidade-metricas-qa — Página de observabilidade com métricas de QA e atividade dos agentes por período (specs: observabilidade MODIFIED)
+- 2026-12-22 — 0008-exportar-bugs-jira-businessmap — Exportar bugs para Jira, Businessmap e Obsidian (specs: exportacao MODIFIED)
+- 2026-12-22 — 0009-exportar-importar-perfil-credenciais — Exportar e importar o perfil sem credenciais (specs: perfil MODIFIED)

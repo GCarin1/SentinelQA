@@ -2,11 +2,11 @@
 
 **Capability:** exportacao
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian
 **Realizes:** SC5
 **Depends on:** captura-de-bugs
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -23,14 +23,22 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 - Quando o usuário exporta para Jira ou Businessmap, o sistema deve criar o item no projeto ou quadro escolhido e guardar o endereço dele no bug.
 - Quando o usuário exporta para Obsidian, o sistema deve gravar a nota em Markdown na pasta do cofre escolhido.
 - Quando uma exportação falha, o sistema deve preservar o bug e exibir o motivo.
+- Quando a ferramenta cria o item mas recusa parte do conteúdo, o sistema deve guardar o endereço e dizer o que ficou de fora.
+
+### Unwanted-behavior (must-not)
+
+- O sistema não deve enviar uma credencial por conexão sem criptografia, nem a um site ou conta diferente daquele em que ela foi informada.
 
 ## Acceptance criteria
 
 1. [unverified] O Markdown exportado contém a descrição, os dados técnicos e as evidências do bug.
-2. [unverified] Um bug exportado para Jira cria uma issue e o bug guarda o endereço dela.
-3. [unverified] Um bug exportado para Businessmap cria um cartão e o bug guarda o endereço dele.
+2. [verified] Um bug exportado para Jira cria uma issue e o bug guarda o endereço dela. — verified by `test/e2e-data.test.ts`
+3. [verified] Um bug exportado para Businessmap cria um cartão e o bug guarda o endereço dele. — verified by `test/e2e-data.test.ts`
 4. [unverified] A nota exportada abre no Obsidian com a captura de tela visível.
-5. [unverified] Uma credencial inválida mostra o motivo da falha e mantém o bug salvo.
+5. [verified] Uma credencial inválida mostra o motivo da falha e mantém o bug salvo. — verified by `test/trackers.test.ts`
+6. [verified] Um anexo recusado mantém o endereço do item e mostra o motivo — verified by `test/trackers.test.ts`
+7. [verified] Mudar a conta ou o site apaga a credencial guardada — verified by `test/e2e-data.test.ts`
+8. [verified] Com o mascaramento ligado, nenhum dado sensível reconhecido chega ao Jira, ao Businessmap ou ao Obsidian — verified by `test/trackers.test.ts`
 
 ## Maturity
 

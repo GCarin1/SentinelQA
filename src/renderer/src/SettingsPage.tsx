@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { CONNECTOR_GROUPS, CONNECTOR_NAME, DEFAULT_ENDPOINTS, hasEndpoint, needsKey, type ConnectorId, type KeyId } from '../../shared/connectors'
+import { CONNECTOR_GROUPS, CONNECTOR_NAME, DEFAULT_ENDPOINTS, hasEndpoint, needsKey, type ConnectorId, type SecretId } from '../../shared/connectors'
 import type { ConnectorStatus, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { TextSetting } from './TextSetting'
+import { TrackerSettings } from './TrackerSettings'
 
 const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
   pronto: 'Conectado',
@@ -16,12 +18,14 @@ const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
 interface Props {
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
+  /** Relê o que mudou fora desta tela, como um perfil importado. */
+  reload: () => Promise<unknown>
   notify: (notice: Notice | null) => void
 }
 
-export function SettingsPage({ settings, save, notify }: Props) {
+export function SettingsPage({ settings, save, reload, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
-  const [keys, setKeys] = useState<KeyId[]>([])
+  const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
   const lastCheck = useRef(0)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -38,12 +42,12 @@ export function SettingsPage({ settings, save, notify }: Props) {
     void loadKeys()
   }, [])
 
-  const setKey = (id: KeyId, key: string) =>
+  const setKey = (id: SecretId, key: string) =>
     sentinel
       .setKey(id, key)
       .then((saved) => {
         setKeys(saved)
-        check()
+        if (id === 'anthropic' || id === 'openai') check()
       })
       .catch(fail)
 
@@ -120,6 +124,7 @@ export function SettingsPage({ settings, save, notify }: Props) {
         ))}
         <p className="hint">Sem nenhuma dessas opções, a página IDE usa a IA que já vem na sua IDE.</p>
       </section>
+      <TrackerSettings settings={settings} save={save} keys={keys} setKey={setKey} reloadKeys={loadKeys} reloadSettings={reload} notify={notify} />
       <section>
         <h2>Privacidade</h2>
         <label className="check">
@@ -132,42 +137,45 @@ export function SettingsPage({ settings, save, notify }: Props) {
         </p>
       </section>
       <section>
+        <h2>Perfil</h2>
+        <p className="hint">
+          Um arquivo com preferências, testes, especificações e bugs. Os testes também vão em Gherkin e Playwright, para
+          usar fora daqui. Chaves, tokens e senhas de teste não vão no arquivo. As especificações vão como você as escreveu.
+        </p>
+        <div className="row wrap">
+          <button
+            onClick={() =>
+              sentinel
+                .exportProfile()
+                .then((file) => file && notify({ kind: 'ok', text: `Perfil exportado em ${file}` }))
+                .catch(fail)
+            }
+          >
+            Exportar perfil
+          </button>
+          <button
+            onClick={() =>
+              sentinel
+                .importProfile()
+                .then(async (added) => {
+                  if (!added) return
+                  await reload()
+                  await loadKeys()
+                  check()
+                  notify({ kind: 'ok', text: `Perfil importado. Itens novos: testes ${added.tests}, especificações ${added.knowledge}, bugs ${added.bugs}.` })
+                })
+                .catch(fail)
+            }
+          >
+            Importar perfil
+          </button>
+        </div>
+        <p className="hint">Importar soma ao que já existe aqui e troca as preferências pelas do arquivo.</p>
+      </section>
+      <section>
         <h2>Sobre</h2>
         <p className="hint">SentinelQA {version}</p>
       </section>
     </div>
-  )
-}
-
-interface TextSettingProps {
-  label: string
-  initial: string
-  action: string
-  secret?: boolean
-  submit: (value: string) => Promise<unknown>
-}
-
-function TextSetting({ label, initial, action, secret, submit }: TextSettingProps) {
-  const [value, setValue] = useState(initial)
-  return (
-    <form
-      className="row"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit(value.trim())
-      }}
-    >
-      <label>
-        {label}
-        <input
-          type={secret ? 'password' : 'text'}
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={({ target }) => setValue(target.value)}
-        />
-      </label>
-      <button disabled={value.trim() === initial}>{action}</button>
-    </form>
   )
 }

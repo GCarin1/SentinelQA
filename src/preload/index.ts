@@ -5,7 +5,8 @@ import type { Api, Bridge } from '../shared/types'
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
   'requestDetail', 'reportRequest', 'discardDraft', 'saveBug', 'listBugs', 'updateBug', 'deleteBug', 'bugImage',
-  'exportMarkdown', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
+  'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
+  'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'stopAgent', 'removeAgent', 'listTests', 'runTest', 'stopTest', 'renameTest', 'setTestSecret', 'deleteTest',
   'proposeRepair', 'applyRepair', 'exportTest', 'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'addIdeTask',

@@ -1,8 +1,10 @@
 import type { BrowserId, BrowserInfo } from './browsers'
-import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type KeyId } from './connectors'
+import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
 import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
+import type { History } from './metrics'
 import type { Target, TestCase } from './steps'
+import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
 
 export interface Viewport {
   width: number
@@ -88,6 +90,8 @@ export interface Bug extends BugText {
   id: number
   evidence: Evidence
   images: BugImage[]
+  /** Itens criados em outras ferramentas, do mais antigo ao mais novo. */
+  links: BugLink[]
   createdAt: string
 }
 
@@ -115,6 +119,10 @@ export interface Settings {
   /** Navegador e janela usados na reexecução dos testes. */
   testBrowser: BrowserId
   testWindow: boolean
+  jira: JiraSettings
+  businessmap: BusinessmapSettings
+  /** Pasta do cofre do Obsidian. */
+  vault: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -126,6 +134,9 @@ export const DEFAULT_SETTINGS: Settings = {
   lastUrl: '',
   testBrowser: 'embutido',
   testWindow: true,
+  jira: { site: '', email: '', project: '', issueType: '' },
+  businessmap: { site: '', board: '', column: '', lane: '' },
+  vault: '',
 }
 
 export interface PageState {
@@ -242,6 +253,22 @@ export interface Api {
   deleteBug(id: number): Promise<void>
   bugImage(id: number, name: string): Promise<string>
   exportMarkdown(id: number): Promise<string | null>
+  exportObsidian(id: number): Promise<string>
+  /** Cria o item na ferramenta. O aviso diz o que não acompanhou o bug. */
+  sendBug(id: number, target: TrackerId): Promise<{ link: BugLink; warning: string | null }>
+  /** Abre no navegador do computador um item já criado. */
+  openLink(id: number, url: string): Promise<void>
+  jiraProjects(): Promise<ModelOption[]>
+  jiraTypes(project: string): Promise<ModelOption[]>
+  boards(): Promise<ModelOption[]>
+  boardPlaces(board: string): Promise<BoardPlaces>
+  /** Escolhe a pasta do cofre do Obsidian. */
+  chooseVault(): Promise<Settings>
+  /** Execuções e bugs dos últimos dias, contando hoje. */
+  history(days: number): Promise<History>
+  exportProfile(): Promise<string | null>
+  /** Devolve o que entrou, ou null se a pessoa desistiu. */
+  importProfile(): Promise<{ tests: number; knowledge: number; bugs: number } | null>
   askDraft(draftId: string, note: string): Promise<BugText>
   askBug(id: number, note: string): Promise<BugText>
   browsers(): Promise<BrowserInfo[]>
@@ -268,9 +295,9 @@ export interface Api {
   deleteKnowledge(id: number): Promise<KnowledgeDoc[]>
   connectors(): Promise<ConnectorStatus[]>
   /** Conexões com chave guardada. A chave em si nunca volta para a interface. */
-  savedKeys(): Promise<KeyId[]>
+  savedKeys(): Promise<SecretId[]>
   /** Guarda a chave no cofre do sistema, ou apaga quando o texto é vazio. */
-  setKey(id: KeyId, key: string): Promise<KeyId[]>
+  setKey(id: SecretId, key: string): Promise<SecretId[]>
   ideClients(): Promise<IdeClientStatus[]>
   connectIde(id: IdeClientId): Promise<IdeClientStatus[]>
   disconnectIde(id: IdeClientId): Promise<IdeClientStatus[]>
