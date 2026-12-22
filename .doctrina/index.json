@@ -264,6 +264,30 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0036-ide-como-conexao-de-ia",
+        "title": "IDE como conexão de IA",
+        "path": ".doctrina/changes/0036-ide-como-conexao-de-ia",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "runtime (confident; signals: seletor) — opened anyway (--force)"
+      },
+      {
+        "id": "0037-menu-do-elemento-completo",
+        "title": "Menu do elemento completo",
+        "path": ".doctrina/changes/0037-menu-do-elemento-completo",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product (confident; signals: criar)"
+      },
+      {
+        "id": "0038-telas-de-bugs-e-testes",
+        "title": "Telas de bugs e testes",
+        "path": ".doctrina/changes/0038-telas-de-bugs-e-testes",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
       }
     ],
     "changes_archive": [
