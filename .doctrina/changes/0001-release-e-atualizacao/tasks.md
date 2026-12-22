@@ -12,7 +12,7 @@ archives the change and updates the index, so those are not boxes here.
   Verify: npx vitest run test/release.test.ts
 - [ ] Workflow e instalador
   Files: .github/workflows/release.yml, electron-builder.yml, build/**, package.json, package-lock.json
-- [ ] Instalar e abrir no Windows antes de publicar
+- [x] Instalar e abrir no Windows antes de publicar
   Files: scripts/check-install.mjs, .github/workflows/release.yml
 - [ ] Instalação pelo terminal
   Files: scripts/install.ps1, README.md

@@ -17,7 +17,8 @@ function Install-SentinelQA {
 
     $response = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=50" -UseBasicParsing
     $releases = @($response | ForEach-Object { $_ } | Where-Object { -not $_.draft })
-    $release = $releases | Where-Object { $channel -eq 'beta' -or -not $_.prerelease } | Select-Object -First 1
+    # A API não garante a ordem: com datas próximas, a beta 9 vem antes da beta 12.
+    $release = $releases | Where-Object { $channel -eq 'beta' -or -not $_.prerelease } | Sort-Object published_at -Descending | Select-Object -First 1
     if (-not $release) {
         throw "Ainda não existe versão estável. Para a versão de teste, execute `$env:SENTINELQA_CHANNEL = 'beta' e repita o comando."
     }
