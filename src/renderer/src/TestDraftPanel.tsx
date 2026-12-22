@@ -69,7 +69,7 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
         onDraft={(next) => setCurrent(next?.steps ?? steps)}
         cancel={() => setLeaving(true)}
         save={(next, examples) =>
-          void sentinel.addTest(feature, name, next, examples).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) }))
+          void sentinel.saveTest({ id: null, feature, name, folder: '', tags: [], covers: [], steps: next, examples }).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) }))
         }
       />
     </aside>

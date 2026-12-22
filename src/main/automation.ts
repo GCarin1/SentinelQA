@@ -10,7 +10,9 @@ import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
+import { parseFolder, parseTags } from '../shared/tags'
 import { SiteScreens } from './site-screens'
+import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
@@ -249,17 +251,26 @@ export class Automation {
     }
   }
 
-  updateSteps(id: number, steps: Step[], examples: Examples | null): TestCase {
-    if (this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
-    const checked = this.screens.relink(checkSteps(steps, this.store.methods()))
-    return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
-  }
-
-  /** Um teste montado passo a passo passa pela mesma conferência de uma edição. */
-  addTest(feature: string, name: string, steps: Step[], examples: Examples | null, viewport: Viewport): TestCase {
-    if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
-    const checked = this.screens.adopt(checkSteps(steps, this.store.methods()))
-    return this.store.addTest({ feature: feature.trim(), name: name.trim(), steps: checked, examples: examples && checkExamples(examples, checked), viewport })
+  /** Um teste montado à mão passa pela mesma conferência, novo ou já existente. */
+  saveTest({ id, steps, ...form }: TestForm, viewport: Viewport): TestCase {
+    if (id !== null && this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
+    const [feature, name] = [form.feature.trim(), form.name.trim()]
+    if (!feature || !name) throw new Error('Preencha a funcionalidade e o nome do teste.')
+    const checked = checkSteps(steps, this.store.methods())
+    const next = {
+      feature,
+      name,
+      folder: parseFolder(form.folder),
+      tags: parseTags(form.tags.join(' ')),
+      covers: form.covers,
+      steps: id === null ? this.screens.adopt(checked) : this.screens.relink(checked),
+      examples: form.examples && checkExamples(form.examples, checked),
+    }
+    if (id === null) return this.store.addTest({ ...next, viewport })
+    const before = this.store.test(id)
+    // O último resultado era dos passos anteriores. Trocar o nome ou a pasta não muda o que o teste faz.
+    const same = JSON.stringify([next.steps, next.examples]) === JSON.stringify([before.steps, before.examples ?? null])
+    return this.store.updateTest(id, { ...next, ...(same ? {} : { lastRun: null }) })
   }
 
   async runTest(id: number): Promise<TestCase> {

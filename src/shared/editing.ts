@@ -28,6 +28,7 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
 /** Confere um passo, com o número que ele tem na lista. */
 export function checkLeaf(step: LeafStep, index: number): LeafStep {
   const fail = (reason: string) => new Error(`Passo ${index + 1}: ${reason}`)
+  if ('target' in step && !step.target.selectors.length) throw fail('escolha o elemento.')
   switch (step.action) {
     case 'abrir': {
       const url = step.url.trim()

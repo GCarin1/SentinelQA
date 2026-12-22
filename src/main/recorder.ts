@@ -20,6 +20,8 @@ export class Recorder {
   private steps: Step[] = []
   /** Passos que a gravação já traz ao começar. */
   private base = 1
+  /** Caminho em que a gravação começou, quando ela continua um teste já começado. */
+  private from: string | null = null
   private warning: string | null = null
   private release: (() => void) | null = null
 
@@ -31,20 +33,24 @@ export class Recorder {
     private emit: (state: Recording | null) => void,
     /** Mostra CPF e CNPJ pelo nome, e não pelo valor. */
     private mask: () => boolean = () => false,
+    /** Aponta os passos para as telas e os fluxos guardados. */
+    private prepare: (steps: Step[], start: string) => Step[] = (steps) => steps,
   ) {}
 
   get state(): Recording | null {
     if (!this.release) return null
     const steps = this.mask() ? withoutDocuments({ steps: this.steps }).test.steps : this.steps
-    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), warning: this.warning }
+    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, warning: this.warning }
   }
 
-  async start(): Promise<void> {
+  /** Com `into`, os passos vão para um teste aberto. `empty` diz que ele ainda não abre nenhum endereço. */
+  async start(into?: { empty: boolean }): Promise<void> {
     if (this.release) throw new Error('Já existe uma gravação em andamento.')
     const { url } = this.browser
     if (!url) throw new Error('Abra o sistema testado antes de gravar.')
     this.release = this.hold()
-    this.steps = [...(this.browser.simulations ?? []).map((rule): Step => ({ action: 'simular', ...rule })), { action: 'abrir', url }]
+    this.from = into ? url : null
+    this.steps = into && !into.empty ? [] : [...(this.browser.simulations ?? []).map((rule): Step => ({ action: 'simular', ...rule })), { action: 'abrir', url }]
     this.base = this.steps.length
     this.warning = null
     try {
@@ -78,9 +84,18 @@ export class Recorder {
     this.required()
     if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
     if (this.steps.length <= this.base) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
-    const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.steps, viewport: this.browser.viewport })
+    const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.prepare(this.steps, ''), viewport: this.browser.viewport })
     await this.discard()
     return test
+  }
+
+  /** Termina e devolve os passos, sem salvar nenhum teste. */
+  async take(): Promise<Step[]> {
+    this.required()
+    if (this.steps.length <= this.base) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
+    const steps = this.prepare(this.steps, this.from ?? '')
+    await this.discard()
+    return steps
   }
 
   async discard(): Promise<void> {

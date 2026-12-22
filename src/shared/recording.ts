@@ -23,6 +23,10 @@ export interface Recording {
   /** Linhas em Gherkin, sem a senha. */
   lines: string[]
   hasCheck: boolean
+  /** Ações gravadas, sem contar o endereço de partida. */
+  count: number
+  /** O que for gravado entra em um teste aberto no construtor. */
+  insert: boolean
   warning: string | null
 }
 

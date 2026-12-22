@@ -49,9 +49,10 @@ async function write(selector: string, text: string) {
     [origin, at, text] as const,
   )
 }
+const edit = (id: number, steps: object[]) => api('saveTest', { id, feature: 'Painel', name: 'Passos', folder: '', tags: [], covers: [], steps, examples: null })
 const run = async (steps: object[], session = 'atual') => {
   const { id } = await api<TestCase>('duplicateTest', 1)
-  await api('updateSteps', id, steps, null)
+  await edit(id, steps)
   await api('setSession', id, session)
   const { lastRun } = await api<TestCase>('runTest', id)
   await api('deleteTest', id)
@@ -130,7 +131,7 @@ it('um campo repetido é preenchido onde dá para alcançar, e a falha diz por q
   const ids: number[] = []
   for (const selector of ['.linha', '#oculto', '#nada']) {
     const { id } = await api<TestCase>('duplicateTest', 1)
-    await api('updateSteps', id, [{ action: 'abrir', url: `${origin}/publica` }, { action: 'clicar', target: target(selector, 'Linha') }], null)
+    await edit(id, [{ action: 'abrir', url: `${origin}/publica` }, { action: 'clicar', target: target(selector, 'Linha') }])
     ids.push(id)
   }
   await api('setSettings', { testBrowser: 'chrome', testWindow: false, testParallel: 3 })

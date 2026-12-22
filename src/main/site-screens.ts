@@ -12,8 +12,8 @@ export class SiteScreens {
   ) {}
 
   /** Passos de um teste novo, já apontando para os elementos guardados. */
-  adopt<S extends Step>(steps: S[]): S[] {
-    return adopt(steps, this.store.siteScreens(), this.store.methods())
+  adopt<S extends Step>(steps: S[], start = ''): S[] {
+    return adopt(steps, this.store.siteScreens(), this.store.methods(), start)
   }
 
   relink<S extends Step>(steps: S[]): S[] {

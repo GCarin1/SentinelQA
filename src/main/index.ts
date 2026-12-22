@@ -196,9 +196,10 @@ async function createWindow(): Promise<void> {
   const recorder = new Recorder(
     browser,
     () => automation.holdEmbedded(),
-    (test) => store.addTest({ ...test, steps: reuseMethods(automation.screens.adopt(test.steps), store.methods()) }),
+    (test) => store.addTest(test),
     (state) => emit('recording', state),
     () => store.settings().mask,
+    (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
   )
   const updater = new Updater(
     (state) => emit('update', state),
@@ -301,7 +302,9 @@ async function createWindow(): Promise<void> {
       store.saveSettings({ viewport })
     },
     setInspecting: (on) => browser.setInspecting(on),
-    startRecording: () => recorder.start(),
+    startRecording: (into) => recorder.start(into),
+    takeRecording: () => recorder.take(),
+    pickElement: () => browser.pickOnce(),
     recordCheck: () => recorder.check(),
     undoRecording: async () => recorder.undo(),
     finishRecording: (feature, name) => recorder.finish(feature, name),
@@ -369,7 +372,7 @@ async function createWindow(): Promise<void> {
       drafts.set(draft.id, draft)
       return draft
     },
-    addTest: async (feature, name, steps, examples) => automation.addTest(feature, name, steps, examples, browser.viewport),
+    saveTest: async (form) => automation.saveTest(form, browser.viewport),
     async saveBug(draftId, text) {
       const bug = store.addBug(draftById(draftId), checkText(text))
       drafts.delete(draftId)
@@ -545,7 +548,6 @@ async function createWindow(): Promise<void> {
       return draft
     },
     runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
-    updateSteps: async (id, steps, examples) => automation.updateSteps(id, steps, examples),
     async setTags(ids, tags) {
       const checked = parseTags(tags.join(' '))
       for (const id of ids) store.updateTest(id, { tags: checked })
@@ -565,7 +567,7 @@ async function createWindow(): Promise<void> {
       if (!Object.hasOwn(SESSION_LABEL, session)) throw new Error('Esta sessão não existe.')
       return store.updateTest(id, { session })
     },
-    setCovers: async (id, covers) => store.updateTest(id, { covers: covers.map(({ doc, rule }) => ({ doc: String(doc), rule: String(rule) })) }),
+    setCovers: async (id, covers) => store.updateTest(id, { covers }),
     screenChanges: async (id) => store.screenChanges(id),
     async approveScreen(id, key) {
       store.approveScreen(id, key)

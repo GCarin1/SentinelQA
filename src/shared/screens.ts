@@ -36,6 +36,14 @@ export interface PageElement {
   status: ElementStatus
 }
 
+/** Elemento em que a pessoa clicou, com a tela em que ele está. */
+export interface PickedElement {
+  url: string
+  /** Nome sugerido para a tela. */
+  screen: string
+  element: PageElement
+}
+
 export interface ScreenProposal {
   /** Tela que já existe e recebe os elementos, ou null para criar outra. */
   screen: string | null
@@ -95,7 +103,7 @@ export function kindOf(selectors: string[], action = ''): string {
     const inner = locator.by === 'dentro' ? locator.inner : locator
     if (inner.by === 'papel') return inner.role
   }
-  return ({ preencher: 'textbox', selecionar: 'combobox' } as Record<string, string>)[action] ?? ''
+  return ({ preencher: 'textbox', selecionar: 'combobox', clicar: 'button' } as Record<string, string>)[action] ?? ''
 }
 
 /** O que a contagem de cada forma de achar diz sobre o elemento. */
@@ -151,8 +159,8 @@ const nextPath = (step: LeafStep, path: string): string => {
 const pathAfter = (steps: LeafStep[], path: string): string => steps.reduce((at, step) => nextPath(step, at), path)
 
 /** Aponta passos novos para os elementos já guardados. Na dúvida entre duas telas, o passo fica como está. */
-export function adopt<S extends Step>(steps: S[], screens: SiteScreen[], methods: Method[] = []): S[] {
-  const paths = pathsOf(steps, methods)
+export function adopt<S extends Step>(steps: S[], screens: SiteScreen[], methods: Method[] = [], start = ''): S[] {
+  const paths = pathsOf(steps, methods, start)
   return mapTargets(relink(steps, screens), (target, index) => {
     if (target.element !== undefined) return target
     const found = screens.flatMap((screen) => screen.elements.filter((element) => sameElement(element, target)).map((element) => ({ screen, element })))

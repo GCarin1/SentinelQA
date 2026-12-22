@@ -19,7 +19,7 @@ import type {
 import { toIssues, issueText, type AccessibilityIssue, type RawIssue } from '../../shared/accessibility'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import { type Picked, type Recorded } from '../../shared/recording'
-import { statusFrom, type ElementStatus, type PageElement } from '../../shared/screens'
+import { kindOf, screenName, screenPath, statusFrom, type ElementStatus, type PageElement, type PickedElement } from '../../shared/screens'
 import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
 import type { Step } from '../../shared/steps'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
@@ -93,6 +93,14 @@ interface Capture {
   timer?: NodeJS.Timeout
 }
 
+/** Por que um elemento clicado não pode entrar em um teste. */
+type PickProblem = 'quadro' | 'sombra' | 'elemento'
+const PICK_PROBLEM: Record<PickProblem, string> = {
+  quadro: 'Esse elemento está dentro de um quadro (iframe) da página, e um teste não o alcança.',
+  sombra: 'Esse componente isola os próprios elementos (shadow DOM), e um teste não os alcança.',
+  elemento: 'Não foi possível identificar esse elemento de um jeito que o teste encontre depois.',
+}
+
 export class SiteBrowser implements BrowserPort {
   view: WebContentsView
   private cleanCount = 0
@@ -126,7 +134,8 @@ export class SiteBrowser implements BrowserPort {
   private auditedFrame: number | null = null
   /** Abre o menu de ações do elemento. */
   onElementMenu: (target: TargetElement) => void = () => {}
-  private onPick: ((picked: Picked) => void) | null = null
+  /** Quem espera um clique no site. Recebe null quando a espera termina sem ele, e o motivo quando o elemento não serve. */
+  private onPick: ((picked: Picked | PickProblem | null) => void) | null = null
 
   constructor(
     private window: BaseWindow,
@@ -634,6 +643,26 @@ export class SiteBrowser implements BrowserPort {
   }
 
   async pickElement(onPick: (picked: Picked) => void): Promise<void> {
+    await this.waitPick((picked) => {
+      if (typeof picked === 'string') this.recording?.onEvent({ type: 'aviso', reason: picked })
+      else if (picked) onPick(picked)
+    })
+  }
+
+  /** O próximo elemento clicado, com a tela dele e o jeito de achá-lo. */
+  async pickOnce(): Promise<PickedElement | null> {
+    this.checkOpen()
+    if (this.recording) throw new Error('Termine a gravação antes de escolher um elemento.')
+    const picked = await new Promise<Picked | PickProblem | null>((resolve, reject) => void this.waitPick(resolve).catch(reject))
+    if (!picked) return null
+    if (typeof picked === 'string') throw new Error(PICK_PROBLEM[picked])
+    const { label: name, selectors } = picked.target
+    if (!selectors.length) throw new Error(PICK_PROBLEM.elemento)
+    const [status] = await this.checkElements([selectors])
+    return { url: screenPath(this.url), screen: screenName(this.url), element: { name, kind: kindOf(selectors), selectors, status: status! } }
+  }
+
+  private async waitPick(onPick: NonNullable<SiteBrowser['onPick']>): Promise<void> {
     await this.setInspecting(true)
     this.onPick = onPick
   }
@@ -643,7 +672,9 @@ export class SiteBrowser implements BrowserPort {
   async setInspecting(on: boolean): Promise<void> {
     if (on) this.stopWaiting()
     this.inspecting = on
+    const { onPick } = this
     this.onPick = null
+    onPick?.(null)
     await this.send('Overlay.setInspectMode', {
       mode: on ? 'searchForNode' : 'none',
       highlightConfig: HIGHLIGHT,
@@ -653,6 +684,7 @@ export class SiteBrowser implements BrowserPort {
 
   private async onNodePicked(backendNodeId: number): Promise<void> {
     const { onPick } = this
+    this.onPick = null
     await this.setInspecting(false)
     await this.send('Overlay.hideHighlight')
     const { object } = (await this.send('DOM.resolveNode', { backendNodeId })) as { object: { objectId: string } }
@@ -661,10 +693,8 @@ export class SiteBrowser implements BrowserPort {
         objectId: object.objectId,
         functionDeclaration: PICK,
         returnByValue: true,
-      })) as { result: { value: Picked | Extract<Recorded, { type: 'aviso' }>['reason'] } }
-      if (typeof result.value === 'string') this.recording?.onEvent({ type: 'aviso', reason: result.value })
-      else onPick(result.value)
-      return
+      })) as { result: { value: Picked | PickProblem } }
+      return onPick(result.value)
     }
     this.emit('draft', await this.draftFromElement(object.objectId))
   }
@@ -794,9 +824,9 @@ export class SiteBrowser implements BrowserPort {
   /** Passos para a pessoa conferir e salvar. Nada é executado. */
   async testFromElement({ objectId }: TargetElement): Promise<void> {
     this.checkMenu()
-    const picked = await this.callOn<Picked | Extract<Recorded, { type: 'aviso' }>['reason']>(objectId, PICK)
+    const picked = await this.callOn<Picked | PickProblem>(objectId, PICK)
     if (typeof picked === 'string') {
-      throw new Error(picked === 'sombra' ? 'Esse componente isola os próprios elementos (shadow DOM), e um teste não os alcança.' : 'Não foi possível identificar esse elemento de um jeito que o teste encontre depois.')
+      throw new Error(PICK_PROBLEM[picked])
     }
     const { action, value, secret } = await this.callOn<{ action: '' | 'clicar' | 'preencher' | 'selecionar'; value: string; secret?: boolean }>(objectId, ELEMENT_ACTION)
     const { target } = picked

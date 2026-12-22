@@ -118,7 +118,16 @@ export function TestDetail({
   const state = testStatus(test, running)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const saveSteps = (steps: Step[], table: Examples | null) =>
-    sentinel.updateSteps(test.id, steps, table).then((next) => {
+    sentinel.saveTest({
+      id: test.id,
+      feature: test.feature,
+      name: test.name,
+      folder: test.folder ?? '',
+      tags: test.tags ?? [],
+      covers: test.covers ?? [],
+      steps,
+      examples: table,
+    }).then((next) => {
       replace(next)
       setRepair(null)
       edit(false)

@@ -17,7 +17,7 @@ import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
 import type { Recording } from './recording'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
-import type { PageElement, ScreenProposal, SiteScreen } from './screens'
+import type { PageElement, PickedElement, ScreenProposal, SiteScreen } from './screens'
 import type { Simulation } from './simulate'
 import type { LeafStep, Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
@@ -404,7 +404,12 @@ export interface Api {
   setInspecting(on: boolean): Promise<void>
   clearLogs(): Promise<void>
   /** Começa a transformar o uso do navegador embutido em teste. */
-  startRecording(): Promise<void>
+  /** Com `into`, o que for gravado entra em um teste aberto no construtor. */
+  startRecording(into?: { empty: boolean }): Promise<void>
+  /** Termina a gravação e devolve os passos, sem salvar um teste. */
+  takeRecording(): Promise<Step[]>
+  /** Espera a pessoa clicar em um elemento do site. Null quando ela desiste. */
+  pickElement(): Promise<PickedElement | null>
   /** O próximo elemento clicado vira uma verificação. */
   recordCheck(): Promise<void>
   undoRecording(): Promise<void>
@@ -434,8 +439,8 @@ export interface Api {
   endApiCapture(): Promise<void>
   /** Relata o elemento medido, com os valores do painel. */
   reportMeasures(): Promise<Draft>
-  /** Salva um teste montado passo a passo. */
-  addTest(feature: string, name: string, steps: Step[], examples: Examples | null): Promise<TestCase>
+  /** Salva um teste montado passo a passo, novo ou já existente. */
+  saveTest(form: TestForm): Promise<TestCase>
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
   seeBugs(ids: number[]): Promise<void>
@@ -505,7 +510,6 @@ export interface Api {
   stopTest(id: number): Promise<void>
   /** Interrompe a execução em grupo. */
   stopTests(): Promise<void>
-  updateSteps(id: number, steps: Step[], examples: Examples | null): Promise<TestCase>
   setTags(ids: number[], tags: string[]): Promise<TestCase[]>
   /** Vazio tira os testes da pasta. */
   moveTests(ids: number[], folder: string): Promise<TestCase[]>
@@ -597,6 +601,19 @@ export interface ElementAudit {
 }
 
 /** Teste começado a partir de um elemento. Nada foi salvo. */
+/** O que o construtor de testes salva. */
+export interface TestForm {
+  /** Null cria. */
+  id: number | null
+  feature: string
+  name: string
+  folder: string
+  tags: string[]
+  covers: Cover[]
+  steps: Step[]
+  examples: Examples | null
+}
+
 export interface TestDraft {
   element: string
   steps: Step[]
