@@ -15,7 +15,7 @@ archives the change and updates the index, so those are not boxes here.
 - [x] Instalar e abrir no Windows antes de publicar
   Files: scripts/check-install.mjs, .github/workflows/release.yml
 - [ ] Instalação pelo terminal
-  Files: scripts/install.ps1, README.md
+  Files: scripts/install.ps1, scripts/check-terminal.ps1, .github/workflows/release.yml, README.md
 - [x] Botão de atualização
   Files: src/main/updater.ts, src/renderer/src/App.tsx
   Verify: npm run typecheck

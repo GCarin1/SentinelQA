@@ -46,4 +46,6 @@ deleted and the capability is recorded in the change archive only.
 ```ops
 cite-criterion 1: test/report.test.ts
 bump-version minor
+append-requirement unwanted: O sistema não deve deixar uma pasta pela metade quando a exportação falha.
+append-criterion [verified] Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta — verified by `test/report.test.ts`
 ```

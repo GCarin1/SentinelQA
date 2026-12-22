@@ -4,7 +4,7 @@
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** conectores-de-agente
+- **Affects specs:** conectores-de-agente, perfil
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG

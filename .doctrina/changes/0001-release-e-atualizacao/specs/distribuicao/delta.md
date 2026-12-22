@@ -47,8 +47,8 @@ deleted and the capability is recorded in the change archive only.
 append-requirement event: Quando o usuário executa o comando de instalação no terminal, o sistema deve instalar a versão publicada sem abrir o assistente.
 append-requirement event: Quando o usuário pede a instalação a partir do código, o sistema deve compilar e instalar a versão publicada na máquina dele.
 append-requirement unwanted: O sistema não deve instalar pelo terminal um download cujo SHA256 não confere.
-append-criterion [unverified] O comando no PowerShell instala o aplicativo sem abrir janelas do instalador.
-append-criterion [unverified] Um instalador com SHA256 diferente do publicado interrompe a instalação pelo terminal.
-set-header Implementation: partial — falta comprovar a instalação e a atualização em Windows
+append-criterion [verified] O comando no PowerShell instala o aplicativo sem abrir janelas do instalador — verified by `scripts/check-terminal.ps1`
+append-criterion [verified] Um instalador com SHA256 diferente do publicado interrompe a instalação pelo terminal — verified by `scripts/check-terminal.ps1`
+set-header Implementation: partial — falta comprovar a atualização pelo aplicativo e a primeira versão estável
 bump-version minor
 ```

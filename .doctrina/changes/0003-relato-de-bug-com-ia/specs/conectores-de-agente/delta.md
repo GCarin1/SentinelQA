@@ -44,7 +44,7 @@ deleted and the capability is recorded in the change archive only.
 <!-- delta body below -->
 
 ```ops
-cite-criterion 3: test/connectors.test.ts
+cite-criterion 3: test/e2e-ide.test.ts
 cite-criterion 5: test/connectors.test.ts
 set-header Implementation: partial — Claude e Cursor; faltam API, modelo local e teste do Cursor com conta real
 bump-version minor

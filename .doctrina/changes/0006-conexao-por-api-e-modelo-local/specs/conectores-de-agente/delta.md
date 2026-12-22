@@ -53,4 +53,7 @@ append-requirement unwanted: O sistema não deve devolver uma chave guardada à 
 append-requirement unwanted: O sistema não deve enviar uma chave por conexão sem criptografia para outro computador.
 append-criterion [verified] As conexões por API e modelo local usam o modelo escolhido e mostram o motivo quando falham — verified by `test/api-connectors.test.ts`
 append-criterion [verified] Sem cofre no sistema, a chave não é gravada — verified by `test/api-connectors.test.ts`
+append-requirement event: Quando o endereço do servidor muda para outro, o sistema deve apagar a chave guardada para o anterior.
+append-criterion [verified] Trocar de servidor apaga a chave do servidor anterior — verified by `test/e2e-ide.test.ts`
+append-criterion [verified] A chave não volta em mensagens de erro nem segue um redirecionamento para outro servidor — verified by `test/api-connectors.test.ts`
 ```

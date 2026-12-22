@@ -250,14 +250,6 @@
         "lane": "product"
       },
       {
-        "id": "0006-conexao-por-api-e-modelo-local",
-        "title": "Conexão por API e modelo local",
-        "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
         "id": "0024-bug-a-partir-de-uma-falha-de-teste",
         "title": "Bug a partir de uma falha de teste",
         "path": ".doctrina/changes/0024-bug-a-partir-de-uma-falha-de-teste",
@@ -269,6 +261,14 @@
         "id": "0030-marcar-e-cobrir-a-captura",
         "title": "Marcar e cobrir a captura",
         "path": ".doctrina/changes/0030-marcar-e-cobrir-a-captura",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0006-conexao-por-api-e-modelo-local",
+        "title": "Conexão por API e modelo local",
+        "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"

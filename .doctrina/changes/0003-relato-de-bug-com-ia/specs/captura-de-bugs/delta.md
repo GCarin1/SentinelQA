@@ -53,4 +53,6 @@ cite-criterion 3: test/e2e.test.ts
 cite-criterion 4: test/e2e.test.ts
 set-header Implementation: verified — e2e em Linux; falta uso em Windows
 bump-version minor
+append-requirement unwanted: O sistema não deve deixar o conteúdo capturado do site encerrar o bloco de evidência do pedido à IA nem criar outro.
+append-criterion [verified] Um corpo grande não tira do pedido à IA a resposta nem os erros, e um conteúdo copiado não fecha o bloco de evidência — verified by `test/report.test.ts`
 ```

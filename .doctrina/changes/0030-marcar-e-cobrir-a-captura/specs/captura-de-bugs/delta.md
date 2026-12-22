@@ -48,8 +48,8 @@ append-requirement event: Quando o usuário marca uma captura, o sistema deve de
 append-requirement event: Quando o usuário cobre uma área da captura, o sistema deve substituir os pixels da área por uma cor opaca na imagem salva, exportada e enviada.
 append-requirement unwanted: O sistema não deve guardar a versão descoberta de uma captura depois que a cobertura é aplicada.
 append-requirement unwanted: O sistema não deve trocar a imagem de um bug salvo sem a confirmação do usuário.
-append-criterion [unverified] Os pixels cobertos saem opacos no arquivo salvo e na exportação em Markdown.
-append-criterion [unverified] Depois de aplicar a cobertura, nenhum arquivo do aplicativo contém a imagem original.
-append-criterion [unverified] Caixas e setas aparecem na imagem no lugar e na proporção em que foram desenhadas.
+append-criterion [verified] Os pixels cobertos saem opacos no arquivo salvo e na exportação em Markdown — verified by `test/e2e-marks.test.ts`
+append-criterion [verified] Depois de aplicar a cobertura, nenhum arquivo do aplicativo contém a imagem original — verified by `test/e2e-marks.test.ts`
+append-criterion [verified] Caixas e setas aparecem na imagem no lugar e na proporção em que foram desenhadas — verified by `test/marks.test.ts`
 bump-version minor
 ```
