@@ -6,6 +6,8 @@ import { IDE_PROMPT, type IdeTask } from '../../shared/ide'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
+import { ImageEditor } from './ImageEditor'
+import { MarkButton, TEXT_NOTE, VIDEO_NOTE } from './ReportPanel'
 import { Badge, type Tone } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
@@ -221,7 +223,7 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
                       }}
                       submitLabel="Salvar alterações"
                     />
-                    <Shots bug={bug} />
+                    <Shots bug={bug} notify={notify} />
                   </div>
                 ),
               },
@@ -277,16 +279,47 @@ export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline
   )
 }
 
-function Shots({ bug }: { bug: Bug }) {
+function Shots({ bug, notify }: { bug: Bug; notify: Props['notify'] }) {
   const [urls, setUrls] = useState<string[]>([])
-  useEffect(() => {
-    void Promise.all(bug.images.map(({ name }) => sentinel.bugImage(bug.id, name))).then(setUrls, () => setUrls([]))
-  }, [bug.id])
+  const [marking, setMarking] = useState<number | null>(null)
+  const load = () => Promise.all(bug.images.map(({ name }) => sentinel.bugImage(bug.id, name))).then(setUrls, () => setUrls([]))
+  useEffect(() => void load(), [bug.id])
+  const edited = marking === null ? undefined : bug.images[marking]
+  const others = bug.images.filter((image) => image !== edited).map(({ label }) => label)
+  const sent = [...new Set(bug.links.map(({ target }) => TRACKER_NAME[target]))]
   return (
     <div className="shots">
       {urls.map((url, index) => (
-        <Zoom key={index} className="shot" src={url} alt={bug.images[index]?.label ?? 'Captura'} />
+        <figure key={index}>
+          <Zoom className="shot" src={url} alt={bug.images[index]?.label ?? 'Captura'} />
+          <MarkButton label={bug.images[index]?.label ?? 'Captura'} open={() => setMarking(index)} />
+        </figure>
       ))}
+      {marking !== null && edited && (
+        <ImageEditor
+          src={urls[marking]!}
+          label={edited.label}
+          notes={[
+            ...(sent.length ? [`O que já foi enviado não muda: ${sent.join(', ')}.`] : []),
+            'Arquivos já exportados também não mudam.',
+            ...(others.length ? [`O mesmo dado pode estar em outra captura deste bug: ${others.join(', ')}.`] : []),
+            ...(bug.evidence.test ? [VIDEO_NOTE] : []),
+            TEXT_NOTE,
+          ]}
+          save={async (dataUrl, covers) => {
+            const yes = await confirmAction({
+              title: 'Trocar a captura deste bug?',
+              text: 'A imagem anterior será apagada e não dá para recuperar.',
+              action: 'Trocar captura',
+            })
+            if (!yes) return false
+            await sentinel.replaceBugImage(bug.id, edited.name, dataUrl, covers)
+            await load()
+            notify({ kind: 'ok', text: 'Captura trocada.' })
+          }}
+          close={() => setMarking(null)}
+        />
+      )}
     </div>
   )
 }

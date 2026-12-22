@@ -52,6 +52,8 @@ interface Props extends Pick<PageProps, 'progress' | 'settings' | 'save' | 'noti
   report: () => Promise<void>
   openBug: (id: number) => void
   folders: string[]
+  /** Muda quando a tela da falha foi coberta em um relato. */
+  screenRevision: number
   /** Mostra o navegador embutido durante a execução. */
   watch: () => void
   /** A edição começou ou terminou. */
@@ -71,6 +73,7 @@ export function TestDetail({
   report,
   openBug,
   folders,
+  screenRevision,
   watch,
   onEditing,
   progress,
@@ -447,7 +450,7 @@ export function TestDetail({
       )}
       {lastRun && !lastRun.ok && !running && !editingSteps && (
         <section className="failure" aria-label="Falha">
-          <FailureView key={lastRun.startedAt} id={test.id} notify={notify} />
+          <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
           <div className="failure-actions">
             <h3>O que fazer com esta falha</h3>
             <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>

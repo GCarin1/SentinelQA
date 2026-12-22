@@ -1,0 +1,100 @@
+{
+  "change": "0030-marcar-e-cobrir-a-captura",
+  "title": "Marcar e cobrir a captura",
+  "lane": "product",
+  "why": "Marcar e cobrir a captura: no relato de bug, desenhar caixas e setas e cobrir dados sensíveis na imagem antes de salvar, exportar ou enviar",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário marca uma captura, o sistema deve desenhar caixas e setas sobre ela e permitir desfazer antes de aplicar."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário cobre uma área da captura, o sistema deve substituir os pixels da área por uma cor opaca na imagem salva, exportada e enviada."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve guardar a versão descoberta de uma captura depois que a cobertura é aplicada."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve trocar a imagem de um bug salvo sem a confirmação do usuário."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Os pixels cobertos saem opacos no arquivo salvo e na exportação em Markdown",
+      "proof": "test/e2e-marks.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Depois de aplicar a cobertura, nenhum arquivo do aplicativo contém a imagem original",
+      "proof": "test/e2e-marks.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Caixas e setas aparecem na imagem no lugar e na proporção em que foram desenhadas",
+      "proof": "test/marks.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Desenho das marcas e cobertura sobre a imagem, em tamanho original",
+      "kind": "run",
+      "command": "npx vitest run test/marks.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Troca da imagem no rascunho e no bug salvo, aceitando só PNG do mesmo tamanho",
+      "kind": "run",
+      "command": "npx vitest run test/bug-image.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Editor no relato e na página Bugs, prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-marks.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/marks.ts",
+      "src/renderer/src/**",
+      "test/marks.test.ts",
+      "src/main/index.ts",
+      "src/main/store.ts",
+      "src/preload/index.ts",
+      "src/shared/types.ts",
+      "test/bug-image.test.ts",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T13:00:55.518Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -1,7 +1,9 @@
-import { X } from 'lucide-react'
+import { PenLine, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Bug, Draft, Settings } from '../../shared/types'
 import { sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
+import { ImageEditor } from './ImageEditor'
 import { Zoom } from './ui/Zoom'
 
 interface Props {
@@ -10,11 +12,21 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   onSaved: (bug: Bug) => void
   onDiscard: () => void
+  onChange: (draft: Draft) => void
+  /** O editor de imagem abriu ou fechou. */
+  onMarking?: (on: boolean) => void
   /** Falso na página do navegador, onde o site cobriria a imagem ampliada. */
   zoom?: boolean
 }
 
-export function ReportPanel({ draft, settings, save, onSaved, onDiscard, zoom = false }: Props) {
+export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChange, onMarking, zoom = false }: Props) {
+  const [marking, setMarking] = useState<Draft['images'][number] | null>(null)
+  const mark = (image: typeof marking) => {
+    setMarking(image)
+    onMarking?.(image !== null)
+  }
+  useEffect(() => () => onMarking?.(false), [])
+  const others = draft.images.filter(({ name }) => name !== marking?.name).map(({ label }) => label)
   return (
     <aside className="report scroll">
       <header className="row">
@@ -24,9 +36,16 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, zoom = 
         </button>
       </header>
       <div className="shots">
-        {draft.images.map(({ name, label, dataUrl }) =>
-          zoom ? <Zoom key={name} className="shot" src={dataUrl} alt={label} /> : <img key={name} className="shot" src={dataUrl} alt={label} />,
-        )}
+        {draft.images.map((image) => (
+          <figure key={image.name}>
+            {zoom ? (
+              <Zoom className="shot" src={image.dataUrl} alt={image.label} />
+            ) : (
+              <img className="shot" src={image.dataUrl} alt={image.label} />
+            )}
+            <MarkButton label={image.label} open={() => mark(image)} />
+          </figure>
+        ))}
       </div>
       <BugForm
         initial={{ title: draft.title, description: draft.description ?? '', severity: 'media' }}
@@ -37,7 +56,31 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, zoom = 
         submitLabel="Salvar bug"
         createLabel="Criar com IA"
       />
+      {marking && (
+        <ImageEditor
+          src={marking.dataUrl}
+          label={marking.label}
+          notes={[
+            ...(others.length ? [`O mesmo dado pode estar em outra captura deste relato: ${others.join(', ')}.`] : []),
+            ...(draft.evidence.test ? [VIDEO_NOTE] : []),
+            TEXT_NOTE,
+          ]}
+          save={(dataUrl, covers) => sentinel.replaceDraftImage(draft.id, marking.name, dataUrl, covers).then(onChange)}
+          close={() => mark(null)}
+        />
+      )}
       <EvidenceFacts evidence={draft.evidence} />
     </aside>
+  )
+}
+
+export const TEXT_NOTE = 'O texto das evidências também não muda.'
+export const VIDEO_NOTE = 'O vídeo da falha, as telas de comparação e outros bugs deste teste não mudam.'
+
+export function MarkButton({ label, open }: { label: string; open: () => void }) {
+  return (
+    <button type="button" className="link" aria-label={`Marcar ou cobrir: ${label}`} onClick={open}>
+      <PenLine size={13} aria-hidden /> Marcar ou cobrir
+    </button>
   )
 }

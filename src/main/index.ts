@@ -27,7 +27,9 @@ import { maskRequest, requestToTest, toCurl, toHar } from '../shared/network'
 import { checkSimulation } from '../shared/simulate'
 import { SESSION_LABEL } from '../shared/session'
 import { inGroup, parseFolder, parseTags } from '../shared/tags'
-import { bugFromFailure } from '../shared/test-bug'
+import { paint, type Mark } from '../shared/marks'
+import { markedPng, pngUrl } from './png'
+import { FAILURE_IMAGE, bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
@@ -171,6 +173,17 @@ async function createWindow(): Promise<void> {
     if (!draft) throw new Error('Este rascunho não existe mais. Capture de novo.')
     return draft
   }
+  /** A tela guardada no teste só recebe a cobertura. Caixas e setas pertencem ao relato. */
+  const coverFailure = (evidence: Draft['evidence'], name: string, covers: Mark[]) => {
+    if (!covers.length) return
+    store.coverFailure(evidence, name, (jpeg) => {
+      const image = nativeImage.createFromBuffer(jpeg)
+      const size = image.getSize()
+      const data = image.toBitmap()
+      paint({ ...size, data }, covers.map((mark) => ({ ...mark, kind: 'cobrir' })))
+      return nativeImage.createFromBitmap(data, size).toJPEG(80)
+    })
+  }
   const ask = async (note: string, evidence: Draft['evidence']): Promise<BugText> => {
     const { connector, model } = selected()
     const started = Date.now()
@@ -298,6 +311,22 @@ async function createWindow(): Promise<void> {
     updateBug: async (id, text) => store.updateBug(id, checkText(text)),
     deleteBug: async (id) => store.deleteBug(id),
     bugImage: async (id, name) => `data:image/png;base64,${store.image(id, name).toString('base64')}`,
+    async replaceBugImage(id, name, dataUrl, covers) {
+      markedPng(dataUrl, store.image(id, name))
+      // A tela do teste vem primeiro: se ela falhar, nada mudou, e a pessoa pode repetir.
+      coverFailure(store.bug(id).evidence, name, covers)
+      store.replaceImage(id, name, dataUrl)
+    },
+    async replaceDraftImage(draftId, name, dataUrl, covers) {
+      const draft = draftById(draftId)
+      const image = draft.images.find((item) => item.name === name)
+      if (!image) throw new Error('Imagem não encontrada.')
+      const data = markedPng(dataUrl, Buffer.from(image.dataUrl.split(',')[1] ?? '', 'base64'))
+      coverFailure(draft.evidence, name, covers)
+      const next = { ...draft, images: draft.images.map((item) => (item === image ? { ...item, dataUrl: pngUrl(data) } : item)) }
+      drafts.set(draftId, next)
+      return next
+    },
     async exportMarkdown(id) {
       const folder = await pickFolder()
       if (!folder) return null
@@ -420,7 +449,7 @@ async function createWindow(): Promise<void> {
         id: randomUUID(),
         ...report,
         // As imagens de um bug são sempre PNG.
-        images: image ? [{ name: 'falha.png', label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : [],
+        images: image ? [{ name: FAILURE_IMAGE, label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : [],
       }
       drafts.set(draft.id, draft)
       return draft

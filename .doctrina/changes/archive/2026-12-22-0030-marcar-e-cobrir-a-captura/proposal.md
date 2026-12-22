@@ -1,6 +1,7 @@
 # Change 0030-marcar-e-cobrir-a-captura — Marcar e cobrir a captura
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -46,9 +47,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/captura-de-bugs/delta.md=aea8678c,2d212360,70b4ba6b,bb5df3a0,f200ac9a,229eabc8,a467fde2,d90b5a5b -->

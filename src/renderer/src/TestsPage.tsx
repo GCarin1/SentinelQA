@@ -89,6 +89,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [bugs, setBugs] = useState<Bug[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [screenRevision, setScreenRevision] = useState(0)
   const [feature, setFeature] = useState('')
   const [search, setSearch] = useState('')
   const [result, setResult] = useState<Result>('')
@@ -112,7 +113,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
   useEffect(() => void load(), [progress.length, batch?.done])
   // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
-  useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft])
+  useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft?.id])
 
   /** Um teste que a pessoa pediu para ver não pode ficar escondido por um filtro. */
   const showAll = () => {
@@ -505,6 +506,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
           settings={settings}
           save={save}
           folders={folders}
+          screenRevision={screenRevision}
           watch={watch}
           onEditing={(on) => {
             setEditing(on)
@@ -535,6 +537,11 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
             setDraft(null)
             notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
             void load()
+          }}
+          onChange={(next) => {
+            setDraft(next)
+            // A tela guardada no teste também pode ter mudado.
+            setScreenRevision((value) => value + 1)
           }}
           onDiscard={() => setDraft(null)}
         />

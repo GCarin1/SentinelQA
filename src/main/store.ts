@@ -9,8 +9,10 @@ import type { Method } from '../shared/methods'
 import type { TestSession } from '../shared/session'
 import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
+import { FAILURE_IMAGE } from '../shared/test-bug'
+import { markedPng } from './png'
 import type { BugLink } from '../shared/trackers'
-import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
+import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
 
 interface BugRow {
@@ -245,6 +247,13 @@ export class Store {
     return existsSync(join(this.imageDir(id), name))
   }
 
+  /** Troca a captura sem deixar cópia da anterior. Se a gravação falhar no meio, a anterior continua inteira. */
+  replaceImage(id: number, name: string, dataUrl: string): Buffer {
+    const data = markedPng(dataUrl, this.image(id, name))
+    replaceFile(join(this.imageDir(id), name), data)
+    return data
+  }
+
   image(id: number, name: string): Buffer {
     if (!this.bug(id).images.some((image) => image.name === name)) throw new Error('Imagem não encontrada.')
     if (!this.hasImage(id, name)) throw new Error('Uma captura deste bug não está mais no computador.')
@@ -371,6 +380,13 @@ export class Store {
   failureImage(id: number): Buffer | null {
     const file = this.failureFile(id)
     return existsSync(file) ? readFileSync(file) : null
+  }
+
+  /** A captura coberta em um relato também cobre a tela guardada no teste, quando ainda é a da mesma execução. */
+  coverFailure({ test, capturedAt }: Evidence, name: string, paintOver: (jpeg: Buffer) => Uint8Array): void {
+    if (!test || name !== FAILURE_IMAGE || !existsSync(this.failureFile(test.id))) return
+    const run = this.db.prepare('SELECT last_run FROM tests WHERE id = ?').get(test.id) as { last_run: string | null } | undefined
+    if (run?.last_run && JSON.parse(run.last_run).startedAt === capturedAt) replaceFile(this.failureFile(test.id), paintOver(readFileSync(this.failureFile(test.id))))
   }
 
   /** Vídeo da última falha, em WebM. */
@@ -504,6 +520,12 @@ export class Store {
   private imageDir(id: number): string {
     return join(this.dir, 'evidencias', String(Number(id)))
   }
+}
+
+function replaceFile(file: string, data: Uint8Array): void {
+  const next = `${file}.nova`
+  writeFileSync(next, data)
+  renameSync(next, file)
 }
 
 function toBug(row: BugRow): Bug {

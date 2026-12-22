@@ -6,7 +6,7 @@
 **Realizes:** SC1
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Risk:** high
 
 ## Purpose
@@ -28,6 +28,8 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário pede ao agente que crie o bug, o sistema deve salvar o bug criado pelo agente.
 - Quando um teste falha, o sistema deve oferecer ao usuário a opção de relatar um bug e mostrar os bugs já relatados a partir desse teste.
 - Quando o usuário relata um bug a partir de um teste que falhou, o sistema deve preencher o relato com a tela da falha, os passos até o que falhou, a mensagem, o navegador, o ambiente e a linha de exemplo.
+- Quando o usuário marca uma captura, o sistema deve desenhar caixas e setas sobre ela e permitir desfazer antes de aplicar.
+- Quando o usuário cobre uma área da captura, o sistema deve substituir os pixels da área por uma cor opaca na imagem salva, exportada e enviada.
 
 ### State-driven
 
@@ -38,6 +40,8 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema não deve deixar o conteúdo capturado do site encerrar o bloco de evidência do pedido à IA nem criar outro.
 - O sistema não deve transformar uma falha de teste em bug sem a confirmação do usuário.
 - O sistema não deve incluir no relato senhas de testes, de ambientes ou de tabelas de exemplos.
+- O sistema não deve guardar a versão descoberta de uma captura depois que a cobertura é aplicada.
+- O sistema não deve trocar a imagem de um bug salvo sem a confirmação do usuário.
 
 ## Acceptance criteria
 
@@ -51,6 +55,9 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 8. [verified] Descartar o relato não cria bug; só a confirmação salva — verified by `test/e2e-examples.test.ts`
 9. [verified] As senhas usadas no teste não aparecem no relato, no Markdown nem no pedido à IA — verified by `test/test-bug.test.ts`
 10. [verified] Um teste mostra os bugs já relatados a partir dele e abre cada um — verified by `test/e2e-examples.test.ts`
+11. [verified] Os pixels cobertos saem opacos no arquivo salvo e na exportação em Markdown — verified by `test/e2e-marks.test.ts`
+12. [verified] Depois de aplicar a cobertura, nenhum arquivo do aplicativo contém a imagem original — verified by `test/e2e-marks.test.ts`
+13. [verified] Caixas e setas aparecem na imagem no lugar e na proporção em que foram desenhadas — verified by `test/marks.test.ts`
 
 ## Maturity
 

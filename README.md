@@ -19,6 +19,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
+- **Marcar e cobrir a captura:** desenhe caixas e setas no print do bug e cubra dados sensíveis. A cobertura troca os pixels, e a imagem original não fica guardada.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.

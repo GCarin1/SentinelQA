@@ -26,7 +26,7 @@
         "id": "captura-de-bugs",
         "path": ".doctrina/specs/captura-de-bugs/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -266,17 +266,17 @@
         "lane": "product"
       },
       {
-        "id": "0030-marcar-e-cobrir-a-captura",
-        "title": "Marcar e cobrir a captura",
-        "path": ".doctrina/changes/0030-marcar-e-cobrir-a-captura",
+        "id": "0033-status-do-bug-e-reteste",
+        "title": "Status do bug e reteste",
+        "path": ".doctrina/changes/0033-status-do-bug-e-reteste",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
       },
       {
-        "id": "0033-status-do-bug-e-reteste",
-        "title": "Status do bug e reteste",
-        "path": ".doctrina/changes/0033-status-do-bug-e-reteste",
+        "id": "0035-bugs-aviso-novos-barra",
+        "title": "Organização dos bugs e menu do elemento",
+        "path": ".doctrina/changes/0035-bugs-aviso-novos-barra",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -690,6 +690,20 @@
         "specs_affected": [
           {
             "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0030-marcar-e-cobrir-a-captura",
+        "title": "Marcar e cobrir a captura",
+        "path": ".doctrina/changes/archive/2026-12-22-0030-marcar-e-cobrir-a-captura",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "captura-de-bugs",
             "operation": "MODIFIED"
           }
         ],

@@ -4,6 +4,9 @@ import { inEnvironment, type Environment } from './environments'
 import { gherkinLines, type TestCase } from './steps'
 import type { Evidence, Viewport } from './types'
 
+/** Nome da captura que vem da tela guardada no teste. */
+export const FAILURE_IMAGE = 'falha.png'
+
 /** Relato preenchido com a última falha de um teste. As senhas usadas na execução ficam de fora. */
 export function bugFromFailure(test: TestCase, environments: Environment[], defaultViewport: Viewport): { title: string; description: string; evidence: Evidence } {
   const { lastRun: run, examples } = test

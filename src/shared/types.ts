@@ -1,3 +1,4 @@
+import type { Mark } from './marks'
 import type { TestSession } from './session'
 import type { UpdateChannel } from './version'
 import type { BrowserId, BrowserInfo } from './browsers'
@@ -386,6 +387,9 @@ export interface Api {
   updateBug(id: number, text: BugText): Promise<Bug>
   deleteBug(id: number): Promise<void>
   bugImage(id: number, name: string): Promise<string>
+  /** Troca a captura pela versão marcada. A anterior não fica guardada. */
+  replaceBugImage(id: number, name: string, dataUrl: string, covers: Mark[]): Promise<void>
+  replaceDraftImage(draftId: string, name: string, dataUrl: string, covers: Mark[]): Promise<Draft>
   exportMarkdown(id: number): Promise<string | null>
   exportObsidian(id: number): Promise<string>
   /** Cria o item na ferramenta. O aviso diz o que não acompanhou o bug. */

@@ -35,6 +35,8 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
   const [custom, setCustom] = useState(false)
+  /** O editor de imagem está aberto, e o site o cobriria. */
+  const [marking, setMarking] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
 
   // Lido uma vez: a lista de endereços não muda enquanto a tela inicial está aberta.
@@ -57,7 +59,7 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
   // O site é uma camada nativa sobre a janela: o processo principal precisa saber onde ela cabe.
   useLayoutEffect(() => {
     const element = stage.current
-    if (!visible || cover || !element) {
+    if (!visible || cover || marking || !element) {
       void sentinel.setBounds(null)
       return
     }
@@ -74,7 +76,7 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
       observer.disconnect()
       window.removeEventListener('resize', sync)
     }
-  }, [visible, Boolean(cover)])
+  }, [visible, Boolean(cover), marking])
 
   const applyViewport = (size: Viewport | null) => {
     setViewport(size)
@@ -275,6 +277,8 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
             setDraft(null)
             notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
           }}
+          onChange={setDraft}
+          onMarking={setMarking}
           onDiscard={() => {
             void sentinel.discardDraft(draft.id)
             setDraft(null)
