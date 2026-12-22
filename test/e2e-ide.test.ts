@@ -153,7 +153,10 @@ it('o texto de um bug é organizado pela IDE escolhida no seletor e volta para r
   await ui.getByText('Pedido à IDE cancelado.').waitFor()
   expect(await sentinel.opened()).toHaveLength(1)
   listen('responder_pedido', { id: second.id, resposta: '{"title":"Tarde demais","description":"x","severity":"baixa"}' })
-  await ide.tool('listar_testes')
+  // A IDE não continua à escuta de um trabalho que a pessoa cancelou.
+  const stopped = await listening
+  expect(stopped).toContain('a resposta foi descartada')
+  expect(stopped).toContain('A pessoa interrompeu este trabalho')
   expect(await ui.getByLabel('Título').inputValue()).toBe('Senha trafega em texto puro')
 })
 
@@ -163,10 +166,9 @@ it('um agente do aplicativo conduz o navegador com as decisões da IDE e salva o
   await ui.getByLabel('Pedido ao agente').fill(`Teste o acesso em ${system.origin}/login`)
   await ui.getByLabel('IA do agente').selectOption({ label: 'Cursor, na IDE' })
   await go('Iniciar agente')
-  // O pedido chega à escuta que já estava aberta, junto do aviso de que a resposta anterior foi descartada.
-  const received = await listening
-  expect(received).toContain('a resposta foi descartada')
-  const first = read(received.slice(received.indexOf('Pedido')))
+  // A escuta anterior foi encerrada, então o chat abre de novo.
+  await vi.waitFor(async () => expect(await sentinel.opened()).toHaveLength(2))
+  const first = read(await ide.tool('esperar_pedido'))
   expect(first.text).toContain('Teste o acesso em')
   await ui.getByText('Aguardando: Cursor, na IDE.').waitFor()
   const second = read(await ide.tool('responder_pedido', { id: first.id, resposta: { mensagem: 'Vou abrir o login', plano: [{ cenario: 'Gerente entra' }], acoes: [{ acao: 'abrir', url: `${system.origin}/login` }], bugs: [], concluido: false } }))
@@ -179,6 +181,20 @@ it('um agente do aplicativo conduz o navegador com as decisões da IDE e salva o
   listen('responder_pedido', { id: second.id, resposta: { mensagem: 'Vou entrar', acoes, bugs: [], teste: { funcionalidade: 'Acesso', cenario: 'Gerente entra pela IDE' }, concluido: true } })
   await go('Abrir o teste salvo')
   await ui.getByRole('heading', { name: 'Gerente entra pela IDE' }).waitFor()
+}, 20_000)
+
+it('interromper um agente encerra a escuta da IDE que respondia por ele', async () => {
+  await go('Agente')
+  await go('Novo agente')
+  await ui.getByLabel('Pedido ao agente').fill(`Teste o acesso em ${system.origin}/login`)
+  await ui.getByLabel('IA do agente').selectOption({ label: 'Cursor, na IDE' })
+  await go('Iniciar agente')
+  const { id } = read(await listening)
+  // Com a IDE pensando: ela para assim que responde, sem voltar à escuta.
+  await ui.getByRole('button', { name: 'Interromper agente' }).click()
+  const answer = await ide.tool('responder_pedido', { id, resposta: { mensagem: 'x', acoes: [], concluido: true } })
+  expect(answer).toContain('Pare aqui')
+  expect(answer).not.toContain('Chame esperar_pedido de novo')
 }, 20_000)
 
 it('interromper no aplicativo tira o navegador da IDE', async () => {
@@ -194,6 +210,8 @@ it('quando a IDE fecha, o pedido volta à espera e o navegador é liberado', asy
   await go('Bugs')
   await go('Editar')
   await ui.getByLabel('IA', { exact: true }).selectOption({ label: 'Cursor, na IDE' })
+  // A pessoa voltou a pôr a IDE à escuta depois da interrupção.
+  listen('esperar_pedido')
   await go('Organizar com IA')
   expect(await listening).toContain('Senha trafega')
   const before = (await sentinel.opened()).length

@@ -95,6 +95,10 @@ async function createWindow(): Promise<void> {
     fetch: request,
   })
   const sending = new Set<string>()
+  /** O que a pessoa interrompe aqui para também na IDE, a menos que outro agente ainda dependa dela. */
+  const haltIde = (client: string, except = 0) => {
+    if (!automation.agents.some(({ id, running, connector, model }) => running && id !== except && connector === 'ide' && model === client)) desk.halt(client)
+  }
   const savedKeys = () => SECRET_IDS.filter((id) => vault.has(id))
   const applySettings = (patch: Partial<Settings>): Settings => {
     const before = secretOwners(store.settings())
@@ -509,7 +513,11 @@ async function createWindow(): Promise<void> {
       if (text.trim()) automation.instruct(id, text.trim())
     },
     concludeAgent: async (id) => automation.conclude(id),
-    stopAgent: async (id) => automation.stopAgent(id),
+    async stopAgent(id) {
+      const agent = automation.agents.find((item) => item.id === id)
+      automation.stopAgent(id)
+      if (agent?.connector === 'ide' && agent.model) haltIde(agent.model, id)
+    },
     removeAgent: async (id) => automation.remove(id),
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
@@ -726,7 +734,11 @@ async function createWindow(): Promise<void> {
       return registry.status()
     },
     ideConfig: async () => registry.manual,
-    cancelIdeRequest: async (id) => desk.cancel(id),
+    async cancelIdeRequest(id) {
+      const request = desk.state.requests.find((item) => item.id === id)
+      desk.cancel(id)
+      if (request) haltIde(request.client)
+    },
     reopenIde: async (id) => desk.reopen(id),
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),

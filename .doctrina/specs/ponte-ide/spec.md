@@ -6,7 +6,7 @@
 **Realizes:** SC2
 **Depends on:** navegador, captura-de-bugs, testes
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.7.0
 
 ## Purpose
 
@@ -28,6 +28,7 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 - Quando o agente da IDE consulta as especificações, o sistema deve informar também os métodos existentes e aceitar o uso deles.
 - Quando o agente da IDE simula uma API ou informa as regras conferidas, o sistema deve tratar o pedido como o do agente do aplicativo.
 - Quando há mais de uma IDE conectada, o sistema deve permitir escolher qual delas recebe o pedido.
+- Quando o usuário interrompe um agente ou cancela um pedido respondido por uma IDE, o sistema deve encerrar a escuta dela, a menos que outro agente ou pedido ainda dependa da mesma IDE.
 
 ### Unwanted-behavior (must-not)
 
@@ -48,6 +49,7 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 9. [verified] O agente da IDE lê e usa um método salvo — verified by `test/e2e-ide.test.ts`
 10. [verified] O agente da IDE simula uma API, confere campos do JSON e salva um teste ligado à regra do documento — verified by `test/e2e-ide.test.ts`
 11. [verified] Com duas IDEs conectadas, só a escolhida recebe o pedido — verified by `test/e2e-agent-control.test.ts`
+12. [verified] Interromper encerra na hora a escuta parada e, se a IDE ainda pensava, a encerra quando ela responde — verified by `test/ide-connector.test.ts`, `test/e2e-ide.test.ts`
 
 ## Maturity
 

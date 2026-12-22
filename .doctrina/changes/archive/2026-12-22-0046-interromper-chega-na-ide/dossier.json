@@ -1,0 +1,49 @@
+{
+  "change": "0046-interromper-chega-na-ide",
+  "title": "Interromper chega na IDE",
+  "lane": "product",
+  "why": "Interromper um agente ou cancelar um pedido no aplicativo encerra a escuta da IDE que respondia por ele",
+  "requirements": [
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando o usuário interrompe um agente ou cancela um pedido respondido por uma IDE, o sistema deve encerrar a escuta dela, a menos que outro agente ou pedido ainda dependa da mesma IDE."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "ponte-ide",
+      "criterion": "Interromper encerra na hora a escuta parada e, se a IDE ainda pensava, a encerra quando ela responde",
+      "proof": "test/ide-connector.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Fim da escuta ao interromper ou cancelar, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/ide-connector.test.ts test/e2e-ide.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
