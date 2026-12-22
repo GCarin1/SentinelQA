@@ -254,6 +254,30 @@
         "status": "accepted",
         "date": "2026-12-22",
         "summary": "O aplicativo leva o axe-core como dependência, com a tradução dele para o português, e o executa em um contexto isolado da página."
+      },
+      {
+        "id": "0012",
+        "path": ".doctrina/decisions/0012-a-pasta-do-projeto-e-a-origem-dos-testes.md",
+        "title": "A pasta do projeto é a origem dos testes",
+        "status": "proposed",
+        "date": "2026-12-22",
+        "summary": "Com um projeto aberto, testes, telas, fluxos e suítes são lidos de arquivos estruturados na pasta, um por item e com identidade própria."
+      },
+      {
+        "id": "0013",
+        "path": ".doctrina/decisions/0013-versionamento-pelo-git-instalado-sem-acesso-ao-token.md",
+        "title": "Versionamento pelo Git instalado, sem acesso ao token",
+        "status": "proposed",
+        "date": "2026-12-22",
+        "summary": "Comandar o Git instalado no Windows, com argumentos separados e sem shell."
+      },
+      {
+        "id": "0014",
+        "path": ".doctrina/decisions/0014-analise-de-seguranca-passiva-com-a-base-do-retire-js.md",
+        "title": "Análise de segurança passiva com a base do Retire.js",
+        "status": "proposed",
+        "date": "2026-12-22",
+        "summary": "Analisar só o que o navegador já recebeu, sem pedidos adicionais."
       }
     ],
     "changes": [
@@ -261,6 +285,46 @@
         "id": "0001-release-e-atualizacao",
         "title": "Release e atualização",
         "path": ".doctrina/changes/0001-release-e-atualizacao",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0039-construcao-de-testes-sem-codigo",
+        "title": "Construção de testes sem código",
+        "path": ".doctrina/changes/0039-construcao-de-testes-sem-codigo",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0040-projeto-playwright-em-pasta",
+        "title": "Projeto Playwright em pasta",
+        "path": ".doctrina/changes/0040-projeto-playwright-em-pasta",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0041-versionamento-e-linhagem",
+        "title": "Versionamento e linhagem",
+        "path": ".doctrina/changes/0041-versionamento-e-linhagem",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0042-analise-de-seguranca-passiva",
+        "title": "Análise de segurança passiva",
+        "path": ".doctrina/changes/0042-analise-de-seguranca-passiva",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0043-acessibilidade-nos-testes",
+        "title": "Acessibilidade nos testes",
+        "path": ".doctrina/changes/0043-acessibilidade-nos-testes",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
