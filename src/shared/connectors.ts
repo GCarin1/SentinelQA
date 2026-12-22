@@ -1,0 +1,45 @@
+export type CliConnectorId = 'claude' | 'cursor'
+export type ApiConnectorId = 'anthropic' | 'openai' | 'ollama' | 'lmstudio'
+export type ConnectorId = CliConnectorId | ApiConnectorId
+/** Conexões que usam uma chave guardada no cofre. */
+export type KeyId = 'anthropic' | 'openai'
+
+export const CONNECTOR_NAME: Record<ConnectorId | 'ide', string> = {
+  claude: 'Claude',
+  cursor: 'Cursor',
+  anthropic: 'Anthropic',
+  openai: 'OpenAI ou compatível',
+  ollama: 'Ollama',
+  lmstudio: 'LM Studio',
+  ide: 'Agente da IDE',
+}
+
+export const CONNECTOR_GROUPS: { title: string; hint: string; ids: ConnectorId[] }[] = [
+  {
+    title: 'Assinatura',
+    hint: 'Usa o programa oficial instalado no computador, com a conta em que você já entrou. O SentinelQA nunca lê o seu login.',
+    ids: ['claude', 'cursor'],
+  },
+  {
+    title: 'Chave de API',
+    hint: 'Cobrada por uso pelo provedor. A chave fica criptografada pelo sistema operacional e não aparece de novo na tela.',
+    ids: ['anthropic', 'openai'],
+  },
+  {
+    title: 'Modelo local',
+    hint: 'O modelo roda no endereço informado. Com o endereço padrão, nada sai deste computador.',
+    ids: ['ollama', 'lmstudio'],
+  },
+]
+
+export const needsKey = (id: ConnectorId): id is KeyId => id === 'anthropic' || id === 'openai'
+/** Conexões em que o endereço do servidor pode mudar. */
+export const hasEndpoint = (id: ConnectorId): id is Exclude<ApiConnectorId, 'anthropic'> =>
+  id === 'openai' || id === 'ollama' || id === 'lmstudio'
+
+export const DEFAULT_ENDPOINTS: Record<ApiConnectorId, string> = {
+  anthropic: 'https://api.anthropic.com',
+  openai: 'https://api.openai.com/v1',
+  ollama: 'http://127.0.0.1:11434',
+  lmstudio: 'http://127.0.0.1:1234/v1',
+}

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { CONNECTOR_NAME } from '../../shared/connectors'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Evidence, type Settings } from '../../shared/types'
 import { messageOf } from './bridge'
 
@@ -20,7 +21,7 @@ export function BugForm({ initial, evidence, settings, save, ask, submit, submit
   const [previous, setPrevious] = useState<BugText | null>(null)
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const ai = settings.connector === 'claude' ? 'Claude' : 'Cursor'
+  const ai = CONNECTOR_NAME[settings.connector]
 
   const during = async (kind: 'ia' | 'salvar', work: () => Promise<unknown>) => {
     setBusy(kind)

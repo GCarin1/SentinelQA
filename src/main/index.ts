@@ -1,15 +1,21 @@
 import { readFileSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from 'electron'
+import { needsKey, type ConnectorId, type KeyId } from '../shared/connectors'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, screen, session, shell } from 'electron'
 import { SEVERITIES, type Api, type BugText, type Draft, type Events } from '../shared/types'
-import { connectors } from './agents/connectors'
+import { createApiConnectors } from './agents/api'
+import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, listBrowsers } from './browsers/external'
 import { exportBug, exportTest } from './exporter'
+import { IdeRegistry, launchFor } from './ide/register'
+import { IdeServer } from './ide/server'
+import { createIdeSession } from './ide/tools'
 import { Store } from './store'
 import { Updater } from './updater'
+import { Vault } from './vault'
 
 function checkText(text: BugText): BugText {
   const title = String(text.title).trim()
@@ -18,9 +24,22 @@ function checkText(text: BugText): BugText {
   return { title, description: String(text.description).trim(), severity: text.severity }
 }
 
+const originOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : url)
+
 async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
   const drafts = new Map<string, Draft>()
+  const vault = new Vault(join(app.getPath('userData'), 'chaves.json'), safeStorage)
+  const connectors: Record<ConnectorId, Connector> = {
+    ...cliConnectors,
+    ...createApiConnectors({
+      key: (id) => vault.get(id),
+      endpoint: (id) => store.settings().endpoints[id],
+      // A rede do Chromium respeita o proxy configurado no Windows.
+      fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
+    }),
+  }
+  const savedKeys = () => (Object.keys(connectors) as ConnectorId[]).filter(needsKey).filter((id) => vault.has(id))
 
   const window = new BrowserWindow({
     width: 1440,
@@ -47,6 +66,24 @@ async function createWindow(): Promise<void> {
   }
   const automation = new Automation(browser, store, emit, selected)
   const updater = new Updater((state) => emit('update', state))
+
+  const handshakeFile = join(app.getPath('userData'), 'ponte.json')
+  const registry = new IdeRegistry(launchFor(join(__dirname, 'mcp.js'), handshakeFile))
+  const emitTasks = () => emit('ideTasks', store.ideTasks())
+  const ide = new IdeServer(
+    handshakeFile,
+    () =>
+      createIdeSession(store, automation, {
+        tasksChanged: emitTasks,
+        bugChanged: (id) => emit('bugChanged', id),
+        windowPosition: () => windowPosition(null),
+      }),
+    (clients) => {
+      ideOnline = clients
+      emit('ideOnline', clients)
+    },
+  )
+  let ideOnline: string[] = []
 
   const draftById = (id: string): Draft => {
     const draft = drafts.get(id)
@@ -211,8 +248,44 @@ async function createWindow(): Promise<void> {
           })),
         ),
       ),
+    savedKeys: async () => savedKeys(),
+    async setKey(id: KeyId, key) {
+      if (!needsKey(id)) throw new Error('Esta conexão não usa chave.')
+      vault.set(id, key)
+      return savedKeys()
+    },
+    ideClients: () => registry.status(),
+    async connectIde(id) {
+      await registry.connect(id)
+      return registry.status()
+    },
+    async disconnectIde(id) {
+      await registry.disconnect(id)
+      return registry.status()
+    },
+    ideConfig: async () => registry.manual,
+    async addIdeTask(request, bugId) {
+      if (!request.trim()) throw new Error('Escreva o que a IDE deve fazer.')
+      if (bugId !== null) store.bug(bugId)
+      store.addIdeTask(request.trim(), bugId)
+      emitTasks()
+    },
+    async removeIdeTask(id) {
+      if (store.ideTasks().some((task) => task.id === id && task.state === 'andamento')) {
+        throw new Error('A IDE está com esta tarefa. Espere terminar ou feche a conversa nela.')
+      }
+      store.deleteIdeTask(id)
+      emitTasks()
+    },
+    copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
-    setSettings: async (patch) => store.saveSettings(patch),
+    async setSettings(patch) {
+      const before = store.settings().endpoints.openai
+      const saved = store.saveSettings(patch)
+      // Uma chave pertence ao servidor para o qual foi criada: não segue para outro endereço.
+      if (originOf(saved.endpoints.openai) !== originOf(before)) vault.set('openai', '')
+      return saved
+    },
     version: async () => app.getVersion(),
     update: () => updater.install(),
   }
@@ -228,9 +301,12 @@ async function createWindow(): Promise<void> {
     browser.emitPage()
     emit('update', updater.state)
     emit('agents', automation.agents)
+    emitTasks()
+    emit('ideOnline', ideOnline)
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
+    ide.stop()
     automation.stopAll()
     browser.view.webContents?.close()
     store.close()
@@ -238,6 +314,7 @@ async function createWindow(): Promise<void> {
   })
 
   await browser.start()
+  await ide.start()
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) await window.loadURL(devUrl)
   else await window.loadFile(join(__dirname, '../renderer/index.html'))

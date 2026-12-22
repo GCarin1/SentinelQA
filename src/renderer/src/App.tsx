@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Bug as BugIcon, Download, Globe, ListChecks, Settings as SettingsIcon } from 'lucide-react'
+import { BookOpen, Bot, Bug as BugIcon, Download, Globe, ListChecks, Plug, Settings as SettingsIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import { messageOf, sentinel, useEvent } from './bridge'
@@ -6,11 +6,12 @@ import { BrowserPage } from './BrowserPage'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
 import { BugsPage } from './BugsPage'
+import { IdePage } from './IdePage'
 import { KnowledgePage } from './KnowledgePage'
 import { SettingsPage } from './SettingsPage'
 import { TestsPage } from './TestsPage'
 
-export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'conhecimento' | 'configuracoes'
+export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'conhecimento' | 'ide' | 'configuracoes'
 
 const PAGES = [
   { id: 'navegador', label: 'Navegador', Icon: Globe },
@@ -18,6 +19,7 @@ const PAGES = [
   { id: 'testes', label: 'Testes', Icon: ListChecks },
   { id: 'bugs', label: 'Bugs', Icon: BugIcon },
   { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
+  { id: 'ide', label: 'IDE', Icon: Plug },
   { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
 ] as const
 
@@ -36,6 +38,8 @@ export function App() {
   const update = useEvent('update')
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
+  const ideTasks = useEvent('ideTasks', [])
+  const ideOnline = useEvent('ideOnline', [])
   const [previews, setPreviews] = useState<Record<number, string>>({})
   const [chosenAgent, setChosenAgent] = useState<number | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
@@ -150,8 +154,9 @@ export function App() {
           />
         )}
         {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
+        {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
         {page === 'bugs' && <BugsPage settings={settings} save={save} notify={setNotice} />}
-        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} />}
+        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} notify={setNotice} />}
       </main>
     </div>
   )

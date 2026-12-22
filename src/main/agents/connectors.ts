@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ConnectorId, ConnectorStatus, ModelOption } from '../../shared/types'
+import type { CliConnectorId, ConnectorId } from '../../shared/connectors'
+import type { ConnectorStatus, ModelOption } from '../../shared/types'
 import { findCommand, run, type RunResult } from './run'
 
 const ANSWER_TIMEOUT = 180_000
@@ -148,4 +149,4 @@ const cursor: Connector = {
   },
 }
 
-export const connectors: Record<ConnectorId, Connector> = { claude, cursor }
+export const connectors: Record<CliConnectorId, Connector> = { claude, cursor }

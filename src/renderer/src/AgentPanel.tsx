@@ -1,6 +1,7 @@
 import { Check, CircleAlert, LoaderCircle, Plus, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
+import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { AgentMode, AgentState, DisplayInfo, Settings, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -12,8 +13,6 @@ const MODES: { id: AgentMode; label: string; hint: string }[] = [
   { id: 'explorar', label: 'Explorar', hint: 'Procura defeitos, relata os bugs e salva o caminho como teste.' },
   { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
 ]
-
-const CONNECTOR_NAME = { claude: 'Claude', cursor: 'Cursor' }
 
 export function agentStatus({ running, entries }: AgentState): { label: string; className: string } {
   if (running) return { label: 'Em execução', className: 'alta' }
@@ -185,7 +184,7 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
         </>
       )}
       <p className="hint">
-        O pedido vai ao {CONNECTOR_NAME[settings.connector]} como você escreveu, sem mascaramento. A conexão e o modelo
+        O pedido vai à IA ({CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo
         são os de Configurações no momento do envio.
       </p>
       <div className="row wrap">
@@ -234,7 +233,7 @@ function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<
           </div>
         ))}
         {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && (
-          <p className="hint">Aguardando {CONNECTOR_NAME[agent.connector]}.</p>
+          <p className="hint">Aguardando: {CONNECTOR_NAME[agent.connector]}.</p>
         )}
         {agent.testId !== null && !agent.running && (
           <button onClick={() => openTest(agent.testId!)}>Abrir o teste salvo</button>

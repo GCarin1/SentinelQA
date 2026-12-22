@@ -1,0 +1,123 @@
+{
+  "change": "0005-ponte-com-a-ide",
+  "title": "Ponte com a IDE",
+  "lane": "product",
+  "why": "Ponte com a IDE: servidor MCP local com navegador, bugs e testes, fila de tarefas e conexão com um clique em Cursor, VS Code e Claude Code",
+  "requirements": [
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando a IDE abre um navegador, o sistema deve mostrá-lo entre os agentes e permitir que o usuário oriente ou interrompa."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando a IDE se desconecta com uma tarefa em andamento, o sistema deve devolver a tarefa à fila e fechar o navegador dela."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "O sistema não deve alterar a configuração de uma IDE quando não consegue interpretar o arquivo."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "O sistema não deve aceitar no canal local quem não apresenta o segredo da execução atual."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "ponte-ide",
+      "criterion": "O servidor iniciado pela configuração gravada abre o sistema, salva um teste e o reexecuta",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "O navegador da IDE pode ser interrompido no aplicativo, e a tarefa volta para a fila quando a IDE fecha",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "Um arquivo com comentários ou formato desconhecido fica como estava",
+      "proof": "test/ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "O canal local recusa quem não tem o segredo",
+      "proof": "test/ide.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Servidor MCP e canal local autenticado",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Fila de tarefas, conexão com as IDEs e página IDE",
+      "kind": "run",
+      "command": "npx vitest run test/ide.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Prova de ponta a ponta com a configuração gravada pela interface",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/bridge/**",
+      "src/main/ide/**",
+      "src/shared/ide.ts",
+      "src/main/automation.ts",
+      "src/main/store.ts",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "test/e2e-ide.test.ts",
+      "test/app.ts",
+      "README.md"
+    ],
+    "added": [
+      {
+        "path": "electron.vite.config.ts",
+        "reason": "Prova e empacotamento da ponte",
+        "at": "2026-12-22T02:02:15.905Z"
+      },
+      {
+        "path": "test/ide.test.ts",
+        "reason": "Prova e empacotamento da ponte",
+        "at": "2026-12-22T02:02:16.119Z"
+      },
+      {
+        "path": "test/mcp-client.ts",
+        "reason": "Prova e empacotamento da ponte",
+        "at": "2026-12-22T02:02:16.324Z"
+      },
+      {
+        "path": "test/system.ts",
+        "reason": "Prova e empacotamento da ponte",
+        "at": "2026-12-22T02:02:16.541Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

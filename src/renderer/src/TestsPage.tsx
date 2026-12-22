@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import { gherkinLines, toPlaywright, type TestCase } from '../../shared/steps'
+import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { Repair, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -264,7 +265,7 @@ function TestDetail({ test, progress, settings, notify, reload, replace }: Detai
           >
             {repairing
               ? 'Procurando o elemento'
-              : `Propor correção com ${settings.connector === 'claude' ? 'Claude' : 'Cursor'}`}
+              : `Propor correção com ${CONNECTOR_NAME[settings.connector]}`}
           </button>
           {repairing && (
             <button className="link" onClick={() => void sentinel.stopTest(test.id)}>

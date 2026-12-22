@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { IdeTask } from '../shared/ide'
 import type { KnowledgeDoc } from '../shared/knowledge'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
@@ -61,8 +62,18 @@ export class Store {
         started_at TEXT NOT NULL,
         data TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS ide_tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request TEXT NOT NULL,
+        bug_id INTEGER,
+        state TEXT NOT NULL DEFAULT 'fila',
+        result TEXT,
+        created_at TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
+    // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
+    this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
   }
 
   close(): void {
@@ -72,7 +83,12 @@ export class Store {
   settings(): Settings {
     const rows = this.db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[]
     const saved = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value)])) as Partial<Settings>
-    return { ...DEFAULT_SETTINGS, ...saved, models: { ...DEFAULT_SETTINGS.models, ...saved.models } }
+    return {
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      models: { ...DEFAULT_SETTINGS.models, ...saved.models },
+      endpoints: { ...DEFAULT_SETTINGS.endpoints, ...saved.endpoints },
+    }
   }
 
   saveSettings(patch: Partial<Settings>): Settings {
@@ -189,6 +205,29 @@ export class Store {
 
   deleteKnowledge(id: number): void {
     this.db.prepare('DELETE FROM knowledge WHERE id = ?').run(id)
+  }
+
+  // ---- Tarefas da IDE ----
+
+  ideTasks(): IdeTask[] {
+    return this.db
+      .prepare('SELECT id, request, bug_id AS bugId, state, result, created_at AS createdAt FROM ide_tasks ORDER BY id DESC')
+      .all() as unknown as IdeTask[]
+  }
+
+  addIdeTask(request: string, bugId: number | null): void {
+    this.db
+      .prepare('INSERT INTO ide_tasks (request, bug_id, created_at) VALUES (?, ?, ?)')
+      .run(request, bugId, new Date().toISOString())
+  }
+
+  updateIdeTask(id: number, state: IdeTask['state'], result: string | null = null): void {
+    const { changes } = this.db.prepare('UPDATE ide_tasks SET state = ?, result = ? WHERE id = ?').run(state, result, id)
+    if (!changes) throw new Error(`Tarefa ${id} não encontrada.`)
+  }
+
+  deleteIdeTask(id: number): void {
+    this.db.prepare('DELETE FROM ide_tasks WHERE id = ?').run(id)
   }
 
   // ---- Histórico ----

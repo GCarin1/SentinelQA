@@ -1,4 +1,6 @@
 import type { BrowserId, BrowserInfo } from './browsers'
+import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type KeyId } from './connectors'
+import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { Target, TestCase } from './steps'
 
@@ -89,8 +91,6 @@ export interface Bug extends BugText {
   createdAt: string
 }
 
-export type ConnectorId = 'claude' | 'cursor'
-
 export interface ModelOption {
   id: string
   label: string
@@ -99,7 +99,7 @@ export interface ModelOption {
 export interface ConnectorStatus {
   id: ConnectorId
   name: string
-  state: 'pronto' | 'sem-login' | 'nao-instalado' | 'incompativel'
+  state: 'pronto' | 'sem-login' | 'sem-chave' | 'nao-instalado' | 'desligado' | 'incompativel'
   detail: string
   models: ModelOption[]
 }
@@ -108,6 +108,8 @@ export interface Settings {
   mask: boolean
   connector: ConnectorId
   models: Record<ConnectorId, string>
+  /** Endereço do servidor de cada conexão por API ou modelo local. */
+  endpoints: Record<ApiConnectorId, string>
   viewport: Viewport | null
   lastUrl: string
   /** Navegador e janela usados na reexecução dos testes. */
@@ -118,7 +120,8 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   mask: true,
   connector: 'claude',
-  models: { claude: 'sonnet', cursor: '' },
+  models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '' },
+  endpoints: DEFAULT_ENDPOINTS,
   viewport: null,
   lastUrl: '',
   testBrowser: 'embutido',
@@ -185,7 +188,7 @@ export interface AgentState {
   goal: string
   mode: AgentMode
   browser: BrowserId
-  connector: ConnectorId
+  connector: ConnectorId | 'ide'
   viewport: Viewport
   running: boolean
   entries: AgentEntry[]
@@ -264,6 +267,19 @@ export interface Api {
   importKnowledge(): Promise<KnowledgeDoc[]>
   deleteKnowledge(id: number): Promise<KnowledgeDoc[]>
   connectors(): Promise<ConnectorStatus[]>
+  /** Conexões com chave guardada. A chave em si nunca volta para a interface. */
+  savedKeys(): Promise<KeyId[]>
+  /** Guarda a chave no cofre do sistema, ou apaga quando o texto é vazio. */
+  setKey(id: KeyId, key: string): Promise<KeyId[]>
+  ideClients(): Promise<IdeClientStatus[]>
+  connectIde(id: IdeClientId): Promise<IdeClientStatus[]>
+  disconnectIde(id: IdeClientId): Promise<IdeClientStatus[]>
+  /** Configuração para colar à mão em outro cliente MCP. */
+  ideConfig(): Promise<string>
+  /** Põe um pedido na fila da IDE, ligado a um bug quando houver. */
+  addIdeTask(request: string, bugId: number | null): Promise<void>
+  removeIdeTask(id: number): Promise<void>
+  copyText(text: string): Promise<void>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   version(): Promise<string>
@@ -279,6 +295,12 @@ export interface Events {
   /** Imagem atual do navegador de um agente. */
   preview: { agentId: number; dataUrl: string }
   testProgress: TestProgress[]
+  /** Fila de tarefas da IDE. */
+  ideTasks: IdeTask[]
+  /** Agentes de IDE conectados agora. */
+  ideOnline: string[]
+  /** Bug alterado fora da interface. */
+  bugChanged: number
   update: UpdateState
 }
 

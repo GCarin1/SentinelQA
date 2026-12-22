@@ -13,10 +13,15 @@ interface Props {
 export function BugsPage({ settings, save, notify }: Props) {
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
+  const [revision, setRevision] = useState(0)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listBugs().then(setBugs).catch(fail)
 
-  useEffect(() => void load(), [])
+  useEffect(() => {
+    void load()
+    // A IDE reescreveu o bug: o formulário recomeça com o texto novo.
+    return sentinel.on('bugChanged', () => void load().then(() => setRevision((value) => value + 1)))
+  }, [])
 
   if (!bugs) return null
   if (bugs.length === 0) {
@@ -44,7 +49,7 @@ export function BugsPage({ settings, save, notify }: Props) {
           </li>
         ))}
       </ul>
-      <section className="bug-detail scroll" key={bug.id}>
+      <section className="bug-detail scroll" key={`${bug.id}-${revision}`}>
         <Shots bug={bug} />
         <BugForm
           initial={bug}
@@ -70,6 +75,17 @@ export function BugsPage({ settings, save, notify }: Props) {
                 }
               >
                 Exportar Markdown
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  sentinel
+                    .addIdeTask(`Organize o texto do bug ${bug.id}`, bug.id)
+                    .then(() => notify({ kind: 'ok', text: 'Bug na fila da IDE. Na página IDE você copia o pedido para o agente.' }))
+                    .catch(fail)
+                }
+              >
+                Enviar para a IDE
               </button>
               <button
                 type="button"

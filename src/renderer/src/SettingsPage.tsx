@@ -1,30 +1,106 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CONNECTOR_GROUPS, CONNECTOR_NAME, DEFAULT_ENDPOINTS, hasEndpoint, needsKey, type ConnectorId, type KeyId } from '../../shared/connectors'
 import type { ConnectorStatus, Settings } from '../../shared/types'
-import { sentinel } from './bridge'
+import type { Notice } from './App'
+import { messageOf, sentinel } from './bridge'
 
 const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
   pronto: 'Conectado',
   'sem-login': 'Falta entrar na conta',
+  'sem-chave': 'Falta a chave',
   'nao-instalado': 'Não instalado',
+  desligado: 'Desligado',
   incompativel: 'Precisa de atenção',
 }
 
 interface Props {
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
+  notify: (notice: Notice | null) => void
 }
 
-export function SettingsPage({ settings, save }: Props) {
+export function SettingsPage({ settings, save, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
+  const [keys, setKeys] = useState<KeyId[]>([])
   const [version, setVersion] = useState('')
+  const lastCheck = useRef(0)
+  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const check = () => {
+    // Uma verificação antiga que termina depois não pode cobrir a nova.
+    const current = ++lastCheck.current
     setConnectors(null)
-    void sentinel.connectors().then(setConnectors)
+    void sentinel.connectors().then((found) => current === lastCheck.current && setConnectors(found)).catch(fail)
   }
+  const loadKeys = () => sentinel.savedKeys().then(setKeys).catch(fail)
   useEffect(() => {
     check()
     void sentinel.version().then(setVersion)
+    void loadKeys()
   }, [])
+
+  const setKey = (id: KeyId, key: string) =>
+    sentinel
+      .setKey(id, key)
+      .then((saved) => {
+        setKeys(saved)
+        check()
+      })
+      .catch(fail)
+
+  const card = (id: ConnectorId) => {
+    const status = connectors?.find((item) => item.id === id)
+    const model = settings.models[id]
+    const models = status?.models ?? []
+    return (
+      <div key={id} className="connector" role="group" aria-label={CONNECTOR_NAME[id]}>
+        <label className="check">
+          <input type="radio" name="connector" checked={settings.connector === id} onChange={() => save({ connector: id })} />
+          <strong>{CONNECTOR_NAME[id]}</strong>
+        </label>
+        {status && <span className={`state ${status.state}`}>{STATE_LABEL[status.state]}</span>}
+        <p className="hint">{status?.detail ?? 'Verificando.'}</p>
+        {hasEndpoint(id) && (
+          <TextSetting
+            label="Endereço do servidor"
+            initial={settings.endpoints[id]}
+            action="Usar endereço"
+            submit={(value) => save({ endpoints: { ...settings.endpoints, [id]: value || DEFAULT_ENDPOINTS[id] } }).then(check).then(loadKeys)}
+          />
+        )}
+        {needsKey(id) &&
+          (keys.includes(id) ? (
+            <div className="row">
+              <span className="hint">
+                Chave guardada no cofre do sistema.{id === 'openai' && ' Ela é apagada se o servidor mudar.'}
+              </span>
+              <button onClick={() => setKey(id, '')}>Apagar chave</button>
+            </div>
+          ) : (
+            <TextSetting label="Chave de API" secret initial="" action="Guardar chave" submit={(value) => setKey(id, value)} />
+          ))}
+        {status?.state === 'pronto' && (
+          <label>
+            Modelo
+            <select value={model} onChange={({ target }) => save({ models: { ...settings.models, [id]: target.value } })}>
+              {id === 'claude' || id === 'cursor' ? (
+                <option value="">Padrão da conta</option>
+              ) : (
+                <option value="" disabled>
+                  Escolha um modelo
+                </option>
+              )}
+              {models.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+              {model && !models.some((option) => option.id === model) && <option value={model}>{model}</option>}
+            </select>
+          </label>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="settings scroll">
@@ -35,48 +111,14 @@ export function SettingsPage({ settings, save }: Props) {
             Verificar de novo
           </button>
         </div>
-        <p className="hint">
-          O SentinelQA usa a sua assinatura pelo programa oficial instalado no computador e nunca lê o seu login.
-        </p>
-        {!connectors && <p className="hint">Verificando as conexões.</p>}
-        {connectors?.map((connector) => {
-          const model = settings.models[connector.id]
-          const known = connector.models.some(({ id }) => id === model)
-          return (
-            <div key={connector.id} className="connector">
-              <label className="check">
-                <input
-                  type="radio"
-                  name="connector"
-                  checked={settings.connector === connector.id}
-                  onChange={() => save({ connector: connector.id })}
-                />
-                <strong>{connector.name}</strong>
-              </label>
-              <span className={`state ${connector.state}`}>{STATE_LABEL[connector.state]}</span>
-              <p className="hint">{connector.detail}</p>
-              {connector.state === 'pronto' && (
-                <label>
-                  Modelo
-                  <select
-                    value={model}
-                    onChange={({ target }) =>
-                      save({ models: { ...settings.models, [connector.id]: target.value } })
-                    }
-                  >
-                    <option value="">Padrão da conta</option>
-                    {connector.models.map(({ id, label }) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                    {model && !known && <option value={model}>{model}</option>}
-                  </select>
-                </label>
-              )}
-            </div>
-          )
-        })}
+        {CONNECTOR_GROUPS.map(({ title, hint, ids }) => (
+          <div key={title} className="connector-group">
+            <h3>{title}</h3>
+            <p className="hint">{hint}</p>
+            {ids.map(card)}
+          </div>
+        ))}
+        <p className="hint">Sem nenhuma dessas opções, a página IDE usa a IA que já vem na sua IDE.</p>
       </section>
       <section>
         <h2>Privacidade</h2>
@@ -94,5 +136,38 @@ export function SettingsPage({ settings, save }: Props) {
         <p className="hint">SentinelQA {version}</p>
       </section>
     </div>
+  )
+}
+
+interface TextSettingProps {
+  label: string
+  initial: string
+  action: string
+  secret?: boolean
+  submit: (value: string) => Promise<unknown>
+}
+
+function TextSetting({ label, initial, action, secret, submit }: TextSettingProps) {
+  const [value, setValue] = useState(initial)
+  return (
+    <form
+      className="row"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit(value.trim())
+      }}
+    >
+      <label>
+        {label}
+        <input
+          type={secret ? 'password' : 'text'}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          onChange={({ target }) => setValue(target.value)}
+        />
+      </label>
+      <button disabled={value.trim() === initial}>{action}</button>
+    </form>
   )
 }

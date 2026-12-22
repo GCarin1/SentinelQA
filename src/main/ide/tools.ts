@@ -1,0 +1,163 @@
+import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
+import { TESTING_KNOWLEDGE, selectKnowledge } from '../../shared/knowledge'
+import { bugToMarkdown } from '../../shared/markdown'
+import { maskText } from '../../shared/mask'
+import { toGherkin, withoutSecrets, type TestCase } from '../../shared/steps'
+import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
+import type { Automation, IdeAgent } from '../automation'
+import { BUG_FORMAT } from '../agents/organize'
+import { normalizeUrl } from '../browsers/port'
+import type { Store } from '../store'
+import type { IdeSession } from './server'
+
+export interface IdeEvents {
+  tasksChanged(): void
+  bugChanged(id: number): void
+  windowPosition(): { x: number; y: number }
+}
+
+type Args = Record<string, unknown>
+
+const string = (args: Args, key: string): string => {
+  const value = args[key]
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`Informe "${key}".`)
+  return value.trim()
+}
+const integer = (args: Args, key: string): number => {
+  const value = Number(args[key])
+  if (!Number.isInteger(value)) throw new Error(`"${key}" deve ser um número inteiro.`)
+  return value
+}
+const bugText = (args: Args): BugText => {
+  const severity = args['severidade'] as Severity
+  if (!SEVERITIES.includes(severity)) throw new Error(`"severidade" deve ser ${SEVERITIES.join(', ')}.`)
+  return { title: string(args, 'titulo'), description: string(args, 'descricao'), severity }
+}
+const lastRun = ({ lastRun: run }: TestCase) => (!run ? 'nunca executado' : run.ok ? 'passou' : `falhou: ${run.message}`)
+
+/** Ferramentas que o agente da IDE usa. Rodam no mesmo motor dos agentes do aplicativo. */
+export function createIdeSession(store: Store, automation: Automation, events: IdeEvents): IdeSession {
+  let agent: IdeAgent | null = null
+  let closed = false
+  const taken = new Set<number>()
+  const clean = (text: string) => (store.settings().mask ? maskText(text) : text)
+  const running = (): IdeAgent => {
+    if (!agent) throw new Error('Nenhum navegador aberto. Use navegador_iniciar.')
+    return agent
+  }
+
+  const tools: Record<string, (args: Args) => Promise<string> | string> = {
+    proxima_tarefa() {
+      const task = store.ideTasks().findLast(({ state }) => state === 'fila')
+      if (!task) return 'A fila está vazia.'
+      const bug = store.bugs().find(({ id }) => id === task.bugId)
+      if (task.bugId !== null && !bug) {
+        store.updateIdeTask(task.id, 'falhou', `O bug ${task.bugId} foi excluído antes da tarefa.`)
+        events.tasksChanged()
+        return this.proxima_tarefa!({})
+      }
+      store.updateIdeTask(task.id, 'andamento')
+      taken.add(task.id)
+      events.tasksChanged()
+      const header = `Tarefa ${task.id}: ${task.request}`
+      if (!bug) return header
+      return `${header}
+
+Reescreva o bug ${bug.id} com atualizar_bug e depois use concluir_tarefa.
+${BUG_FORMAT}
+
+<bug_atual>
+${bugToMarkdown(bug, store.settings().mask)}
+</bug_atual>`
+    },
+    concluir_tarefa(args) {
+      const id = integer(args, 'id')
+      if (!taken.has(id)) throw new Error(`A tarefa ${id} não está com você. Use proxima_tarefa.`)
+      store.updateIdeTask(id, args['falhou'] === true ? 'falhou' : 'concluida', string(args, 'resultado'))
+      taken.delete(id)
+      events.tasksChanged()
+      return `Tarefa ${id} encerrada.`
+    },
+    consultar_especificacoes(args) {
+      const specs = selectKnowledge(store.knowledge(), String(args['assunto'] ?? ''))
+      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+    },
+    async navegador_iniciar(args) {
+      const url = normalizeUrl(string(args, 'url'))
+      const browser = (args['navegador'] ?? 'embutido') as BrowserId
+      if (!(browser in BROWSER_LABEL)) throw new Error('Navegador desconhecido.')
+      const viewport =
+        args['largura'] === undefined ? null : { width: size(integer(args, 'largura')), height: size(integer(args, 'altura')) }
+      await agent?.finish()
+      agent = null
+      const started = await automation.startIde(
+        { goal: string(args, 'objetivo'), browser, viewport, showWindow: args['mostrar_janela'] !== false },
+        browser === 'embutido' ? null : events.windowPosition(),
+        url,
+      )
+      // A IDE pode ter saído enquanto o navegador abria.
+      if (closed) await started.finish()
+      agent = started
+      return started.act([{ acao: 'abrir', url }])
+    },
+    navegador_ler: () => running().read(),
+    navegador_agir(args) {
+      const actions = args['acoes']
+      if (!Array.isArray(actions) || !actions.length || actions.length > 6) throw new Error('Envie de 1 a 6 ações em "acoes".')
+      return running().act(actions)
+    },
+    salvar_teste(args) {
+      const test = running().save({ feature: string(args, 'funcionalidade'), name: string(args, 'cenario') })
+      return `Teste ${test.id} salvo.\n\n${clean(toGherkin({ ...test, steps: withoutSecrets(test.steps) }))}`
+    },
+    async navegador_encerrar() {
+      await running().finish()
+      agent = null
+      return 'Navegador encerrado.'
+    },
+    listar_testes: () =>
+      clean(store.tests().map((test) => `${test.id}. ${test.feature}: ${test.name} (${lastRun(test)})`).join('\n')) || 'Nenhum teste salvo.',
+    ver_teste(args) {
+      const test = store.test(integer(args, 'id'))
+      return clean(toGherkin({ ...test, steps: withoutSecrets(test.steps) }))
+    },
+    async executar_teste(args) {
+      const test = await automation.runTest(integer(args, 'id'))
+      return clean(`Teste ${test.id} ${lastRun(test)}.`)
+    },
+    listar_bugs: () =>
+      clean(store.bugs().map((bug) => `${bug.id}. [${SEVERITY_LABEL[bug.severity]}] ${bug.title}`).join('\n')) || 'Nenhum bug salvo.',
+    ver_bug: (args) => bugToMarkdown(store.bug(integer(args, 'id')), store.settings().mask),
+    async criar_bug(args) {
+      const request = args['requisicao'] === undefined ? null : integer(args, 'requisicao')
+      const id = await running().report(bugText(args), request)
+      if (id === null) return 'Este defeito já foi relatado.'
+      events.bugChanged(id)
+      return `Bug ${id} criado.`
+    },
+    atualizar_bug(args) {
+      const { id } = store.updateBug(integer(args, 'id'), bugText(args))
+      events.bugChanged(id)
+      return `Bug ${id} atualizado.`
+    },
+  }
+
+  return {
+    async call(name, args) {
+      if (!Object.hasOwn(tools, name)) throw new Error(`Ferramenta desconhecida: ${name}. Reinicie a IDE depois de atualizar o SentinelQA.`)
+      return tools[name]!(args)
+    },
+    close() {
+      closed = true
+      void agent?.finish()
+      // O que a IDE pegou e não terminou volta para a fila.
+      for (const id of taken) store.updateIdeTask(id, 'fila')
+      if (taken.size) events.tasksChanged()
+    },
+  }
+}
+
+function size(value: number): number {
+  if (value < 200 || value > 4000) throw new Error('O viewport deve ter entre 200 e 4000 pixels em cada lado.')
+  return value
+}

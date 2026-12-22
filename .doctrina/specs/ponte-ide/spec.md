@@ -2,11 +2,11 @@
 
 **Capability:** ponte-ide
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais
 **Realizes:** SC2
 **Depends on:** navegador, captura-de-bugs, testes
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -23,13 +23,24 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 - Quando o usuário envia uma tarefa para a IDE, o sistema deve colocar a tarefa em uma fila que o agente da IDE consulta.
 - Quando o usuário conecta uma IDE pela interface, o sistema deve registrar o servidor MCP na configuração dessa IDE, sem exigir um terminal.
 - Quando o agente da IDE conclui uma tarefa, o sistema deve exibir o resultado no aplicativo.
+- Quando a IDE abre um navegador, o sistema deve mostrá-lo entre os agentes e permitir que o usuário oriente ou interrompa.
+- Quando a IDE se desconecta com uma tarefa em andamento, o sistema deve devolver a tarefa à fila e fechar o navegador dela.
+
+### Unwanted-behavior (must-not)
+
+- O sistema não deve alterar a configuração de uma IDE quando não consegue interpretar o arquivo.
+- O sistema não deve aceitar no canal local quem não apresenta o segredo da execução atual.
 
 ## Acceptance criteria
 
 1. [unverified] O agente do Cursor lista e chama as ferramentas do SentinelQA depois da conexão pela interface.
 2. [unverified] O agente do VS Code lista e chama as ferramentas do SentinelQA depois da conexão pela interface.
-3. [unverified] Um bug enfileirado no aplicativo volta com título e descrição escritos pelo agente da IDE.
-4. [unverified] A conexão preserva os outros servidores MCP já configurados na IDE.
+3. [verified] Um bug enfileirado no aplicativo volta com título e descrição escritos pelo agente da IDE. — verified by `test/e2e-ide.test.ts`
+4. [verified] A conexão preserva os outros servidores MCP já configurados na IDE. — verified by `test/ide.test.ts`
+5. [verified] O servidor iniciado pela configuração gravada abre o sistema, salva um teste e o reexecuta — verified by `test/e2e-ide.test.ts`
+6. [verified] O navegador da IDE pode ser interrompido no aplicativo, e a tarefa volta para a fila quando a IDE fecha — verified by `test/e2e-ide.test.ts`
+7. [verified] Um arquivo com comentários ou formato desconhecido fica como estava — verified by `test/ide.test.ts`
+8. [verified] O canal local recusa quem não tem o segredo — verified by `test/ide.test.ts`
 
 ## Maturity
 

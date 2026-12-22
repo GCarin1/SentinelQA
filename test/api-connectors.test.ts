@@ -1,0 +1,139 @@
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createApiConnectors } from '../src/main/agents/api'
+import { Vault } from '../src/main/vault'
+import { anthropicStream } from './system'
+import type { ApiConnectorId, KeyId } from '../src/shared/connectors'
+
+interface Call {
+  path: string
+  headers: Record<string, string>
+  body: Record<string, any>
+}
+
+let server: Server
+let origin: string
+let calls: Call[]
+let reply: (call: Call) => { status?: number; body: string }
+let keys: Partial<Record<KeyId, string>>
+const endpoints = {} as Record<ApiConnectorId, string>
+const connectors = createApiConnectors({
+  key: (id) => keys[id] ?? null,
+  endpoint: (id) => endpoints[id],
+  fetch: (url, init) => fetch(url, init),
+})
+const json = (value: unknown, status = 200) => ({ status, body: JSON.stringify(value) })
+
+beforeEach(async () => {
+  calls = []
+  keys = { anthropic: 'chave-a', openai: 'chave-o' }
+  server = createServer((request, response) => {
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => {
+      const call = { path: request.url!, headers: request.headers as Record<string, string>, body: body ? JSON.parse(body) : {} }
+      calls.push(call)
+      const { status = 200, body: text } = reply(call)
+      response.writeHead(status, { 'Content-Type': text.startsWith('event:') ? 'text/event-stream' : 'application/json' }).end(text)
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  Object.assign(endpoints, { anthropic: origin, openai: `${origin}/v1`, ollama: origin, lmstudio: `${origin}/v1` })
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  server.closeAllConnections()
+  server.close()
+})
+
+const stream = (stop: string) => anthropicStream('resposta', stop)
+
+it('Anthropic: usa a chave e o modelo escolhidos, e ignora credenciais do ambiente', async () => {
+  vi.stubEnv('ANTHROPIC_BASE_URL', 'http://outro.exemplo')
+  vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'token-do-ambiente')
+  reply = () => ({ body: stream('end_turn') })
+  expect(await connectors.anthropic.ask('pedido', 'modelo-x')).toEqual({ text: 'resposta', costUsd: null })
+  expect(calls[0]!.path).toContain('/v1/messages')
+  expect(calls[0]!.headers['authorization']).toBe('Bearer chave-a')
+  expect(calls[0]!.headers['anthropic-beta']).toContain('server-side-fallback')
+  expect(calls[0]!.body['fallbacks']).toBe('default')
+  expect(calls[0]!.body['model']).toBe('modelo-x')
+  expect(calls[0]!.body['messages']).toEqual([{ role: 'user', content: 'pedido' }])
+})
+
+it('Anthropic: recusa, resposta cortada e chave inválida viram motivo claro', async () => {
+  reply = () => ({ body: stream('refusal') })
+  await expect(connectors.anthropic.ask('x', 'm')).rejects.toThrow('recusou este pedido')
+  reply = () => ({ body: stream('max_tokens') })
+  await expect(connectors.anthropic.ask('x', 'm')).rejects.toThrow('limite de tamanho')
+  reply = () => json({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, 401)
+  await expect(connectors.anthropic.ask('x', 'm')).rejects.toThrow('recusou a chave')
+  expect((await connectors.anthropic.status()).state).toBe('sem-chave')
+})
+
+it('Anthropic: lista os modelos da conta', async () => {
+  reply = () => json({ data: [{ id: 'm1', type: 'model', display_name: 'Modelo 1', created_at: '2026-01-01T00:00:00Z' }], has_more: false })
+  expect(await connectors.anthropic.status()).toMatchObject({ state: 'pronto', models: [{ id: 'm1', label: 'Modelo 1' }] })
+})
+
+it('compatível com OpenAI: envia a chave, filtra a lista e descarta o raciocínio', async () => {
+  reply = ({ path }) =>
+    path.endsWith('/models')
+      ? json({ data: [{ id: 'gpt-b' }, { id: 'text-embedding-3' }, { id: 'gpt-a' }] })
+      : json({ choices: [{ finish_reason: 'stop', message: { content: '<think>{ hum }</think>{"a":1}' } }] })
+  expect((await connectors.openai.status()).models.map(({ id }) => id)).toEqual(['gpt-a', 'gpt-b'])
+  expect((await connectors.openai.ask('pedido', 'gpt-a')).text).toBe('{"a":1}')
+  expect(calls[1]).toMatchObject({ path: '/v1/chat/completions', body: { model: 'gpt-a' } })
+  expect(calls[1]!.headers['authorization']).toBe('Bearer chave-o')
+})
+
+it('a chave não é enviada sem criptografia para outro computador', async () => {
+  endpoints.openai = 'http://192.168.0.10/v1'
+  await expect(connectors.openai.ask('x', 'm')).rejects.toThrow('https')
+  expect(calls).toHaveLength(0)
+})
+
+it('Ollama: reserva contexto para o pedido inteiro e não envia chave', async () => {
+  reply = ({ path }) => (path === '/api/tags' ? json({ models: [{ name: 'qwen3:8b' }] }) : json({ done_reason: 'stop', message: { content: 'ok' } }))
+  expect((await connectors.ollama.status()).models).toEqual([{ id: 'qwen3:8b', label: 'qwen3:8b' }])
+  await connectors.ollama.ask('a'.repeat(60_000), 'qwen3:8b')
+  expect(calls[1]!.body['options'].num_ctx).toBeGreaterThanOrEqual(24_096)
+  expect(calls[1]!.headers['authorization']).toBeUndefined()
+})
+
+it('LM Studio: não envia a chave da OpenAI', async () => {
+  reply = () => json({ choices: [{ message: { content: 'ok' } }] })
+  await connectors.lmstudio.ask('x', 'm')
+  expect(calls[0]!.headers['authorization']).toBeUndefined()
+})
+
+it('servidor local desligado, sem modelo e pedido interrompido', async () => {
+  await expect(connectors.ollama.ask('x', '')).rejects.toThrow('Escolha o modelo')
+  endpoints.ollama = 'http://127.0.0.1:9'
+  expect((await connectors.ollama.status()).state).toBe('desligado')
+  await expect(connectors.lmstudio.ask('x', 'm', AbortSignal.abort())).rejects.toThrow('interrompida')
+})
+
+it('o cofre grava a chave cifrada, apaga e recusa gravar sem criptografia', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'cofre-')), 'chaves.json')
+  const cipher = {
+    available: true,
+    isEncryptionAvailable: () => cipher.available,
+    encryptString: (text: string) => Buffer.from([...text].reverse().join('')),
+    decryptString: (data: Buffer) => [...data.toString()].reverse().join(''),
+  }
+  const vault = new Vault(file, cipher)
+  vault.set('openai', ' segredo ')
+  expect(vault.get('openai')).toBe('segredo')
+  expect(readFileSync(file, 'utf8')).not.toContain('segredo')
+  vault.set('openai', '')
+  expect(vault.has('openai')).toBe(false)
+  cipher.available = false
+  expect(() => vault.set('openai', 'segredo')).toThrow('sem criptografia')
+  expect(readFileSync(file, 'utf8')).toBe('{}')
+})

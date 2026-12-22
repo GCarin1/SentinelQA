@@ -44,10 +44,28 @@ export const MODEL = `
   }
 `
 
+const MODEL_BUG = JSON.stringify({ title: 'Título do modelo', description: 'Texto do modelo', severity: 'alta' })
+
+/** Resposta da API da Anthropic, no formato de eventos dela. */
+export function anthropicStream(text: string, stop = 'end_turn'): string {
+  const usage = { input_tokens: 1, output_tokens: 1 }
+  return [
+    { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 2 } },
+    { type: 'message_stop' },
+  ]
+    .map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+    .join('')
+}
+
 /** Sistema de exemplo: login, API e os dados que cada login enviou. */
 export class ExampleSystem {
   changed = false
   received: unknown[] = []
+  authorization: string | undefined
   origin = ''
   private server!: Server
 
@@ -61,6 +79,14 @@ export class ExampleSystem {
           this.received.push(data)
           response.end(JSON.stringify({ mensagem: `Bem-vinda, ${data.perfil}` }))
         })
+      } else if (request.url?.startsWith('/v1/messages')) {
+        this.authorization = request.headers.authorization
+        response.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(anthropicStream(MODEL_BUG))
+      } else if (request.url === '/v1/models') {
+        response.end('{"data":[{"id":"modelo-teste"}]}')
+      } else if (request.url === '/v1/chat/completions') {
+        this.authorization = request.headers.authorization
+        response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: MODEL_BUG } }] }))
       } else if (request.url === '/api/saude') {
         response.end('{"estado":"ativo"}')
       } else {

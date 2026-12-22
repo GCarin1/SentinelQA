@@ -11,6 +11,8 @@ const shots = process.env['SHOTS_DIR']
 export class TestApp {
   readonly dir = mkdtempSync(join(tmpdir(), 'sentinel-e2e-'))
   readonly exports = join(this.dir, 'exportados')
+  /** Pasta do usuário só do teste: as IDEs reais da máquina não são tocadas. */
+  readonly home = join(this.dir, 'usuario')
   readonly errors: string[] = []
   app!: ElectronApplication
   ui!: Page
@@ -18,12 +20,21 @@ export class TestApp {
   constructor(cliReply: string) {
     mkdirSync(join(this.dir, 'bin'))
     mkdirSync(this.exports)
+    mkdirSync(this.home)
     const cli = join(this.dir, 'bin', 'claude')
     writeFileSync(
       cli,
       `#!/usr/bin/env node
 const args = process.argv.slice(2)
 if (args[0] === 'auth') console.log('{"loggedIn":true}')
+else if (args[0] === 'mcp') {
+  const fs = require('node:fs')
+  const file = ${JSON.stringify(join(this.dir, 'claude-mcp.txt'))}
+  if (args[1] === 'add') fs.writeFileSync(file, args.join(' '))
+  else if (!fs.existsSync(file)) process.exit(1)
+  else if (args[1] === 'get') console.log(fs.readFileSync(file, 'utf8'))
+  else fs.rmSync(file)
+}
 else if (args[0] === '--help') console.log('--tools')
 else {
   const prompt = require('node:fs').readFileSync(0, 'utf8')
@@ -36,7 +47,7 @@ else {
   }
 
   async launch(): Promise<void> {
-    const env = { ...process.env, PATH: join(this.dir, 'bin') + delimiter + process.env['PATH'] } as Record<string, string>
+    const env = { ...process.env, PATH: join(this.dir, 'bin') + delimiter + process.env['PATH'], HOME: this.home, XDG_CONFIG_HOME: join(this.home, '.config') } as Record<string, string>
     delete env['NODE_OPTIONS']
     this.app = await _electron.launch({
       args: ['.', `--user-data-dir=${join(this.dir, 'dados')}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],

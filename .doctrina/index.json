@@ -135,9 +135,9 @@
         "id": "ponte-ide",
         "path": ".doctrina/specs/ponte-ide/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
-        "implementation": "planned — especificado antes do código",
+        "implementation": "partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais",
         "realizes": [
           "SC2"
         ],
@@ -222,6 +222,14 @@
         "date": "2026-12-22",
         "supersedes": "0006",
         "summary": "O motor de automação fala com uma interface de navegador, com duas implementações: o navegador embutido e os externos (Chrome, Edge, Firefox e WebKit), controlados pela biblioteca playwright-core, a mesma base do Play..."
+      },
+      {
+        "id": "0008",
+        "path": ".doctrina/decisions/0008-ponte-com-a-ide-por-servidor-mcp-local-do-proprio-executavel.md",
+        "title": "Ponte com a IDE por servidor MCP local do próprio executável",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "A IDE inicia um servidor MCP pequeno, sem dependências, com o próprio executável do SentinelQA em modo Node."
       }
     ],
     "changes": [
@@ -237,6 +245,14 @@
         "id": "0003-relato-de-bug-com-ia",
         "title": "Relato de bug com IA",
         "path": ".doctrina/changes/0003-relato-de-bug-com-ia",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0006-conexao-por-api-e-modelo-local",
+        "title": "Conexão por API e modelo local",
+        "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -274,6 +290,20 @@
           },
           {
             "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0005-ponte-com-a-ide",
+        "title": "Ponte com a IDE",
+        "path": ".doctrina/changes/archive/2026-12-22-0005-ponte-com-a-ide",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "ponte-ide",
             "operation": "MODIFIED"
           }
         ],

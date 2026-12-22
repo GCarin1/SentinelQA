@@ -1,9 +1,10 @@
+import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
 import { describeStep, type Step, type TestCase } from '../shared/steps'
 import type { BrowserId } from '../shared/browsers'
-import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Viewport } from '../shared/types'
+import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
-import { buildAgentPrompt, buildRepairPrompt, parseTurn, toStep, type AgentTurn } from './agents/protocol'
+import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentTurn } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
@@ -39,10 +40,20 @@ interface Context {
   port: BrowserPort
   driver: Driver
   signal: AbortSignal
-  ask: (prompt: string) => Promise<Answer>
   steps: Step[]
   actions: { text: string; ok: boolean }[]
   history: string[]
+}
+
+/** Um navegador nas mãos do agente da IDE. As respostas são texto, prontas para ele ler. */
+export interface IdeAgent {
+  read(): Promise<string>
+  act(actions: unknown[]): Promise<string>
+  /** Devolve o número do bug, ou null quando ele já tinha sido relatado. */
+  report(bug: BugText, requestId: number | null): Promise<number | null>
+  save(named: { feature: string; name: string }): TestCase
+  /** Fecha o navegador e espera ele ficar livre. */
+  finish(): Promise<void>
 }
 
 const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).message
@@ -192,7 +203,7 @@ export class Automation {
 
   // ---- Agentes ----
 
-  startAgent({ goal, mode, browser, viewport, showWindow }: AgentOptions, position: Position | null): number {
+  private open({ goal, mode, browser, viewport }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport'>, connector: AgentState['connector']): Session {
     if (this.sessions.filter(({ state }) => state.running).length >= MAX_AGENTS) {
       throw new Error(`O limite é de ${MAX_AGENTS} agentes ao mesmo tempo. Espere um terminar.`)
     }
@@ -207,7 +218,7 @@ export class Automation {
         goal,
         mode,
         browser,
-        connector: this.store.settings().connector,
+        connector,
         viewport: viewport ?? this.embedded.viewport,
         running: true,
         entries: [],
@@ -216,8 +227,86 @@ export class Automation {
     }
     this.sessions.push(session)
     this.add(session, 'pedido', goal)
-    void this.runAgent(session, { browser, viewport: session.state.viewport, visible: showWindow, position })
+    return session
+  }
+
+  startAgent(options: AgentOptions, position: Position | null): number {
+    const session = this.open(options, this.store.settings().connector)
+    const { connector, model } = this.model()
+    let cost: number | null = null
+    const ask = async (prompt: string): Promise<Answer> => {
+      const answer = await connector.ask(prompt, model, session.controller.signal)
+      if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
+      return answer
+    }
+    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position }
+    void this.run(session, target, () => ({ connector: connector.name, model: model || null, costUsd: cost }), async (context) => {
+      const named = await this.loop(context, ask)
+      if (options.mode !== 'tarefa') this.saveSteps(context, target.viewport, named, options.mode === 'teste')
+    })
     return session.state.id
+  }
+
+  /** Abre um navegador para o agente da IDE. Ele aparece entre os agentes e pode ser interrompido como os outros. */
+  startIde(
+    { goal, browser, viewport, showWindow }: Pick<AgentOptions, 'goal' | 'browser' | 'viewport' | 'showWindow'>,
+    position: Position | null,
+    url: string,
+  ): Promise<IdeAgent> {
+    const session = this.open({ goal, mode: 'tarefa', browser, viewport }, 'ide')
+    const { signal } = session.controller
+    const target = { browser, viewport: session.state.viewport, visible: showWindow, position }
+    return new Promise((resolve, reject) => {
+      const ended: Promise<void> = this.run(session, target, () => ({ connector: 'IDE', model: null, costUsd: null }), (context) =>
+        new Promise<void>((finish) => {
+          signal.addEventListener('abort', () => finish())
+          resolve(this.ideAgent(context, new Set([new URL(url).host]), () => {
+            finish()
+            return ended
+          }))
+        }).then(() => {
+          if (signal.aborted) throw new Error(abortMessage(signal))
+        }),
+      )
+      // Só tem efeito quando o navegador nem chegou a abrir.
+      void ended.then(() => reject(new Error(session.state.entries.at(-1)?.text)))
+    })
+  }
+
+  private ideAgent(context: Context, allowed: Set<string>, finish: () => Promise<void>): IdeAgent {
+    const { session, port, driver, signal, history } = context
+    const clean = (text: string) => (this.store.settings().mask ? maskText(text) : text)
+    let page: PageSnapshot = { url: '', title: '', text: '', elements: [] }
+    const check = () => {
+      if (signal.aborted) throw new Error(`${abortMessage(signal)} Pergunte ao usuário antes de abrir outro navegador.`)
+      if (!session.state.running) throw new Error('Este navegador já foi encerrado.')
+    }
+    const read = async (): Promise<string> => {
+      check()
+      page = await driver.snapshot()
+      this.showPreview(session, port)
+      const notes = session.inbox.splice(0).map((text) => `O usuário orienta: ${text}`)
+      const failures = describeFailures(port.failures().slice(-15), port.consoleErrors())
+      return [...notes, clean(`${describePage(page)}\n\nFalhas observadas:\n${failures}`)].join('\n\n')
+    }
+    return {
+      read,
+      act: async (actions) => {
+        check()
+        const before = history.length
+        await this.act(context, actions, page, allowed)
+        return `${clean(history.slice(before).join('\n'))}\n\n${await read()}`
+      },
+      report: async (bug, requestId) => {
+        check()
+        return this.reportBug(context, bug, requestId)
+      },
+      save: (named) => {
+        check()
+        return this.saveSteps(context, session.state.viewport, named, true)
+      },
+      finish,
+    }
   }
 
   private session(id: number): Session {
@@ -243,26 +332,21 @@ export class Automation {
     this.emit('agents', this.agents)
   }
 
-  private async runAgent(session: Session, target: Target): Promise<void> {
+  private async run(
+    session: Session,
+    target: Target,
+    source: () => Pick<Run, 'connector' | 'model' | 'costUsd'>,
+    work: (context: Context) => Promise<void>,
+  ): Promise<void> {
     const { signal } = session.controller
-    const { goal, mode } = session.state
-    const { connector, model } = this.model()
+    const { goal } = session.state
     const started = Date.now()
     const actions: Context['actions'] = []
-    let cost: number | null = null
     let failure: string | null = null
     try {
-      await this.withBrowser(target, session.controller, async (port) => {
-        const steps: Step[] = []
-        const ask = async (prompt: string): Promise<Answer> => {
-          const answer = await connector.ask(prompt, model, signal)
-          if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
-          return answer
-        }
-        const driver = new Driver(port)
-        const named = await this.loop({ session, port, driver, signal, ask, steps, actions, history: [] })
-        if (mode !== 'tarefa') this.saveSteps(session, steps, target.viewport, named)
-      })
+      await this.withBrowser(target, session.controller, (port) =>
+        work({ session, port, driver: new Driver(port), signal, steps: [], actions, history: [] }),
+      )
       this.add(session, 'fim', 'Concluído.')
     } catch (error) {
       failure = signal.aborted ? abortMessage(signal) : (error as Error).message
@@ -276,16 +360,14 @@ export class Automation {
         durationMs: Date.now() - started,
         ok: failure === null,
         message: failure,
-        connector: connector.name,
-        model: model || null,
-        costUsd: cost,
+        ...source(),
         browser: target.browser,
         actions,
       })
     }
   }
 
-  private async loop(context: Context): Promise<AgentTurn['test']> {
+  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>): Promise<AgentTurn['test']> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(goal)])
@@ -312,7 +394,7 @@ export class Automation {
       })
       let plan: AgentTurn
       try {
-        plan = parseTurn((await context.ask(prompt)).text)
+        plan = parseTurn((await ask(prompt)).text)
       } catch (error) {
         const reason = (error as Error).message
         if (signal.aborted || !reason.startsWith('resposta') || ++badAnswers > 2) throw error
@@ -359,13 +441,13 @@ export class Automation {
     return false
   }
 
-  private saveSteps(session: Session, steps: Step[], viewport: Viewport, named: AgentTurn['test']): void {
-    const { goal, mode } = session.state
+  private saveSteps({ session, steps }: Context, viewport: Viewport, named: AgentTurn['test'], needsCheck: boolean): TestCase {
+    const { goal } = session.state
     const first = steps.findIndex((step) => step.action === 'abrir')
     // Sem um endereço inicial o teste dependeria da página em que o usuário estava.
     const useful = first < 0 ? [] : steps.slice(first)
     if (useful.length < 2) throw new Error('Nenhum teste foi salvo: o agente não percorreu um caminho completo.')
-    if (mode === 'teste' && !useful.some((step) => CHECKS.test(step.action))) {
+    if (needsCheck && !useful.some((step) => CHECKS.test(step.action))) {
       throw new Error('Nenhum teste foi salvo: o agente não verificou nenhum resultado.')
     }
     const test = this.store.addTest({
@@ -376,15 +458,17 @@ export class Automation {
     })
     this.patch(session, { testId: test.id })
     this.add(session, 'mensagem', `Teste ${test.id} salvo: ${test.name}`)
+    return test
   }
 
-  private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null): Promise<void> {
-    if (history.includes(`Defeito relatado: ${text.title}`)) return
+  private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null): Promise<number | null> {
+    if (history.includes(`Defeito relatado: ${text.title}`)) return null
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
     const bug = this.store.addBug(await port.draft(title, known), { title, description, severity })
     history.push(`Defeito relatado: ${title}`)
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)
+    return bug.id
   }
 
   /** O embutido já aparece ao vivo. Os externos mandam uma imagem a cada mudança. */

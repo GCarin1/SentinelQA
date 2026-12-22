@@ -8,7 +8,8 @@ const METHODS = [
   'exportMarkdown', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'stopAgent', 'removeAgent', 'listTests', 'runTest', 'stopTest', 'renameTest', 'setTestSecret', 'deleteTest',
   'proposeRepair', 'applyRepair', 'exportTest', 'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
-  'connectors', 'getSettings', 'setSettings', 'version', 'update',
+  'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'addIdeTask',
+  'removeIdeTask', 'copyText', 'getSettings', 'setSettings', 'version', 'update',
 ] as const satisfies (keyof Api)[]
 
 // O compilador acusa aqui qualquer pedido da interface que faltar na lista.

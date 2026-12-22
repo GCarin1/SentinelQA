@@ -69,8 +69,6 @@ export interface PromptInput {
 
 export function buildAgentPrompt(input: PromptInput): string {
   const clean = input.mask ? maskText : (text: string) => text
-  const { page } = input
-  const elements = page?.elements.map((el, ref) => clean(describeElement(el, ref))).join('\n')
   return `Você é um analista de QA que opera um navegador para testar um sistema.
 
 ${MODE[input.mode]}
@@ -94,32 +92,35 @@ ${clean(input.history.join('\n')) || 'Nada executado ainda.'}
 </historico>
 
 <pagina_atual>
-${
-  page && page.url && page.url !== 'about:blank'
-    ? `Endereço: ${clean(page.url)}
-Título: ${clean(page.title)}
-
-Elementos:
-${elements || '(nenhum elemento interativo)'}
-
-Texto visível:
-${clean(page.text)}`
-    : 'Nenhuma página aberta.'
-}
+${clean(describePage(input.page))}
 </pagina_atual>
 
 <falhas_observadas>
-${
-  clean(
-    [
-      ...input.failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${entry.url} -> ${entry.status ?? entry.error}`),
-      ...input.consoleErrors.map((text) => `Console: ${text}`),
-    ].join('\n'),
-  ) || 'Nenhuma.'
-}
+${clean(describeFailures(input.failures, input.consoleErrors))}
 </falhas_observadas>
 
 Restam ${input.turnsLeft} rodadas. ${input.turnsLeft <= 2 ? 'Conclua agora.' : ''}`
+}
+
+export function describePage(page: PageSnapshot | null): string {
+  if (!page?.url || page.url === 'about:blank') return 'Nenhuma página aberta.'
+  return `Endereço: ${page.url}
+Título: ${page.title}
+
+Elementos:
+${page.elements.map(describeElement).join('\n') || '(nenhum elemento interativo)'}
+
+Texto visível:
+${page.text}`
+}
+
+export function describeFailures(failures: NetworkEntry[], consoleErrors: string[]): string {
+  return (
+    [
+      ...failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${entry.url} -> ${entry.status ?? entry.error}`),
+      ...consoleErrors.map((text) => `Console: ${text}`),
+    ].join('\n') || 'Nenhuma.'
+  )
 }
 
 function describeElement(el: PageElement, ref: number): string {
