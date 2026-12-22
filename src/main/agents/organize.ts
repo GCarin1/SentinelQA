@@ -5,17 +5,28 @@ import type { Connector } from './connectors'
 
 const MAX_EVIDENCE = 30_000
 const MAX_BODY = 7_000
+const MAX_APIS = 10_000
 
 const cut = (text: string, size: number) => (text.length > size ? `${text.slice(0, size)}\n[cortado]` : text)
 
 /** Limita cada parte, para um corpo grande não tirar do pedido a resposta e os erros. */
 function shorten(evidence: Evidence): Evidence {
-  const { request, consoleErrors } = evidence
+  const { request, consoleErrors, apis = [] } = evidence
+  // Todas as chamadas do elemento cabem: elas dividem o mesmo espaço, e os cabeçalhos ficam de fora.
+  const share = Math.min(3_000, Math.floor(MAX_APIS / (apis.length * 2 || 1)))
   const body = (text: string | null) => text && cut(text, MAX_BODY)
   const headers = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).slice(0, 40).map(([key, value]) => [key, cut(value, 100)]))
   return {
     ...evidence,
     consoleErrors: consoleErrors.slice(-10).map((text) => cut(text, 500)),
+    apis: apis.map((api) => ({
+      ...api,
+      url: cut(api.url, 300),
+      requestHeaders: {},
+      responseHeaders: {},
+      requestBody: api.requestBody && cut(api.requestBody, share),
+      responseBody: api.responseBody && cut(api.responseBody, share),
+    })),
     request: request && {
       ...request,
       requestHeaders: headers(request.requestHeaders),

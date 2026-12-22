@@ -24,7 +24,8 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ai, setAi] = useState<AiChoice>(usualAi(settings))
-  const changed = (['title', 'description', 'severity'] as const).some((key) => text[key] !== initial[key])
+  // O texto é salvo sem espaços nas pontas.
+  const changed = (['title', 'description', 'severity'] as const).some((key) => text[key].trim() !== initial[key].trim())
   useEffect(() => {
     if (!onEditing) return
     setUnsaved(changed ? 'o bug' : null)

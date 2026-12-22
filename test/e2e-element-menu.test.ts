@@ -18,9 +18,12 @@ const PAGE = `<!doctype html><title>Loja</title><body style="margin:0;height:300
   }
 </script>`
 
+const FRAME = '<body style="margin:0"><button id="dentro" style="position:absolute;left:10px;top:10px;width:100px;height:40px;border:0;background:#cc0000">Dentro</button>'
+
 const sentinel = new TestApp('return {}')
 let ui: TestApp['ui']
 let server: Server
+let other: Server
 let origin = ''
 let scale = 1
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
@@ -57,6 +60,9 @@ beforeAll(async () => {
     if (request.url?.startsWith('/api/')) response.writeHead(request.url.includes('pagar') ? 500 : 200, { 'Content-Type': 'application/json' }).end('{"resposta":"ok"}')
     else response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PAGE)
   })
+  // Outra porta é outra origem: a página não consegue medir este quadro.
+  other = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'text/html' }).end(FRAME))
+  await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   await sentinel.launch()
@@ -71,6 +77,7 @@ beforeEach(() => sentinel.explainFailure())
 afterAll(async () => {
   await sentinel.app?.close()
   server?.close()
+  other?.close()
 }, 20_000)
 
 it('abre o menu do elemento e copia o seletor, também com a página reduzida', async () => {
@@ -179,3 +186,41 @@ it('leva o elemento para o pedido do agente e não abre o menu durante a gravaç
   await ui.waitForTimeout(700)
   expect(await sentinel.app.evaluate(() => (globalThis as any).menu)).toBeNull()
 })
+
+it('em um quadro de outra origem, usa a posição na página e não oferece a captura de APIs', async () => {
+  if (await button('Descartar').count()) await button('Descartar').click()
+  await inSite(`new Promise((done) => {
+    const frame = document.createElement('iframe')
+    frame.style = 'position:absolute;left:200px;top:200px;width:200px;height:100px;border:0'
+    frame.src = 'http://127.0.0.1:${(other.address() as AddressInfo).port}'
+    frame.onload = () => done(true)
+    document.body.append(frame)
+  })`)
+  const reportFrame = async () => {
+    const items = await openMenu(260, 230)
+    expect(items[0]!.label).toBe('button: Dentro')
+    expect(items.find(({ label }) => label.startsWith('Capturar APIs'))!.enabled).toBe(false)
+    await choose('Relatar bug deste elemento')
+    await ui.getByRole('heading', { name: 'Novo bug' }).waitFor()
+    const facts = await ui.locator('.facts').innerText()
+    for (const text of ['100 x 40 px', 'x 210, y 210']) expect(facts).toContain(text)
+    const color = await ui.locator('.shots img').first().evaluate((image: any) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight })
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      return [canvas.width, canvas.height, ...context.getImageData(3, 3, 1, 1).data.slice(0, 3)]
+    })
+    expect(color.slice(0, 2)).toEqual([100, 40])
+    expect(color[2]).toBeGreaterThan(180)
+    expect(color[3]).toBeLessThan(40)
+    await button('Descartar relato').click()
+  }
+  await reportFrame()
+  await ui.getByLabel('Viewport').selectOption({ label: 'Desktop 1920 x 1080' })
+  await expect.poll(() => inSite('innerWidth')).toBe(1920)
+  scale = await sentinel.app.evaluate(({ BrowserWindow }, base) => {
+    const view = BrowserWindow.getAllWindows()[0]!.contentView.children.find((child: any) => child.webContents?.getURL().startsWith(base))!
+    return view.getBounds().width / 1920
+  }, origin)
+  await reportFrame()
+}, 30_000)

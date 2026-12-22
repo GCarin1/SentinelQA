@@ -11,19 +11,11 @@ export const TARGET_ELEMENT = `function () {
   return el.closest(${JSON.stringify(OWNER)}) || el
 }`
 
-/** Nome para a pessoa reconhecer o elemento e, dentro de um quadro, a distância dele até o canto da página. */
+/** Nome para a pessoa reconhecer o elemento e se ele está em um quadro da página. */
 export const ELEMENT_FRAME = `function () {
   const text = this.getAttribute('aria-label') || (this.type === 'password' ? '' : this.innerText) || this.getAttribute('placeholder') || this.getAttribute('title') || this.getAttribute('alt') || ''
-  let x = 0, y = 0, view = this.ownerDocument.defaultView
-  const framed = view !== view.top
-  while (view && view !== view.top && view.frameElement) {
-    const frame = view.frameElement
-    const box = frame.getBoundingClientRect()
-    x += box.x + frame.clientLeft
-    y += box.y + frame.clientTop
-    view = view.parent
-  }
-  return { name: text.trim().replace(/\\s+/g, ' ').slice(0, 60), framed, x, y }
+  const view = this.ownerDocument.defaultView
+  return { name: text.trim().replace(/\\s+/g, ' ').slice(0, 60), framed: view !== view.top }
 }`
 
 /**

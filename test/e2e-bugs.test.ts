@@ -71,6 +71,7 @@ it('reúne os bugs da mesma execução e troca o agrupamento', async () => {
 })
 
 it('só salva quando algo mudou e pergunta antes de perder a edição', async () => {
+  await nav('Bugs').click()
   await ui.locator('.bug-list button', { hasText: 'Antigo um' }).click()
   const save = button('Salvar alterações')
   const title = ui.getByLabel('Título')
@@ -79,21 +80,27 @@ it('só salva quando algo mudou e pergunta antes de perder a edição', async ()
   expect(await save.isEnabled()).toBe(true)
   await title.fill('Antigo um')
   expect(await save.isDisabled()).toBe(true)
-  await title.fill('Antigo mudado')
+  // Um espaço no fim não é salvo, então também não conta como mudança.
+  await title.fill('Antigo um ')
+  expect(await save.isDisabled()).toBe(true)
+  await title.fill('Antigo mudado ')
   for (const leave of [() => nav('Testes').click(), () => ui.locator('.bug-list button', { hasText: 'Antigo dois' }).click()]) {
     await leave()
     await ui.getByText('Sair sem salvar o bug?').waitFor()
     await button('Cancelar').click()
-    expect(await title.inputValue()).toBe('Antigo mudado')
+    expect(await title.inputValue()).toBe('Antigo mudado ')
   }
   // Um filtro que esconde o bug não joga a edição fora.
   await ui.getByLabel('Buscar bugs').fill('Defeito')
   await expect.poll(() => ui.locator('.bug-list button', { hasText: 'Antigo' }).count()).toBe(0)
-  expect(await title.inputValue()).toBe('Antigo mudado')
+  expect(await title.inputValue()).toBe('Antigo mudado ')
   await ui.getByLabel('Buscar bugs').fill('')
   await save.click()
   await ui.getByText('Bug 1 atualizado.').waitFor()
   await expect.poll(() => save.isDisabled()).toBe(true)
+  await nav('Testes').click()
+  await ui.getByText('Nenhum teste salvo').waitFor()
+  await nav('Bugs').click()
   await ui.locator('.bug-list button', { hasText: 'Antigo mudado' }).waitFor()
 })
 

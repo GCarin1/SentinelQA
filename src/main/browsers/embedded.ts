@@ -630,13 +630,23 @@ export class SiteBrowser implements BrowserPort {
     const { result } = (await this.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: TARGET_ELEMENT })) as { result: { objectId?: string } }
     if (!result.objectId) throw new Error('Não foi possível ler o elemento.')
     const info = await this.callOn<ElementInfo>(result.objectId, DESCRIBE_ELEMENT)
-    const frame = await this.callOn<{ name: string; framed: boolean; x: number; y: number }>(result.objectId, ELEMENT_FRAME)
+    const frame = await this.callOn<{ name: string; framed: boolean }>(result.objectId, ELEMENT_FRAME)
     return {
       objectId: result.objectId,
       name: frame.name || info.selector,
       framed: frame.framed,
-      info: { ...info, box: { ...info.box, x: info.box.x + frame.x, y: info.box.y + frame.y } },
+      info: frame.framed ? { ...info, box: await this.boxInPage(result.objectId) } : info,
     }
+  }
+
+  /** Um quadro mede a partir do próprio canto. O protocolo mede a partir do canto da página, mesmo com o quadro em outra origem. */
+  private async boxInPage(objectId: string): Promise<Rect> {
+    const { quads } = (await this.send('DOM.getContentQuads', { objectId })) as { quads: number[][] }
+    const xs = quads.flatMap((quad) => quad.filter((_, index) => index % 2 === 0))
+    const ys = quads.flatMap((quad) => quad.filter((_, index) => index % 2 === 1))
+    if (!xs.length) throw new Error('Este elemento não ocupa espaço na tela.')
+    const [x, y] = [Math.min(...xs), Math.min(...ys)]
+    return { x: Math.round(x), y: Math.round(y), width: Math.round(Math.max(...xs) - x), height: Math.round(Math.max(...ys) - y) }
   }
 
   /** Só o elemento, mesmo quando uma parte dele está fora da área visível. */
@@ -676,6 +686,8 @@ export class SiteBrowser implements BrowserPort {
 
   /** Espera a pessoa clicar no elemento e junta as chamadas de API que vierem. O aplicativo nunca clica. */
   async captureApis(target: TargetElement): Promise<void> {
+    // Um teste agendado pode ter começado com o menu aberto.
+    if (!this.canOpenMenu) throw new Error('Espere o teste ou a gravação terminar para capturar as APIs.')
     if (target.framed) throw new Error('A captura de APIs não alcança elementos dentro de um quadro da página.')
     this.endCapture()
     const draft = await this.reportElement(target)

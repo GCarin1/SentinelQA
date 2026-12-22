@@ -99,9 +99,11 @@ it('as APIs do elemento saem mascaradas no Markdown e no pedido à IA, sem tirar
   const text = bugToMarkdown({ ...bug, evidence: withApis }, true)
   expect(text).toContain('## APIs acionadas pelo elemento')
   expect(text).toContain('- Status: 500 Internal Server Error')
-  const huge = { ...withApis, apis: [{ ...evidence.request!, responseBody: 'x'.repeat(60_000) }] }
+  const big = { ...evidence.request!, responseBody: 'x'.repeat(60_000) }
+  const huge = { ...withApis, apis: [big, big, { ...big, url: 'https://app.test/api/ultima' }] }
   const prompt = buildPrompt('nota', huge, true)
   expect(prompt).toContain('erro do console')
+  expect(prompt).toContain('https://app.test/api/ultima')
   for (const secret of SECRETS) {
     expect(text).not.toContain(secret)
     expect(prompt).not.toContain(secret)
