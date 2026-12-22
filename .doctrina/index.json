@@ -280,6 +280,22 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0032-ferramentas-de-api-cobertura-acessibilidade-e",
+        "title": "Ferramentas de API, cobertura, acessibilidade e comparação visual",
+        "path": ".doctrina/changes/0032-ferramentas-de-api-cobertura-acessibilidade-e",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product (signals: criar)"
+      },
+      {
+        "id": "0033-status-do-bug-e-reteste",
+        "title": "Status do bug e reteste",
+        "path": ".doctrina/changes/0033-status-do-bug-e-reteste",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
       }
     ],
     "changes_archive": [
