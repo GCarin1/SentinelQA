@@ -614,3 +614,7 @@ select.severity.critica { border-left-color: var(--error); }
   .run-summary small { display: none; }
   .bug-row .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
+
+/* O agente parou e a próxima ação é da pessoa. */
+.agent-waiting { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--warning); border-radius: 10px; }
+.agent-waiting p { margin: 0; }

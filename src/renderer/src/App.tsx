@@ -221,7 +221,7 @@ export function App() {
                 )}
                 {id === 'agente' && running.length > 0 && (
                   <small className="running">
-                    {running.length} ativo{running.length > 1 && 's'}
+                    {running.some(({ waiting }) => waiting) ? 'espera você' : `${running.length} ativo${running.length > 1 ? 's' : ''}`}
                   </small>
                 )}
                 {id === 'testes' && testProgress.length > 0 && (

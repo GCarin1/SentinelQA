@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.9.0
+**Version:** 0.10.0
 
 ## Purpose
 
@@ -42,6 +42,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o sistema envia um pedido à IA, o sistema deve limitar o tamanho dele ao teto de tokens escolhido para a conexão.
 - Quando o que está salvo não cabe no teto, o sistema deve escolher o que tem mais a ver com o pedido e avisar o que ficou de fora.
 - Quando as instruções da pessoa ou os elementos da tela não cabem no teto, o sistema deve recusar o pedido com o motivo, em vez de cortá-los.
+- Quando o sistema testado exige um login que só a pessoa pode fazer, o agente deve parar, dizer o que falta e continuar quando ela avisar que terminou.
+- Quando a pessoa entra no sistema durante a espera, o sistema deve manter esse login nos cenários seguintes da mesma execução, sem gravá-lo em disco.
 
 ### State-driven
 
@@ -57,6 +59,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O sistema não deve registrar de novo uma dúvida que já está aberta.
 - O sistema não deve enviar à IA a senha guardada em um teste nem usar a senha de um usuário para outro.
 - O agente não deve encerrar para pedir uma senha que um teste salvo já tem sem antes receber a indicação desse teste.
+- O sistema não deve ler a página enquanto a pessoa entra, nem enviar à IA o que ela digitou ou as chamadas que falharam nesse período.
 
 ## Acceptance criteria
 
@@ -83,6 +86,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 21. [verified] Com o aplicativo cheio, o pedido cabe no teto e mantém o que tem a ver com ele — verified by `test/budget.test.ts`
 22. [verified] Entre rodadas, o começo do pedido é igual — verified by `test/budget.test.ts`
 23. [verified] O usuário muda o limite na tela, e o agente avisa o que ficou de fora — verified by `test/e2e-lessons.test.ts`
+24. [verified] O agente espera a pessoa entrar, continua no mesmo login e a IA não recebe o que ela digitou — verified by `test/e2e-login-wait.test.ts`
+25. [verified] Com a janela oculta, o agente explica o motivo em vez de esperar — verified by `test/e2e-login-wait.test.ts`
 
 ## Maturity
 

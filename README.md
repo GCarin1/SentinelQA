@@ -35,11 +35,15 @@ O projeto está em fase de teste. Hoje ele oferece:
 No PowerShell. O comando baixa a versão, confere o SHA256 e instala, sem assistente e sem administrador:
 
 ```powershell
+irm https://raw.githubusercontent.com/GCarin1/SentinelQA/main/scripts/install.ps1 | iex
+```
+
+Para receber a versão de teste, com o que está em desenvolvimento:
+
+```powershell
 $env:SENTINELQA_CHANNEL = 'beta'
 irm https://raw.githubusercontent.com/GCarin1/SentinelQA/develop/scripts/install.ps1 | iex
 ```
-
-Sem a primeira linha, ele instala a versão estável, quando existir uma.
 
 Para compilar no seu computador a partir do código, em vez de baixar o instalador pronto (exige Git e Node.js 22.12 ou mais recente):
 
@@ -58,6 +62,10 @@ Baixe `SentinelQA-Setup-<versão>.exe` em [Releases](https://github.com/GCarin1/
 Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Ele mostra o progresso enquanto baixa, e você continua trabalhando. No fim, vira **Reiniciar para aplicar**: a versão nova entra quando você clicar ou quando fechar o aplicativo. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
 
 As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais novas. Se você usa uma delas, instale a seguinte uma vez pelo terminal ou pelo instalador; os seus dados continuam no lugar.
+
+### O que ainda não foi conferido em uso real
+
+A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows, cada versão só é publicada depois de instalar e abrir. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
 
 ## Conectar a IA
 
@@ -175,6 +183,9 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - Um cenário igual a um teste já salvo não cria outro.
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.
+- **Login que só você pode fazer:** quando o sistema pede a conta da empresa, um segundo fator ou um certificado, o agente para, avisa no aplicativo e no Windows e diz o que falta. Entre pelo navegador dele e escolha **Já entrei, continuar**. Enquanto espera, ele não lê a tela, e o login vale para os cenários seguintes sem ir para os testes salvos. Com a janela do navegador oculta, o agente explica o motivo e termina. Um agente conduzido pela IDE pergunta no chat dela.
+- **Perfil do SentinelQA:** no Chrome e no Edge instalados, marque **Usar o perfil do SentinelQA** no agente ou em **Testes > Como executar** e escolha **Abrir para entrar**. Você entra uma vez, fecha a janela e o login fica guardado neste computador, separado do seu perfil do dia a dia e fora da exportação. O navegador segue as políticas e os certificados da máquina. O perfil atende um agente ou teste por vez, e um teste de sessão limpa não o usa. O sistema ainda pode encerrar a sessão pelas regras dele.
+- **Permissões, certificado e janela de login no embutido:** o site pergunta antes de usar localização, câmera, microfone, notificações e outros recursos, você escolhe o certificado, e a janela de login abre com o endereço no título. As respostas valem até fechar o aplicativo. Sem você no comando, durante um teste ou um agente, nada é perguntado e o que não foi permitido é negado.
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
 - O pedido vai à IA como você escreveu, sem mascaramento. Use sempre credenciais de teste: a senha usada pelo agente fica guardada no computador, sem criptografia, para o teste poder ser reexecutado. Ela não vai para os arquivos exportados.
 

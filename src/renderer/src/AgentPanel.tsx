@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
+import { BROWSER_LABEL, keepsProfile, type BrowserId } from '../../shared/browsers'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import {
   AGENT_TURNS,
@@ -30,6 +30,7 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { AiSelect, aiName, usualAi } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
+import { ProfileOption } from './ProfileOption'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
 
@@ -45,7 +46,8 @@ const MODES: { id: AgentMode; label: string; hint: string }[] = [
 
 const DURATIONS: Record<AgentDuration, string> = { curta: 'Curta', normal: 'Normal', longa: 'Longa' }
 
-export function agentStatus({ running, concluding, entries }: AgentState): { label: string; tone: Tone } {
+export function agentStatus({ running, concluding, waiting, entries }: AgentState): { label: string; tone: Tone } {
+  if (waiting) return { label: 'Esperando você', tone: 'aviso' }
   if (running) return { label: concluding ? 'Concluindo' : 'Em execução', tone: 'andamento' }
   return entries.at(-1)?.kind === 'fim' ? { label: 'Concluído', tone: 'ok' } : { label: 'Parou', tone: 'erro' }
 }
@@ -171,6 +173,8 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
   const [displayId, setDisplayId] = useState<number | null>(null)
   const [showWindow, setShowWindow] = useState(true)
   const [useLogin, setUseLogin] = useState(false)
+  const [useProfile, setUseProfile] = useState(false)
+  const onProfile = useProfile && keepsProfile(browser)
   const [ai, setAi] = useState<AiChoice>(usualAi(settings))
   const [duration, setDuration] = useState<AgentDuration>('normal')
 
@@ -190,7 +194,7 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
   const start = () => {
     if (!goal.trim()) return
     sentinel
-      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin, ai, duration })
+      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin, useProfile, ai, duration })
       .then(started)
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
@@ -327,15 +331,20 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
                   </select>
                 </label>
               )}
-              <label className="check">
-                <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
-                Usar o login do navegador embutido
-              </label>
-              <p className="hint">
-                {useLogin
-                  ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
-                  : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
-              </p>
+              <ProfileOption browser={browser} checked={useProfile} onChange={setUseProfile} notify={notify} />
+              {!onProfile && (
+                <>
+                  <label className="check">
+                    <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
+                    Usar o login do navegador embutido
+                  </label>
+                  <p className="hint">
+                    {useLogin
+                      ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
+                      : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
+                  </p>
+                </>
+              )}
             </>
           )}
         </div>
@@ -385,6 +394,18 @@ function Conversation({
   return (
     <>
       <Progress agent={agent} openBugs={openBugs} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
+      {agent.waiting && (
+        <section className="agent-waiting" role="alert" aria-label="O agente espera você">
+          <strong>{agent.waiting}</strong>
+          <p className="hint">
+            Faça isso {agent.browser === 'embutido' ? 'aqui, na página ao lado' : 'na janela do navegador que o agente abriu'}. O agente não
+            lê a tela enquanto espera, e os testes salvos não guardam este login.
+          </p>
+          <button className="primary" onClick={() => sentinel.resumeAgent(agent.id).catch(fail)}>
+            <Check size={14} aria-hidden /> Já entrei, continuar
+          </button>
+        </section>
+      )}
       <div className="entries scroll" role="log">
         {agent.entries.map((entry) => (
           <div key={entry.id} className={`entry ${entry.kind}`}>
@@ -398,7 +419,9 @@ function Conversation({
             </div>
           </div>
         ))}
-        {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && <p className="hint thinking">Aguardando: {aiName(agent)}.</p>}
+        {agent.running && !agent.waiting && agent.entries.at(-1)?.outcome !== 'andamento' && (
+          <p className="hint thinking">Aguardando: {aiName(agent)}.</p>
+        )}
         {!agent.running &&
           agent.testIds.map((id) => (
             <button key={id} onClick={() => openTest(id)}>

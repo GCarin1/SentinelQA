@@ -1,0 +1,76 @@
+{
+  "change": "0053-permissoes-e-login-no-embutido",
+  "title": "Permissões e login no embutido",
+  "lane": "product",
+  "why": "Quando a pessoa usa o navegador embutido, ele pede as permissões do site, deixa escolher o certificado e abre as janelas de login",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Quando o site do navegador embutido pede localização, câmera, microfone, notificações ou outro recurso conhecido, o sistema deve perguntar à pessoa e valer a resposta para aquele site até o aplicativo fechar."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando o servidor pede um certificado, o sistema deve mostrar os disponíveis e enviar só o que a pessoa escolher."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando o site abre uma janela própria de login, o sistema deve abri-la com a sessão do site e com o endereço no título."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "O sistema não deve fazer perguntas do site enquanto um agente ou um teste conduz o navegador embutido."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "A permissão é pedida uma vez por site, com bloquear como escolha padrão",
+      "proof": "test/e2e-consent.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "O certificado escolhido vale para o mesmo servidor, e recusar não envia nenhum",
+      "proof": "test/e2e-consent.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "A janela de login devolve o resultado à página que a abriu e não alcança a ponte do aplicativo",
+      "proof": "test/e2e-consent.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "Com o agente conduzindo, o site recebe a recusa sem pergunta",
+      "proof": "test/e2e-consent.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Permissões, certificado e janelas de login",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-consent.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/browsers/consent.ts",
+      "src/main/browsers/embedded.ts",
+      "test/e2e-consent.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

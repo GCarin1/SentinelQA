@@ -48,3 +48,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0049-atualizar-sem-reinicio-forcado — Atualizar sem reinício forçado (specs: distribuicao MODIFIED)
 - 2026-12-22 — 0051-teto-por-pedido-de-ia — Teto por pedido de IA (specs: modo-agente MODIFIED, observabilidade MODIFIED, ponte-ide MODIFIED)
 - 2026-12-22 — 0050-orcamento-de-contexto — Orçamento de contexto (specs: conectores-de-agente MODIFIED)
+- 2026-12-22 — 0052-agente-espera-o-login-da-pessoa — Agente espera o login da pessoa (specs: modo-agente MODIFIED)
+- 2026-12-22 — 0053-permissoes-e-login-no-embutido — Permissões e login no embutido (specs: navegador MODIFIED)
+- 2026-12-22 — 0054-perfil-proprio-no-edge-e-chrome — Perfil próprio no Edge e Chrome (specs: navegador MODIFIED)

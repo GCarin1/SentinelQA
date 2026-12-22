@@ -488,6 +488,7 @@ function readSettings(value: unknown): Partial<Settings> {
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,
     testLogin: boolean,
+    testProfile: boolean,
     environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     environment: string,
     jira: texts(DEFAULT_SETTINGS.jira),

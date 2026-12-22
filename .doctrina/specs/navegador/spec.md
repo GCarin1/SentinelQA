@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.8.0
 
 ## Purpose
 
@@ -31,17 +31,25 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando o usuário simula a resposta de uma API, o sistema deve entregar à página a resposta, a demora ou a falha escolhida e marcar a chamada como simulada.
 - Quando o usuário verifica a acessibilidade da página, o sistema deve listar os problemas por gravidade e permitir abrir um bug a partir de um elemento.
 - Quando uma chamada respondeu com sucesso e a página não leu o resto da resposta, o sistema deve exibi-la como interrompida, sem contá-la como falha.
+- Quando o site do navegador embutido pede localização, câmera, microfone, notificações ou outro recurso conhecido, o sistema deve perguntar à pessoa e valer a resposta para aquele site até o aplicativo fechar.
+- Quando o servidor pede um certificado, o sistema deve mostrar os disponíveis e enviar só o que a pessoa escolher.
+- Quando o site abre uma janela própria de login, o sistema deve abri-la com a sessão do site e com o endereço no título.
+- Quando a pessoa escolhe o perfil do SentinelQA no Chrome ou no Edge instalado, o sistema deve manter o login entre execuções em uma pasta própria, separada do perfil do dia a dia.
+- Quando a pessoa apaga o perfil do SentinelQA, o sistema deve remover os logins guardados nele.
 
 ### State-driven
 
 - Enquanto nenhum site estiver aberto, o sistema deve exibir a tela inicial com um campo de endereço no lugar do site.
 - Enquanto houver uma simulação ligada, o sistema deve exibi-la acima do site com a opção de voltar às respostas reais.
+- Enquanto o perfil estiver aberto, o sistema deve recusar outro uso dele e dizer o que fazer.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve levar o login a outro navegador sem o pedido do usuário, nem gravá-lo em arquivo ou enviá-lo à IA.
 - O sistema não deve exibir um aviso atrás do site aberto.
 - O sistema não deve criar um teste a partir de uma resposta simulada.
+- O sistema não deve fazer perguntas do site enquanto um agente ou um teste conduz o navegador embutido.
+- O sistema não deve incluir o perfil do SentinelQA na exportação nem usá-lo em um teste de sessão limpa.
 
 ## Acceptance criteria
 
@@ -59,6 +67,13 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 12. [verified] O console filtra por tipo e por texto sem diferenciar acentos — verified by `test/e2e-api.test.ts`
 13. [verified] Um problema de acessibilidade vira bug com o elemento, a captura e o que corrigir — verified by `test/e2e-quality.test.ts`
 14. [verified] Uma chamada com resposta 200 abandonada pela página não aparece como falha, e uma recusada continua aparecendo — verified by `test/e2e-replay.test.ts`
+15. [verified] A permissão é pedida uma vez por site, com bloquear como escolha padrão — verified by `test/e2e-consent.test.ts`
+16. [verified] O certificado escolhido vale para o mesmo servidor, e recusar não envia nenhum — verified by `test/e2e-consent.test.ts`
+17. [verified] A janela de login devolve o resultado à página que a abriu e não alcança a ponte do aplicativo — verified by `test/e2e-consent.test.ts`
+18. [verified] Com o agente conduzindo, o site recebe a recusa sem pergunta — verified by `test/e2e-consent.test.ts`
+19. [verified] A pessoa entra uma vez e os testes e agentes seguintes começam dentro do sistema, mesmo com cookie sem validade — verified by `test/e2e-profile-login.test.ts`
+20. [verified] Um teste de sessão limpa não usa o perfil, e apagá-lo tira o login — verified by `test/e2e-profile-login.test.ts`
+21. [verified] O aplicativo fecha sem esperar a janela do perfil — verified by `test/e2e-profile-login.test.ts`
 
 ## Maturity
 

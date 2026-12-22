@@ -60,6 +60,8 @@ export interface AgentTurn {
   test: AgentScenario | null
   /** Testes salvos que já cobrem o que foi pedido. */
   covered?: number[]
+  /** O que só a pessoa pode fazer no navegador antes de o agente continuar. */
+  wait?: string
   /** O que a IA aprendeu sobre o sistema e quer guardar para os próximos pedidos. */
   lessons?: LessonText[]
 }
@@ -82,6 +84,7 @@ const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
   "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "regras": ["regra do documento que o cenário confere, copiada como está escrita"], "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
   "ja_existe": números dos testes salvos que já cobrem o pedido, como [12], ou null,
+  "aguardar": "o que a pessoa precisa fazer no navegador" quando só ela pode entrar no sistema, ou null,
   "aprendizados": [ {"titulo": "o assunto em poucas palavras", "texto": "o que vale lembrar"} ], ou [],
   "concluido": true quando não houver mais cenários a fazer
 }
@@ -117,7 +120,11 @@ Reaproveite o que já existe, antes de navegar por conta própria:
 - Leia <testes_relacionados> e <metodos_existentes> primeiro e compare com o pedido.
 - Se um teste salvo já faz o que foi pedido, não refaça: responda com o número dele em "ja_existe", sem ações, e "concluido": true. Se ele cobre só uma parte dos cenários, liste-o em "ja_existe" e faça apenas os que faltam. Só refaça se o usuário pedir para refazer.
 - Se um teste salvo cobre o começo do caminho, como o login, comece com "usar-passos" até o ponto em que o seu cenário fica diferente, e siga dali. Dados iguais aos do pedido estão marcados.
-- As senhas dos testes salvos ficam com o aplicativo e não aparecem para você. Nunca pare para pedir uma senha que um teste já tem. Em um campo de senha sem valor conhecido, deixe "valor" vazio: o aplicativo usa a senha salva para os dados que você preencheu. Só se não houver nenhuma, conclua dizendo qual dado falta.
+- As senhas dos testes salvos ficam com o aplicativo e não aparecem para você. Nunca pare para pedir uma senha que um teste já tem. Em um campo de senha sem valor conhecido, deixe "valor" vazio: o aplicativo usa a senha salva para os dados que você preencheu. Se não houver nenhuma, use "aguardar".
+
+Login que só a pessoa pode fazer:
+- Se a tela pede um login que você não tem como fazer (login da empresa, segundo fator, certificado, verificação de que não é um robô, ou usuário e senha que não estão em lugar nenhum), não conclua, não adivinhe e não tente contornar. Preencha "aguardar" dizendo em uma frase o que a pessoa precisa fazer, sem ações.
+- O aplicativo para, a pessoa entra e você continua do ponto em que ela deixou a tela. Esse login não faz parte dos cenários.
 
 Preencha e crie dados com o que você já sabe:
 - O sistema é um ambiente de teste. Preencha formulários, crie registros e avance nas telas usando o pedido, <dados_do_ambiente>, <aprendizados>, os testes salvos e os documentos. Não pare para pedir permissão nem um dado que já está em um deles.
@@ -428,7 +435,8 @@ export function parseTurn(answer: string): AgentTurn {
   if (!value) throw new Error('resposta fora do formato JSON pedido')
   const actions = Array.isArray(value['acoes']) ? value['acoes'].slice(0, 6) : []
   const done = value['concluido'] === true
-  if (!actions.length && !done) throw new Error('resposta sem ações e sem conclusão')
+  const wait = text(value['aguardar']).trim().slice(0, 300)
+  if (!actions.length && !done && !wait) throw new Error('resposta sem ações e sem conclusão')
   const test = value['teste'] as Record<string, unknown> | null | undefined
   const examples = parseExamples(test?.['exemplos'])
   const bugs = list(value['bugs'])
@@ -447,6 +455,7 @@ export function parseTurn(answer: string): AgentTurn {
     ...(doubts.length && { doubts }),
     ...(covered.length && { covered }),
     ...(lessons.length && { lessons }),
+    ...(wait && { wait }),
     actions,
     done,
     bugs: bugs.flatMap((bug) => {

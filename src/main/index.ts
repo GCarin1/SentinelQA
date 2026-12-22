@@ -10,9 +10,10 @@ import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugTex
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
-import { Automation } from './automation'
+import { Automation, pageOnly } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
+import { ProfileFolders } from './browsers/profiles'
 import { thumbnail } from './browsers/image'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
@@ -180,19 +181,25 @@ async function createWindow(): Promise<void> {
     if (settings.ideOnly && connector !== 'ide') throw new Error('Só a IDE está liberada em Configurações. Escolha uma IDE.')
     return { connector: connectors[connector], model }
   }
-  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot))
+  /** Aviso do Windows. O clique traz o aplicativo para a frente. */
+  const notifyPerson = (title: string, body: string) => {
+    if (!Notification.isSupported()) return
+    const notification = new Notification({ title, body })
+    notification.on('click', () => {
+      if (window.isDestroyed()) return
+      if (window.isMinimized()) window.restore()
+      window.focus()
+    })
+    notification.show()
+  }
+  const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
+  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles)
+  automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
   const testsOf = (feature: string) => store.tests().filter((test) => inGroup(test, feature))
   const scheduler = new Scheduler(async ({ feature }) => {
     const report = (ok: boolean, text: string) => {
       emit('scheduled', { ok, text: `Execução agendada: ${text}` })
-      if (!Notification.isSupported()) return
-      const notification = new Notification({ title: 'Execução agendada', body: text })
-      notification.on('click', () => {
-        if (window.isDestroyed()) return
-        if (window.isMinimized()) window.restore()
-        window.focus()
-      })
-      notification.show()
+      notifyPerson('Execução agendada', text)
     }
     try {
       const result = await automation.runTests(testsOf(feature))
@@ -505,6 +512,9 @@ async function createWindow(): Promise<void> {
     askDraft: (draftId, note, ai) => ask(note, draftById(draftId).evidence, ai),
     askBug: (id, note, ai) => ask(note, store.bug(id).evidence, ai),
     browsers: async () => listBrowsers(),
+    browserProfiles: async () => profiles.state,
+    openBrowserProfile: (id) => profiles.open(id, pageOnly(browser.url)),
+    clearBrowserProfile: (id) => profiles.clear(id),
     async downloadBrowser(id) {
       if (id !== 'firefox' && id !== 'webkit') throw new Error('Instale este navegador pelo site do fabricante.')
       await downloadBrowser(id)
@@ -521,6 +531,7 @@ async function createWindow(): Promise<void> {
       if (text.trim()) automation.instruct(id, text.trim())
     },
     concludeAgent: async (id) => automation.conclude(id),
+    resumeAgent: async (id) => automation.resume(id),
     async stopAgent(id) {
       const agent = automation.agents.find((item) => item.id === id)
       automation.stopAgent(id)

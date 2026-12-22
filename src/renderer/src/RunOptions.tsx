@@ -1,10 +1,11 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useId } from 'react'
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { BROWSER_LABEL, keepsProfile } from '../../shared/browsers'
 import { MAX_PARALLEL } from '../../shared/schedule'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { BrowserSelect } from './BrowserSelect'
+import { ProfileOption } from './ProfileOption'
 import { ScheduleForm } from './ScheduleForm'
 import { VideoOption } from './VideoOption'
 
@@ -20,10 +21,12 @@ interface Props {
 export function RunOptions({ settings, save, features, tags, notify }: Props) {
   const id = useId()
   const external = settings.testBrowser !== 'embutido'
+  const onProfile = settings.testProfile && keepsProfile(settings.testBrowser)
   const summary = [
     BROWSER_LABEL[settings.testBrowser],
     settings.environment,
-    external && settings.testParallel > 1 && `${settings.testParallel} por vez`,
+    onProfile && 'perfil do SentinelQA',
+    external && !onProfile && settings.testParallel > 1 && `${settings.testParallel} por vez`,
     settings.schedule.enabled && 'agendado',
   ]
     .filter(Boolean)
@@ -63,7 +66,11 @@ export function RunOptions({ settings, save, features, tags, notify }: Props) {
           <>
             <label>
               Testes ao mesmo tempo
-              <select value={settings.testParallel} onChange={({ target }) => void save({ testParallel: Number(target.value) })}>
+              <select
+                value={onProfile ? 1 : settings.testParallel}
+                disabled={onProfile}
+                onChange={({ target }) => void save({ testParallel: Number(target.value) })}
+              >
                 {Array.from({ length: MAX_PARALLEL }, (_, index) => index + 1).map((count) => (
                   <option key={count}>{count}</option>
                 ))}
@@ -73,10 +80,19 @@ export function RunOptions({ settings, save, features, tags, notify }: Props) {
               <input type="checkbox" checked={settings.testWindow} onChange={({ target }) => void save({ testWindow: target.checked })} />
               Mostrar a janela
             </label>
-            <label className="check">
-              <input type="checkbox" checked={settings.testLogin} onChange={({ target }) => void save({ testLogin: target.checked })} />
-              Usar o login do navegador embutido
-            </label>
+            <ProfileOption
+              browser={settings.testBrowser}
+              checked={settings.testProfile}
+              onChange={(testProfile) => void save({ testProfile })}
+              clearable
+              notify={notify}
+            />
+            {!onProfile && (
+              <label className="check">
+                <input type="checkbox" checked={settings.testLogin} onChange={({ target }) => void save({ testLogin: target.checked })} />
+                Usar o login do navegador embutido
+              </label>
+            )}
             <VideoOption checked={settings.testVideo} onChange={(testVideo) => save({ testVideo })} notify={notify} />
           </>
         )}

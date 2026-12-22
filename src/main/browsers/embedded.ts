@@ -23,6 +23,7 @@ import { kindOf, screenName, screenPath, statusFrom, type ElementStatus, type Pa
 import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
 import type { Step } from '../../shared/steps'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
+import { Consent } from './consent'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEMENT, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
@@ -109,7 +110,8 @@ export class SiteBrowser implements BrowserPort {
   private inspecting = false
   private loadError: string | null = null
   private network: NetworkDetail[] = []
-  private active = new Map<string, NetworkDetail & { requestId: string; startedMono: number; mime: string }>()
+  /** `loaderId` é a página que fez a chamada, e `left` diz que ela já saiu da tela. */
+  private active = new Map<string, NetworkDetail & { requestId: string; loaderId: string; left?: boolean; startedMono: number; mime: string }>()
   private logs: ConsoleEntry[] = []
   private nextId = 1
   private flushTimer: NodeJS.Timeout | null = null
@@ -122,6 +124,9 @@ export class SiteBrowser implements BrowserPort {
   /** Resposta simulada que a rede ainda não anunciou. */
   private simulated = new Set<string>()
   private automations = 0
+  /** O agente parou e a pessoa usa a página. */
+  private personHere = false
+  private consent: Consent
   /** Sem site aberto, a interface mostra a tela inicial no lugar da camada nativa. */
   private blank = true
   private recording: { scriptId: string; onEvent: (event: Recorded) => void } | null = null
@@ -143,12 +148,13 @@ export class SiteBrowser implements BrowserPort {
     viewport: Viewport | null,
   ) {
     this.custom = viewport
+    this.consent = new Consent(window, () => this.automations === 0 || this.personHere)
     this.view = this.createView('persist:site')
   }
 
   private createView(name: string): WebContentsView {
     const partition = session.fromPartition(name)
-    partition.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+    this.consent.guard(partition)
     const view = new WebContentsView({
       webPreferences: {
         session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false,
@@ -162,7 +168,11 @@ export class SiteBrowser implements BrowserPort {
     const wc = view.webContents
     /** Durante uma sessão limpa, a página da pessoa espera sem mexer na tela. */
     const current = () => this.view === view
-    wc.setWindowOpenHandler(({ url }) => {
+    this.consent.watch(wc)
+    wc.setWindowOpenHandler(({ url, disposition }) => {
+      // Uma janela com tamanho próprio costuma ser de login, e conversa com a página que a abriu.
+      const alone = (this.automations > 0 && !this.personHere) || this.recording !== null
+      if (disposition === 'new-window' && !alone && current() && /^(https?:|about:blank)/i.test(url)) return this.consent.popup(wc, partition)
       // Sem abas por enquanto: um link de nova janela abre na mesma página.
       if (/^https?:/i.test(url) && current()) void this.navigate(url).catch(() => {})
       return { action: 'deny' }
@@ -298,6 +308,12 @@ export class SiteBrowser implements BrowserPort {
 
   // ---- Automação ----
 
+  /** A pessoa assume a página no meio do trabalho, ou a devolve. */
+  attend(here: boolean): void {
+    this.personHere = here
+    if (!here) this.consent.closePopups()
+  }
+
   /** Mantém a página ativa durante o trabalho, mesmo que a tela mostre outra coisa. */
   async automate<T>(viewport: Viewport | null, work: () => Promise<T>): Promise<T> {
     const previous = this.custom
@@ -346,7 +362,7 @@ export class SiteBrowser implements BrowserPort {
 
   get busy(): boolean {
     if (this.view.webContents.isLoadingMainFrame()) return true
-    return [...this.active.values()].some((entry) => isData(entry.type) && !this.delayed.has(entry.requestId))
+    return [...this.active.values()].some((entry) => isData(entry.type) && !entry.left && !this.delayed.has(entry.requestId))
   }
 
   get hosts(): Set<string> {
@@ -973,6 +989,10 @@ export class SiteBrowser implements BrowserPort {
         // Um alerta pararia a automação à espera de um clique que ninguém dará.
         if (this.automations > 0) void this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {})
         return
+      case 'Page.frameNavigated':
+        // Uma resposta que a página anterior não leu nunca é encerrada pelo Chromium, e seguraria cada passo seguinte.
+        if (!params.frame.parentId) for (const entry of this.active.values()) entry.left = entry.loaderId !== params.frame.loaderId
+        return
       case 'Page.javascriptDialogClosed':
         if (!params.result) this.recording?.onEvent({ type: 'aviso', reason: 'dialogo' })
         return
@@ -1025,6 +1045,7 @@ export class SiteBrowser implements BrowserPort {
 
   private onRequest(params: {
     requestId: string
+    loaderId?: string
     request: CdpRequest
     type?: string
     timestamp: number
@@ -1054,6 +1075,7 @@ export class SiteBrowser implements BrowserPort {
       responseBody: null,
       ...(this.simulated.delete(params.requestId) ? { simulated: true } : {}),
       requestId: params.requestId,
+      loaderId: params.loaderId ?? '',
       startedMono: params.timestamp,
       mime: '',
     }

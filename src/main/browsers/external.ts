@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
@@ -81,7 +81,36 @@ export interface LaunchOptions {
   login: Login | null
   /** Pasta onde gravar o vídeo, ou null para não gravar. */
   videoDir: string | null
+  /** Pasta do perfil do SentinelQA, que guarda o login entre execuções, ou null para uma sessão que some no fim. */
+  profileDir: string | null
 }
+
+/** Extensões que a empresa instala podem fazer parte do login. O Playwright as desligaria. */
+const PROFILE_KEEPS = ['--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-default-apps']
+
+/** Muitos logins de empresa não têm validade e sumiriam ao fechar o navegador. Restaurar a sessão os traz de volta, junto com as abas. */
+const KEEP_SESSION = '--restore-last-session'
+
+/** Abre o perfil sem automação nenhuma, para a pessoa entrar nos sistemas. Avisa quando a janela fecha. */
+export function openProfile(id: 'chrome' | 'edge', dir: string, url: string, onClosed: () => void): Promise<void> {
+  const file = executableOf(id)
+  if (!file) return Promise.reject(new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`))
+  mkdirSync(dir, { recursive: true })
+  const args = [`--user-data-dir=${dir}`, KEEP_SESSION, '--no-first-run', '--no-default-browser-check', ...(process.platform === 'win32' ? [] : ['--password-store=basic', '--no-sandbox']), ...(url ? [url] : [])]
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { stdio: 'ignore', detached: true })
+    // A janela é da pessoa: fechar o SentinelQA não a fecha nem espera por ela.
+    child.unref()
+    child.once('spawn', resolve)
+    child.once('error', (error) => {
+      onClosed()
+      reject(error)
+    })
+    child.once('exit', onClosed)
+  })
+}
+
+type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>
 
 /** Navegador instalado na máquina, com janela e sessão próprias a cada execução. */
 export class ExternalBrowser implements BrowserPort {
@@ -95,35 +124,56 @@ export class ExternalBrowser implements BrowserPort {
   private delayed = new Set<Request>()
   private userAgent = ''
   private page!: Page
+  /** Fica só na memória e some com o navegador. */
+  private kept: SessionState | undefined
   /** Chamado quando a última janela fecha, pelo usuário ou por falha do navegador. */
   onClosed: (() => void) | null = null
 
   private constructor(
-    private browser: Browser,
+    /** Null com o perfil do SentinelQA, em que o navegador e a sessão são um só. */
+    private browser: Browser | null,
     private context: BrowserContext,
     readonly viewport: Viewport,
-    private newContext: () => Promise<BrowserContext>,
+    private newContext: (kept?: SessionState) => Promise<BrowserContext>,
   ) {}
 
-  static async launch({ id, viewport, visible, position, login, videoDir }: LaunchOptions): Promise<ExternalBrowser> {
+  static async launch({ id, viewport, visible, position, login, videoDir, profileDir }: LaunchOptions): Promise<ExternalBrowser> {
     const executablePath = executableOf(id)
     if (!executablePath) throw new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`)
     const chromiumBased = id === 'chrome' || id === 'edge'
     const type = chromiumBased ? chromium : id === 'firefox' ? firefox : webkit
-    const browser = await type.launch({
+    const options = {
       executablePath,
       headless: !visible,
       // Sites desconhecidos rodam isolados, como no uso normal do navegador.
       chromiumSandbox: process.platform === 'win32',
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
-    })
+    }
+    const recording = videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}
+    if (profileDir) {
+      const context = await chromium.launchPersistentContext(profileDir, { ...options, args: [...options.args, KEEP_SESSION], viewport, ...recording, ignoreDefaultArgs: PROFILE_KEEPS })
+      const self = new ExternalBrowser(null, context, viewport, () => Promise.reject(new Error('O perfil tem uma sessão só.')))
+      // A sessão é a da pessoa: um cenário novo não a apaga.
+      self.reset = undefined
+      context.on('close', () => self.onClosed?.())
+      try {
+        await self.start()
+        self.userAgent = await self.page.evaluate<string>('navigator.userAgent')
+        return self
+      } catch (error) {
+        await context.close()
+        throw error
+      }
+    }
+    const browser = await type.launch(options)
     try {
-      const newContext = async () => {
+      const newContext = async (kept?: SessionState) => {
         const context = await browser.newContext({
           viewport,
-          ...(videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}),
-          ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}),
+          ...recording,
+          ...(kept ? { storageState: kept } : login ? { storageState: { cookies: [], origins: login.origins } } : {}),
         })
+        if (kept) return context
         // Um a um: um cookie que este navegador recusa não pode derrubar os outros.
         await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
         return context
@@ -142,14 +192,23 @@ export class ExternalBrowser implements BrowserPort {
   private async start(): Promise<void> {
     const { context } = this
     // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
-    context.on('page', (page) => this.context === context && this.attach(page))
-    this.attach(await context.newPage())
+    // No perfil, uma aba restaurada também é uma página nova, e só as que a página atual abre interessam.
+    if (this.browser) context.on('page', (page) => this.context === context && this.attach(page))
+    await this.freshPage()
   }
 
-  async reset(): Promise<void> {
+  /** Página em branco. No perfil, fecha as abas que voltaram da última vez, que se acumulariam. */
+  private async freshPage(): Promise<Page> {
+    const page = await this.context.newPage()
+    this.attach(page)
+    if (!this.browser) await Promise.all(this.context.pages().map((other) => other !== page && other.close().catch(() => {})))
+    return page
+  }
+
+  reset?: (() => Promise<void>) | undefined = async () => {
     const old = this.context
     // A sessão nova assume antes de a antiga fechar: a janela não fica sem página.
-    this.context = await this.newContext()
+    this.context = await this.newContext(this.kept)
     this.rules = []
     this.delayed.clear()
     await this.start()
@@ -160,11 +219,25 @@ export class ExternalBrowser implements BrowserPort {
     this.errors = []
   }
 
+  async keepSession(): Promise<void> {
+    if (this.reset) this.kept = await this.context.storageState({ indexedDB: true })
+  }
+
+  focus(): Promise<void> {
+    return this.page.bringToFront()
+  }
+
   async close(): Promise<void> {
     this.onClosed = null
+    if (!this.browser) {
+      // `video` continua sendo o da página do teste.
+      const { page } = this
+      await this.freshPage().catch(() => {})
+      this.page = page
+    }
     // Fechar antes a sessão termina de escrever o vídeo.
     await this.context.close().catch(() => {})
-    await this.browser.close().catch(() => {})
+    await this.browser?.close().catch(() => {})
   }
 
   /** Vídeo da página atual. O arquivo só fica completo depois de `close`. */
@@ -204,6 +277,7 @@ export class ExternalBrowser implements BrowserPort {
       if (!left) this.onClosed?.()
       else if (this.page === page) this.page = left
     })
+    if (!this.browser) page.on('popup', (popup) => this.attach(popup))
     page.on('dialog', (dialog) => void dialog.accept().catch(() => {}))
     page.on('console', (message) => message.type() === 'error' && this.logError(message.text()))
     page.on('pageerror', (error) => this.logError(error.message))

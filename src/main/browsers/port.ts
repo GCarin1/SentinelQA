@@ -47,7 +47,13 @@ export interface BrowserPort {
   /** Página como está agora, em JPEG. */
   screenshot(): Promise<Buffer>
   /** Recomeça com a sessão do início. Ausente no embutido, onde a sessão é a da pessoa. */
-  reset?(): Promise<void>
+  reset?: (() => Promise<void>) | undefined
+  /** A sessão de agora passa a ser a do início: o login da pessoa vale para os próximos cenários. */
+  keepSession?(): Promise<void>
+  /** Avisa que a pessoa assumiu a página, ou que a devolveu. Só o embutido precisa saber. */
+  attend?(here: boolean): void
+  /** Traz a janela para a frente, quando ela é separada do aplicativo. */
+  focus?(): Promise<void>
   /** Miniatura da página em data URL. */
   preview(): Promise<string>
 }

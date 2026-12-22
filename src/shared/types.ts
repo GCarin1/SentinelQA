@@ -198,6 +198,8 @@ export interface Settings {
   testWatch: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
   testLogin: boolean
+  /** Usa o perfil do SentinelQA no Chrome ou no Edge instalado, que guarda o login. */
+  testProfile: boolean
   /** Quantos testes de um grupo rodam ao mesmo tempo em navegador externo. */
   testParallel: number
   /** Guarda o vídeo dos testes que falham em navegador externo. */
@@ -236,6 +238,7 @@ export const DEFAULT_SETTINGS: Settings = {
   testWindow: true,
   testWatch: false,
   testLogin: false,
+  testProfile: false,
   testParallel: 3,
   testVideo: false,
   environments: [],
@@ -324,11 +327,23 @@ export interface AgentOptions {
   showWindow: boolean
   /** Leva ao navegador externo o login feito no embutido. */
   useLogin: boolean
+  /** Usa o perfil do SentinelQA no Chrome ou no Edge instalado. Tem precedência sobre `useLogin`. */
+  useProfile?: boolean
   /** Conexão e modelo deste agente. Ausentes usam os de Configurações. */
   ai?: AiChoice
   /** Quanto o agente pode trabalhar. Ausente é a normal. */
   duration?: AgentDuration
 }
+
+/** Perfil do SentinelQA em um navegador instalado. */
+export interface BrowserProfile {
+  /** Já foi aberto alguma vez e guarda dados neste computador. */
+  saved: boolean
+  /** Está aberto pela pessoa, por um agente ou por um teste. */
+  inUse: boolean
+}
+
+export type BrowserProfiles = Record<'chrome' | 'edge', BrowserProfile>
 
 export interface DisplayInfo {
   id: number
@@ -356,6 +371,8 @@ export interface AgentState {
   concluding: boolean
   viewport: Viewport
   running: boolean
+  /** O que a pessoa precisa fazer no navegador para o agente continuar. */
+  waiting: string | null
   entries: AgentEntry[]
   /** Testes que este agente salvou. */
   testIds: number[]
@@ -496,6 +513,10 @@ export interface Api {
   askDraft(draftId: string, note: string, ai?: AiChoice): Promise<BugText>
   askBug(id: number, note: string, ai?: AiChoice): Promise<BugText>
   browsers(): Promise<BrowserInfo[]>
+  browserProfiles(): Promise<BrowserProfiles>
+  /** Abre o perfil sem automação, para a pessoa entrar nos sistemas. */
+  openBrowserProfile(id: BrowserId): Promise<void>
+  clearBrowserProfile(id: BrowserId): Promise<void>
   downloadBrowser(id: BrowserId): Promise<BrowserInfo[]>
   displays(): Promise<DisplayInfo[]>
   /** Inicia o agente e devolve o número dele, sem esperar a conclusão. */
@@ -504,6 +525,8 @@ export interface Api {
   instructAgent(id: number, text: string): Promise<void>
   /** O agente fecha o que está fazendo e termina com o que já salvou. */
   concludeAgent(id: number): Promise<void>
+  /** A pessoa terminou o que o agente pediu, e ele continua. */
+  resumeAgent(id: number): Promise<void>
   stopAgent(id: number): Promise<void>
   removeAgent(id: number): Promise<void>
   listTests(): Promise<TestCase[]>
@@ -655,6 +678,7 @@ export interface Events {
   batch: BatchProgress | null
   /** Gravação em andamento, ou null. */
   recording: Recording | null
+  browserProfiles: BrowserProfiles
   /** Fim de uma execução agendada. */
   scheduled: { ok: boolean; text: string }
   /** IDEs conectadas e os pedidos feitos a elas. */

@@ -92,7 +92,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       await agent?.finish()
       agent = null
       const started = await automation.startIde(
-        { goal: string(args, 'objetivo'), browser, viewport, showWindow: args['mostrar_janela'] !== false, useLogin: args['usar_login'] === true },
+        { goal: string(args, 'objetivo'), browser, viewport, showWindow: args['mostrar_janela'] !== false, useLogin: args['usar_login'] === true, useProfile: args['usar_perfil'] === true },
         browser === 'embutido' ? null : events.windowPosition(),
         url,
       )

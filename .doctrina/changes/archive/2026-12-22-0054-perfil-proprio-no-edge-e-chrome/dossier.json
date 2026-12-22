@@ -1,0 +1,72 @@
+{
+  "change": "0054-perfil-proprio-no-edge-e-chrome",
+  "title": "Perfil próprio no Edge e Chrome",
+  "lane": "product",
+  "why": "Quando a pessoa pede, o SentinelQA usa um perfil próprio no Edge ou Chrome instalado e guarda o login entre execuções",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Quando a pessoa escolhe o perfil do SentinelQA no Chrome ou no Edge instalado, o sistema deve manter o login entre execuções em uma pasta própria, separada do perfil do dia a dia."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando a pessoa apaga o perfil do SentinelQA, o sistema deve remover os logins guardados nele."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Enquanto o perfil estiver aberto, o sistema deve recusar outro uso dele e dizer o que fazer."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "O sistema não deve incluir o perfil do SentinelQA na exportação nem usá-lo em um teste de sessão limpa."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "A pessoa entra uma vez e os testes e agentes seguintes começam dentro do sistema, mesmo com cookie sem validade",
+      "proof": "test/e2e-profile-login.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "Um teste de sessão limpa não usa o perfil, e apagá-lo tira o login",
+      "proof": "test/e2e-profile-login.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "O aplicativo fecha sem esperar a janela do perfil",
+      "proof": "test/e2e-profile-login.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Perfil próprio, uso exclusivo e opções na interface",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-profile-login.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/browsers/profiles.ts",
+      "src/main/browsers/external.ts",
+      "src/renderer/src/ProfileOption.tsx",
+      "test/e2e-profile-login.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

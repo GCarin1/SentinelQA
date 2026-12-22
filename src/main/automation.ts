@@ -20,7 +20,7 @@ import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
 import { percentText } from '../shared/visual'
-import { BROWSER_LABEL } from '../shared/browsers'
+import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
@@ -28,6 +28,7 @@ import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
+import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
 import { Cancelled, Driver, type PageSnapshot, type ScreenStep } from './driver'
@@ -49,6 +50,8 @@ interface Target {
   position: Position | null
   /** Leva ao navegador externo o login feito no embutido. */
   login: boolean
+  /** Usa o perfil do SentinelQA no navegador instalado, que guarda o login. */
+  profile?: boolean
   /** Começa sem o login de ninguém, mesmo no embutido. */
   clean?: boolean
   /** Pasta para o vídeo, quando a execução é gravada. */
@@ -69,6 +72,8 @@ interface Session {
   controller: AbortController
   /** Orientações do usuário ainda não entregues à IA. */
   inbox: string[]
+  /** Termina a espera pela pessoa. */
+  resume: (() => void) | null
 }
 
 /** O que uma rodada de agente precisa ter à mão. */
@@ -82,6 +87,8 @@ interface Context {
   start: number
   actions: { text: string; ok: boolean }[]
   history: string[]
+  /** Chamadas e mensagens de console que falharam enquanto a pessoa entrava: podem levar dados dela e não são defeito. */
+  hidden: Set<number | string>
 }
 
 /** Um navegador nas mãos do agente da IDE. As respostas são texto, prontas para ele ler. */
@@ -117,6 +124,7 @@ export class Automation {
     private model: (choice?: AiChoice) => AskModel,
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
+    private profiles: ProfileFolders | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
   }
@@ -126,6 +134,9 @@ export class Automation {
     if (this.tests.size) return 'Há testes em execução.'
     return this.sessions.some(({ state }) => state.running) ? 'Há um agente em execução.' : null
   }
+
+  /** Avisa que um agente parou à espera da pessoa. */
+  onWaiting: (agent: AgentState) => void = () => {}
 
   get agents(): AgentState[] {
     return this.sessions.map(({ state }) => state)
@@ -149,7 +160,7 @@ export class Automation {
 
   /** Abre o navegador escolhido, entrega ao trabalho e fecha no fim. */
   private async withBrowser<T>(
-    { browser, viewport, visible, position, login, clean, videoDir }: Target,
+    { browser, viewport, visible, position, login, profile, clean, videoDir }: Target,
     controller: AbortController,
     work: (port: BrowserPort) => Promise<T>,
   ): Promise<T> {
@@ -161,8 +172,24 @@ export class Automation {
         release()
       }
     }
+    const { profiles } = this
+    if (profile && !clean && profiles && keepsProfile(browser)) {
+      const release = profiles.hold(browser)
+      try {
+        const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: null, videoDir: videoDir ?? null, profileDir: profiles.dir(browser) }).catch((error: Error) => {
+          throw new Error(`O perfil do SentinelQA no ${BROWSER_LABEL[browser]} não abriu. Feche as janelas dele e tente de novo. Se continuar, a empresa pode bloquear a automação do navegador. Motivo: ${error.message.split('\n')[0]}`)
+        })
+        return await this.drive(external, controller, work)
+      } finally {
+        release()
+      }
+    }
     const session = login && !clean ? await this.embedded.login() : null
-    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null })
+    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null, profileDir: null })
+    return this.drive(external, controller, work)
+  }
+
+  private async drive<T>(external: ExternalBrowser, controller: AbortController, work: (port: BrowserPort) => Promise<T>): Promise<T> {
     external.onClosed = () => controller.abort(new Error('A janela do navegador foi fechada.'))
     const close = () => void external.close()
     controller.signal.addEventListener('abort', close)
@@ -180,7 +207,7 @@ export class Automation {
   private async withTest<T>(id: number, work: (test: Expanded, rounds: LeafStep[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     const saved = this.store.test(id)
-    const { testBrowser, testWindow, testLogin, environments, environment } = this.store.settings()
+    const { testBrowser, testWindow, testLogin, testProfile, environments, environment } = this.store.settings()
     // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
     const open = expandSteps(saved.steps, this.store.methods())
     const test = { ...saved, steps: inEnvironment(open.steps, environments, environment) }
@@ -192,7 +219,7 @@ export class Automation {
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work({ ...test, saved, from: open.from }, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin, clean: startsClean(saved.session ?? '', open.steps) }, controller)
+      return await work({ ...test, saved, from: open.from }, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin, profile: testProfile, clean: startsClean(saved.session ?? '', open.steps) }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -249,8 +276,9 @@ export class Automation {
       }
     }
     try {
-      const { testBrowser, testParallel } = this.store.settings()
-      const workers = testBrowser === 'embutido' ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
+      const { testBrowser, testParallel, testProfile } = this.store.settings()
+      // Um perfil só abre uma vez por navegador.
+      const workers = testBrowser === 'embutido' || (testProfile && keepsProfile(testBrowser)) ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
       // Espera todos, mesmo com erro: a próxima execução em grupo só começa com os navegadores livres.
       const ended = await Promise.allSettled(Array.from({ length: workers }, work))
       const failure = ended.find((item) => item.status === 'rejected')
@@ -458,6 +486,7 @@ export class Automation {
       run,
       controller: new AbortController(),
       inbox: [],
+      resume: null,
       state: {
         id: this.nextId++,
         run,
@@ -473,6 +502,7 @@ export class Automation {
         concluding: false,
         viewport: viewport ?? this.embedded.viewport,
         running: true,
+        waiting: null,
         entries: [],
         testIds: [],
         doubts: 0,
@@ -511,20 +541,20 @@ export class Automation {
       used = answer.model ?? used
       return answer
     }
-    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
+    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin, profile: options.useProfile === true }
     void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
     return session.state.id
   }
 
   /** Abre um navegador para o agente da IDE. Ele aparece entre os agentes e pode ser interrompido como os outros. */
   startIde(
-    { goal, browser, viewport, showWindow, useLogin }: Pick<AgentOptions, 'goal' | 'browser' | 'viewport' | 'showWindow' | 'useLogin'>,
+    { goal, browser, viewport, showWindow, useLogin, useProfile }: Pick<AgentOptions, 'goal' | 'browser' | 'viewport' | 'showWindow' | 'useLogin' | 'useProfile'>,
     position: Position | null,
     url: string,
   ): Promise<IdeAgent> {
     const session = this.open({ goal, mode: 'tarefa', browser, viewport }, { connector: 'ide', model: '', turns: null })
     const { signal } = session.controller
-    const target = { browser, viewport: session.state.viewport, visible: showWindow, position, login: useLogin }
+    const target = { browser, viewport: session.state.viewport, visible: showWindow, position, login: useLogin, profile: useProfile === true }
     return new Promise((resolve, reject) => {
       const ended: Promise<void> = this.run(session, target, () => ({ connector: 'IDE', model: null, costUsd: null }), (context) =>
         new Promise<void>((finish) => {
@@ -598,6 +628,12 @@ export class Automation {
     if (!session.state.running || session.state.concluding) return
     if (session.state.turns === null) throw new Error('Quem conduz este agente é a IDE. Peça para concluir no chat dela, ou interrompa aqui.')
     this.patch(session, { concluding: true })
+    session.resume?.()
+  }
+
+  /** A pessoa terminou o que só ela podia fazer. */
+  resume(id: number): void {
+    this.session(id).resume?.()
   }
 
   instruct(id: number, text: string): void {
@@ -605,6 +641,8 @@ export class Automation {
     if (!session.state.running) throw new Error('Este agente já terminou. Inicie outro.')
     session.inbox.push(text)
     this.add(session, 'pedido', text)
+    // Quem responde a um agente parado quer que ele siga.
+    session.resume?.()
   }
 
   remove(id: number): void {
@@ -627,7 +665,7 @@ export class Automation {
     let failure: string | null = null
     try {
       const reason = await this.withBrowser(target, session.controller, (port) =>
-        work({ session, port, driver: new Driver(port), signal, steps: [], start: 0, actions, history: [] }),
+        work({ session, port, driver: new Driver(port), signal, steps: [], start: 0, actions, history: [], hidden: new Set() }),
       )
       const { testIds, bugs, doubts, turns } = session.state
       const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
@@ -652,7 +690,7 @@ export class Automation {
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
+  private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site, browser, showWindow }: Pick<AgentOptions, 'context' | 'docs' | 'browser' | 'showWindow'> & { site: string | null }): Promise<string> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
@@ -681,7 +719,7 @@ export class Automation {
       }
       const key = `${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
       if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed) }
-      const prompt = buildAgentPrompt({ ...known.value, mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
+      const prompt = buildAgentPrompt({ ...known.value, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
       const size = estimateTokens(prompt.text)
       Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
       for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
@@ -715,17 +753,24 @@ export class Automation {
       const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       for (const lesson of plan.lessons ?? []) this.takeNote(context, lesson)
-      const ending = plan.done && !failed && session.inbox.length === 0
+      const waits = Boolean(plan.wait) && !failed && !closing
+      const ending = plan.done && !waits && !failed && session.inbox.length === 0
       const covered = mode === 'tarefa' ? [] : this.pointTo(context, plan.covered ?? [])
       if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
       // Parar para pedir uma senha que um teste salvo já tem é retrabalho para a pessoa.
-      if (ending && !closing && !plan.test && !asked.has('senha') && /senha|credencia/i.test(plan.message) && !this.pathSoFar(context).some((step) => hasPassword([step]))) {
+      if ((waits || (ending && /senha|credencia/i.test(plan.message))) && !closing && !plan.test && !asked.has('senha') && !this.pathSoFar(context).some((step) => hasPassword([step]))) {
         const ready = relatedPaths(this.paths(), `${goal} ${extra}`, allowed).filter(({ steps }) => hasPassword(steps))
         if (ready.length) {
           asked.add('senha')
           history.push(`Não peça a senha ao usuário: ${ready.map(({ id, name }) => `o teste ${id}, "${name}"`).join(' e ')} já a tem. Repita o login com "usar-passos" e continue o pedido.`)
           continue
         }
+      }
+      if (waits) {
+        await this.waitForPerson(context, plan.wait!, browser === 'embutido' || showWindow)
+        // Esperar a pessoa não gasta o limite de rodadas.
+        turn--
+        continue
       }
       if (mode === 'tarefa') {
         if (ending) return 'O agente fez o que foi pedido.'
@@ -836,6 +881,34 @@ export class Automation {
   }
 
   /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
+  /** Para até a pessoa entrar no sistema. A página não é lida enquanto isso: o que ela digita não vai para a IA. */
+  private async waitForPerson(context: Context, what: string, visible: boolean): Promise<void> {
+    const { session, port, signal, history } = context
+    if (!visible) throw new Error(`O sistema pediu algo que só você pode fazer: ${what} A janela do navegador está oculta. Marque "Mostrar a janela do navegador" nas opções e peça de novo.`)
+    const seen = (): (number | string)[] => [...port.failures().map(({ id }) => id), ...port.consoleErrors()]
+    const before = new Set(seen())
+    this.add(session, 'mensagem', `Esperando você: ${what}`)
+    await port.focus?.().catch(() => {})
+    port.attend?.(true)
+    await new Promise<void>((resolve) => {
+      session.resume = resolve
+      if (signal.aborted || session.state.concluding) return resolve()
+      signal.addEventListener('abort', () => resolve(), { once: true })
+      this.patch(session, { waiting: what })
+      this.onWaiting(session.state)
+    })
+    session.resume = null
+    port.attend?.(false)
+    this.patch(session, { waiting: null })
+    if (signal.aborted) throw signal.reason
+    for (const item of seen()) if (!before.has(item)) context.hidden.add(item)
+    await port.keepSession?.()
+    // O caminho até o login não se repete: quem já entrou não vê mais essa tela.
+    context.start = context.steps.length
+    this.add(session, 'mensagem', 'Continuando do ponto em que você deixou a tela.')
+    history.push('A pessoa terminou e mandou continuar. O que ela fez não faz parte dos cenários, e os passos anteriores ainda não salvos foram descartados. Se a tela já mostra o sistema, comece o cenário com "abrir" e não repita o login. Se ela ainda pede o login, use "aguardar" de novo.')
+  }
+
   private async nextScenario({ port, driver, history }: Context, allowed: Set<string>): Promise<void> {
     // As APIs que a página já usou continuam liberadas depois que a sessão recomeça.
     port.hosts.forEach((host) => allowed.add(host))
@@ -1146,7 +1219,7 @@ function checkSecretUse(step: LeafStep, environments: Environment[]): void {
 }
 
 /** Endereço sem parâmetros, que podem trazer dados da sessão. Vazio quando não há site aberto. */
-function pageOnly(url: string): string {
+export function pageOnly(url: string): string {
   if (!/^https?:/i.test(url)) return ''
   const { origin, pathname } = new URL(url)
   return origin + pathname

@@ -76,7 +76,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.10.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -94,7 +94,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.6.0",
+        "version": "0.8.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -1048,6 +1048,48 @@
           },
           {
             "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0052-agente-espera-o-login-da-pessoa",
+        "title": "Agente espera o login da pessoa",
+        "path": ".doctrina/changes/archive/2026-12-22-0052-agente-espera-o-login-da-pessoa",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0053-permissoes-e-login-no-embutido",
+        "title": "Permissões e login no embutido",
+        "path": ".doctrina/changes/archive/2026-12-22-0053-permissoes-e-login-no-embutido",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0054-perfil-proprio-no-edge-e-chrome",
+        "title": "Perfil próprio no Edge e Chrome",
+        "path": ".doctrina/changes/archive/2026-12-22-0054-perfil-proprio-no-edge-e-chrome",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "navegador",
             "operation": "MODIFIED"
           }
         ],
