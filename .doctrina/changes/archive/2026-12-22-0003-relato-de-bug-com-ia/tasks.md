@@ -7,12 +7,12 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Relato, armazenamento e mascaramento
+- [x] Relato, armazenamento e mascaramento
   Files: src/main/store.ts, src/shared/**, test/report.test.ts, test/fixtures.ts, test/e2e.test.ts
   Verify: npx vitest run test/report.test.ts
-- [ ] Conectores Claude e Cursor
+- [x] Conectores Claude e Cursor
   Files: src/main/agents/**, test/connectors.test.ts
   Verify: npx vitest run test/connectors.test.ts
-- [ ] Exportação em Markdown
+- [x] Exportação em Markdown
   Files: src/main/exporter.ts, test/report.test.ts
   Verify: npx vitest run test/report.test.ts

@@ -29,3 +29,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0028-revisao-de-design-e-ux — Revisão de design e UX (specs: navegador MODIFIED)
 - 2026-12-22 — 0029-testes-em-paralelo-e-video-da-falha — Testes em paralelo e vídeo da falha (specs: testes MODIFIED)
 - 2026-12-22 — 0031-agente-qa-completo-fundamentos — Agente de QA completo: fundamentos de ISTQB, contexto por pedido, dúvidas entre documento e tela, vários cenários com testes negativos por execução e métodos reutilizáveis entre os testes (specs: base-de-conhecimento MODIFIED, modo-agente MODIFIED, perfil MODIFIED, ponte-ide MODIFIED, testes MODIFIED)
+- 2026-12-22 — 0003-relato-de-bug-com-ia — Relato de bug com IA (specs: captura-de-bugs MODIFIED, conectores-de-agente MODIFIED, exportacao MODIFIED)
+- 2026-12-22 — 0006-conexao-por-api-e-modelo-local — Conexão por API e modelo local (specs: conectores-de-agente MODIFIED, perfil MODIFIED)
+- 2026-12-22 — 0024-bug-a-partir-de-uma-falha-de-teste — Bug a partir de uma falha de teste (specs: captura-de-bugs MODIFIED)

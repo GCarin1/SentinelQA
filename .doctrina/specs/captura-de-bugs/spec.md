@@ -2,11 +2,11 @@
 
 **Capability:** captura-de-bugs
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.3.0
 **Risk:** high
 
 ## Purpose
@@ -18,6 +18,7 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 ### Ubiquitous
 
 - O sistema deve armazenar os bugs localmente, com evidências e especificações técnicas.
+- O sistema deve permitir que o usuário ative ou desative o mascaramento de dados sensíveis.
 
 ### Event-driven
 
@@ -25,13 +26,31 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário relata um bug a partir de uma requisição, o sistema deve preencher o relato com método, URL, status, cabeçalhos, corpo e resposta.
 - Quando o usuário envia o relato ao agente, o sistema deve devolver título e descrição organizados para revisão.
 - Quando o usuário pede ao agente que crie o bug, o sistema deve salvar o bug criado pelo agente.
+- Quando um teste falha, o sistema deve oferecer ao usuário a opção de relatar um bug e mostrar os bugs já relatados a partir desse teste.
+- Quando o usuário relata um bug a partir de um teste que falhou, o sistema deve preencher o relato com a tela da falha, os passos até o que falhou, a mensagem, o navegador, o ambiente e a linha de exemplo.
+
+### State-driven
+
+- Enquanto o mascaramento está ativo, o sistema deve ocultar senhas, tokens e dados pessoais reconhecidos no texto enviado à IA e no texto exportado.
+
+### Unwanted-behavior (must-not)
+
+- O sistema não deve deixar o conteúdo capturado do site encerrar o bloco de evidência do pedido à IA nem criar outro.
+- O sistema não deve transformar uma falha de teste em bug sem a confirmação do usuário.
+- O sistema não deve incluir no relato senhas de testes, de ambientes ou de tabelas de exemplos.
 
 ## Acceptance criteria
 
-1. [unverified] Um bug relatado a partir de um elemento abre com captura, seletor, dimensões, URL e viewport preenchidos.
-2. [unverified] Um bug relatado a partir de uma requisição com status 500 abre com os dados da requisição e da resposta preenchidos.
-3. [unverified] O texto proposto pelo agente aparece para revisão e preserva as evidências originais.
-4. [unverified] Um bug salvo continua disponível depois de reiniciar o aplicativo.
+1. [verified] Um bug relatado a partir de um elemento abre com captura, seletor, dimensões, URL e viewport preenchidos. — verified by `test/e2e.test.ts`
+2. [verified] Um bug relatado a partir de uma requisição com status 500 abre com os dados da requisição e da resposta preenchidos. — verified by `test/e2e.test.ts`
+3. [verified] O texto proposto pelo agente aparece para revisão e preserva as evidências originais. — verified by `test/e2e.test.ts`
+4. [verified] Um bug salvo continua disponível depois de reiniciar o aplicativo. — verified by `test/e2e.test.ts`
+5. [verified] Com o mascaramento ativo, nenhum segredo da evidência aparece na exportação nem no pedido à IA; desativado, a evidência sai completa. — verified by `test/report.test.ts`
+6. [verified] Um corpo grande não tira do pedido à IA a resposta nem os erros, e um conteúdo copiado não fecha o bloco de evidência — verified by `test/report.test.ts`
+7. [verified] Um teste que falhou abre um relato com tela, passos, mensagem, navegador e ambiente preenchidos — verified by `test/e2e-examples.test.ts`
+8. [verified] Descartar o relato não cria bug; só a confirmação salva — verified by `test/e2e-examples.test.ts`
+9. [verified] As senhas usadas no teste não aparecem no relato, no Markdown nem no pedido à IA — verified by `test/test-bug.test.ts`
+10. [verified] Um teste mostra os bugs já relatados a partir dele e abre cada um — verified by `test/e2e-examples.test.ts`
 
 ## Maturity
 

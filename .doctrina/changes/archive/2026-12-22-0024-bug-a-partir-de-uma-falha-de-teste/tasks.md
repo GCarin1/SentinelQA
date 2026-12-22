@@ -7,9 +7,9 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Relato montado a partir da falha, sem senhas
+- [x] Relato montado a partir da falha, sem senhas
   Files: src/shared/**, src/main/**, test/**
   Verify: npx vitest run
-- [ ] Ação na página Testes e prova no aplicativo
+- [x] Ação na página Testes e prova no aplicativo
   Files: src/preload/index.ts, src/renderer/src/**, test/**, README.md
   Verify: npm run build

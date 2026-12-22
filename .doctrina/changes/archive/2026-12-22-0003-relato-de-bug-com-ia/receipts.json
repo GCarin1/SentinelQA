@@ -1,0 +1,53 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Relato, armazenamento e mascaramento",
+      "kind": "run",
+      "command": "npx vitest run test/report.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1007,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T13:04:11.928Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Conectores Claude e Cursor",
+      "kind": "run",
+      "command": "npx vitest run test/connectors.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 985,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T13:04:13.266Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Exportação em Markdown",
+      "kind": "run",
+      "command": "npx vitest run test/report.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 747,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T13:04:14.601Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "8bc16faec469341767c73b73c2591e61987d86b3ca7f5c342a9ede2652cf137e",
+    "at": "2026-12-22T13:00:30.084Z"
+  },
+  "findings": {
+    "file": "0900a4c1ca5c43fc4d24dde57db5177d18f83d7c4a9f5d58d87871a044b2c53d",
+    "confirmed": 0,
+    "at": "2026-12-22T13:04:20.493Z"
+  }
+}

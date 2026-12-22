@@ -1,0 +1,99 @@
+{
+  "change": "0003-relato-de-bug-com-ia",
+  "title": "Relato de bug com IA",
+  "lane": "product",
+  "why": "Relatar bugs de interface e API com apoio do Claude ou Cursor por assinatura, mascaramento opcional e exportação em Markdown",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema deve permitir que o usuário ative ou desative o mascaramento de dados sensíveis."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Enquanto o mascaramento está ativo, o sistema deve ocultar senhas, tokens e dados pessoais reconhecidos no texto enviado à IA e no texto exportado."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve deixar o conteúdo capturado do site encerrar o bloco de evidência do pedido à IA nem criar outro."
+    },
+    {
+      "capability": "exportacao",
+      "requirement": "O sistema não deve deixar uma pasta pela metade quando a exportação falha."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Com o mascaramento ativo, nenhum segredo da evidência aparece na exportação nem no pedido à IA; desativado, a evidência sai completa.",
+      "proof": "test/report.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um corpo grande não tira do pedido à IA a resposta nem os erros, e um conteúdo copiado não fecha o bloco de evidência",
+      "proof": "test/report.test.ts"
+    },
+    {
+      "capability": "exportacao",
+      "criterion": "Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta",
+      "proof": "test/report.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Relato, armazenamento e mascaramento",
+      "kind": "run",
+      "command": "npx vitest run test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Conectores Claude e Cursor",
+      "kind": "run",
+      "command": "npx vitest run test/connectors.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Exportação em Markdown",
+      "kind": "run",
+      "command": "npx vitest run test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/store.ts",
+      "src/shared/**",
+      "test/report.test.ts",
+      "test/fixtures.ts",
+      "test/e2e.test.ts",
+      "src/main/agents/**",
+      "test/connectors.test.ts",
+      "src/main/exporter.ts"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T13:00:30.084Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs",
+      "conectores-de-agente"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

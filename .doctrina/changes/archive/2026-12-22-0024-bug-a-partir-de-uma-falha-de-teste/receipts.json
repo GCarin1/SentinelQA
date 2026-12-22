@@ -1,0 +1,40 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Relato montado a partir da falha, sem senhas",
+      "kind": "run",
+      "command": "npx vitest run",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 95965,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T13:09:19.084Z",
+      "runs": 3
+    },
+    "2": {
+      "task": 2,
+      "text": "Ação na página Testes e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 888,
+      "fingerprint": "68f43fe35f862419a4f84af3b3bb0ba0c01ec55cee060dc880414be4d191e4f4",
+      "at": "2026-12-22T13:06:27.317Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "84a411315457d8dde0e2a9f929cf61cb0bb39620e7327415c9c024f04bbe9d9b",
+    "at": "2026-12-22T13:00:47.550Z"
+  },
+  "findings": {
+    "file": "b347702cf489a57ecbf0dac10139ad76aeb07a2cb4650814fcb3586417ea090f",
+    "confirmed": 0,
+    "at": "2026-12-22T13:10:58.128Z"
+  }
+}

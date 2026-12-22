@@ -1,0 +1,92 @@
+{
+  "change": "0024-bug-a-partir-de-uma-falha-de-teste",
+  "title": "Bug a partir de uma falha de teste",
+  "lane": "product",
+  "why": "Relatar um bug a partir de um teste que falhou",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando um teste falha, o sistema deve oferecer ao usuário a opção de relatar um bug e mostrar os bugs já relatados a partir desse teste."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário relata um bug a partir de um teste que falhou, o sistema deve preencher o relato com a tela da falha, os passos até o que falhou, a mensagem, o navegador, o ambiente e a linha de exemplo."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve transformar uma falha de teste em bug sem a confirmação do usuário."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve incluir no relato senhas de testes, de ambientes ou de tabelas de exemplos."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um teste que falhou abre um relato com tela, passos, mensagem, navegador e ambiente preenchidos",
+      "proof": "test/e2e-examples.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Descartar o relato não cria bug; só a confirmação salva",
+      "proof": "test/e2e-examples.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "As senhas usadas no teste não aparecem no relato, no Markdown nem no pedido à IA",
+      "proof": "test/test-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um teste mostra os bugs já relatados a partir dele e abre cada um",
+      "proof": "test/e2e-examples.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Relato montado a partir da falha, sem senhas",
+      "kind": "run",
+      "command": "npx vitest run",
+      "seen": null,
+      "ok": true,
+      "runs": 3
+    },
+    {
+      "task": 2,
+      "text": "Ação na página Testes e prova no aplicativo",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "test/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T13:00:47.550Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

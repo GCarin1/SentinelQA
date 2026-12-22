@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 
 ## Purpose
 
@@ -30,6 +30,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 
 - O sistema não deve incluir credenciais no arquivo exportado.
 - O sistema não deve gravar nada de um arquivo danificado ou fora do formato.
+- O sistema não deve trocar o servidor de IA a partir de um arquivo de perfil.
 
 ## Acceptance criteria
 
@@ -39,6 +40,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 4. [verified] Importar o mesmo arquivo duas vezes não duplica nada — verified by `test/profile.test.ts`
 5. [verified] Um arquivo danificado ou alterado é recusado por inteiro, com o motivo — verified by `test/profile.test.ts`
 6. [verified] Um método importado com nome já usado entra com outro nome, e os testes importados apontam para ele — verified by `test/profile.test.ts`
+7. [verified] O arquivo de perfil não leva nem traz endereços de servidores de IA — verified by `test/profile.test.ts`
 
 ## Maturity
 

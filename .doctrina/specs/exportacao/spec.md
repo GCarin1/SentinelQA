@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** captura-de-bugs
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 
 ## Purpose
 
@@ -30,10 +30,11 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 
 - O sistema não deve enviar uma credencial por conexão sem criptografia, nem a um site ou conta diferente daquele em que ela foi informada.
 - O relatório não deve conter senhas, scripts nem recursos externos.
+- O sistema não deve deixar uma pasta pela metade quando a exportação falha.
 
 ## Acceptance criteria
 
-1. [unverified] O Markdown exportado contém a descrição, os dados técnicos e as evidências do bug.
+1. [verified] O Markdown exportado contém a descrição, os dados técnicos e as evidências do bug. — verified by `test/report.test.ts`
 2. [verified] Um bug exportado para Jira cria uma issue e o bug guarda o endereço dela. — verified by `test/e2e-data.test.ts`
 3. [verified] Um bug exportado para Businessmap cria um cartão e o bug guarda o endereço dele. — verified by `test/e2e-data.test.ts`
 4. [unverified] A nota exportada abre no Obsidian com a captura de tela visível.
@@ -43,6 +44,7 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 8. [verified] Com o mascaramento ligado, nenhum dado sensível reconhecido chega ao Jira, ao Businessmap ou ao Obsidian — verified by `test/trackers.test.ts`
 9. [verified] O relatório traz totais e o motivo da falha, sem senha nem código do site testado — verified by `test/report-tests.test.ts`
 10. [verified] O botão grava o arquivo com o resultado da última execução — verified by `test/e2e-tests.test.ts`
+11. [verified] Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta — verified by `test/report.test.ts`
 
 ## Maturity
 

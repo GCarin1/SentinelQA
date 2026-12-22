@@ -1,6 +1,7 @@
 # Change 0006-conexao-por-api-e-modelo-local — Conexão por API e modelo local
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -45,9 +46,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/conectores-de-agente/delta.md=0c86d0b9,d90b5a5b,741d37e9,35a4d174,aabc3b10,00f11df9,cf435340,9e615e14,9ff9d5d2,3ed99053,73bf9cd2,d7a63871 specs/perfil/delta.md=c794d0e9,e949dbf8,d90b5a5b -->

@@ -7,12 +7,12 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Cofre de chaves
+- [x] Cofre de chaves
   Files: src/main/vault.ts, src/main/http.ts, src/main/index.ts, src/main/profile.ts, test/api-connectors.test.ts, test/profile.test.ts
   Verify: npx vitest run test/api-connectors.test.ts test/profile.test.ts
-- [ ] Conectores por API e modelo local
+- [x] Conectores por API e modelo local
   Files: src/main/agents/**, src/shared/types.ts, test/api-connectors.test.ts
   Verify: npx vitest run test/api-connectors.test.ts test/connectors.test.ts
-- [ ] Configurações com chave, endereço e modelo
+- [x] Configurações com chave, endereço e modelo
   Files: src/renderer/src/**, test/e2e-ide.test.ts, test/system.ts, README.md
   Verify: npm run build
