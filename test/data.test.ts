@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { checkExamples, redact, resolveSteps, secretColumns, withoutSecrets, type Datum } from '../src/shared/data'
+import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withoutSecrets, type Datum } from '../src/shared/data'
 import { checkEnvironments, inEnvironment } from '../src/shared/environments'
 import { testReport } from '../src/shared/report'
 import { toGherkin, toPlaywright, type Step, type TestCase } from '../src/shared/steps'
@@ -104,4 +104,15 @@ it('exporta código que roda um teste por linha', () => {
     expect(calls).toContainEqual(['#Busca', '<script>alert(1)</script>'])
     expect(calls).toContainEqual({ nome: 'a "b" | c' })
   })
+})
+
+it('cola células do Excel e aumenta a tabela', () => {
+  const empty = { columns: [''], rows: [['']] }
+  expect(pasteCells(empty, 'usuário\tidade\r\nana\t17\r\nbia\t18\r\n', -1, 0)).toEqual({ columns: ['usuário', 'idade'], rows: [['ana', '17'], ['bia', '18']] })
+  const table = { columns: ['a', 'b'], rows: [['1', '2'], ['3', '4']] }
+  expect(pasteCells(table, 'x\ny\nz', 1, 1)).toEqual({ columns: ['a', 'b'], rows: [['1', '2'], ['3', 'x'], ['', 'y'], ['', 'z']] })
+  // Célula vazia no fim, aspas do próprio texto e célula com quebra de linha.
+  expect(pasteCells(empty, 'p\t\n"duas\nlinhas ""ok"""\tdisse "oi"', 0, 0)!.rows).toEqual([['p', ''], ['duas\nlinhas "ok"', 'disse "oi"']])
+  expect(pasteCells(table, 'um texto só', 0, 0)).toBeNull()
+  expect(pasteCells(table, 'uma célula do Excel\r\n', 0, 0)).toBeNull()
 })

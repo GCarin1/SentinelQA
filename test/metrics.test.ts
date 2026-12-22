@@ -12,7 +12,7 @@ it('soma por dia local, do primeiro ao último dia do período', () => {
   const first = periodStart(7, now)
   expect(first).toEqual(new Date(2026, 11, 16))
   const metrics = summarize(
-    { runs: [run({}), run({ ok: false }), run({ startedAt: first.toISOString() })], bugs: [{ severity: 'alta', createdAt: '' }] },
+    { runs: [run({}), run({ ok: false }), run({ startedAt: first.toISOString() })], tests: [], bugs: [{ severity: 'alta', createdAt: '' }] },
     7,
     now,
   )
@@ -26,10 +26,24 @@ it('soma por dia local, do primeiro ao último dia do período', () => {
 
 it('separa custo zero de custo não informado', () => {
   const agent = (costUsd: number | null) => run({ kind: 'agente', costUsd })
-  expect(summarize({ runs: [agent(null)], bugs: [] }, 7, now)).toMatchObject({ costUsd: null, unpriced: 1, passRate: null })
-  expect(summarize({ runs: [agent(0), agent(null)], bugs: [] }, 7, now)).toMatchObject({ costUsd: 0, unpriced: 1, aiRuns: 2 })
+  expect(summarize({ runs: [agent(null)], tests: [], bugs: [] }, 7, now)).toMatchObject({ costUsd: null, unpriced: 1, passRate: null })
+  expect(summarize({ runs: [agent(0), agent(null)], tests: [], bugs: [] }, 7, now)).toMatchObject({ costUsd: 0, unpriced: 1, aiRuns: 2 })
 })
 
 it('o eixo termina em número redondo', () => {
   expect([0, 1, 3, 5, 11, 41, 230].map(axisTop)).toEqual([2, 2, 4, 6, 20, 60, 400])
+})
+
+it('ordena os testes salvos pela taxa de falha e aponta os instáveis', () => {
+  const of = (testId: number, results: boolean[], durationMs = 100) => results.map((ok) => run({ testId, ok, durationMs, environment: '' }))
+  const runs = [...of(1, [true, true]), ...of(2, [true, false, true, true]), ...of(3, [false, false], 300), ...of(9, [false]), run({ ok: false })]
+  const tests = [1, 2, 3, 4].map((id) => ({ id, name: `Teste ${id}` }))
+  const { health, testRuns } = summarize({ runs, tests, bugs: [] }, 7, now)
+  expect(health).toEqual([
+    { id: 3, name: 'Teste 3', runs: 2, failed: 2, averageMs: 300, unstable: false },
+    { id: 2, name: 'Teste 2', runs: 4, failed: 1, averageMs: 100, unstable: true },
+    { id: 1, name: 'Teste 1', runs: 2, failed: 0, averageMs: 100, unstable: false },
+  ])
+  // Os totais continuam contando testes excluídos e registros antigos.
+  expect(testRuns).toBe(10)
 })

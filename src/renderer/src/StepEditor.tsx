@@ -80,6 +80,7 @@ export function StepEditor({ steps, examples, data, save, cancel }: Props) {
       <h3>Exemplos</h3>
       <p className="hint">
         Escreva o nome da coluna entre {'< >'} no valor de um passo, como {'<usuário>'}. O teste roda uma vez por linha.
+        Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho.
         {data.length > 0 && ` Dados dos ambientes que também pode usar: ${data.map((name) => `<${name}>`).join(', ')}.`}
       </p>
       {table ? (

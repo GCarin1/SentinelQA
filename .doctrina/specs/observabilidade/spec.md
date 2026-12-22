@@ -6,7 +6,7 @@
 **Realizes:** SC4
 **Depends on:** captura-de-bugs, testes, modo-agente
 **Last updated:** 2026-12-22
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Purpose
 
@@ -18,6 +18,7 @@ Página que mostra a saúde do trabalho de QA e o que o agente fez.
 
 - O sistema deve oferecer uma página de observabilidade com bugs, taxa de aprovação e execuções de teste.
 - O sistema deve exibir as ações, o tempo e o custo da atividade do agente.
+- O sistema deve mostrar, por teste salvo e no período, falhas, taxa de falha, duração média e se é instável.
 
 ### Event-driven
 
@@ -30,6 +31,8 @@ Página que mostra a saúde do trabalho de QA e o que o agente fez.
 2. [verified] Uma execução do agente aparece com ações e duração. — verified by `test/e2e-data.test.ts`
 3. [verified] Uma execução sem custo informado mostra custo indisponível em vez de zero. — verified by `test/metrics.test.ts`
 4. [verified] As execuções são somadas pelo dia local, e a soma da tabela é igual ao total — verified by `test/e2e-data.test.ts`
+5. [verified] Os testes aparecem da maior para a menor taxa de falha, e os instáveis são apontados — verified by `test/metrics.test.ts`
+6. [verified] Escolher um teste na lista abre esse teste — verified by `test/e2e-examples.test.ts`
 
 ## Maturity
 

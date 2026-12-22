@@ -170,7 +170,16 @@ export function App() {
         {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
         {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
         {page === 'bugs' && <BugsPage settings={settings} save={save} notify={setNotice} />}
-        {page === 'observabilidade' && <ObservabilityPage activity={running.length + testProgress.length} notify={setNotice} />}
+        {page === 'observabilidade' && (
+          <ObservabilityPage
+            activity={running.length + testProgress.length}
+            notify={setNotice}
+            openTest={(id) => {
+              setOpenTest(id)
+              setPage('testes')
+            }}
+          />
+        )}
         {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} notify={setNotice} />}
       </main>
     </div>

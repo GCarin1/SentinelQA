@@ -15,6 +15,7 @@ import { siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
+import { docxToText } from './docx'
 import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
@@ -274,7 +275,7 @@ async function createWindow(): Promise<void> {
     async history(days) {
       const since = periodStart(days).toISOString()
       const bugs = store.bugs().filter(({ createdAt }) => createdAt >= since)
-      return { runs: store.runs(since), bugs: bugs.map(({ severity, createdAt }) => ({ severity, createdAt })) }
+      return { runs: store.runs(since), tests: store.tests().map(({ id, name }) => ({ id, name })), bugs: bugs.map(({ severity, createdAt }) => ({ severity, createdAt })) }
     },
     async exportProfile() {
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
@@ -373,13 +374,21 @@ async function createWindow(): Promise<void> {
     async importKnowledge() {
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
         title: 'Escolha as especificações',
-        filters: [{ name: 'Texto', extensions: ['md', 'txt', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
+        filters: [{ name: 'Documentos', extensions: ['md', 'txt', 'docx', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
         properties: ['openFile', 'multiSelections'],
       })
       for (const file of canceled ? [] : filePaths) {
         // Um contrato de API é resumido, então pode ser maior que um texto que entra inteiro.
         const { size } = statSync(file)
         if (size > 20 * 1024 * 1024) throw new Error(`${basename(file)} passa de 20 MB.`)
+        if (/\.docx$/i.test(file)) {
+          try {
+            store.saveKnowledge({ id: null, title: basename(file), content: docxToText(readFileSync(file)) })
+          } catch (error) {
+            throw new Error(`${basename(file)} ${(error as Error).message}`)
+          }
+          continue
+        }
         const content = readFileSync(file, 'utf8')
         const api = summarizeOpenApi(content)
         if (!api && size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)

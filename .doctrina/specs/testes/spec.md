@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 ## Purpose
 
@@ -40,6 +40,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um passo usa um dado do ambiente, o sistema deve preenchê-lo com o valor do ambiente escolhido.
 - Quando o usuário busca, executa em grupo ou exporta o relatório, o sistema deve considerar só os testes listados.
 - Quando o usuário pede para repetir as falhas, o sistema deve executar só os testes listados cujo último resultado é falha.
+- Quando o usuário cola células de uma planilha na tabela de exemplos, o sistema deve distribuí-las a partir da célula escolhida e criar as colunas e linhas que faltam.
 
 ### Unwanted-behavior (must-not)
 
@@ -77,6 +78,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 23. [verified] Um texto como <script> continua no teste como foi escrito — verified by `test/data.test.ts`
 24. [verified] A execução em grupo roda só os testes pedidos — verified by `test/batch.test.ts`
 25. [verified] A busca ignora acentos, a cópia abre pronta para editar e só a falha se repete — verified by `test/e2e-examples.test.ts`
+26. [verified] Células do Excel, com vazios, aspas e quebras de linha, ocupam as posições certas — verified by `test/data.test.ts`
+27. [verified] Uma tabela colada com o cabeçalho roda como exemplos do teste — verified by `test/e2e-examples.test.ts`
 
 ## Maturity
 

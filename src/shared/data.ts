@@ -50,6 +50,32 @@ export function checkExamples({ columns, rows }: Examples, steps: Step[]): Examp
   return { columns: names, rows: rows.map((row) => names.map((_, index) => row[index] ?? '')) }
 }
 
+/** Células de um trecho copiado de uma planilha. O Excel põe entre aspas as que têm quebra de linha. */
+function cellsOf(text: string): string[][] {
+  const rows: string[][] = [[]]
+  for (const [, quoted, plain = '', end] of text.replace(/\r\n?/g, '\n').replace(/\n$/, '').matchAll(/(?:"((?:[^"]|"")*)"(?=[\t\n]|$)|([^\t\n]*))(\t|\n|$)/g)) {
+    rows.at(-1)!.push(quoted === undefined ? plain : quoted.replaceAll('""', '"'))
+    if (end === '\n') rows.push([])
+    if (end === '') break
+  }
+  return rows
+}
+
+/**
+ * Cola células a partir de uma posição e aumenta a tabela quando falta espaço. `line` -1 é o cabeçalho.
+ * Devolve null para um texto de uma célula só, que é uma colagem comum.
+ */
+export function pasteCells({ columns, rows }: Examples, text: string, line: number, column: number): Examples | null {
+  const cells = cellsOf(text)
+  if (cells.length === 1 && cells[0]!.length === 1) return null
+  const width = Math.max(columns.length, column + Math.max(...cells.map((row) => row.length)))
+  const height = Math.max(rows.length, line + cells.length)
+  // Posição 0 é o cabeçalho.
+  const grid = [columns, ...Array.from({ length: height }, (_, index) => rows[index] ?? [])].map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ''))
+  cells.forEach((row, down) => row.forEach((cell, right) => (grid[line + 1 + down]![column + right] = cell)))
+  return { columns: grid[0]!, rows: grid.slice(1) }
+}
+
 /** Nomes que algum ambiente define. */
 export const dataNames = (environments: Environment[]): string[] => [
   ...new Set(environments.flatMap(({ data }) => (data ?? []).map(({ name }) => name))),

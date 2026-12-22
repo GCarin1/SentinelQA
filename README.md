@@ -13,8 +13,8 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
 - **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
-- **Base de conhecimento** com as especificações do seu sistema, inclusive contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
-- **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade e o que cada agente fez, com duração e custo.
+- **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
+- **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.
@@ -95,7 +95,7 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 ## Ambientes, falhas e histórico
 
 - **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, escolha onde executar. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Em **Dados deste ambiente**, guarde o que muda de um para o outro, como usuário e senha, e use nos passos como `<usuário>` e `<senha>`.
-- **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`.
+- **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`. Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho.
 - **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
 - **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
 

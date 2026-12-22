@@ -1,8 +1,11 @@
+import { HISTORY_SIZE, isUnstable } from './history'
 import { SEVERITIES, type Run, type Severity } from './types'
 
 /** Registros do período, como estão no banco. */
 export interface History {
   runs: Run[]
+  /** Testes que ainda existem. */
+  tests: { id: number; name: string }[]
   bugs: { severity: Severity; createdAt: string }[]
 }
 
@@ -11,6 +14,15 @@ export interface DayCount {
   day: string
   passed: number
   failed: number
+}
+
+export interface TestHealth {
+  id: number
+  name: string
+  runs: number
+  failed: number
+  averageMs: number
+  unstable: boolean
 }
 
 export interface Metrics {
@@ -26,6 +38,8 @@ export interface Metrics {
   costUsd: number | null
   /** Execuções com IA sem custo informado. */
   unpriced: number
+  /** Testes executados no período, dos que mais falham para os que menos falham. */
+  health: TestHealth[]
 }
 
 const dayKey = (date: Date) =>
@@ -36,7 +50,33 @@ export function periodStart(days: number, now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1)
 }
 
-export function summarize({ runs, bugs }: History, days: number, now = new Date()): Metrics {
+function testHealth({ runs, tests }: Pick<History, 'runs' | 'tests'>): TestHealth[] {
+  const byTest = new Map<number, Run[]>()
+  for (const run of runs) {
+    if (run.kind !== 'teste' || run.testId === undefined) continue
+    const own = byTest.get(run.testId)
+    if (own) own.push(run)
+    else byTest.set(run.testId, [run])
+  }
+  return tests
+    .flatMap(({ id, name }): TestHealth[] => {
+      const own = byTest.get(id)
+      if (!own) return []
+      // Mesma regra da página Testes: as execuções mais novas, e só as que têm navegador registrado.
+      const recent = own.slice(0, HISTORY_SIZE).flatMap(({ browser, environment = '', ...run }) => (browser ? [{ ...run, browser, environment }] : []))
+      return [{
+        id,
+        name,
+        runs: own.length,
+        failed: own.filter(({ ok }) => !ok).length,
+        averageMs: own.reduce((sum, { durationMs }) => sum + durationMs, 0) / own.length,
+        unstable: isUnstable(recent),
+      }]
+    })
+    .sort((a, b) => b.failed / b.runs - a.failed / a.runs || b.failed - a.failed || Number(b.unstable) - Number(a.unstable) || b.averageMs - a.averageMs)
+}
+
+export function summarize({ runs, tests: existing, bugs }: History, days: number, now = new Date()): Metrics {
   const start = periodStart(days, now)
   const byDay = new Map<string, DayCount>()
   for (let index = 0; index < days; index++) {
@@ -61,6 +101,7 @@ export function summarize({ runs, bugs }: History, days: number, now = new Date(
     aiRuns: ai.length,
     costUsd: priced.length ? priced.reduce((sum, cost) => sum + cost, 0) : null,
     unpriced: ai.length - priced.length,
+    health: testHealth({ runs, tests: existing }),
   }
 }
 

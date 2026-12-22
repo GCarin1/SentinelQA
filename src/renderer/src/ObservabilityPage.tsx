@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
-import { axisTop, summarize, type DayCount, type History, type Metrics } from '../../shared/metrics'
+import { axisTop, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -23,9 +23,10 @@ interface Props {
   /** Muda quando uma execução começa ou termina, e a página busca os dados de novo. */
   activity: number
   notify: (notice: Notice | null) => void
+  openTest: (id: number) => void
 }
 
-export function ObservabilityPage({ activity, notify }: Props) {
+export function ObservabilityPage({ activity, notify, openTest }: Props) {
   const [days, setDays] = useState(30)
   // O período fica junto com os dados: enquanto o novo não chega, a tela segue coerente com o anterior.
   const [loaded, setLoaded] = useState<{ days: number; history: History } | null>(null)
@@ -60,6 +61,7 @@ export function ObservabilityPage({ activity, notify }: Props) {
         <RunsChart days={metrics.days} />
         <SeverityChart metrics={metrics} />
       </div>
+      <HealthTable key={`saude-${loaded.days}`} health={metrics.health} openTest={openTest} />
       <RunList key={loaded.days} runs={loaded.history.runs} />
     </div>
   )
@@ -184,6 +186,52 @@ function SeverityChart({ metrics }: { metrics: Metrics }) {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+type Order = 'falhas' | 'duracao'
+
+function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id: number) => void }) {
+  const [shown, setShown] = useState(5)
+  const [order, setOrder] = useState<Order>('falhas')
+  if (health.length === 0) return null
+  const unstable = health.filter((test) => test.unstable).length
+  const sorted = order === 'falhas' ? health : health.toSorted((a, b) => b.averageMs - a.averageMs)
+  return (
+    <section className="health" aria-label="Saúde dos testes">
+      <div className="row">
+        <h3>Saúde dos testes</h3>
+        <div className="segmented" role="group" aria-label="Ordenar">
+          <button aria-pressed={order === 'falhas'} onClick={() => setOrder('falhas')}>
+            Mais falhas
+          </button>
+          <button aria-pressed={order === 'duracao'} onClick={() => setOrder('duracao')}>
+            Mais lentos
+          </button>
+        </div>
+      </div>
+      <p className="hint">
+        {unstable === 0 ? 'Nenhum teste instável no período.' : unstable === 1 ? '1 teste instável no período.' : `${unstable} testes instáveis no período.`} Entram os testes ainda salvos,
+        com execuções feitas a partir do beta 7.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Teste</th><th>Falhas</th><th>Taxa de falha</th><th>Duração média</th><th>Situação</th></tr>
+        </thead>
+        <tbody>
+          {sorted.slice(0, shown).map(({ id, name, runs, failed, averageMs, unstable }) => (
+            <tr key={id}>
+              <td><button className="link" onClick={() => openTest(id)}>{name}</button></td>
+              <td>{number.format(failed)} de {number.format(runs)}</td>
+              <td>{percent.format(failed / runs)}</td>
+              <td>{duration(Math.round(averageMs))}</td>
+              <td>{unstable ? 'Instável' : failed === 0 ? 'Estável' : 'Com falhas'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sorted.length > shown && <button onClick={() => setShown(shown + 20)}>Mostrar mais testes</button>}
     </section>
   )
 }

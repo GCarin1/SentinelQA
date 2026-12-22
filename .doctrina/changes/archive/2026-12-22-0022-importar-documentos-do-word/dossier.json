@@ -1,0 +1,61 @@
+{
+  "change": "0022-importar-documentos-do-word",
+  "title": "Importar documentos do Word",
+  "lane": "product",
+  "why": "Importar especificações em arquivos do Word",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário importa um documento do Word, o sistema deve guardar títulos, textos, listas e tabelas, sem as imagens."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "O sistema não deve guardar um documento sem texto ou que não consegue ler; deve dizer qual arquivo e o motivo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Títulos, listas e tabelas do documento continuam reconhecíveis, e o texto excluído fica de fora",
+      "proof": "test/docx.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Um documento do Word importado aparece como especificação",
+      "proof": "test/e2e-examples.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Leitura do documento",
+      "kind": "run",
+      "command": "npx vitest run test/docx.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/docx.ts",
+      "src/main/index.ts",
+      "src/renderer/src/KnowledgePage.tsx",
+      "test/docx.test.ts",
+      "test/e2e-examples.test.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

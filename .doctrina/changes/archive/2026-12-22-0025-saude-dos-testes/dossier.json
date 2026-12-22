@@ -1,0 +1,57 @@
+{
+  "change": "0025-saude-dos-testes",
+  "title": "Saúde dos testes",
+  "lane": "product",
+  "why": "Mostrar os testes que mais falham, os instáveis e os lentos",
+  "requirements": [
+    {
+      "capability": "observabilidade",
+      "requirement": "O sistema deve mostrar, por teste salvo e no período, falhas, taxa de falha, duração média e se é instável."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "observabilidade",
+      "criterion": "Os testes aparecem da maior para a menor taxa de falha, e os instáveis são apontados",
+      "proof": "test/metrics.test.ts"
+    },
+    {
+      "capability": "observabilidade",
+      "criterion": "Escolher um teste na lista abre esse teste",
+      "proof": "test/e2e-examples.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Números por teste e tela",
+      "kind": "run",
+      "command": "npx vitest run test/metrics.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/metrics.ts",
+      "src/main/index.ts",
+      "src/renderer/src/**",
+      "test/metrics.test.ts",
+      "test/e2e-examples.test.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

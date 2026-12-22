@@ -21,3 +21,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0019-esquema-do-cenario-com-exemplos — Esquema do cenário com exemplos (specs: testes MODIFIED)
 - 2026-12-22 — 0020-dados-por-ambiente — Dados por ambiente (specs: testes MODIFIED)
 - 2026-12-22 — 0021-buscar-duplicar-e-repetir-falhas — Buscar duplicar e repetir falhas (specs: testes MODIFIED)
+- 2026-12-22 — 0022-importar-documentos-do-word — Importar documentos do Word (specs: base-de-conhecimento MODIFIED)
+- 2026-12-22 — 0023-colar-planilha-nos-exemplos — Colar planilha nos exemplos (specs: testes MODIFIED)
+- 2026-12-22 — 0025-saude-dos-testes — Saúde dos testes (specs: observabilidade MODIFIED)

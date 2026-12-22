@@ -1,4 +1,6 @@
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { strToU8, zipSync } from 'fflate'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { Store } from '../src/main/store'
 import { TestApp } from './app'
@@ -65,11 +67,10 @@ it('transforma o teste em esquema e envia os dados de cada linha', async () => {
   await input('Selecionar em "Perfil"').fill('<perfil>')
   await ui.getByLabel('Texto que aparece').fill('Bem-vinda, <mensagem>')
   await button('Usar exemplos').click()
-  await input('Nome da coluna 1').fill('perfil')
-  await button('Nova coluna').click()
-  await input('Nome da coluna 2').fill('mensagm')
-  await input('perfil, linha 1').fill('Gerente')
-  await input('mensagm, linha 1').fill('Gerente')
+  // Copiado de uma planilha, com o cabeçalho.
+  await sentinel.app.evaluate(({ clipboard }) => clipboard.writeText('perfil\tmensagm\r\nGerente\tGerente\r\n'))
+  await input('Nome da coluna 1').focus()
+  await ui.keyboard.press('Control+V')
   await button('Nova linha').click()
   await input('perfil, linha 2').fill('Cliente')
   await input('mensagm, linha 2').fill('Outra')
@@ -112,5 +113,33 @@ it('duplica, busca sem acento e repete só as falhas', async () => {
   await button('Repetir a falha').click()
   await ui.getByText('1 de 1 falharam: Perfil entra.').waitFor({ timeout: 25_000 })
   expect(system.received).toHaveLength(2)
-  expect(sentinel.errors).toEqual([])
 }, 50_000)
+
+it('mostra na Observabilidade os testes que mais falham e abre o escolhido', async () => {
+  await button('Observabilidade').click()
+  const rows = ui.locator('.health tbody tr')
+  await rows.first().waitFor()
+  const cells = (await rows.allInnerTexts()).map((row) => row.split('\t').map((cell) => cell.trim()))
+  expect(cells.map(([name, failed, rate, , state]) => [name, failed, rate, state])).toEqual([
+    ['Perfil entra', '2 de 2', '100%', 'Com falhas'],
+    ['Mostra a página', '0 de 1', '0%', 'Estável'],
+  ])
+  await ui.locator('.health').scrollIntoViewIfNeeded()
+  await sentinel.uiShot('saude')
+  await rows.getByRole('button', { name: 'Perfil entra', exact: true }).click()
+  await ui.getByRole('heading', { name: 'Perfil entra', exact: true }).waitFor()
+})
+
+it('importa um documento do Word como especificação', async () => {
+  const file = join(sentinel.dir, 'Requisitos.docx')
+  const xml = '<w:document><w:body><w:p><w:r><w:t>Só gerente aprova.</w:t></w:r></w:p></w:body></w:document>'
+  writeFileSync(file, zipSync({ 'word/document.xml': strToU8(xml) }))
+  await sentinel.app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+  }, file)
+  await button('Conhecimento').click()
+  await button('Importar arquivos').click()
+  await ui.getByRole('button', { name: /^Requisitos\.docx/ }).click()
+  expect(await ui.getByLabel('Conteúdo').inputValue()).toBe('Só gerente aprova.')
+  expect(sentinel.errors).toEqual([])
+})

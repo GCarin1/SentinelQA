@@ -280,3 +280,13 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .environment-data form { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; align-items: end; }
 .environment-data form .check { height: 32px; white-space: nowrap; }
 .connector > .environment-data { grid-column: 1 / -1; }
+
+.health { display: grid; gap: 8px; max-width: 1160px; justify-items: start; }
+.health > .row { width: 100%; }
+.health table { width: 100%; font-variant-numeric: tabular-nums; }
+.health :is(th, td) { padding: 6px 12px 6px 0; text-align: left; }
+.health th { font-weight: 600; color: var(--muted); }
+.health tr { cursor: default; }
+.health :is(th, td):first-child { width: 42%; white-space: normal; overflow-wrap: anywhere; }
+.health tr:hover { background: none; }
+.health .link { text-align: left; }

@@ -1,0 +1,57 @@
+{
+  "change": "0023-colar-planilha-nos-exemplos",
+  "title": "Colar planilha nos exemplos",
+  "lane": "product",
+  "why": "Colar células do Excel na tabela de exemplos",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário cola células de uma planilha na tabela de exemplos, o sistema deve distribuí-las a partir da célula escolhida e criar as colunas e linhas que faltam."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Células do Excel, com vazios, aspas e quebras de linha, ocupam as posições certas",
+      "proof": "test/data.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma tabela colada com o cabeçalho roda como exemplos do teste",
+      "proof": "test/e2e-examples.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Colagem de células",
+      "kind": "run",
+      "command": "npx vitest run test/data.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/data.ts",
+      "src/renderer/src/ExamplesEditor.tsx",
+      "src/renderer/src/StepEditor.tsx",
+      "test/data.test.ts",
+      "test/e2e-examples.test.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -15,7 +15,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -105,7 +105,7 @@
         "id": "observabilidade",
         "path": ".doctrina/specs/observabilidade/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.11.0",
+        "version": "0.12.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -253,6 +253,14 @@
         "id": "0006-conexao-por-api-e-modelo-local",
         "title": "Conexão por API e modelo local",
         "path": ".doctrina/changes/0006-conexao-por-api-e-modelo-local",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0024-bug-a-partir-de-uma-falha-de-teste",
+        "title": "Bug a partir de uma falha de teste",
+        "path": ".doctrina/changes/0024-bug-a-partir-de-uma-falha-de-teste",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -518,6 +526,48 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0022-importar-documentos-do-word",
+        "title": "Importar documentos do Word",
+        "path": ".doctrina/changes/archive/2026-12-22-0022-importar-documentos-do-word",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0023-colar-planilha-nos-exemplos",
+        "title": "Colar planilha nos exemplos",
+        "path": ".doctrina/changes/archive/2026-12-22-0023-colar-planilha-nos-exemplos",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0025-saude-dos-testes",
+        "title": "Saúde dos testes",
+        "path": ".doctrina/changes/archive/2026-12-22-0025-saude-dos-testes",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "observabilidade",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (signals: opens with \"mostrar\")"
       }
     ],
     "skills": [],

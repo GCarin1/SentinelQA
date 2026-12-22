@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
-import type { Examples } from '../../shared/data'
+import type { ClipboardEvent } from 'react'
+import { pasteCells, type Examples } from '../../shared/data'
 
 interface Props {
   examples: Examples
@@ -9,6 +10,12 @@ interface Props {
 }
 
 export function ExamplesEditor({ examples: { columns, rows }, hidden, change }: Props) {
+  const paste = (line: number, column: number) => (event: ClipboardEvent) => {
+    const next = pasteCells({ columns, rows }, event.clipboardData.getData('text/plain'), line, column)
+    if (!next) return
+    event.preventDefault()
+    change(next)
+  }
   return (
     <table className="examples">
       <thead>
@@ -16,7 +23,7 @@ export function ExamplesEditor({ examples: { columns, rows }, hidden, change }: 
           {columns.map((name, column) => (
             <th key={column}>
               <div className="row">
-                <input aria-label={`Nome da coluna ${column + 1}`} value={name} onChange={({ target }) => change({ columns: columns.with(column, target.value), rows })} />
+                <input aria-label={`Nome da coluna ${column + 1}`} value={name} onPaste={paste(-1, column)} onChange={({ target }) => change({ columns: columns.with(column, target.value), rows })} />
                 <button
                   type="button"
                   className="icon"
@@ -45,6 +52,7 @@ export function ExamplesEditor({ examples: { columns, rows }, hidden, change }: 
                   type={hidden.includes(name) ? 'password' : 'text'}
                   aria-label={`${name || `Coluna ${column + 1}`}, linha ${line + 1}`}
                   value={row[column] ?? ''}
+                  onPaste={paste(line, column)}
                   onChange={({ target }) => change({ columns, rows: rows.with(line, row.with(column, target.value)) })}
                 />
               </td>
