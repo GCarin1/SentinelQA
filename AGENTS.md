@@ -57,20 +57,26 @@ scaffolds from canonical templates and syncs `index.json`.
 
 ## Stack and tooling
 
-- Runtime: Electron + TypeScript, React UI, Windows only (ADR 0001). No application code yet.
+- Runtime: Electron + TypeScript, React UI, Windows only (ADR 0001).
+- `src/main` (browser, store, agents, updater), `src/preload` (bridge), `src/renderer` (UI), `src/shared` (types, masking, Markdown).
+- Tests: vitest; `test/e2e.test.ts` drives the real app with playwright-core.
 - Package manager: npm
 
 ## Commands
 
 ```
 npm install
+npm run typecheck
+npm test
+npm run build && xvfb-run -a npm run test:e2e
 npx doctrina validate
 ```
 
 ## Repository rules
 
 - Flow: working branch -> `develop` (pre-release) -> `main` (stable) (ADR 0005).
-- Commits follow Conventional Commits; versions and notes derive from them.
+- Commits follow Conventional Commits; versions and notes derive from them,
+  so write subject and body in Portuguese, for the user.
 - GitHub Actions is reserved for releases.
 - UI: no neon colours, no emojis.
 

@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Processo principal e navegador",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 414,
+      "fingerprint": "77a50b084da22665fd56b1308476bee5e25e8b1f59a3637d19d55cd7d7186f35",
+      "at": "2026-12-22T01:04:50.566Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Interface do navegador",
+      "kind": "run",
+      "command": "npm run build",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 567,
+      "fingerprint": "77a50b084da22665fd56b1308476bee5e25e8b1f59a3637d19d55cd7d7186f35",
+      "at": "2026-12-22T01:04:51.269Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Teste ponta a ponta",
+      "kind": "run",
+      "command": "xvfb-run -a npm run test:e2e",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 3189,
+      "fingerprint": "77a50b084da22665fd56b1308476bee5e25e8b1f59a3637d19d55cd7d7186f35",
+      "at": "2026-12-22T01:04:52.137Z",
+      "runs": 1
+    }
+  }
+}

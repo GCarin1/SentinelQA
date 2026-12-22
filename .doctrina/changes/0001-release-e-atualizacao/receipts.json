@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Versão, notas e SHA256 a partir dos commits",
+      "kind": "run",
+      "command": "npx vitest run test/release.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 659,
+      "fingerprint": "77a50b084da22665fd56b1308476bee5e25e8b1f59a3637d19d55cd7d7186f35",
+      "at": "2026-12-22T01:04:56.214Z",
+      "runs": 1
+    },
+    "4": {
+      "task": 4,
+      "text": "Botão de atualização",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 371,
+      "fingerprint": "77a50b084da22665fd56b1308476bee5e25e8b1f59a3637d19d55cd7d7186f35",
+      "at": "2026-12-22T01:04:57.153Z",
+      "runs": 1
+    }
+  }
+}

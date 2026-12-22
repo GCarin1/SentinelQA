@@ -1,0 +1,64 @@
+{
+  "change": "0002-navegador-embutido",
+  "title": "Navegador embutido",
+  "lane": "product",
+  "why": "Navegador embutido com viewport, inspeção de elementos, rede e console",
+  "requirements": [],
+  "criteria": [],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Processo principal e navegador",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Interface do navegador",
+      "kind": "run",
+      "command": "npm run build",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Teste ponta a ponta",
+      "kind": "run",
+      "command": "xvfb-run -a npm run test:e2e",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/index.ts",
+      "src/main/browser.ts",
+      "src/main/inspect-element.ts",
+      "src/main/image.ts",
+      "src/preload/**",
+      "electron.vite.config.ts",
+      "tsconfig.json",
+      "vitest.config.mts",
+      "src/renderer/**",
+      "src/shared/types.ts",
+      "test/e2e.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

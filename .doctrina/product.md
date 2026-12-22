@@ -58,10 +58,9 @@ Out of scope (deferred or rejected):
 
 ## Open questions
 
-- A Anthropic permite que outro aplicativo comande o Claude Code oficial com a assinatura do próprio usuário? A documentação não responde. Escolha atual: nunca tocar em login ou token, e isolar o conector. (owner: dono do produto, junto à Anthropic)
-- O CLI do Cursor atende um cliente próprio com login da conta e escolha de modelo? Falta teste em uma máquina com assinatura. (owner: engenharia)
+- A Anthropic permite que outro aplicativo comande o Claude Code oficial com a assinatura do próprio usuário? A documentação não responde de forma direta. O dono do produto decidiu seguir, com o conector isolado e sem tocar em login ou token. (owner: dono do produto, antes de divulgar ao público)
+- O CLI do Cursor responde com uma conta real? As opções foram conferidas na ajuda do CLI oficial, mas falta o teste com login. (owner: dono do produto, no teste da beta)
 - O perfil exportado deve levar credenciais? Escolha atual: não leva, e o usuário as informa de novo. (owner: dono do produto)
-- Tokens, senhas e dados pessoais em requisições capturadas devem ser mascarados antes de ir à IA ou à exportação? Sugestão: sim, por padrão. (owner: dono do produto)
-- O instalador será assinado digitalmente? Sem assinatura, o Windows pode exibir um alerta ao instalar. (owner: dono do produto)
+- Quando assinar o instalador digitalmente? As primeiras versões saem sem assinatura, e o Windows pode exibir um alerta. (owner: dono do produto)
 - O idioma da interface será só português? Escolha atual: português. (owner: dono do produto)
 - A exportação para Jira e Businessmap só cria itens ou também sincroniza o status? Escolha atual: só cria. (owner: dono do produto)

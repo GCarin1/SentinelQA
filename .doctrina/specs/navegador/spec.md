@@ -2,10 +2,10 @@
 
 **Capability:** navegador
 **Status:** active
-**Implementation:** planned — especificado antes do código
+**Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Purpose
 
@@ -25,9 +25,9 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 
 ## Acceptance criteria
 
-1. [unverified] Uma página aberta com viewport de 390 x 844 informa essa largura e altura em window.innerWidth e window.innerHeight.
-2. [unverified] Um clique em modo de inspeção mostra o seletor, a largura e a altura do elemento e não aciona o clique da página.
-3. [unverified] Uma requisição que responde 500 aparece na lista de rede com método, URL e status.
+1. [verified] Uma página aberta com viewport de 390 x 844 informa essa largura e altura em window.innerWidth e window.innerHeight. — verified by `test/e2e.test.ts`
+2. [verified] Um clique em modo de inspeção mostra o seletor, a largura e a altura do elemento e não aciona o clique da página. — verified by `test/e2e.test.ts`
+3. [verified] Uma requisição que responde 500 aparece na lista de rede com método, URL e status. — verified by `test/e2e.test.ts`
 
 ## Maturity
 
