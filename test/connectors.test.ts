@@ -34,8 +34,8 @@ describe.skipIf(process.platform === 'win32')('conectores de assinatura', () => 
   afterEach(() => vi.unstubAllEnvs())
 
   it('Claude: usa o modelo escolhido, sem ferramentas e sem chave de API', async () => {
-    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: false, result: 'resposta', total_cost_usd: 0.02 }))`)
-    expect(await connectors.claude.ask('meu pedido', 'opus')).toEqual({ text: 'resposta', costUsd: 0.02 })
+    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: false, result: 'resposta', total_cost_usd: 0.02, usage: { input_tokens: 3, cache_creation_input_tokens: 10, cache_read_input_tokens: 20, output_tokens: 7 } }))`)
+    expect(await connectors.claude.ask('meu pedido', 'opus')).toEqual({ text: 'resposta', costUsd: 0.02, usage: { input: 33, output: 7, cached: 20 } })
     const { args, input, env, cwd } = call()
     expect(input).toBe('meu pedido')
     expect(args[args.indexOf('--model') + 1]).toBe('opus')
@@ -56,8 +56,8 @@ describe.skipIf(process.platform === 'win32')('conectores de assinatura', () => 
   })
 
   it('mostra o motivo quando o CLI falha', async () => {
-    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: true, result: 'limite atingido' })); process.exit(1)`)
-    await expect(connectors.claude.ask('x', '')).rejects.toThrow('limite atingido')
+    fakeCli(dir, 'claude', `console.log(JSON.stringify({ is_error: true, result: 'limite atingido', total_cost_usd: 0.01, usage: { input_tokens: 3, output_tokens: 7 } })); process.exit(1)`)
+    await expect(connectors.claude.ask('x', '')).rejects.toMatchObject({ message: expect.stringContaining('limite atingido'), costUsd: 0.01, usage: { input: 3, output: 7 } })
   })
 
   it('recusa nome de modelo com caracteres de shell', async () => {

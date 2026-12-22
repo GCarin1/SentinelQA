@@ -25,6 +25,48 @@ export function checkLimits(limits: ContextLimits): ContextLimits {
   return { remote: limits.remote, local: limits.local }
 }
 
+/** Tokens informados pela conexão. A entrada inclui o que veio do cache. */
+export interface TokenUse {
+  input: number
+  output: number
+  /** Ausente quando a conexão não fala de cache. */
+  cached?: number
+  /** Entrada dos pedidos em que a conexão falou de cache, quando não foram todos. */
+  cacheInput?: number
+}
+
+const amount = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined)
+
+/** Sem a entrada ou a saída, o consumo não foi informado, o que é diferente de zero. */
+export function tokenUse(input: unknown, output: unknown, cached?: unknown): { usage?: TokenUse } {
+  const [read, written, reused] = [amount(input), amount(output), amount(cached)]
+  if (read === undefined || written === undefined) return {}
+  return { usage: { input: read, output: written, ...(reused !== undefined && { cached: reused }) } }
+}
+
+/** Formato da Anthropic, na API e no Claude Code: a entrada vem sem o que foi lido do cache ou gravado nele. */
+export function anthropicUse(value: unknown): { usage?: TokenUse } {
+  const usage = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+  const input = amount(usage['input_tokens'])
+  const written = amount(usage['cache_creation_input_tokens'])
+  // Quem gravou no cache falou dele: sem leitura informada, a leitura foi zero.
+  const cached = amount(usage['cache_read_input_tokens']) ?? (written === undefined ? undefined : 0)
+  return tokenUse(input === undefined ? undefined : input + (cached ?? 0) + (written ?? 0), usage['output_tokens'], cached)
+}
+
+const cacheable = ({ input, cached, cacheInput }: TokenUse): number => (cached === undefined ? 0 : (cacheInput ?? input))
+
+/** Parte da entrada que veio do cache, de 0 a 1, só entre os pedidos em que a conexão falou dele. */
+export const cachedShare = (use: TokenUse): number | null => (cacheable(use) > 0 ? use.cached! / cacheable(use) : null)
+
+export function addUse(total: TokenUse | undefined, next: TokenUse | undefined): TokenUse | undefined {
+  if (!total || !next) return total ?? next
+  const cached = total.cached === undefined && next.cached === undefined ? undefined : (total.cached ?? 0) + (next.cached ?? 0)
+  const input = total.input + next.input
+  const cacheInput = cacheable(total) + cacheable(next)
+  return { input, output: total.output + next.output, ...(cached !== undefined && { cached, ...(cacheInput !== input && { cacheInput }) }) }
+}
+
 /** Tamanho dos pedidos de uma execução, estimado pelo texto. */
 export interface ContextUse {
   limit: number

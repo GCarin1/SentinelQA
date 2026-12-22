@@ -36,6 +36,7 @@ function seed(): void {
   }
   run({ kind: 'agente', title: 'Valide o acesso do gerente', connector: 'Claude', model: 'sonnet', costUsd: 0.0421, durationMs: 74_000, actions: [{ text: 'abro "https://app.test"', ok: true }, { text: 'clico em "Entrar"', ok: false }] }, 1)
   run({ kind: 'agente', title: 'Explore o cadastro', connector: 'IDE' }, 2)
+  run({ kind: 'agente', title: 'Confira os pedidos', connector: 'Anthropic', usage: { input: 9000, output: 1000, cached: 6750 } }, 3)
   run({ title: 'Execução antiga' }, 60)
   for (const severity of ['critica', 'alta', 'alta', 'baixa'] as const) {
     store.addBug({ evidence, images: [{ name: 'pagina.png', label: 'Página', dataUrl: PNG }] }, { ...bug, severity })
@@ -69,7 +70,7 @@ it('os totais da observabilidade coincidem com o banco', async () => {
   expect(await tile('Aprovação dos testes')).toContain(`${passed} de ${runs.length} execuções`)
   expect(await tile('Aprovação dos testes')).toContain(`${Math.round((passed / runs.length) * 100)}%`)
   expect(await tile('Bugs registrados')).toContain(String(bugs))
-  expect(await tile('Custo da IA')).toMatch(/US\$ 0,0421[\s\S]*1 sem custo/)
+  expect(await tile('Custo da IA')).toMatch(/US\$ 0,0421[\s\S]*2 sem custo\. 10\.000 tokens informados\. 75% da entrada veio do cache/)
 
   await ui.getByText('Ver em tabela').click()
   const cells = await ui.locator('.numbers tbody td').allInnerTexts()

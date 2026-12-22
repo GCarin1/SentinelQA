@@ -181,6 +181,8 @@ export interface PromptInput extends References {
 
 export interface AgentPrompt {
   text: string
+  /** Tamanho do começo que se repete entre rodadas: instruções, pedido e referências. */
+  fixed: number
   /** Tokens de cada parte. */
   parts: Record<string, number>
   /** O que não coube, para avisar a pessoa. */
@@ -302,11 +304,8 @@ ${clean((input.data ?? []).join('\n')) || 'Nenhum.'}
   const before = fitHistory(history, historyRoom + guidance)
   const shown = visible.length > textRoom ? `${visible.slice(0, textRoom)}\n[O texto da tela continua, mas não coube aqui. Os elementos acima estão completos.]` : visible
 
-  const text = `${rules}
-
-${asked}
-
-${references.map(({ tag, text: body }) => `<${tag}>\n${body}\n</${tag}>`).join('\n\n')}
+  const fixed = [rules, asked, ...references.map(({ tag, text: body }) => `<${tag}>\n${body}\n</${tag}>`)].join('\n\n')
+  const text = `${fixed}
 
 <historico>
 ${before.text || 'Nada executado ainda.'}
@@ -323,6 +322,7 @@ ${failures}
 Restam ${input.turnsLeft} rodadas. ${input.turnsLeft <= 2 ? 'Conclua agora.' : ''}`
   return {
     text,
+    fixed: fixed.length,
     left: [...references.flatMap(({ left }) => left ?? []), ...(shown !== visible ? ['parte do texto da tela'] : []), ...(before.cut ? ['parte antiga do histórico'] : [])],
     parts: Object.fromEntries(
       [

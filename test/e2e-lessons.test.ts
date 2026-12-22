@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import type { TestCase } from '../src/shared/steps'
 import { TestApp } from './app'
+import { anthropicStream } from './system'
 
 /** Valor secreto do ambiente, novo a cada execução. */
 const hidden = randomUUID()
@@ -26,6 +27,8 @@ const REPLY = `
 `
 const sentinel = new TestApp(REPLY)
 let server: Server
+/** Pedidos recebidos no lugar da API da Anthropic. */
+const sent: { type: string; text: string; cache_control?: object }[][] = []
 let ui: TestApp['ui']
 const folder = join(sentinel.dir, 'dados', 'aprendizados')
 const api = <T>(name: string, ...args: unknown[]): Promise<T> => ui.evaluate(([method, values]) => (window as any).sentinel[method as string](...(values as unknown[])), [name, args] as const)
@@ -41,7 +44,17 @@ const ask = async (goal: string) => {
 }
 
 beforeAll(async () => {
-  server = createServer((_request, response) => void response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PAGE))
+  server = createServer((request, response) => {
+    if (!request.url!.startsWith('/v1/messages')) return void response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PAGE)
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => {
+      sent.push(JSON.parse(body).messages[0].content)
+      const answer = JSON.stringify({ mensagem: `Rodada ${sent.length}`, acoes: [], bugs: [], concluido: true })
+      const usage = sent.length > 1 ? { input_tokens: 100, cache_read_input_tokens: 3900 } : { input_tokens: 100, cache_creation_input_tokens: 3900 }
+      response.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(anthropicStream(answer, 'end_turn', usage))
+    })
+  })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   await sentinel.launch()
@@ -144,4 +157,23 @@ it('o limite por pedido é escolhido na tela, o agente avisa o que ficou de fora
   expect(await run.locator('dl').innerText()).toMatch(/^Instruções\s+4\.\d{3}\s+Especificações\s+\d\.\d{3}/)
   await run.scrollIntoViewIfNeeded()
   await sentinel.uiShot('limite-partes')
+}, 60_000)
+
+it('pela API da Anthropic, o começo do pedido se repete com a marca de cache e a tela mostra o consumo informado', async () => {
+  await sentinel.app.evaluate(({ safeStorage }) => safeStorage.setUsePlainTextEncryption(true))
+  const { endpoints, models } = await api<any>('getSettings')
+  await api('setSettings', { connector: 'anthropic', models: { ...models, anthropic: 'modelo-a' }, endpoints: { ...endpoints, anthropic: `http://127.0.0.1:${(server.address() as AddressInfo).port}` } })
+  await api('setKey', 'anthropic', randomUUID())
+  await ui.reload()
+  await ask('confira a conta')
+  expect(sent).toHaveLength(2)
+  const [first, second] = sent as [(typeof sent)[0], (typeof sent)[0]]
+  expect(first.map(({ cache_control }) => cache_control)).toEqual([{ type: 'ephemeral' }, undefined])
+  expect(second[0]).toEqual(first[0])
+  expect(second[1]!.text).toContain('Você: Rodada 1')
+  await go('Observabilidade')
+  const run = ui.locator('.history details').first()
+  await run.locator('summary').click()
+  await run.getByText('A conexão informou 8.000 tokens de entrada e 4 de saída. 49% da entrada veio do cache.').waitFor()
+  await sentinel.uiShot('consumo')
 }, 60_000)

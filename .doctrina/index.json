@@ -40,7 +40,7 @@
         "id": "conectores-de-agente",
         "path": ".doctrina/specs/conectores-de-agente/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — assinatura, API e modelo local; falta teste do Cursor, das APIs e dos modelos locais reais",
         "realizes": [
@@ -325,14 +325,6 @@
         "id": "0043-acessibilidade-nos-testes",
         "title": "Acessibilidade nos testes",
         "path": ".doctrina/changes/0043-acessibilidade-nos-testes",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0050-orcamento-de-contexto",
-        "title": "Orçamento de contexto",
-        "path": ".doctrina/changes/0050-orcamento-de-contexto",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -1020,6 +1012,20 @@
         "specs_affected": [
           {
             "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0050-orcamento-de-contexto",
+        "title": "Orçamento de contexto",
+        "path": ".doctrina/changes/archive/2026-12-22-0050-orcamento-de-contexto",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "conectores-de-agente",
             "operation": "MODIFIED"
           }
         ],

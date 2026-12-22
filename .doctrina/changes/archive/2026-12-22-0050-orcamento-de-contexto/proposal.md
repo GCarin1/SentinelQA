@@ -1,6 +1,7 @@
 # Change 0050-orcamento-de-contexto — Orçamento de contexto
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -44,9 +45,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/conectores-de-agente/delta.md=11ccf3d7,27edef8b,b151dfb4,d2b8f427,aa60fe2c,d90b5a5b -->

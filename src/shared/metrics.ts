@@ -1,3 +1,4 @@
+import { addUse, type TokenUse } from './budget'
 import { HISTORY_SIZE, isUnstable } from './history'
 import { SEVERITIES, type Run, type Severity } from './types'
 
@@ -40,6 +41,8 @@ export interface Metrics {
   unpriced: number
   /** Tokens das execuções em que o consumo é uma estimativa pelo texto trocado. */
   estimatedTokens: number
+  /** Soma do consumo informado, ou null quando nenhuma conexão informou. */
+  usage: TokenUse | null
   /** Testes executados no período, dos que mais falham para os que menos falham. */
   health: TestHealth[]
 }
@@ -124,6 +127,7 @@ export function summarize({ runs, tests: existing, bugs }: History, days: number
     costUsd: priced.length ? priced.reduce((sum, cost) => sum + cost, 0) : null,
     unpriced: ai.length - priced.length,
     estimatedTokens: ai.reduce((sum, { estimatedTokens = 0 }) => sum + estimatedTokens, 0),
+    usage: ai.reduce<TokenUse | undefined>((sum, { usage }) => addUse(sum, usage), undefined) ?? null,
     health: testHealth({ runs, tests: existing }),
   }
 }

@@ -5,7 +5,7 @@
 **Implementation:** partial — assinatura, API e modelo local; falta teste do Cursor, das APIs e dos modelos locais reais
 **Realizes:** SC2
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Risk:** high
 
 ## Purpose
@@ -30,6 +30,8 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 - Quando o usuário envia um pedido à IDE, o sistema deve entregá-lo ao agente dela que está à escuta e usar a resposta como a de qualquer outra conexão.
 - Quando nenhum agente da IDE está à escuta, o sistema deve abrir a IDE com o texto que inicia a escuta e manter o pedido em espera até a resposta ou o cancelamento.
 - Quando uma conexão não está pronta, o sistema deve exibi-la desabilitada no seletor com o motivo.
+- Quando uma conexão informa o consumo, o sistema deve registrar os tokens de entrada, de saída e reaproveitados do cache informados por ela.
+- Quando o agente conversa com a API da Anthropic, o sistema deve marcar o começo fixo do pedido para reaproveitamento entre rodadas.
 
 ### State-driven
 
@@ -41,6 +43,7 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 - O sistema não deve devolver uma chave guardada à interface.
 - O sistema não deve enviar uma chave por conexão sem criptografia para outro computador.
 - O sistema não deve enviar um pedido no chat da IDE sem a confirmação do usuário.
+- O sistema não deve guardar no registro de consumo o texto do pedido, a resposta ou a chave.
 
 ## Acceptance criteria
 
@@ -57,6 +60,8 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 11. [verified] Um agente do aplicativo conduz o navegador com as decisões da IDE e salva um teste — verified by `test/e2e-ide.test.ts`
 12. [verified] Um pedido à IDE pode ser cancelado, e a resposta atrasada é descartada — verified by `test/ide-connector.test.ts`
 13. [verified] Com a opção de usar só a IDE, nenhum CLI de assinatura é iniciado — verified by `test/e2e-ide.test.ts`
+14. [verified] Cada conexão registra o consumo que informou, e a ausência dele não vira zero — verified by `test/api-connectors.test.ts`, `test/connectors.test.ts`
+15. [verified] O pedido à Anthropic leva a marca de cache no fim da parte fixa, e só no agente — verified by `test/api-connectors.test.ts`
 
 ## Maturity
 

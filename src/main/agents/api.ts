@@ -1,8 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { anthropicUse, tokenUse } from '../../shared/budget'
 import { CONNECTOR_NAME, type ApiConnectorId, type KeyId } from '../../shared/connectors'
 import type { ConnectorStatus, ModelOption } from '../../shared/types'
 import { secureBase } from '../http'
-import type { Answer, Connector } from './connectors'
+import { spent, type Answer, type Connector } from './connectors'
 
 const STATUS_TIMEOUT = 10_000
 const API_TIMEOUT = 180_000
@@ -100,7 +101,7 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
   const connector = (
     id: ApiConnectorId,
     models: (signal: AbortSignal) => Promise<ModelOption[]>,
-    ask: (prompt: string, model: string, signal: AbortSignal) => Promise<Answer>,
+    ask: (prompt: string, model: string, signal: AbortSignal, fixed?: number) => Promise<Answer>,
   ): Connector => {
     const local = id === 'ollama' || id === 'lmstudio'
     const name = CONNECTOR_NAME[id]
@@ -125,13 +126,13 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
           }
         }
       },
-      async ask(prompt, model, signal) {
+      async ask(prompt, model, signal, fixed) {
         if (!model) throw new Error(`Escolha o modelo de ${name} em Configurações.`)
         try {
-          const answer = await ask(prompt, model, limit(local ? LOCAL_TIMEOUT : API_TIMEOUT, signal))
+          const answer = await ask(prompt, model, limit(local ? LOCAL_TIMEOUT : API_TIMEOUT, signal), fixed)
           // Modelos que raciocinam no próprio texto devolvem o raciocínio antes da resposta.
           const text = answer.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
-          if (!text) throw new Error(`${name} devolveu uma resposta vazia.`)
+          if (!text) throw spent(new Error(`${name} devolveu uma resposta vazia.`), answer)
           return { ...answer, text }
         } catch (error) {
           throw explain(id, error, signal)
@@ -152,8 +153,11 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
     async (prompt: string, model: string, signal: AbortSignal): Promise<Answer> => {
       const json = await request(id, '/chat/completions', signal, { model, messages: [{ role: 'user', content: prompt }] })
       const choice = list(json['choices'])[0]
-      if (choice?.['finish_reason'] === 'length') throw new Error('A resposta passou do limite do modelo. Aumente o contexto dele ou escolha outro.')
-      return { text: String((choice?.['message'] as Json | undefined)?.['content'] ?? ''), costUsd: null }
+      const usage = json['usage'] as Json | null | undefined
+      const cached = (usage?.['prompt_tokens_details'] as Json | null | undefined)?.['cached_tokens']
+      const used = { costUsd: null, ...tokenUse(usage?.['prompt_tokens'], usage?.['completion_tokens'], cached) }
+      if (choice?.['finish_reason'] === 'length') throw spent(new Error('A resposta passou do limite do modelo. Aumente o contexto dele ou escolha outro.'), used)
+      return { text: String((choice?.['message'] as Json | undefined)?.['content'] ?? ''), ...used }
     }
 
   const openaiModels = (id: 'openai' | 'lmstudio') => async (signal: AbortSignal) =>
@@ -171,13 +175,21 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
         for await (const model of anthropic().models.list({ limit: 100 }, { signal })) models.push(option(model.id, model.display_name))
         return models
       },
-      async (prompt, model, signal) => {
+      async (prompt, model, signal, fixed = 0) => {
+        // Só vale marcar o que se repete: gravar no cache custa mais que enviar uma vez.
+        const content =
+          fixed > 0 && fixed < prompt.length
+            ? [
+                { type: 'text' as const, text: prompt.slice(0, fixed), cache_control: { type: 'ephemeral' as const } },
+                { type: 'text' as const, text: prompt.slice(fixed) },
+              ]
+            : prompt
         const message = await anthropic()
           .beta.messages.stream(
             {
               model,
               max_tokens: MAX_TOKENS,
-              messages: [{ role: 'user', content: prompt }],
+              messages: [{ role: 'user', content }],
               // Se o modelo recusar o pedido por engano, a API tenta o substituto recomendado.
               betas: ['server-side-fallback-2026-07-01'],
               fallbacks: 'default',
@@ -185,10 +197,11 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
             { signal },
           )
           .finalMessage()
-        if (message.stop_reason === 'refusal') throw new Error('O modelo recusou este pedido. Reescreva ou escolha outro modelo.')
-        if (message.stop_reason === 'max_tokens') throw new Error('A resposta passou do limite de tamanho. Divida o pedido.')
+        const used = { costUsd: null, ...anthropicUse(message.usage) }
+        if (message.stop_reason === 'refusal') throw spent(new Error('O modelo recusou este pedido. Reescreva ou escolha outro modelo.'), used)
+        if (message.stop_reason === 'max_tokens') throw spent(new Error('A resposta passou do limite de tamanho. Divida o pedido.'), used)
         const text = message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
-        return { text, costUsd: null }
+        return { text, ...used }
       },
     ),
     openai: connector('openai', openaiModels('openai'), chat('openai')),
@@ -205,8 +218,9 @@ export function createApiConnectors(access: ApiAccess): Record<ApiConnectorId, C
           stream: false,
           options: { num_ctx },
         })
-        if (json['done_reason'] === 'length') throw new Error('A resposta passou do limite do modelo. Escolha um modelo com contexto maior.')
-        return { text: String((json['message'] as Json | undefined)?.['content'] ?? ''), costUsd: null }
+        const used = { costUsd: null, ...tokenUse(json['prompt_eval_count'], json['eval_count']) }
+        if (json['done_reason'] === 'length') throw spent(new Error('A resposta passou do limite do modelo. Escolha um modelo com contexto maior.'), used)
+        return { text: String((json['message'] as Json | undefined)?.['content'] ?? ''), ...used }
       },
     ),
     lmstudio: connector('lmstudio', openaiModels('lmstudio'), chat('lmstudio')),

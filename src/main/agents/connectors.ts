@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { anthropicUse, type TokenUse } from '../../shared/budget'
 import type { CliConnectorId, ConnectorId } from '../../shared/connectors'
 import type { ConnectorStatus, ModelOption } from '../../shared/types'
 import { findCommand, run, type RunResult } from './run'
@@ -12,18 +13,34 @@ export interface Answer {
   text: string
   /** Custo estimado em dólar, quando a conexão informa. */
   costUsd: number | null
+  usage?: TokenUse
   /** Só quando a conexão não informa o consumo: calculado pelo tamanho do texto, e o custo também. */
   estimatedTokens?: number
   /** Modelo usado, quando `model` do pedido diz outra coisa, como a IDE. */
   model?: string
 }
 
+type Spent = Pick<Answer, 'costUsd' | 'usage'>
+
+/** Uma resposta que não serve também gastou tokens: o consumo segue junto do erro. */
+export function spent(error: unknown, { costUsd, usage }: Spent): Error {
+  return Object.assign(error as Error, { costUsd, ...(usage && { usage }) })
+}
+
+export function spentOn(error: unknown): Spent {
+  const { costUsd = null, usage } = error as Partial<Spent>
+  return { costUsd, ...(usage && { usage }) }
+}
+
 export interface Connector {
   id: ConnectorId
   name: string
   status(): Promise<ConnectorStatus>
-  /** Envia um pedido de texto e devolve o texto da resposta. A IA não recebe ferramentas de escrita. */
-  ask(prompt: string, model: string, signal?: AbortSignal): Promise<Answer>
+  /**
+   * Envia um pedido de texto e devolve o texto da resposta. A IA não recebe ferramentas de escrita.
+   * `fixed` é o tamanho do começo que se repete nos próximos pedidos, para a conexão que sabe reaproveitá-lo.
+   */
+  ask(prompt: string, model: string, signal?: AbortSignal, fixed?: number): Promise<Answer>
 }
 
 /** Pasta vazia e descartável: o CLI não enxerga nenhum projeto do usuário. */
@@ -53,12 +70,11 @@ function parseJson(text: string): Record<string, unknown> | null {
 
 function answer(name: string, result: RunResult): Answer {
   const json = parseJson(result.stdout)
-  if (json && json['is_error'] !== true && typeof json['result'] === 'string' && json['result']) {
-    const cost = json['total_cost_usd']
-    return { text: json['result'], costUsd: typeof cost === 'number' ? cost : null }
-  }
+  const cost = json?.['total_cost_usd']
+  const used: Spent = { costUsd: typeof cost === 'number' ? cost : null, ...anthropicUse(json?.['usage']) }
+  if (json && json['is_error'] !== true && typeof json['result'] === 'string' && json['result']) return { text: json['result'], ...used }
   const reason = String(json?.['result'] ?? '') || result.stderr.trim() || result.stdout.trim()
-  throw new Error(`${name} não respondeu: ${reason.slice(0, 400) || `código de saída ${result.code}`}`)
+  throw spent(new Error(`${name} não respondeu: ${reason.slice(0, 400) || `código de saída ${result.code}`}`), used)
 }
 
 const CLAUDE_MODELS: ModelOption[] = [

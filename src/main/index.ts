@@ -8,7 +8,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, ne
 import { checkLimits } from '../shared/budget'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
-import { connectors as cliConnectors, type Answer, type Connector } from './agents/connectors'
+import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
@@ -261,6 +261,7 @@ async function createWindow(): Promise<void> {
         model: answer.model ?? (model || null),
         costUsd: answer.costUsd ?? null,
         ...(answer.estimatedTokens !== undefined && { estimatedTokens: answer.estimatedTokens }),
+        ...(answer.usage && { usage: answer.usage }),
         ...(answer.context && { context: answer.context }),
         browser: null,
         actions: [],
@@ -270,7 +271,7 @@ async function createWindow(): Promise<void> {
       record(null, answer)
       return text
     } catch (error) {
-      record((error as Error).message)
+      record((error as Error).message, spentOn(error))
       throw error
     }
   }

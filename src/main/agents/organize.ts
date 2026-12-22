@@ -2,7 +2,7 @@ import { charsFor, DEFAULT_LIMITS, estimateTokens, limitFor, type ContextLimits,
 import { evidenceToMarkdown } from '../../shared/markdown'
 import { maskEvidence, maskText } from '../../shared/mask'
 import { SEVERITIES, type BugText, type Evidence, type Severity } from '../../shared/types'
-import type { Answer, Connector } from './connectors'
+import { spent, type Answer, type Connector } from './connectors'
 
 const MAX_EVIDENCE = 30_000
 const MAX_BODY = 7_000
@@ -109,5 +109,11 @@ export async function organize(
   const limit = limitFor(limits, connector.id)
   const prompt = buildPrompt(note, evidence, mask, limit)
   const answer = await connector.ask(prompt, model)
-  return { ...answer, text: parseBugText(answer.text), context: { limit, calls: 1, largest: estimateTokens(prompt), parts: {} } }
+  let text: BugText
+  try {
+    text = parseBugText(answer.text)
+  } catch (error) {
+    throw spent(error, answer)
+  }
+  return { ...answer, text, context: { limit, calls: 1, largest: estimateTokens(prompt), parts: {} } }
 }

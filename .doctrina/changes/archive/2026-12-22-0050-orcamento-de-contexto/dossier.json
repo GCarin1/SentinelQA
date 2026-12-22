@@ -1,0 +1,94 @@
+{
+  "change": "0050-orcamento-de-contexto",
+  "title": "Orçamento de contexto",
+  "lane": "product",
+  "why": "O agente reenvia as mesmas instruções e referências a cada rodada e paga o preço cheio por elas. O consumo que as APIs informam é descartado, então a economia não pode ser medida. O teto por pedido saiu na 0051; aqui ficam as duas partes que mudam os conectores.",
+  "requirements": [
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando uma conexão informa o consumo, o sistema deve registrar os tokens de entrada, de saída e reaproveitados do cache informados por ela."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando o agente conversa com a API da Anthropic, o sistema deve marcar o começo fixo do pedido para reaproveitamento entre rodadas."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "O sistema não deve guardar no registro de consumo o texto do pedido, a resposta ou a chave."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Cada conexão registra o consumo que informou, e a ausência dele não vira zero",
+      "proof": "test/api-connectors.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "O pedido à Anthropic leva a marca de cache no fim da parte fixa, e só no agente",
+      "proof": "test/api-connectors.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Ler o consumo de cada conexão e somá-lo na execução",
+      "kind": "run",
+      "command": "npx vitest run test/api-connectors.test.ts test/connectors.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Marcar a parte fixa do pedido do agente para cache na Anthropic",
+      "kind": "run",
+      "command": "npx vitest run test/api-connectors.test.ts test/budget.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Mostrar entrada, saída e cache na observabilidade",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/metrics.test.ts test/e2e-data.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/agents/connectors.ts",
+      "src/main/agents/api.ts",
+      "src/shared/types.ts",
+      "src/main/automation.ts",
+      "src/main/index.ts",
+      "test/api-connectors.test.ts",
+      "test/connectors.test.ts",
+      "src/main/agents/protocol.ts",
+      "test/budget.test.ts",
+      "src/renderer/src/ObservabilityPage.tsx",
+      "src/shared/metrics.ts",
+      "test/metrics.test.ts",
+      "test/e2e-data.test.ts"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T20:59:23.090Z"
+  },
+  "risk": {
+    "high": [
+      "conectores-de-agente"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

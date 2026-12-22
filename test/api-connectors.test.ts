@@ -4,6 +4,10 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { DEFAULT_LIMITS } from '../src/shared/budget'
+import { spentOn } from '../src/main/agents/connectors'
+import { organize } from '../src/main/agents/organize'
+import { evidence } from './fixtures'
 import { createApiConnectors } from '../src/main/agents/api'
 import { secureBase, siteOrigin } from '../src/main/http'
 import { Vault } from '../src/main/vault'
@@ -58,7 +62,7 @@ it('Anthropic: usa a chave e o modelo escolhidos, e ignora credenciais do ambien
   vi.stubEnv('ANTHROPIC_BASE_URL', 'http://outro.exemplo')
   vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'token-do-ambiente')
   reply = () => ({ body: stream('end_turn') })
-  expect(await connectors.anthropic.ask('pedido', 'modelo-x')).toEqual({ text: 'resposta', costUsd: null })
+  expect(await connectors.anthropic.ask('pedido', 'modelo-x')).toEqual({ text: 'resposta', costUsd: null, usage: { input: 1, output: 2 } })
   expect(calls[0]!.path).toContain('/v1/messages')
   expect(calls[0]!.headers['authorization']).toBe('Bearer chave-a')
   expect(calls[0]!.headers['anthropic-beta']).toContain('server-side-fallback')
@@ -186,4 +190,54 @@ it('o cofre limpa uma chave colada e aceita um arquivo danificado', () => {
   vault.set('openai', 'fic\nti\u200bcia')
   expect(vault.get('openai')).toBe('ficticia')
   expect(() => vault.set('openai', 'fic…cia')).toThrow('Copie de novo')
+})
+
+it('Anthropic: marca o começo fixo para cache só quando há um, sem mudar o texto', async () => {
+  reply = () => ({ body: anthropicStream('ok', 'end_turn', { input_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 60 }) })
+  const { usage } = await connectors.anthropic.ask('regras fixas|tela', 'm', undefined, 12)
+  expect(calls[0]!.body['messages'][0].content).toEqual([
+    { type: 'text', text: 'regras fixas', cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: '|tela' },
+  ])
+  // A API conta à parte o que leu e o que gravou no cache. O registro soma tudo na entrada.
+  expect(usage).toEqual({ input: 1000, output: 2, cached: 900 })
+  reply = () => ({ body: anthropicStream('ok', 'end_turn', { input_tokens: 40, cache_creation_input_tokens: 960 }) })
+  expect((await connectors.anthropic.ask('regras fixas|tela', 'm', undefined, 12)).usage).toEqual({ input: 1000, output: 2, cached: 0 })
+  // Um bloco vazio seria recusado pela API.
+  for (const fixed of [0, 4]) {
+    await connectors.anthropic.ask('tudo', 'm', undefined, fixed)
+    expect(calls.at(-1)!.body['messages'][0].content).toBe('tudo')
+  }
+})
+
+it('cada servidor registra o consumo que informou, e a falta dele não vira zero', async () => {
+  const choices = [{ message: { content: 'ok' } }]
+  reply = () => json({ choices, usage: { prompt_tokens: 100, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 64 } } })
+  expect((await connectors.openai.ask('x', 'm')).usage).toEqual({ input: 100, output: 5, cached: 64 })
+  reply = () => json({ choices, usage: { prompt_tokens: 100, completion_tokens: 5 } })
+  expect((await connectors.lmstudio.ask('x', 'm')).usage).toEqual({ input: 100, output: 5 })
+  reply = () => json({ message: { content: 'ok' }, prompt_eval_count: 30, eval_count: 4 })
+  expect((await connectors.ollama.ask('x', 'm')).usage).toEqual({ input: 30, output: 4 })
+  for (const usage of [undefined, null, {}, { prompt_tokens: 'muitos', completion_tokens: -1 }]) {
+    reply = () => json({ choices, usage })
+    expect(await connectors.openai.ask('x', 'm')).not.toHaveProperty('usage')
+  }
+  // O Ollama pode omitir a contagem da entrada.
+  reply = () => json({ message: { content: 'ok' }, eval_count: 4 })
+  expect(await connectors.ollama.ask('x', 'm')).not.toHaveProperty('usage')
+})
+
+it('uma resposta cortada, recusada, vazia ou fora do formato leva junto o consumo', async () => {
+  const usage = { prompt_tokens: 30, completion_tokens: 4 }
+  const failed = async (id: ApiConnectorId, body: string) => {
+    reply = () => ({ body })
+    return spentOn(await connectors[id].ask('x', 'm').then(() => null, (error) => error))
+  }
+  const expected = { costUsd: null, usage: { input: 30, output: 4 } }
+  expect(await failed('openai', JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: 'x' } }], usage }))).toEqual(expected)
+  expect(await failed('lmstudio', JSON.stringify({ choices: [{ message: { content: ' ' } }], usage }))).toEqual(expected)
+  expect(await failed('ollama', JSON.stringify({ done_reason: 'length', message: { content: 'x' }, prompt_eval_count: 30, eval_count: 4 }))).toEqual(expected)
+  for (const stop of ['refusal', 'max_tokens']) expect((await failed('anthropic', stream(stop))).usage).toEqual({ input: 1, output: 2 })
+  reply = () => json({ choices: [{ message: { content: 'fora do formato' } }], usage })
+  expect(spentOn(await organize(connectors.openai, 'm', 'nota', evidence, false, DEFAULT_LIMITS).then(() => null, (error) => error))).toEqual(expected)
 })

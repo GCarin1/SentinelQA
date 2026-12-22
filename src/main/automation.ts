@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MASK, maskText } from '../shared/mask'
-import { estimateTokens, limitFor, type ContextUse, type Item } from '../shared/budget'
+import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
 import { checkExamples, dataNames, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
@@ -24,7 +24,7 @@ import { BROWSER_LABEL } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
-import type { Answer, Connector } from './agents/connectors'
+import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
@@ -495,16 +495,24 @@ export class Automation {
     const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     let cost: number | null = null
     let tokens: number | undefined
+    let usage: TokenUse | undefined
     let used = model || null
-    const ask = async (prompt: string): Promise<Answer> => {
-      const answer = await connector.ask(prompt, model, session.controller.signal)
-      if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
+    const ask = async (prompt: string, fixed: number): Promise<Answer> => {
+      const count = (answer: Pick<Answer, 'costUsd' | 'usage'>) => {
+        if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
+        usage = addUse(usage, answer.usage)
+      }
+      const answer = await connector.ask(prompt, model, session.controller.signal, fixed).catch((error) => {
+        count(spentOn(error))
+        throw error
+      })
+      count(answer)
       if (answer.estimatedTokens !== undefined) tokens = (tokens ?? 0) + answer.estimatedTokens
       used = answer.model ?? used
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
-    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
+    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
     return session.state.id
   }
 
@@ -608,7 +616,7 @@ export class Automation {
   private async run(
     session: Session,
     target: Target,
-    source: () => Pick<Run, 'connector' | 'model' | 'costUsd' | 'estimatedTokens' | 'context'>,
+    source: () => Pick<Run, 'connector' | 'model' | 'costUsd' | 'estimatedTokens' | 'usage' | 'context'>,
     /** Devolve por que terminou, quando há o que dizer. */
     work: (context: Context) => Promise<string | void>,
   ): Promise<void> {
@@ -644,7 +652,7 @@ export class Automation {
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, use: ContextUse, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
+  private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
@@ -685,7 +693,7 @@ export class Automation {
       }
       let plan: AgentTurn
       try {
-        plan = parseTurn((await ask(prompt.text)).text)
+        plan = parseTurn((await ask(prompt.text, prompt.fixed)).text)
       } catch (error) {
         const reason = (error as Error).message
         if (signal.aborted || !reason.startsWith('resposta') || ++badAnswers > 2) throw error

@@ -1,0 +1,53 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Ler o consumo de cada conexão e somá-lo na execução",
+      "kind": "run",
+      "command": "npx vitest run test/api-connectors.test.ts test/connectors.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2161,
+      "fingerprint": "c038c166716b2a34292b939ec9c72239c85120d0433be172866a637678d78ac2",
+      "at": "2026-12-22T21:10:16.788Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Marcar a parte fixa do pedido do agente para cache na Anthropic",
+      "kind": "run",
+      "command": "npx vitest run test/api-connectors.test.ts test/budget.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 5412,
+      "fingerprint": "c038c166716b2a34292b939ec9c72239c85120d0433be172866a637678d78ac2",
+      "at": "2026-12-22T21:10:22.213Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Mostrar entrada, saída e cache na observabilidade",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/metrics.test.ts test/e2e-data.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 7083,
+      "fingerprint": "c038c166716b2a34292b939ec9c72239c85120d0433be172866a637678d78ac2",
+      "at": "2026-12-22T21:10:29.306Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "a49de904f5936a56a059ced65be9c788b54ad0f7cbbb7858f51ab5622c592cd1",
+    "at": "2026-12-22T20:59:23.090Z"
+  },
+  "findings": {
+    "file": "376c7d6b5dace6352cbe630ccf826175ec577c23066ddb290272b2c95bd00169",
+    "confirmed": 0,
+    "at": "2026-12-22T21:10:14.590Z"
+  }
+}

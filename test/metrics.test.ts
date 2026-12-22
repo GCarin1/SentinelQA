@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { axisTop, byWeek, periodStart, splitPeriods, summarize } from '../src/shared/metrics'
+import { cachedShare } from '../src/shared/budget'
 import type { Run } from '../src/shared/types'
 
 const now = new Date(2026, 11, 22, 15)
@@ -28,6 +29,18 @@ it('separa custo zero de custo não informado', () => {
   const agent = (costUsd: number | null) => run({ kind: 'agente', costUsd })
   expect(summarize({ runs: [agent(null)], tests: [], bugs: [] }, 7, now)).toMatchObject({ costUsd: null, unpriced: 1, passRate: null })
   expect(summarize({ runs: [agent(0), agent(null)], tests: [], bugs: [] }, 7, now)).toMatchObject({ costUsd: 0, unpriced: 1, aiRuns: 2 })
+})
+
+it('soma o consumo informado e não trata a ausência como zero', () => {
+  const agent = (usage?: Run['usage']) => run({ kind: 'agente', ...(usage && { usage }) })
+  const sum = (...runs: Run[]) => summarize({ runs, tests: [], bugs: [] }, 7, now).usage
+  expect(sum(agent())).toBeNull()
+  expect(sum(agent({ input: 100, output: 5 }), agent())).toEqual({ input: 100, output: 5 })
+  expect(sum(agent({ input: 100, output: 5 }), agent({ input: 50, output: 1, cached: 40 }))).toEqual({ input: 150, output: 6, cached: 40, cacheInput: 50 })
+  // Quem não fala de cache não entra na porcentagem.
+  const mixed = sum(agent({ input: 50, output: 1, cached: 40 }), agent({ input: 100, output: 5 }), agent({ input: 50, output: 1, cached: 0 }))!
+  expect(cachedShare(mixed)).toBe(0.4)
+  expect(cachedShare({ input: 100, output: 5 })).toBeNull()
 })
 
 it('o eixo termina em número redondo', () => {

@@ -50,7 +50,11 @@ it('sem nada a cortar, tudo vai inteiro e nada é avisado', () => {
 })
 
 it('entre rodadas, só muda o fim do pedido', () => {
-  const start = (patch: Partial<PromptInput>) => buildAgentPrompt({ ...full, ...patch }).text.split('<historico>')[0]
+  const start = (patch: Partial<PromptInput>) => {
+    const { text, fixed } = buildAgentPrompt({ ...full, ...patch })
+    expect(text.slice(fixed)).toMatch(/^\n\n<historico>/)
+    return text.slice(0, fixed)
+  }
   expect(start({ history: [], page: null, turnsLeft: 2 })).toBe(start({}))
 })
 

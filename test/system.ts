@@ -51,8 +51,8 @@ export const MODEL = `
 const MODEL_BUG = JSON.stringify({ title: 'Título do modelo', description: 'Texto do modelo', severity: 'alta' })
 
 /** Resposta da API da Anthropic, no formato de eventos dela. */
-export function anthropicStream(text: string, stop = 'end_turn'): string {
-  const usage = { input_tokens: 1, output_tokens: 1 }
+export function anthropicStream(text: string, stop = 'end_turn', counted: object = {}): string {
+  const usage = { input_tokens: 1, output_tokens: 1, ...counted }
   return [
     { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage } },
     { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },

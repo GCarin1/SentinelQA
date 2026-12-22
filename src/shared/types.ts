@@ -1,4 +1,4 @@
-import { DEFAULT_LIMITS, type ContextLimits, type ContextUse } from './budget'
+import { DEFAULT_LIMITS, type ContextLimits, type ContextUse, type TokenUse } from './budget'
 import type { ElementMeasures } from './element-style'
 import type { Mark } from './marks'
 import type { TestSession } from './session'
@@ -387,6 +387,8 @@ export interface Run {
   costUsd: number | null
   /** Tokens calculados pelo tamanho do texto, quando a conexão não informa o consumo. O custo também é estimado. */
   estimatedTokens?: number
+  /** Consumo informado pela conexão. Ausente quando ela não informa. */
+  usage?: TokenUse
   /** Tamanho do que foi enviado à IA. Ausente em execuções antigas e nas que a IDE conduz. */
   context?: ContextUse
   browser: BrowserId | null

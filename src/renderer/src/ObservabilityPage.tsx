@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
-import type { ContextUse } from '../../shared/budget'
+import { cachedShare, type ContextUse, type TokenUse } from '../../shared/budget'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { Badge, StatusIcon } from './ui/Badge'
@@ -103,7 +103,7 @@ function Change({
 }
 
 function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; days: number }) {
-  const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced, estimatedTokens } = metrics
+  const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced, estimatedTokens, usage } = metrics
   const tiles = [
     {
       label: 'Aprovação dos testes',
@@ -134,13 +134,15 @@ function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; d
     { label: 'Execuções com IA', value: number.format(aiRuns), hint: 'Agentes e textos de bug' },
     {
       label: 'Custo da IA',
-      value: costUsd !== null ? money(costUsd) : estimatedTokens ? tokens(estimatedTokens) : 'Indisponível',
+      value: costUsd !== null ? money(costUsd) : usage ? informed(usage) : estimatedTokens ? tokens(estimatedTokens) : 'Indisponível',
       hint:
         aiRuns === 0
           ? 'Nenhuma execução com IA'
           : [
               unpriced ? `${number.format(unpriced)} sem custo` : 'Na assinatura, é uma estimativa',
-              estimatedTokens && costUsd !== null && `${tokens(estimatedTokens)} na IDE`,
+              usage && costUsd !== null && `${informed(usage)} informados`,
+              usage && reused(usage),
+              estimatedTokens && (costUsd !== null || usage) && `${tokens(estimatedTokens)} na IDE`,
               estimatedTokens && 'na IDE, conta só o texto trocado com o aplicativo',
             ]
               .filter(Boolean)
@@ -352,7 +354,15 @@ function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id
 /** A IDE não informa o consumo. Sem preço cadastrado, resta o volume de texto. */
 const tokens = (count: number) => `Cerca de ${number.format(count)} tokens`
 
-function runCost({ costUsd, estimatedTokens }: Run): string {
+/** Consumo informado pela conexão, sem estimativa. */
+const informed = ({ input, output }: TokenUse) => `${number.format(input + output)} tokens`
+const reused = (use: TokenUse) => {
+  const share = cachedShare(use)
+  return share !== null && `${percent.format(share)} da entrada veio do cache`
+}
+
+function runCost({ costUsd, estimatedTokens, usage }: Run): string {
+  if (costUsd === null && usage) return informed(usage)
   if (costUsd === null) return estimatedTokens ? tokens(estimatedTokens) : 'Custo indisponível'
   return estimatedTokens ? `Cerca de ${money(costUsd)}` : money(costUsd)
 }
@@ -409,6 +419,17 @@ function RunList({ runs }: { runs: Run[] }) {
                 'Sem detalhes da conexão'}
             </p>
             {run.message && <p className="error-text">{run.message}</p>}
+            {run.usage && (
+              <p>
+                {[
+                  `A conexão informou ${number.format(run.usage.input)} tokens de entrada e ${number.format(run.usage.output)} de saída`,
+                  reused(run.usage),
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+                .
+              </p>
+            )}
             {run.context && <ContextDetail use={run.context} />}
             <ol>
               {run.actions.map((action, index) => (
