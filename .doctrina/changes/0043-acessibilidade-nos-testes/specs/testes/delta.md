@@ -47,10 +47,10 @@ deleted and the capability is recorded in the change archive only.
 bump-version minor
 append-requirement event: Quando um teste tem o passo de acessibilidade, o sistema deve verificar a página ou o elemento no estado em que o teste os deixou e falhar se houver problema da gravidade escolhida ou maior que não foi aceito.
 append-requirement event: Quando o passo de acessibilidade falha, o sistema deve listar a regra, os elementos e a correção, e permitir relatar cada problema como bug.
-append-requirement event: Quando o usuário aceita um problema de acessibilidade, o sistema deve exigir o motivo e continuar mostrando o problema no resultado.
+append-requirement event: Quando o usuário aceita um problema de acessibilidade, o sistema deve exigir o motivo, guardar quem aceitou e uma validade opcional, e continuar mostrando o problema no resultado.
 append-requirement unwanted: O sistema não deve apresentar uma verificação automática sem problemas como prova de que a página é acessível.
 append-criterion [verified] O passo encontra o mesmo problema no navegador embutido e no Chrome — verified by `test/e2e-a11y-step.test.ts`
-append-criterion [verified] Um problema aceito com motivo não derruba o teste, e um novo derruba — verified by `test/a11y-step.test.ts`
+append-criterion [verified] Um problema aceito com motivo não derruba o teste, e um novo ou com validade vencida derruba — verified by `test/a11y-step.test.ts`
 append-criterion [verified] Um problema abaixo da gravidade escolhida aparece no resultado sem derrubar o teste — verified by `test/a11y-step.test.ts`
 append-criterion [verified] Um problema do resultado vira bug com regra, elemento e correção — verified by `test/e2e-a11y-step.test.ts`
 append-criterion [verified] O projeto exportado verifica com o mesmo nível, gravidade e problemas aceitos — verified by `test/a11y-step.test.ts`

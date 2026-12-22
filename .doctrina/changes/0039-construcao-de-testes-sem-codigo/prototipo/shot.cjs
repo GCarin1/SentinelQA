@@ -1,0 +1,7 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch();let axe='';for(const p of [process.cwd()+'/node_modules/axe-core/axe.min.js'])if(fs.existsSync(p))axe=fs.readFileSync(p,'utf8');
+const only=process.argv[2];
+for(const f of fs.readdirSync(__dirname).filter(x=>x.endsWith('.html')&&(!only||x.startsWith(only))))for(const [w,h] of /^[24]-/.test(f)?[[1440,900],[1100,700]]:[[1440,900]]){const c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:2,reducedMotion:'reduce'});const p=await c.newPage();p.on('pageerror',e=>console.log(f,e.message));await p.goto('file://'+__dirname+'/'+f);await p.screenshot({path:__dirname+'/'+f.replace('.html',w<1440?'-1100.png':'.png')});
+const o=await p.evaluate(()=>{const r=[];for(const e of document.querySelectorAll('body *')){if(e.closest('svg,.vh,.site,.cap')||!e.offsetWidth)continue;const s=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&s.display!='inline'&&(s.overflowX!='visible'||e.tagName=='BUTTON'))r.push('corte '+e.tagName+'.'+e.className+' '+(e.textContent||e.value||'').trim().slice(0,50));}return r});
+console.log('==',f,w);o.forEach(x=>console.log('  ',x));
+if(axe){await p.evaluate(axe);const v=await p.evaluate(()=>axe.run({exclude:['.site','.cap']},{runOnly:['wcag2a','wcag2aa','wcag21aa']}));v.violations.forEach(x=>console.log('  axe',x.id,x.nodes.length,x.nodes.slice(0,3).map(n=>n.target+' '+(n.any[0]?.message||'')).join(' | ').slice(0,420)))}else console.log('sem axe');await c.close()}
+await b.close()})()

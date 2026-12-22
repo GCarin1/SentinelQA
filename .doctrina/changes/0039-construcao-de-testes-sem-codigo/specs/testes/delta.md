@@ -50,8 +50,9 @@ append-requirement ubiquitous: O sistema deve localizar um elemento por papel e 
 append-requirement event: Quando o usuário corrige um elemento de uma tela, o sistema deve aplicar a correção a todos os testes e fluxos que o usam.
 append-requirement event: Quando o usuário monta um teste, o sistema deve permitir escolher tela, elemento, ação e valor sem escrever seletor nem código.
 append-requirement event: Quando o usuário grava a partir de um passo, o sistema deve inserir as ações gravadas naquele ponto do teste.
-append-requirement event: Quando o usuário pede para conferir um elemento, o sistema deve destacá-lo na página aberta ou informar por que não o encontrou.
+append-requirement event: Quando o usuário pede para conferir um elemento, o sistema deve destacá-lo na página aberta ou informar por que não o encontrou, e guardar na tela se ele está estável, frágil ou não achado.
 append-requirement event: Quando existem testes sem telas, o sistema deve propor telas e elementos a partir deles e aplicar só o que o usuário confirmar.
+append-requirement event: Quando o usuário salva um teste sem nenhuma conferência, o sistema deve avisar que ele não confere nada e permitir salvar.
 append-requirement event: Quando o usuário executa ou agenda uma suíte, o sistema deve executar os testes que têm as etiquetas dela.
 append-requirement unwanted: O sistema não deve apagar um elemento em uso sem mostrar quais testes e fluxos dependem dele.
 append-requirement unwanted: O sistema não deve alterar um teste salvo ao organizar telas sem a confirmação do usuário.
@@ -61,6 +62,8 @@ append-criterion [verified] Corrigir um elemento corrige os testes e fluxos que 
 append-criterion [verified] Os testes de versões anteriores executam sem conversão, e o perfil leva e traz as telas — verified by `test/profile.test.ts`
 append-criterion [verified] Um teste montado só com escolhas na interface passa na execução — verified by `test/e2e-builder.test.ts`
 append-criterion [verified] Um trecho gravado entra no ponto escolhido do teste — verified by `test/e2e-builder.test.ts`
+append-criterion [verified] Conferir uma tela mostra quais elementos estão estáveis, frágeis e não achados — verified by `test/e2e-builder.test.ts`
+append-criterion [verified] Reordenar passos funciona só com o teclado — verified by `test/e2e-builder.test.ts`
 append-criterion [verified] Excluir um elemento em uso mostra os testes afetados e pede confirmação — verified by `test/e2e-builder.test.ts`
 append-criterion [verified] Uma suíte executa só os testes com as etiquetas dela — verified by `test/e2e-builder.test.ts`
 ```

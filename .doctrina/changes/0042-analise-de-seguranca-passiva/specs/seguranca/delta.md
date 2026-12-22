@@ -32,16 +32,17 @@ Aponta problemas de segurança visíveis na página que o QA está acessando, se
 ### Event-driven
 
 - Quando o usuário pede a análise, o sistema deve conferir HTTPS, cabeçalhos, cookies, dados expostos e bibliotecas JavaScript da página aberta.
-- Quando uma biblioteca tem falha publicada, o sistema deve mostrar a versão encontrada, o identificador da falha e a versão que a corrige.
+- Quando uma biblioteca tem falha publicada, o sistema deve mostrar a versão encontrada, o identificador da falha, a versão que a corrige e a data da base usada.
 - Quando o usuário transforma um achado em bug, o sistema deve preencher o relato com a evidência mascarada, a página e a correção sugerida.
 - Quando um teste tem o passo de segurança, o sistema deve falhar se houver problema da gravidade escolhida ou maior que não foi aceito.
-- Quando o usuário aceita um problema conhecido, o sistema deve exigir o motivo e mostrá-lo no resultado.
+- Quando o usuário aceita um problema conhecido, o sistema deve exigir o motivo, guardar quem aceitou e uma validade opcional, e mostrá-los no resultado.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve mostrar, guardar nem exportar o valor de um cookie, token ou senha encontrado.
 - O sistema não deve apresentar como falha um cabeçalho que não se aplica àquele tipo de resposta ou a um endereço local.
 - O sistema não deve enviar para fora o endereço nem o conteúdo da página analisada.
+- O sistema não deve continuar tratando como aceito um problema cuja validade venceu.
 
 ## Acceptance criteria
 
@@ -53,6 +54,7 @@ Aponta problemas de segurança visíveis na página que o QA está acessando, se
 6. [verified] Um achado vira bug com evidência mascarada e só depois da confirmação — verified by `test/e2e-security.test.ts`
 7. [verified] O passo falha no embutido e no Chrome com o mesmo problema, e passa quando ele é aceito com motivo — verified by `test/e2e-security-step.test.ts`
 8. [verified] No projeto exportado, a verificação falha e passa nas mesmas páginas — verified by `test/e2e-security-step.test.ts`
+9. [verified] Um problema aceito volta a derrubar o teste depois da validade — verified by `test/security-rules.test.ts`
 
 ## Maturity
 

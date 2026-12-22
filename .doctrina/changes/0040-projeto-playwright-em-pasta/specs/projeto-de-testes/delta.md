@@ -28,6 +28,7 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 - O sistema deve organizar o projeto em roteiros, telas, fluxos, base comum e dados, e um roteiro não deve chamar a base comum para agir na página.
 - O sistema deve tratar a pasta do projeto aberto como a origem dos testes, telas, fluxos e suítes que exibe.
 - O sistema deve dar a cada teste uma identidade que não muda com o nome, a pasta nem o computador.
+- O sistema deve tratar o número do teste como atalho deste computador, sem gravá-lo no projeto.
 - O sistema deve gerar o mesmo arquivo para o mesmo conteúdo, para que só o que mudou apareça como mudança.
 
 ### Event-driven
@@ -45,6 +46,7 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 - O sistema não deve gravar senhas, tokens, sessões, CPF ou CNPJ de teste nem capturas de falha na pasta do projeto.
 - O sistema não deve sobrescrever um arquivo que não gerou nem um código alterado à mão sem a confirmação do usuário.
 - O sistema não deve deixar um item pela metade quando a gravação falha.
+- O sistema não deve incluir execuções nem bugs na pasta do projeto.
 - O sistema não deve ler nem gravar fora da pasta do projeto a partir do conteúdo de um arquivo dele.
 
 ## Acceptance criteria
