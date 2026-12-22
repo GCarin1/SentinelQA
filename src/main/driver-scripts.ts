@@ -7,6 +7,90 @@ import { DESCRIBE_ELEMENT } from './browsers/inspect-element'
  */
 
 export const HELPERS = `
+  // Componentes web: o conteúdo de um shadow DOM aberto fica fora do documento, e a busca entra nele como o Playwright entra.
+  /** Pai do elemento; dentro de um componente, o último pai é o próprio componente. */
+  const above = (node) => node.parentElement || (node.parentNode && node.parentNode.host) || null
+  /** Pai de quem aparece na tela: o conteúdo colocado em um componente fica dentro da parte que o mostra. */
+  const around = (node) => node.assignedSlot || above(node)
+  const chain = (node, up) => { const all = []; for (let at = node; at; at = up(at)) all.push(at); return all }
+  const inside = (outer, node, up = above) => { for (let at = node; at; at = up(at)) if (at === outer) return true; return false }
+  const nearest = (el, css) => chain(el, around).find((node) => node.matches(css)) || null
+  // A lista vale só até o fim da tarefa em andamento, porque a página muda.
+  let found = null
+  const components = () => {
+    if (found) return found
+    const hosts = []
+    const walk = (root) => { for (const el of root.querySelectorAll('*')) if (el.shadowRoot) { hosts.push(el); walk(el.shadowRoot) } }
+    walk(document)
+    const slots = hosts.flatMap((host) => [...host.shadowRoot.querySelectorAll('slot')])
+    found = { hosts, holders: new Set(hosts.flatMap((host) => chain(host, above))), mixed: new Set([...hosts, ...slots].flatMap((node) => chain(node, around))), kept: new Map() }
+    queueMicrotask(() => { found = null })
+    return found
+  }
+  const rootsIn = (root) => [root, ...components().hosts.filter((host) => root === document || inside(root, host)).map((host) => host.shadowRoot)]
+  /** Os elementos na ordem da página, com os de dentro dos componentes. */
+  const everything = (css) => {
+    if (!components().hosts.length) return [...document.querySelectorAll(css)]
+    const out = []
+    const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.matches(css)) out.push(el); if (el.shadowRoot) walk(el.shadowRoot) } }
+    walk(document)
+    return out
+  }
+  /** Um caminho como "x-card > button" passa pela borda do componente, o que o CSS do navegador não faz. */
+  const query = (css, root) => {
+    const roots = rootsIn(root)
+    if (roots.length === 1 && root.getRootNode() === document) return [...root.querySelectorAll(css)]
+    const parts = css.trim().match(/(?:\\[(?:"(?:\\\\.|[^"\\\\])*"|[^\\]"])*\\]|\\((?:[^()"]|"[^"]*")*\\)|\\\\[0-9a-f]{1,6}\\s?|\\\\.|[^\\s>+~,[(\\\\])+|[>+~,]/gi) || []
+    if (parts.includes(',')) {
+      const groups = [[]]
+      for (const part of parts) part === ',' ? groups.push([]) : groups.at(-1).push(part)
+      return [...new Set(groups.flatMap((group) => query(group.join(' '), root)))]
+    }
+    if (parts.length < 2 || parts.some((part) => /^[+~]$/.test(part))) return roots.flatMap((item) => [...item.querySelectorAll(css)])
+    const fits = (el, at) => {
+      if (!el.matches(parts[at])) return false
+      if (!at) return true
+      const child = parts[at - 1] === '>'
+      const parents = chain(above(el), above)
+      return (child ? parents.slice(0, 1) : parents).some((parent) => fits(parent, child ? at - 2 : at - 1))
+    }
+    return roots.flatMap((item) => [...item.querySelectorAll(parts.at(-1))]).filter((el) => fits(el, parts.length - 1))
+  }
+  /** Guarda o que já foi calculado para a mesma página, até o fim da tarefa. */
+  const once = (kind, key, make) => {
+    const { kept } = components()
+    if (!kept.has(kind)) kept.set(kind, new Map())
+    const known = kept.get(kind)
+    if (!known.has(key)) known.set(key, make())
+    return known.get(key)
+  }
+  /** O que está dentro de um elemento na tela. */
+  const contents = (node) => [...(node.localName === 'slot' ? node.assignedNodes({ flatten: true }) : (node.shadowRoot || node).childNodes)]
+  /** Como innerText, com o texto dos componentes. */
+  const shown = (el) => {
+    const { mixed } = components()
+    if (!el || !mixed.has(el)) return (el && el.innerText) || ''
+    const read = (node) => {
+      if (node.nodeType !== 1 || /^(script|style|noscript|template)$/.test(node.localName)) return ''
+      const css = getComputedStyle(node)
+      if (!css.display || css.display === 'none') return ''
+      const text = mixed.has(node)
+        ? contents(node).map((child) => (child.nodeType !== 3 ? read(child) : css.visibility === 'visible' ? child.data.replace(/\\s+/g, ' ') : '')).join('')
+        : node.innerText || ''
+      return /^(inline|contents)/.test(css.display) ? text : '\\n' + text + '\\n'
+    }
+    return read(el).replace(/\\s*\\n\\s*/g, '\\n').trim()
+  }
+  /** O elemento que recebe o clique neste ponto. */
+  const topAt = (x, y) => {
+    let top = document.elementFromPoint(x, y)
+    while (top && top.shadowRoot) {
+      const inner = top.shadowRoot.elementFromPoint(x, y)
+      if (!inner || inner.getRootNode() !== top.shadowRoot) break
+      top = inner
+    }
+    return top
+  }
   const visible = (el) => {
     const rect = el.getBoundingClientRect()
     const css = getComputedStyle(el)
@@ -33,19 +117,20 @@ export const HELPERS = `
     if (node.nodeType === 3) return node.data
     if (node.nodeType !== 1 || node === own || /^(script|style|noscript|template)$/.test(node.localName)) return ''
     const css = getComputedStyle(node)
-    if (node.getAttribute('aria-hidden') === 'true' || css.display === 'none' || css.visibility === 'hidden') return ''
+    if (node.getAttribute('aria-hidden') === 'true' || !css.display || css.display === 'none' || css.visibility === 'hidden') return ''
     const label = clean(node.getAttribute('aria-label'))
     if (label) return label
     if (node.localName === 'img') return node.alt || ''
     if (own && /^(input|select|textarea)$/.test(node.localName)) return node.localName === 'input' ? node.value : ''
     const written = (pseudo) => (/^"(.*)"$/.exec(getComputedStyle(node, pseudo).content) || ['', ''])[1]
-    const text = written('::before') + [...node.childNodes].map((child) => spoken(child, own)).join('') + written('::after')
+    const text = written('::before') + contents(node).map((child) => spoken(child, own)).join('') + written('::after')
     return css.display === 'inline' ? text : ' ' + text + ' '
   }
   const NAMED_BY_CONTENT = /^(button|cell|checkbox|columnheader|gridcell|heading|link|menuitem|menuitemcheckbox|menuitemradio|option|radio|row|rowheader|switch|tab|tooltip|treeitem)$/
-  const labelledBy = (el) => (el.getAttribute('aria-labelledby') || '').split(/\\s+/).map((id) => id && document.getElementById(id)).filter(Boolean)
+  const labelledBy = (el) => (el.getAttribute('aria-labelledby') || '').split(/\\s+/).map((id) => id && el.getRootNode().getElementById(id)).filter(Boolean)
   /** Nome acessível, para o mesmo elemento ser achado aqui e pelo getByRole do Playwright. */
-  const accessibleName = (el) => {
+  const accessibleName = (el) => once('nome', el, () => nameFor(el))
+  const nameFor = (el) => {
     const by = labelledBy(el).map((item) => spoken(item, null)).join(' ')
     if (clean(by)) return clean(by)
     const button = el.localName === 'input' && /^(button|submit|reset|image)$/.test(el.type)
@@ -58,12 +143,17 @@ export const HELPERS = `
       el.getAttribute('title') || (/^(input|textarea)$/.test(el.localName) ? el.placeholder : '')
     )
   }
-  const rawText = (el) => clean([...el.querySelectorAll('script,style,noscript')].reduce((text, inner) => text.replace(inner.textContent, ''), el.textContent))
+  const written = (el) => {
+    if (!components().holders.has(el)) return [...el.querySelectorAll('script,style,noscript')].reduce((text, inner) => text.replace(inner.textContent, ''), el.textContent)
+    return [...el.childNodes, ...(el.shadowRoot ? el.shadowRoot.childNodes : [])]
+      .map((node) => (node.nodeType === 3 ? node.data : node.nodeType === 1 && !/^(script|style|noscript)$/.test(node.localName) ? written(node) : '')).join('')
+  }
+  const rawText = (el) => once('texto', el, () => clean(written(el)))
   const labelsOf = (el) => [...[...(el.labels || []), ...labelledBy(el)].map(rawText), clean(el.getAttribute('aria-label'))].filter(Boolean)
   const ROLE_TAGS = { button: 'button,input', link: 'a', textbox: 'input,textarea', searchbox: 'input', spinbutton: 'input', checkbox: 'input', radio: 'input', slider: 'input', combobox: 'select,input', listbox: 'select', heading: 'h1,h2,h3,h4,h5,h6', img: 'img', option: 'option', navigation: 'nav', main: 'main', dialog: 'dialog', table: 'table', progressbar: 'progress' }
   const matches = (selector, root = document) => {
     const [, kind, rest] = /^(papel|rotulo|texto|dentro)=([\\s\\S]*)$/.exec(selector) || []
-    const all = (css) => [...root.querySelectorAll(css)]
+    const all = (css) => (root === document ? once('css', css, () => query(css, root)) : query(css, root))
     try {
       if (kind === 'dentro') {
         const at = rest.indexOf(' >> ')
@@ -75,11 +165,11 @@ export const HELPERS = `
       const [first, text] = [rest.slice(0, at), rest.slice(at + 1)]
       if (kind === 'papel') {
         const css = [ROLE_TAGS[first], '[role~=' + JSON.stringify(first) + ']'].filter(Boolean).join(',')
-        return all(css).filter((el) => roleOf(el) === first && !el.closest('[aria-hidden=true]') && accessibleName(el) === text)
+        return all(css).filter((el) => roleOf(el) === first && !nearest(el, '[aria-hidden=true]') && accessibleName(el) === text)
       }
-      if (first) return all(first).filter((el) => clean(el.innerText) === text)
-      const whole = all('*').filter((el) => !/^(script|style|noscript|title|head|html)$/.test(el.localName) && el.textContent.length >= text.length && rawText(el) === text)
-      return whole.filter((el) => !whole.some((other) => other !== el && el.contains(other)))
+      if (first) return all(first).filter((el) => clean(shown(el)) === text)
+      const whole = all('*').filter((el) => !/^(script|style|noscript|title|head|html)$/.test(el.localName) && (el.textContent.length >= text.length || components().holders.has(el)) && rawText(el) === text)
+      return whole.filter((el) => !whole.some((other) => other !== el && inside(el, other)))
     } catch { return [] }
   }
   const find = (selector) => matches(selector).filter(visible)
@@ -97,7 +187,7 @@ export const DESCRIBE = `
   const nameOf = (el) => clean(
     el.getAttribute('aria-label') ||
     labelText(el) ||
-    (/^(input|select|textarea)$/.test(el.localName) ? '' : el.innerText) ||
+    (/^(input|select|textarea)$/.test(el.localName) ? '' : shown(el)) ||
     el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') ||
     (el.querySelector('img[alt]') || { alt: '' }).alt ||
     (/^(submit|button)$/.test(el.type) ? el.value : '') || el.getAttribute('name') || el.id || el.localName
@@ -127,7 +217,7 @@ export const DESCRIBE = `
     for (const attr of TEST_IDS) if (stable(el, attr)) add(attribute('', attr, stable(el, attr)))
     if (!out.length) {
       // O nome se repete na página: vale dentro da menor parte com nome próprio em que ele é único.
-      for (let node = el.parentElement; node && !out.length; node = node.parentElement) {
+      for (let node = above(el); node && !out.length; node = above(node)) {
         const attr = TEST_IDS.find((item) => stable(node, item))
         const title = /^(dialog|navigation|region|form|table)$/.test(roleOf(node)) && accessibleName(node)
         const scope = attr ? attribute('', attr, stable(node, attr)) : stable(node, 'id') ? '#' + CSS.escape(node.id) : usable(title) ? 'papel=' + roleOf(node) + '|' + title : null
@@ -143,7 +233,7 @@ export const DESCRIBE = `
       if (start !== value && start.trim().length >= 8) add(attribute(el.localName, attr, start, '^='))
       if (!generated(value)) add(attribute(el.localName, attr, value))
     }
-    const text = clean(el.innerText)
+    const text = clean(shown(el))
     if (text && text.length <= 80 && !isField) add('texto=' + el.localName + '|' + text)
     const href = el.localName === 'a' && stable(el, 'href')
     if (href && !/^#|^javascript:|[?]/i.test(href)) add(attribute('a', 'href', href))
@@ -151,12 +241,12 @@ export const DESCRIBE = `
     // A posição é o último recurso: numa mudança de tela ela aponta para outro elemento sem avisar.
     if (out.length) return out
     const path = []
-    for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+    for (let node = el; node; node = above(node)) {
       // Contada a partir de um ancestral com nome próprio, ela resiste a mudanças no resto da página.
       const attr = node !== el && TEST_IDS.find((name) => stable(node, name))
       const anchor = attr ? attribute('', attr, stable(node, attr)) : node !== el && stable(node, 'id') ? '#' + CSS.escape(node.id) : null
       if (anchor && matches(anchor).length === 1) { path.unshift(anchor); break }
-      const same = node.parentElement ? [...node.parentElement.children].filter((o) => o.localName === node.localName) : []
+      const same = [...node.parentNode.children].filter((o) => o.localName === node.localName)
       path.unshift(node.localName + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(node) + 1) + ')' : ''))
     }
     add(path.join(' > '))
@@ -167,10 +257,10 @@ export const DESCRIBE = `
 /** Lista o que dá para usar na página, com nomes e seletores candidatos. */
 export const SNAPSHOT = `(() => {
   ${HELPERS}
-  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable=true],[onclick],' +
+  const useful = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable=true],[onclick],' +
     ['button','link','checkbox','radio','tab','menuitem','option','switch','combobox','textbox'].map((r) => '[role=' + r + ']').join(',')
   ${DESCRIBE}
-  const elements = [...document.querySelectorAll(query)].filter(visible).slice(0, 150).map((el) => ({
+  const elements = everything(useful).filter(visible).slice(0, 150).map((el) => ({
     kind: el.getAttribute('role') || (el.localName === 'input' ? 'input ' + el.type : el.localName),
     label: nameOf(el),
     value: el.type === 'password' ? (el.value ? '(preenchida)' : '')
@@ -190,7 +280,7 @@ export const SNAPSHOT = `(() => {
     ].filter(Boolean),
     selectors: selectorsOf(el),
   })).filter((el) => el.selectors.length)
-  return { url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 6000), elements }
+  return { url: location.href, title: document.title, text: shown(document.body).slice(0, 6000), elements }
 })()`
 
 /**
@@ -206,19 +296,19 @@ export const LOCATE = (selectors: string[]) => `(() => {
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
   }
   const isReachable = (el, { x, y }) => {
-    const top = document.elementFromPoint(x, y)
-    return Boolean(top && (top === el || el.contains(top) || top.contains(el) || (el.labels && [...el.labels].some((l) => l.contains(top)))))
+    const top = topAt(x, y)
+    return Boolean(top && (inside(el, top, around) || inside(top, el, around) || (el.labels && [...el.labels].some((l) => inside(l, top, around)))))
   }
-  const found = selectors.map(find)
-  let el = found.find((hits) => hits.length === 1)?.[0]
+  const hitsOf = selectors.map(find)
+  let el = hitsOf.find((hits) => hits.length === 1)?.[0]
   if (!el) {
-    const many = found.filter((hits) => hits.length > 1 && hits.length <= 20)
+    const many = hitsOf.filter((hits) => hits.length > 1 && hits.length <= 20)
     for (const hits of many) {
       const free = hits.filter((hit) => isReachable(hit, center(hit)))
       if (free.length === 1) { el = free[0]; break }
     }
     if (!el) {
-      const count = Math.max(0, ...found.map((hits) => hits.length))
+      const count = Math.max(0, ...hitsOf.map((hits) => hits.length))
       return count ? { state: 'repetido', count } : { state: selectors.some((selector) => matches(selector).length) ? 'escondido' : 'ausente' }
     }
   }
@@ -236,13 +326,14 @@ export const PREPARE_FILL = (value: string) => `(() => {
   if (el.localName !== 'input' && el.localName !== 'textarea' && !el.isContentEditable) return 'incompativel'
   if (/^(date|time|month|week|datetime-local|color|range)$/.test(el.type)) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
     return el.value === value ? 'pronto' : 'incompativel'
   }
   el.focus()
   if (el.select) el.select()
-  else getSelection().selectAllChildren(el)
+  else if (el.getRootNode() === document) getSelection().selectAllChildren(el)
+  else document.execCommand('selectAll')
   document.execCommand('delete')
   return 'digitar'
 })()`
@@ -254,31 +345,33 @@ export const SELECT_OPTION = (label: string) => `(() => {
   const option = [...el.options].find((o) => clean(o.text) === ${JSON.stringify(label)} || o.value === ${JSON.stringify(label)})
   if (!option) return 'ausente'
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, option.value)
-  el.dispatchEvent(new Event('input', { bubbles: true }))
+  el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
   el.dispatchEvent(new Event('change', { bubbles: true }))
   return 'pronto'
 })()`
 
 export const HAS_TEXT = (text: string) => `(() => {
-  const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
-  return clean(document.body && document.body.innerText).includes(clean(${JSON.stringify(text)}))
+  ${HELPERS}
+  const lower = (value) => clean(value).toLowerCase()
+  return lower(shown(document.body)).includes(lower(${JSON.stringify(text)}))
 })()`
 
 /** O último elemento achado mostra o texto. Num campo, vale o que está escrito nele. */
 export const TARGET_HAS = (text: string) => `(() => {
-  const clean = (value) => (value || '').replace(/\\s+/g, ' ').trim().toLowerCase()
+  ${HELPERS}
+  const lower = (value) => clean(value).toLowerCase()
   const el = window.__sentinelTarget
-  const shown = el.localName === 'select' ? el.selectedOptions[0] && el.selectedOptions[0].text : /^(input|textarea)$/.test(el.localName) ? el.value : el.innerText
-  return clean(shown).includes(clean(${JSON.stringify(text)}))
+  const text = el.localName === 'select' ? el.selectedOptions[0] && el.selectedOptions[0].text : /^(input|textarea)$/.test(el.localName) ? el.value : shown(el)
+  return lower(text).includes(lower(${JSON.stringify(text)}))
 })()`
 
 /** O que a página oferece para guardar em uma tela: onde se age e o que se confere. */
 export const PAGE_ELEMENTS = `(() => {
   ${HELPERS}
   ${DESCRIBE}
-  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,h1,h2,h3,img[alt]:not([alt=""]),[contenteditable=""],[contenteditable=true],[data-testid],' +
+  const useful = 'a[href],button,input:not([type=hidden]),select,textarea,summary,h1,h2,h3,img[alt]:not([alt=""]),[contenteditable=""],[contenteditable=true],[data-testid],' +
     ['button','link','checkbox','radio','tab','menuitem','switch','combobox','textbox','alert','status'].map((r) => '[role=' + r + ']').join(',')
-  return [...document.querySelectorAll(query)].filter(visible).slice(0, 200).map((el) => {
+  return everything(useful).filter(visible).slice(0, 200).map((el) => {
     const selectors = selectorsOf(el)
     return { name: nameOf(el), kind: roleOf(el) || '', selectors, counts: selectors.map((selector) => find(selector).length) }
   }).filter((el) => el.selectors.length)
@@ -302,9 +395,11 @@ export const FIND_DEFECT = (place: DefectPlace) => `(() => {
   const byText = () => {
     const wanted = clean(place)
     // O menor bloco que contém o texto.
-    return [...document.querySelectorAll('body *')]
-      .filter((el) => el.innerText && clean(el.innerText).includes(wanted) && visible(el))
-      .sort((a, b) => a.innerText.length - b.innerText.length || (a.contains(b) ? 1 : -1))[0]
+    return everything('*')
+      .filter((el) => !/^(html|head|body)$/.test(el.localName) && !el.closest('head'))
+      .map((el) => ({ el, text: clean(shown(el)) }))
+      .filter(({ el, text }) => text.includes(wanted) && visible(el))
+      .sort((a, b) => a.text.length - b.text.length || (inside(a.el, b.el) ? 1 : -1))[0]?.el
   }
   const el = Array.isArray(place) ? place.map(find).find((all) => all.length === 1)?.[0] : byText()
   if (!el) return null

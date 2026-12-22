@@ -8,7 +8,9 @@ const OWNER = 'button, a[href], input, select, textarea, summary, [role=button],
 /** Roda com `this` igual ao nó sob o cursor e devolve o elemento a que o menu se refere. */
 export const TARGET_ELEMENT = `function () {
   const el = this.nodeType === 1 ? this : this.parentElement
-  return el.closest(${JSON.stringify(OWNER)}) || el
+  // O conteúdo colocado em um componente pertence ao botão que o mostra, mesmo do outro lado da borda.
+  for (let node = el; node; node = node.assignedSlot || node.parentElement || (node.parentNode && node.parentNode.host)) if (node.matches(${JSON.stringify(OWNER)})) return node
+  return el
 }`
 
 /** Nome para a pessoa reconhecer o elemento e se ele está em um quadro da página. */

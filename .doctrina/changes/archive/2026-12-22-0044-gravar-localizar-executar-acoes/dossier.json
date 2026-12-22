@@ -1,0 +1,59 @@
+{
+  "change": "0044-gravar-localizar-executar-acoes",
+  "title": "Gravar, localizar e executar ações em elementos dentro de shadow DOM (componentes web), em vez de recusar",
+  "lane": "product",
+  "why": "Gravar, localizar e executar ações em elementos dentro de shadow DOM (componentes web), em vez de recusar",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "O sistema deve gravar, localizar, conferir e executar os elementos de componentes com shadow DOM aberto do mesmo jeito que os do resto da página, com localizadores que o Playwright também entende."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve deixar de avisar quando um componente com shadow DOM fechado impede a gravação do que foi preenchido nele."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "O motor e o Playwright acham o mesmo elemento dentro de componentes aninhados, repetidos e com conteúdo encaixado",
+      "proof": "test/shadow.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste gravado dentro de componentes, com campos, senha, lista e botões, passa no navegador embutido e no Chrome, e um componente fechado gera aviso",
+      "proof": "test/e2e-shadow.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Motor, gravação, avisos e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/shadow.test.ts test/locators.test.ts test/e2e-shadow.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/recording.ts",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

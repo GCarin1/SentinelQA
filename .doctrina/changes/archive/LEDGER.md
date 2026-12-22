@@ -40,3 +40,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0036-ide-como-conexao-de-ia — IDE como conexão de IA (specs: conectores-de-agente MODIFIED, ponte-ide MODIFIED)
 - 2026-12-22 — 0037-menu-do-elemento-completo — Menu do elemento completo (specs: captura-de-bugs MODIFIED)
 - 2026-12-22 — 0038-telas-de-bugs-e-testes — Telas de bugs e testes (specs: captura-de-bugs MODIFIED, modo-agente MODIFIED, testes MODIFIED)
+- 2026-12-22 — 0044-gravar-localizar-executar-acoes — Gravar, localizar e executar ações em elementos dentro de shadow DOM (componentes web), em vez de recusar (specs: testes MODIFIED)

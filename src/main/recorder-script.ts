@@ -23,10 +23,21 @@ export const RECORDER = `(() => {
   const elementOf = (event) => {
     const el = event.composedPath()[0]
     if (!event.isTrusted || !el || el.nodeType !== 1) return null
-    if (el.getRootNode() === document) return el
-    if (event.type !== 'keydown' && event.type !== 'focusin') warn('sombra')
-    return null
+    listenInside(event)
+    return el
   }
+  /** A escolha em uma lista e a troca de campo não saem do componente: cada um em uso ganha a própria escuta. */
+  const listened = new WeakSet()
+  const listenInside = (event) => {
+    for (const root of event.composedPath()) {
+      if (root.nodeType !== 11 || listened.has(root)) continue
+      listened.add(root)
+      root.addEventListener('focusin', onFocus, true)
+      root.addEventListener('change', onChange, true)
+    }
+  }
+  /** Um componente fechado esconde de nós o que tem dentro: o que chega é ele mesmo. */
+  const isClosed = (el) => el.localName.includes('-') && !el.shadowRoot
   /** Campo de texto em que a ação aconteceu. */
   const fieldOf = (el) => {
     if (el.isContentEditable) {
@@ -43,14 +54,14 @@ export const RECORDER = `(() => {
   }
   /** O elemento clicado, ou o ancestral mais próximo que dá para achar de novo. */
   const reachable = (el) => {
-    for (let node = el; node && node !== document.body; node = node.parentElement) {
+    for (let node = el; node && node !== document.body; node = around(node)) {
       const selectors = selectorsOf(node)
       if (selectors.length) return { label: nameOf(node), selectors }
     }
     return null
   }
 
-  addEventListener('focusin', (event) => {
+  const onFocus = (event) => {
     const el = elementOf(event)
     const field = el && fieldOf(el)
     if (!field) return
@@ -58,7 +69,8 @@ export const RECORDER = `(() => {
     describe(field)
     // Continua sendo senha mesmo que a página ofereça "mostrar senha".
     if (field.type === 'password' || /password/.test(field.autocomplete || '')) secrets.add(field)
-  }, true)
+  }
+  addEventListener('focusin', onFocus, true)
 
   addEventListener('click', (event) => {
     const el = elementOf(event)
@@ -67,9 +79,9 @@ export const RECORDER = `(() => {
     if (enterInField && event.detail === 0) return
     if (labelled === el) { labelled = null; return }
     labelled = null
-    const action = el.closest(interactive)
-    const label = el.closest('label')
-    if (label && label.control && label.control !== el && !(action && label.contains(action))) {
+    const action = nearest(el, interactive)
+    const label = nearest(el, 'label')
+    if (label && label.control && label.control !== el && !(action && inside(label, action, around))) {
       // O navegador repete o clique no campo do rótulo. Vale um dos dois: o do campo, se ele estiver à vista.
       if (visible(label.control)) return
       labelled = label.control
@@ -81,7 +93,7 @@ export const RECORDER = `(() => {
       const target = describe(field)
       return void (target ? send({ type: 'clicar', target }) : warn('elemento'))
     }
-    if (el.closest('select')) return
+    if (nearest(el, 'select')) return
     if (el.localName === 'input' && el.type === 'file') return warn('arquivo')
     if (!action) {
       // Um clique no vazio não faz nada, e repeti-lo no centro do bloco poderia acertar outra coisa.
@@ -89,28 +101,31 @@ export const RECORDER = `(() => {
       if (el.children.length && getComputedStyle(el).cursor !== 'pointer') return
     }
     const target = reachable(action || el)
-    if (target) send({ type: 'clicar', target })
-    else warn('elemento')
+    if (!target) return warn('elemento')
+    send({ type: 'clicar', target })
+    if (!action && isClosed(el) && !el.children.length && !clean(el.textContent)) warn('fechado')
   }, true)
 
   addEventListener('input', (event) => {
     const el = elementOf(event)
     const field = el && fieldOf(el)
+    if (el && !field && isClosed(el)) return warn('sombra')
     if (!field) return
     const target = describe(field)
     if (!target) return warn('elemento')
     if (field.type === 'password') secrets.add(field)
-    send({ type: 'preencher', target, value: field.isContentEditable ? field.innerText : field.value, secret: secrets.has(field) })
+    send({ type: 'preencher', target, value: field.isContentEditable ? shown(field) : field.value, secret: secrets.has(field) })
   }, true)
 
-  addEventListener('change', (event) => {
+  const onChange = (event) => {
     const el = elementOf(event)
     if (!el || el.localName !== 'select') return
     if (el.multiple) return warn('multipla')
     const target = reachable(el)
     if (target) send({ type: 'selecionar', target, value: clean(el.selectedOptions[0] && el.selectedOptions[0].text) })
     else warn('elemento')
-  }, true)
+  }
+  addEventListener('change', onChange, true)
 
   addEventListener('keydown', (event) => {
     if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
@@ -120,9 +135,9 @@ export const RECORDER = `(() => {
     const field = fieldOf(el)
     const press = () => send({ type: 'tecla', value: event.key, target: field && describe(field) })
     if (event.key === 'Escape') return press()
-    if (event.key !== 'Enter') return void (el.closest(listLike) && press())
+    if (event.key !== 'Enter') return void (nearest(el, listLike) && press())
     // Em botão ou link, o Enter vira um clique, que é gravado como clique.
-    if (!field) return void (el.closest('[role=menu],[role=listbox]') && !el.closest(interactive) && press())
+    if (!field) return void (nearest(el, '[role=menu],[role=listbox]') && !nearest(el, interactive) && press())
     if (field.localName === 'input') {
       enterInField = true
       press()
@@ -134,7 +149,11 @@ export const RECORDER = `(() => {
   addEventListener('keyup', () => { enterInField = false }, true)
 
   addEventListener('blur', (event) => {
-    if (event.target === window) setTimeout(() => document.activeElement && document.activeElement.localName === 'iframe' && warn('quadro'))
+    if (event.target === window) setTimeout(() => {
+      let active = document.activeElement
+      while (active && active.shadowRoot && active.shadowRoot.activeElement) active = active.shadowRoot.activeElement
+      if (active && active.localName === 'iframe') warn('quadro')
+    })
   })
 })()`
 
@@ -144,9 +163,10 @@ export const PICK = `function () {
   ${DESCRIBE}
   const el = this.nodeType === 1 ? this : this.parentElement
   if (el.ownerDocument.defaultView !== top) return 'quadro'
-  if (el.getRootNode() !== document) return 'sombra'
+  // Em um componente fechado, a busca não entra.
+  for (let root = el.getRootNode(); root !== document; root = root.host.getRootNode()) if (root.host.shadowRoot !== root) return 'sombra'
   const isField = /^(input|select|textarea)$/.test(el.localName)
   const selectors = selectorsOf(el)
-  const text = isField ? '' : clean(el.innerText)
+  const text = isField ? '' : clean(shown(el))
   return text || selectors.length ? { text, target: { label: nameOf(el), selectors } } : 'elemento'
 }`

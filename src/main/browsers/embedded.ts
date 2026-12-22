@@ -97,7 +97,7 @@ interface Capture {
 type PickProblem = 'quadro' | 'sombra' | 'elemento'
 const PICK_PROBLEM: Record<PickProblem, string> = {
   quadro: 'Esse elemento está dentro de um quadro (iframe) da página, e um teste não o alcança.',
-  sombra: 'Esse componente isola os próprios elementos (shadow DOM), e um teste não os alcança.',
+  sombra: 'Esse componente é fechado (shadow DOM fechado), e um teste não alcança o que está dentro dele.',
   elemento: 'Não foi possível identificar esse elemento de um jeito que o teste encontre depois.',
 }
 
@@ -539,7 +539,7 @@ export class SiteBrowser implements BrowserPort {
     const { viewport } = this
     // Uma folha adotada não passa pela política de conteúdo do site, que pode recusar um estilo escrito na página.
     const covered = ignore.map((selector) => `${selector} { background: #808080 !important; } ${selector}, ${selector} * { color: transparent !important; } ${selector} * { visibility: hidden !important; }`)
-    await this.evaluate(`(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync(${JSON.stringify([STILL, ...covered].join('\n'))}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; window.__sentinelTela = sheet; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))) })()`)
+    await this.evaluate(`(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync(${JSON.stringify([STILL, ...covered].join('\n'))}); const roots = [document]; for (const root of roots) for (const el of root.querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot); for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]; window.__sentinelTela = { sheet, roots }; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))) })()`)
     this.still = true
     try {
       await this.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false, scale: 1 })
@@ -550,7 +550,7 @@ export class SiteBrowser implements BrowserPort {
       this.still = false
       this.metricsKey = ''
       this.layout()
-      await this.evaluate('(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.__sentinelTela); delete window.__sentinelTela })()').catch(() => {})
+      await this.evaluate('(() => { const { sheet, roots } = window.__sentinelTela; for (const root of roots) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((item) => item !== sheet); delete window.__sentinelTela })()').catch(() => {})
     }
   }
 

@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.17.0
+**Version:** 0.18.0
 
 ## Purpose
 
@@ -20,6 +20,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema deve manter o código da automação oculto até que o usuário peça para vê-lo.
 - O sistema deve mostrar as últimas 10 execuções de cada teste, com navegador e ambiente.
 - O sistema deve ordenar os testes de cada pasta com os que falharam primeiro e mostrar em cada linha as últimas execuções e os bugs ligados.
+- O sistema deve gravar, localizar, conferir e executar os elementos de componentes com shadow DOM aberto do mesmo jeito que os do resto da página, com localizadores que o Playwright também entende.
 
 ### Event-driven
 
@@ -78,6 +79,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve aprovar uma tela sem o pedido do usuário.
 - O sistema não deve mostrar no Gherkin, no código, no relatório ou no que envia à IA o CPF ou CNPJ de um teste com o mascaramento ligado.
 - O sistema não deve preferir um seletor com parte gerada, como um id com número longo ou um rótulo com contagem, quando há outro.
+- O sistema não deve deixar de avisar quando um componente com shadow DOM fechado impede a gravação do que foi preenchido nele.
 
 ## Acceptance criteria
 
@@ -131,6 +133,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 48. [verified] Testes selecionados mudam de pasta, e a pasta executa só os dela — verified by `test/e2e-organize.test.ts`
 49. [verified] Em cada pasta, os testes que falharam vêm primeiro, com as últimas execuções e os bugs ligados na linha — verified by `test/e2e-tests-list.test.ts`
 50. [verified] Uma etiqueta aplicada em lote chega só aos testes selecionados — verified by `test/e2e-tests-list.test.ts`
+51. [verified] O motor e o Playwright acham o mesmo elemento dentro de componentes aninhados, repetidos e com conteúdo encaixado — verified by `test/shadow.test.ts`
+52. [verified] Um teste gravado dentro de componentes, com campos, senha, lista e botões, passa no navegador embutido e no Chrome, e um componente fechado gera aviso — verified by `test/e2e-shadow.test.ts`
 
 ## Maturity
 

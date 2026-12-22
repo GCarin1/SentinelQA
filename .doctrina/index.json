@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.17.0",
+        "version": "0.18.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -926,6 +926,20 @@
             "capability": "modo-agente",
             "operation": "MODIFIED"
           },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0044-gravar-localizar-executar-acoes",
+        "title": "Gravar, localizar e executar ações em elementos dentro de shadow DOM (componentes web), em vez de recusar",
+        "path": ".doctrina/changes/archive/2026-12-22-0044-gravar-localizar-executar-acoes",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
           {
             "capability": "testes",
             "operation": "MODIFIED"

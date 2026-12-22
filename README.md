@@ -99,7 +99,7 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 3. Clique em **Verificar elemento** e depois no resultado que o teste deve conferir.
 4. Dê um nome e salve. O teste roda em qualquer dos navegadores.
 
-Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são gravados, e o aplicativo avisa quando isso acontece. Menus que só aparecem ao passar o mouse podem falhar na execução. A senha digitada fica guardada no computador, sem criptografia, e não aparece no Gherkin nem vai nas exportações.
+Componentes web (shadow DOM aberto) são gravados e executados como o resto da página, e o código exportado para o Playwright acha os mesmos elementos. Envio de arquivo, conteúdo de `iframe` e o que é preenchido em um componente fechado (shadow DOM fechado) não são gravados, e o aplicativo avisa quando isso acontece. Um clique em um componente fechado é gravado no centro dele. Menus que só aparecem ao passar o mouse podem falhar na execução. A senha digitada fica guardada no computador, sem criptografia, e não aparece no Gherkin nem vai nas exportações.
 
 ## Testar APIs e a página
 

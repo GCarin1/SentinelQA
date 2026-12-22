@@ -16,7 +16,8 @@ export const WARNINGS = {
   elemento: 'Não foi possível identificar esse elemento, e a ação não foi gravada.',
   multipla: 'Listas com mais de uma opção marcada não são gravadas.',
   quadro: 'O que está dentro de um quadro (iframe) não é gravado.',
-  sombra: 'Esse componente isola os próprios elementos (shadow DOM), e a ação não foi gravada.',
+  fechado: 'Esse componente é fechado (shadow DOM fechado). O clique foi gravado no centro dele: confira se é o lugar certo.',
+  sombra: 'Esse componente é fechado (shadow DOM fechado), e o que foi preenchido nele não foi gravado.',
 }
 
 export interface Recording {
