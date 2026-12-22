@@ -1,0 +1,23 @@
+---
+description: Doctrina — the change cycle, every turn; the full rules are in AGENTS.md
+alwaysApply: true
+---
+
+# Doctrina
+
+The canonical rules and command surface are in `../../AGENTS.md` — read it
+first. The change cycle applies to every request, whether or not it names
+Doctrina:
+
+- A request that changes behaviour is a change, opened BEFORE code is
+  edited: `doctrina work "<request>"`. One change per activity asked for.
+- An edit that changes nothing a spec says (a typo, a comment, a fix
+  restoring what it states) needs none: edit, `doctrina verify`, commit.
+- The first sentence to the human names the change id.
+- Read with `doctrina context <cap> --for "<task>" --concat`; `doctrina
+  prime` is the project's state, not the spec.
+- Project skills are in `.agents/skills/` (generated from `.doctrina/skills/`).
+- Finish with `doctrina close <id>` and repeat the archive path it prints.
+
+Do not add rules here: this file carries only the cycle, because Cursor's
+per-prompt hook cannot; everything else belongs in AGENTS.md.

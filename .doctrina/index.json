@@ -1,0 +1,23 @@
+{
+  "$schema_version": "0.1.0",
+  "project": "SentinelQA",
+  "framework_version": "0.29.3",
+  "last_updated": "2026-12-22",
+  "artifacts": {
+    "entrypoint": {
+      "path": "AGENTS.md"
+    },
+    "product": {
+      "path": ".doctrina/product.md",
+      "status": "active",
+      "version": "0.1.0",
+      "last_updated": "2026-12-22"
+    },
+    "specs": [],
+    "decisions": [],
+    "changes": [],
+    "changes_archive": [],
+    "skills": [],
+    "contracts": []
+  }
+}

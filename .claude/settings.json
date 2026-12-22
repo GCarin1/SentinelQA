@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "npx --no-install doctrina prime --hook claude 2>/dev/null || echo 'Doctrina: the session primer did not run (npx --no-install doctrina prime --hook claude failed here). Run it in a terminal to see why; doctrina doctor checks the hooks.'" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Grep|Glob",
+        "hooks": [
+          { "type": "command", "command": "node -e \"const r=require('child_process').spawnSync('npx --no-install doctrina guard hook --agent claude',{shell:true,stdio:['inherit','pipe','pipe']});if(r.status===0){process.stdout.write(r.stdout);process.stderr.write(r.stderr)}else{const e=String(r.stderr||r.error||'').trim().split('\\n')[0];const w='doctrina guard: '+(r.status===2?'the doctrina this hook runs has no guard command, so nothing checked this call. Update it: npm install -g doctrina-cli@latest (0.29.0 or later), or npm install where the project carries its own.':'the doctrina this hook runs did not start (exit '+r.status+(e?': '+e:'')+'), so nothing checked this call. Put doctrina on the PATH this agent runs its hooks with: npm install -g doctrina-cli@latest.')+' doctrina doctor says when the hook is answered.';console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'ask',permissionDecisionReason:w}}))}\"" }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "npx --no-install doctrina prime --pulse 2>/dev/null || true" }
+        ]
+      }
+    ]
+  }
+}

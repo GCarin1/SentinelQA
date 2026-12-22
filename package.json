@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "doctrina-cli": "^0.29.3"
+  }
+}
