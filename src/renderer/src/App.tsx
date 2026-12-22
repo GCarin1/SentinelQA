@@ -66,6 +66,7 @@ export function App() {
   const update = useEvent('update')
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
+  const batch = useEvent('batch', null)
   const recording = useEvent('recording', null)
   const ideTasks = useEvent('ideTasks', [])
   const ideOnline = useEvent('ideOnline', [])
@@ -218,6 +219,7 @@ export function App() {
             selected={openTest}
             select={setOpenTest}
             progress={testProgress}
+            batch={batch}
             settings={settings}
             save={save}
             notify={setNotice}

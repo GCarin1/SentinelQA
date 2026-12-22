@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -31,6 +31,29 @@ it('apaga a captura junto com o teste ou com a edição dos passos', () => {
   store.updateTest(id, { lastRun: failed }, image)
   store.deleteTest(id)
   expect(store.failureImage(id)).toBeNull()
+})
+
+it('guarda o vídeo da falha e o apaga quando o teste passa, é editado ou é excluído', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'video-')), 'x.webm')
+  writeFileSync(file, 'webm')
+  const fail = () => store.updateTest(id, { lastRun: failed }, image, file)
+  fail()
+  store.updateTest(id, { name: 'Outro nome' })
+  expect(store.failureVideo(id)?.toString()).toBe('webm')
+  store.updateTest(id, { lastRun: { ...failed, ok: true, failedStep: null } })
+  expect(store.failureVideo(id)).toBeNull()
+  fail()
+  store.updateTest(id, { steps: [], lastRun: null })
+  expect(store.failureVideo(id)).toBeNull()
+  fail()
+  store.deleteTest(id)
+  expect(store.failureVideo(id)).toBeNull()
+})
+
+it('mantém o resultado quando o vídeo não pode ser guardado', () => {
+  store.updateTest(id, { lastRun: failed }, image, '/nao/existe.webm')
+  expect(store.test(id).lastRun).toEqual(failed)
+  expect(store.failureVideo(id)).toBeNull()
 })
 
 it('leva a captura e o ambiente no relatório, dentro do próprio arquivo', () => {

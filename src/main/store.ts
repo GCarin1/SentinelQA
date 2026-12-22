@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { IdeTask } from '../shared/ide'
@@ -227,24 +227,33 @@ export class Store {
     return (this.db.prepare('SELECT * FROM tests ORDER BY id DESC').all() as unknown as TestRow[]).map(toTest)
   }
 
-  /** Um resultado novo, ou a falta dele, troca também a captura da falha. */
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; lastRun?: TestRun | null }, failure: Uint8Array | null = null): TestCase {
+  /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. */
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     this.db
       .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, last_run = ? WHERE id = ?')
       .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
-      if (failure) {
-        mkdirSync(join(this.dir, 'falhas'), { recursive: true })
-        writeFileSync(this.failureFile(id), failure)
-      } else rmSync(this.failureFile(id), { force: true })
+      this.clearFailure(id)
+      if (failure || video) mkdirSync(join(this.dir, 'falhas'), { recursive: true })
+      if (failure) writeFileSync(this.failureFile(id), failure)
+      try {
+        if (video) copyFileSync(video, this.videoFile(id))
+      } catch {
+        // Sem o vídeo, o resultado continua valendo. Metade de um arquivo não serve.
+        rmSync(this.videoFile(id), { force: true })
+      }
     }
     return next
   }
 
   deleteTest(id: number): void {
     this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
-    rmSync(this.failureFile(id), { force: true })
+    this.clearFailure(id)
+  }
+
+  private clearFailure(id: number): void {
+    for (const file of [this.failureFile(id), this.videoFile(id)]) rmSync(file, { force: true })
   }
 
   /** Tela no momento da última falha, em JPEG. */
@@ -253,8 +262,18 @@ export class Store {
     return existsSync(file) ? readFileSync(file) : null
   }
 
+  /** Vídeo da última falha, em WebM. */
+  failureVideo(id: number): Buffer<ArrayBuffer> | null {
+    const file = this.videoFile(id)
+    return existsSync(file) ? readFileSync(file) : null
+  }
+
   private failureFile(id: number): string {
     return join(this.dir, 'falhas', `${Number(id)}.jpg`)
+  }
+
+  private videoFile(id: number): string {
+    return join(this.dir, 'falhas', `${Number(id)}.webm`)
   }
 
   // ---- Conhecimento ----

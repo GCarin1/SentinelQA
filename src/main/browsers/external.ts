@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request } from 'playwright-core'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Video } from 'playwright-core'
 import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
 import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
 import type { Login } from './login'
@@ -36,8 +36,19 @@ export function listBrowsers(): BrowserInfo[] {
   return [{ id: 'embutido', label: BROWSER_LABEL.embutido, available: true, downloadable: false }, ...external]
 }
 
-/** Baixa o Firefox ou o WebKit na versão que o Playwright deste aplicativo espera. */
-export function downloadBrowser(id: 'firefox' | 'webkit'): Promise<void> {
+/** O programa que o Playwright usa para gravar vídeo já está no computador. */
+export function hasVideoRecorder(): boolean {
+  // O Playwright não publica este caminho na API. Se ele mudar, a gravação só fica indisponível.
+  try {
+    const { registry } = createRequire(__filename)('playwright-core/lib/coreBundle')
+    return existsSync(registry.registry.findExecutable('ffmpeg').executablePath())
+  } catch {
+    return false
+  }
+}
+
+/** Baixa um navegador, ou o gravador de vídeo, na versão que o Playwright deste aplicativo espera. */
+export function downloadBrowser(id: 'firefox' | 'webkit' | 'ffmpeg'): Promise<void> {
   const folder = dirname(createRequire(__filename).resolve('playwright-core/package.json'))
   // No aplicativo instalado, o instalador do Playwright fica fora do pacote para rodar como programa.
   const cli = join(folder.replace(/app\.asar(?!\.)/, 'app.asar.unpacked'), 'cli.js')
@@ -51,7 +62,7 @@ export function downloadBrowser(id: 'firefox' | 'webkit'): Promise<void> {
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr = (stderr + chunk).slice(-400)))
     child.on('error', reject)
     child.on('close', (code) =>
-      code === 0 ? resolve() : reject(new Error(`O download do ${BROWSER_LABEL[id]} falhou. ${stderr.trim()}`)),
+      code === 0 ? resolve() : reject(new Error(`O download do ${id === 'ffmpeg' ? 'gravador de vídeo' : BROWSER_LABEL[id]} falhou. ${stderr.trim()}`)),
     )
   })
 }
@@ -64,6 +75,8 @@ export interface LaunchOptions {
   position: Pick<Rect, 'x' | 'y'> | null
   /** Sessão do embutido, ou null para abrir sem login. */
   login: Login | null
+  /** Pasta onde gravar o vídeo, ou null para não gravar. */
+  videoDir: string | null
 }
 
 /** Navegador instalado na máquina, com janela e sessão próprias a cada execução. */
@@ -84,7 +97,7 @@ export class ExternalBrowser implements BrowserPort {
     readonly viewport: Viewport,
   ) {}
 
-  static async launch({ id, viewport, visible, position, login }: LaunchOptions): Promise<ExternalBrowser> {
+  static async launch({ id, viewport, visible, position, login, videoDir }: LaunchOptions): Promise<ExternalBrowser> {
     const executablePath = executableOf(id)
     if (!executablePath) throw new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`)
     const chromiumBased = id === 'chrome' || id === 'edge'
@@ -97,7 +110,11 @@ export class ExternalBrowser implements BrowserPort {
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
     })
     try {
-      const context = await browser.newContext({ viewport, ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}) })
+      const context = await browser.newContext({
+        viewport,
+        ...(videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}),
+        ...(login ? { storageState: { cookies: [], origins: login.origins } } : {}),
+      })
       // Um a um: um cookie que este navegador recusa não pode derrubar os outros.
       await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
       const self = new ExternalBrowser(browser, context, viewport)
@@ -115,7 +132,14 @@ export class ExternalBrowser implements BrowserPort {
 
   async close(): Promise<void> {
     this.onClosed = null
+    // Fechar antes a sessão termina de escrever o vídeo.
+    await this.context.close().catch(() => {})
     await this.browser.close().catch(() => {})
+  }
+
+  /** Vídeo da página atual. O arquivo só fica completo depois de `close`. */
+  get video(): Video | null {
+    return this.page.video()
   }
 
   private attach(page: Page): void {
@@ -286,4 +310,11 @@ export class ExternalBrowser implements BrowserPort {
     const shot = await this.page.screenshot({ type: 'jpeg', quality: 45, scale: 'css' })
     return `data:image/jpeg;base64,${shot.toString('base64')}`
   }
+}
+
+/** Até 1280 px de largura: o texto continua legível e o arquivo, pequeno. O codec só aceita lados pares. */
+function videoSize({ width, height }: Viewport): Viewport {
+  const scale = Math.min(1, 1280 / Math.max(width, height))
+  const even = (side: number) => Math.max(2, Math.floor((side * scale) / 2) * 2)
+  return { width: even(width), height: even(height) }
 }

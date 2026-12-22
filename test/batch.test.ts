@@ -20,6 +20,36 @@ it('executa só os testes pedidos e ignora os que foram excluídos', async () =>
   store.close()
 })
 
+it('roda ao mesmo tempo só o número escolhido e informa o andamento', async () => {
+  const store = new Store(mkdtempSync(join(tmpdir(), 'grupo-')))
+  const ids = Array.from({ length: 5 }, (_, index) => store.addTest({ feature: 'F', name: `T${index}`, steps, viewport: null }).id)
+  const seen: unknown[] = []
+  const automation = new Automation({} as never, store, (event, payload) => void (event === 'batch' && seen.push(payload)), () => ({}) as never)
+  let now = 0
+  let most = 0
+  vi.spyOn(automation, 'runTest').mockImplementation(async (id) => {
+    most = Math.max(most, ++now)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    now--
+    return { ...store.test(id), lastRun: { ok: id !== ids[0] } as never }
+  })
+  const run = async (patch: Parameters<Store['saveSettings']>[0]) => {
+    most = 0
+    store.saveSettings(patch)
+    await automation.runTests(ids.map((id) => ({ id })))
+    return most
+  }
+  expect(await run({ testBrowser: 'chrome', testParallel: 2 })).toBe(2)
+  expect(seen[0]).toEqual({ total: 5, done: 0, failed: 0 })
+  expect(seen.slice(-2)).toEqual([{ total: 5, done: 5, failed: 1 }, null])
+  expect(await run({ testParallel: 4 })).toBe(4)
+  // Um perfil importado pode trazer um número fora do limite.
+  expect(await run({ testParallel: 0 })).toBe(1)
+  expect(await run({ testParallel: 99 })).toBe(5)
+  expect(await run({ testBrowser: 'embutido', testParallel: 4 })).toBe(1)
+  store.close()
+})
+
 it('guarda a tabela de exemplos, inclusive em um banco de versão anterior', () => {
   const dir = mkdtempSync(join(tmpdir(), 'exemplos-'))
   new Store(dir).close()

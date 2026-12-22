@@ -7,7 +7,7 @@ import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { History } from './metrics'
 import type { Recording } from './recording'
-import { DEFAULT_SCHEDULE, type BatchResult, type Schedule } from './schedule'
+import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
 import type { Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
 
@@ -143,6 +143,10 @@ export interface Settings {
   testWindow: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
   testLogin: boolean
+  /** Quantos testes de um grupo rodam ao mesmo tempo em navegador externo. */
+  testParallel: number
+  /** Guarda o vídeo dos testes que falham em navegador externo. */
+  testVideo: boolean
   environments: Environment[]
   /** Nome do ambiente das execuções. Vazio usa os endereços gravados em cada teste. */
   environment: string
@@ -168,6 +172,8 @@ export const DEFAULT_SETTINGS: Settings = {
   testBrowser: 'embutido',
   testWindow: true,
   testLogin: false,
+  testParallel: 3,
+  testVideo: false,
   environments: [],
   environment: '',
   schedule: DEFAULT_SCHEDULE,
@@ -339,12 +345,20 @@ export interface Api {
   testHistory(): Promise<Record<number, PastRun[]>>
   /** Tela no momento da última falha, em data URL, ou null. */
   failureImage(id: number): Promise<string | null>
+  /** Vídeo da última falha, em WebM, ou null. */
+  failureVideo(id: number): Promise<Uint8Array<ArrayBuffer> | null>
+  saveVideo(id: number): Promise<string | null>
+  /** O gravador de vídeo do Playwright já foi baixado. */
+  hasVideoRecorder(): Promise<boolean>
+  downloadVideoRecorder(): Promise<void>
   /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
   reportTest(id: number): Promise<Draft>
   runTest(id: number): Promise<TestCase>
   /** Executa os testes em grupo, na ordem dada. */
   runTests(ids: number[]): Promise<BatchResult>
   stopTest(id: number): Promise<void>
+  /** Interrompe a execução em grupo. */
+  stopTests(): Promise<void>
   updateSteps(id: number, steps: Step[], examples: Examples | null): Promise<TestCase>
   duplicateTest(id: number): Promise<TestCase>
   renameTest(id: number, feature: string, name: string): Promise<TestCase>
@@ -389,6 +403,8 @@ export interface Events {
   /** Imagem atual do navegador de um agente. */
   preview: { agentId: number; dataUrl: string }
   testProgress: TestProgress[]
+  /** Execução em grupo em andamento, ou null. */
+  batch: BatchProgress | null
   /** Gravação em andamento, ou null. */
   recording: Recording | null
   /** Fim de uma execução agendada. */

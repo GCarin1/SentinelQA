@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Execução em grupo com número escolhido, andamento, interrupção e posição das janelas",
+      "kind": "run",
+      "command": "npx vitest run test/batch.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1169,
+      "fingerprint": "c3b7fdf2d273071668ad189c71a0641e46512f1cbc54d79ab36a71d45eb53a73",
+      "at": "2026-12-22T11:31:12.394Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Vídeo da falha gravado, guardado e apagado junto com o resultado",
+      "kind": "run",
+      "command": "npx vitest run test/failure-image.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 736,
+      "fingerprint": "c3b7fdf2d273071668ad189c71a0641e46512f1cbc54d79ab36a71d45eb53a73",
+      "at": "2026-12-22T11:31:13.924Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-video.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 13674,
+      "fingerprint": "c3b7fdf2d273071668ad189c71a0641e46512f1cbc54d79ab36a71d45eb53a73",
+      "at": "2026-12-22T11:31:14.986Z",
+      "runs": 1
+    }
+  }
+}

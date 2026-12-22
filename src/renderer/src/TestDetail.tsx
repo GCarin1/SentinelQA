@@ -1,4 +1,4 @@
-import { Bug as BugIcon, Code, Copy, Download, ListOrdered, Pencil, Play, Sparkles, Square, Trash2, Wrench } from 'lucide-react'
+import { Bug as BugIcon, Code, Copy, Download, Film, Image as ImageIcon, ListOrdered, Pencil, Play, Sparkles, Square, Trash2, Wrench } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import { CONNECTOR_NAME } from '../../shared/connectors'
@@ -50,7 +50,7 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
   const remove = async () => {
     const yes = await confirmAction({
       title: 'Excluir este teste?',
-      text: `"${test.name}" e as capturas das falhas dele serão apagados deste computador.`,
+      text: `"${test.name}" e a captura e o vídeo da falha dele serão apagados deste computador.`,
       action: 'Excluir teste',
     })
     if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
@@ -245,7 +245,7 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
 
       {lastRun && !lastRun.ok && !running && !editingSteps && (
         <section className="failure" aria-label="Falha">
-          <FailureImage key={lastRun.startedAt} id={test.id} />
+          <FailureView key={lastRun.startedAt} id={test.id} notify={notify} />
           <div className="failure-actions">
             <h3>O que fazer com esta falha</h3>
             <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>
@@ -323,14 +323,57 @@ export function TestDetail({ test, history, bugs, reporting, report, openBug, pr
   )
 }
 
-function FailureImage({ id }: { id: number }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => void sentinel.failureImage(id).then(setUrl, () => {}), [id])
-  if (!url) return null
+/** Tela da falha e, quando houve gravação, o vídeo da execução. */
+function FailureView({ id, notify }: { id: number } & Pick<Props, 'notify'>) {
+  const [image, setImage] = useState<string | null>(null)
+  const [video, setVideo] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    let url: string | null = null
+    let gone = false
+    void sentinel.failureImage(id).then(setImage, () => {})
+    void sentinel.failureVideo(id).then(
+      (bytes) => {
+        if (!bytes || gone) return
+        url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }))
+        setVideo(url)
+      },
+      () => {},
+    )
+    return () => {
+      gone = true
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [id])
+  if (!image && !video) return null
+  const watching = video !== null && (playing || !image)
   return (
     <figure>
-      <Zoom src={url} alt="Tela no momento da falha" />
-      <figcaption className="hint">Tela no momento da falha</figcaption>
+      {watching ? (
+        <video src={video} controls autoPlay muted aria-label="Vídeo da falha" />
+      ) : (
+        <Zoom src={image!} alt="Tela no momento da falha" />
+      )}
+      <figcaption className="row wrap hint">
+        {watching ? 'Execução até a falha' : 'Tela no momento da falha'}
+        {video && image && (
+          <button onClick={() => setPlaying(!playing)}>
+            {watching ? <ImageIcon size={14} aria-hidden /> : <Film size={14} aria-hidden />} {watching ? 'Ver tela' : 'Ver vídeo'}
+          </button>
+        )}
+        {video && (
+          <button
+            onClick={() =>
+              sentinel
+                .saveVideo(id)
+                .then((file) => file && notify({ kind: 'ok', text: `Vídeo salvo em ${file}` }))
+                .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+            }
+          >
+            <Download size={14} aria-hidden /> Salvar vídeo
+          </button>
+        )}
+      </figcaption>
     </figure>
   )
 }

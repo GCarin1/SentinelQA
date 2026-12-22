@@ -21,6 +21,16 @@ export function nextRun({ enabled, time, days }: Schedule, after: Date): Date | 
   return null
 }
 
+/** Testes simultâneos em navegadores externos. Cada um consome algumas centenas de MB de memória. */
+export const MAX_PARALLEL = 6
+
+/** Andamento de uma execução em grupo. */
+export interface BatchProgress {
+  total: number
+  done: number
+  failed: number
+}
+
 /** Resultado de uma execução em grupo. */
 export interface BatchResult {
   passed: number

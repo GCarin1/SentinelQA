@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.12.0",
+        "version": "0.13.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -261,6 +261,14 @@
         "id": "0024-bug-a-partir-de-uma-falha-de-teste",
         "title": "Bug a partir de uma falha de teste",
         "path": ".doctrina/changes/0024-bug-a-partir-de-uma-falha-de-teste",
+        "status": "proposed",
+        "opened": "2026-12-22",
+        "lane": "product"
+      },
+      {
+        "id": "0030-marcar-e-cobrir-a-captura",
+        "title": "Marcar e cobrir a captura",
+        "path": ".doctrina/changes/0030-marcar-e-cobrir-a-captura",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -606,6 +614,20 @@
         "specs_affected": [
           {
             "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0029-testes-em-paralelo-e-video-da-falha",
+        "title": "Testes em paralelo e vídeo da falha",
+        "path": ".doctrina/changes/archive/2026-12-22-0029-testes-em-paralelo-e-video-da-falha",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "testes",
             "operation": "MODIFIED"
           }
         ],

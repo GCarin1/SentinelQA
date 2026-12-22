@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.12.0
+**Version:** 0.13.0
 
 ## Purpose
 
@@ -41,6 +41,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário busca, executa em grupo ou exporta o relatório, o sistema deve considerar só os testes listados.
 - Quando o usuário pede para repetir as falhas, o sistema deve executar só os testes listados cujo último resultado é falha.
 - Quando o usuário cola células de uma planilha na tabela de exemplos, o sistema deve distribuí-las a partir da célula escolhida e criar as colunas e linhas que faltam.
+- Quando o usuário executa vários testes em navegador externo, o sistema deve rodar ao mesmo tempo o número de testes escolhido e mostrar o andamento do grupo.
+- Quando o usuário interrompe a execução em grupo, o sistema deve encerrar os testes em andamento e não iniciar os que faltam.
+- Quando um teste falha em navegador externo com a gravação ligada, o sistema deve guardar o vídeo da execução e permitir ver e salvar em arquivo.
 
 ### Unwanted-behavior (must-not)
 
@@ -50,6 +53,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve executar um teste em outro endereço quando o ambiente escolhido não existe mais; deve avisar.
 - O sistema não deve salvar uma tabela com coluna que nenhum passo usa.
 - O sistema não deve executar um teste com dado sem valor, nem incluir senhas de ambientes ou de tabelas nas exportações, no relatório ou nas mensagens de falha.
+- O sistema não deve manter o vídeo de um teste que passou, foi editado ou foi excluído.
 
 ## Acceptance criteria
 
@@ -80,6 +84,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 25. [verified] A busca ignora acentos, a cópia abre pronta para editar e só a falha se repete — verified by `test/e2e-examples.test.ts`
 26. [verified] Células do Excel, com vazios, aspas e quebras de linha, ocupam as posições certas — verified by `test/data.test.ts`
 27. [verified] Uma tabela colada com o cabeçalho roda como exemplos do teste — verified by `test/e2e-examples.test.ts`
+28. [verified] A execução em grupo respeita o número escolhido e informa quantos terminaram e falharam — verified by `test/batch.test.ts`
+29. [verified] Interromper o grupo encerra os testes em andamento e deixa os demais sem executar — verified by `test/e2e-video.test.ts`
+30. [verified] Um teste que falha no Chrome guarda um vídeo que o aplicativo reproduz e salva em arquivo — verified by `test/e2e-video.test.ts`
+31. [verified] O vídeo é apagado quando o teste passa, é editado ou é excluído — verified by `test/failure-image.test.ts`
 
 ## Maturity
 

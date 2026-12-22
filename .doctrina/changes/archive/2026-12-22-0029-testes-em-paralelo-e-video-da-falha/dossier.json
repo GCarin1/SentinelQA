@@ -1,0 +1,102 @@
+{
+  "change": "0029-testes-em-paralelo-e-video-da-falha",
+  "title": "Testes em paralelo e vídeo da falha",
+  "lane": "product",
+  "why": "Executar todos escolhe quantos testes rodam juntos, mostra o andamento do grupo, interrompe tudo de uma vez e distribui as janelas; e um teste que falha em navegador externo guarda o vídeo da execução",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário executa vários testes em navegador externo, o sistema deve rodar ao mesmo tempo o número de testes escolhido e mostrar o andamento do grupo."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário interrompe a execução em grupo, o sistema deve encerrar os testes em andamento e não iniciar os que faltam."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste falha em navegador externo com a gravação ligada, o sistema deve guardar o vídeo da execução e permitir ver e salvar em arquivo."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve manter o vídeo de um teste que passou, foi editado ou foi excluído."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "A execução em grupo respeita o número escolhido e informa quantos terminaram e falharam",
+      "proof": "test/batch.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Interromper o grupo encerra os testes em andamento e deixa os demais sem executar",
+      "proof": "test/e2e-video.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste que falha no Chrome guarda um vídeo que o aplicativo reproduz e salva em arquivo",
+      "proof": "test/e2e-video.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O vídeo é apagado quando o teste passa, é editado ou é excluído",
+      "proof": "test/failure-image.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Execução em grupo com número escolhido, andamento, interrupção e posição das janelas",
+      "kind": "run",
+      "command": "npx vitest run test/batch.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Vídeo da falha gravado, guardado e apagado junto com o resultado",
+      "kind": "run",
+      "command": "npx vitest run test/failure-image.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-video.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/automation.ts",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/shared/**",
+      "src/renderer/src/**",
+      "test/batch.test.ts",
+      "src/main/**",
+      "src/renderer/**",
+      "test/failure-image.test.ts",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

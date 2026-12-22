@@ -1,16 +1,19 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
 import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
-import type { BatchResult } from '../shared/schedule'
+import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
 import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentTurn } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
-import { ExternalBrowser } from './browsers/external'
+import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
 import { Cancelled, Driver, type PageSnapshot } from './driver'
 import type { Store } from './store'
@@ -18,10 +21,8 @@ import type { Store } from './store'
 const MAX_TURNS = 25
 /** Cada navegador externo consome algumas centenas de MB de memória. */
 const MAX_AGENTS = 6
-/** Testes simultâneos de uma execução em grupo com navegador externo. */
-const PARALLEL = 3
 
-type Emit = <K extends 'agents' | 'preview' | 'testProgress'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'agents' | 'preview' | 'testProgress' | 'batch'>(event: K, payload: Events[K]) => void
 type AskModel = { connector: Connector; model: string }
 type Position = Pick<Rect, 'x' | 'y'>
 
@@ -32,6 +33,8 @@ interface Target {
   position: Position | null
   /** Leva ao navegador externo o login feito no embutido. */
   login: boolean
+  /** Pasta para o vídeo, quando a execução é gravada. */
+  videoDir?: string
 }
 
 interface Session {
@@ -68,9 +71,9 @@ const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).m
 /** Coordena agentes e testes. Os navegadores externos rodam em paralelo; o embutido atende um por vez. */
 export class Automation {
   private sessions: Session[] = []
-  private tests = new Map<number, { controller: AbortController; step: number; example: number }>()
+  private tests = new Map<number, { controller: AbortController; step: number; example: number; slot: number }>()
   private embeddedBusy = false
-  private batch = false
+  private batch: { queue: number[]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
 
   constructor(
@@ -78,6 +81,8 @@ export class Automation {
     private store: Store,
     private emit: Emit,
     private model: () => AskModel,
+    /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
+    private place: (slot: number) => Position | null = () => null,
   ) {}
 
   get agents(): AgentState[] {
@@ -97,7 +102,7 @@ export class Automation {
 
   /** Abre o navegador escolhido, entrega ao trabalho e fecha no fim. */
   private async withBrowser<T>(
-    { browser, viewport, visible, position, login }: Target,
+    { browser, viewport, visible, position, login, videoDir }: Target,
     controller: AbortController,
     work: (port: BrowserPort) => Promise<T>,
   ): Promise<T> {
@@ -110,7 +115,7 @@ export class Automation {
       }
     }
     const session = login ? await this.embedded.login() : null
-    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session })
+    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null })
     external.onClosed = () => controller.abort(new Error('A janela do navegador foi fechada.'))
     const close = () => void external.close()
     controller.signal.addEventListener('abort', close)
@@ -132,11 +137,13 @@ export class Automation {
     const test = { ...saved, steps: inEnvironment(saved.steps, environments, environment) }
     const rounds = resolveSteps(test, environments, environment)
     const controller = new AbortController()
-    this.tests.set(id, { controller, step: 0, example: 0 })
+    const taken = [...this.tests.values()].map((item) => item.slot)
+    const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
+    this.tests.set(id, { controller, step: 0, example: 0, slot })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work(test, rounds, { browser: testBrowser, viewport, visible: testWindow, position: null, login: testLogin }, controller)
+      return await work(test, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -151,35 +158,58 @@ export class Automation {
     this.tests.get(id)?.controller.abort(new Cancelled())
   }
 
+  /** Encerra a execução em grupo: os testes em andamento param e os que faltam não começam. */
+  stopTests(): void {
+    if (!this.batch) return
+    this.batch.queue.length = 0
+    for (const id of this.batch.running) this.stopTest(id)
+  }
+
   /** Executa vários testes. Navegador ausente ou interrupção do usuário param o que resta da fila. */
   async runTests(tests: Pick<TestCase, 'id'>[]): Promise<BatchResult> {
     if (this.batch) throw new Error('Já existe uma execução em grupo. Espere terminar.')
-    this.batch = true
     const result: BatchResult = { passed: 0, failed: [] }
     const queue = tests.map(({ id }) => id)
+    const running = new Set<number>()
+    const batch = { queue, running, progress: { total: queue.length, done: 0, failed: 0 } }
+    this.batch = batch
+    const advance = (done: number) => {
+      batch.progress = { ...batch.progress, done: batch.progress.done + done, failed: result.failed.length }
+      this.emit('batch', batch.progress)
+    }
+    advance(0)
     const work = async () => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
         // Pode ter sido excluído ou iniciado à parte enquanto a fila andava.
-        if (this.tests.has(id) || !this.store.tests().some((test) => test.id === id)) continue
+        if (this.tests.has(id) || !this.store.tests().some((test) => test.id === id)) {
+          advance(1)
+          continue
+        }
+        running.add(id)
         try {
           const { name, lastRun } = await this.runTest(id)
           if (lastRun?.ok) result.passed++
           else result.failed.push(name)
+          advance(1)
         } catch (error) {
           queue.length = 0
           throw error
+        } finally {
+          running.delete(id)
         }
       }
     }
     try {
-      const workers = this.store.settings().testBrowser === 'embutido' ? 1 : PARALLEL
+      const { testBrowser, testParallel } = this.store.settings()
+      const workers = testBrowser === 'embutido' ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
       // Espera todos, mesmo com erro: a próxima execução em grupo só começa com os navegadores livres.
       const ended = await Promise.allSettled(Array.from({ length: workers }, work))
       const failure = ended.find((item) => item.status === 'rejected')
       if (failure) throw failure.reason
       return result
     } finally {
-      this.batch = false
+      this.batch = null
+      this.emit('batch', null)
     }
   }
 
@@ -189,22 +219,41 @@ export class Automation {
     return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
   }
 
-  runTest(id: number): Promise<TestCase> {
+  async runTest(id: number): Promise<TestCase> {
+    const { testBrowser, testVideo } = this.store.settings()
+    const videoDir = testVideo && testBrowser !== 'embutido' && hasVideoRecorder() ? mkdtempSync(join(tmpdir(), 'sentinelqa-video-')) : undefined
+    try {
+      return await this.recordRun(id, videoDir)
+    } finally {
+      // Só o vídeo da falha foi copiado; o resto não fica no computador.
+      try {
+        if (videoDir) rmSync(videoDir, { recursive: true, force: true, maxRetries: 3 })
+      } catch {
+        // Um arquivo ainda preso na pasta temporária não muda o resultado do teste.
+      }
+    }
+  }
+
+  private recordRun(id: number, videoDir: string | undefined): Promise<TestCase> {
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { environments, environment } = this.store.settings()
       const started = Date.now()
+      let video: string | null = null
       const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
       for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
-        await this.withBrowser(target, controller, async (port) => {
+        const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
           const { failedStep, message } = await new Driver(port).runAll(steps, controller.signal, (step) => {
             Object.assign(this.tests.get(id)!, { step, example })
             this.emitProgress()
           })
-          if (failedStep === null || controller.signal.aborted) return
+          if (failedStep === null || controller.signal.aborted) return null
           // Sem a imagem, o resultado continua valendo.
           failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null) })
+          return port instanceof ExternalBrowser ? port.video : null
         })
+        // O arquivo só fica completo depois que o navegador fecha.
+        video ??= (await film?.path().catch(() => null)) ?? null
         if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
       }
       const first = failures[0]
@@ -240,7 +289,7 @@ export class Automation {
           .slice(0, failedStep === null ? undefined : failedStep + 1)
           .map((step, index) => ({ text: describeStep(step), ok: index !== failedStep })),
       })
-      return this.store.updateTest(id, { lastRun: run }, first?.image)
+      return this.store.updateTest(id, { lastRun: run }, first?.image, video)
     })
   }
 

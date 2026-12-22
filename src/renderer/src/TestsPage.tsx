@@ -1,14 +1,15 @@
-import { ChevronRight, FileText, ListChecks, Play, RotateCcw, Search } from 'lucide-react'
+import { ChevronRight, FileText, ListChecks, Play, RotateCcw, Search, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { describeBatch } from '../../shared/schedule'
+import { describeBatch, MAX_PARALLEL, type BatchProgress } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
 import { isUnstable, type PastRun } from '../../shared/history'
 import { ReportPanel } from './ReportPanel'
+import { VideoOption } from './VideoOption'
 import { ScheduleForm } from './ScheduleForm'
 import { TestDetail } from './TestDetail'
 import { StatusIcon, type Tone } from './ui/Badge'
@@ -19,6 +20,7 @@ export interface Props {
   selected: number | null
   select: (id: number) => void
   progress: TestProgress[]
+  batch: BatchProgress | null
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
@@ -33,7 +35,7 @@ export function testStatus({ lastRun }: TestCase, running: boolean): { label: st
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
 
-export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser, openBug }: Props) {
+export function TestsPage({ selected, select, progress, batch, settings, save, notify, goToAgent, goToBrowser, openBug }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [bugs, setBugs] = useState<Bug[]>([])
@@ -51,7 +53,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
       .catch(fail)
 
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
-  useEffect(() => void load(), [progress.length])
+  useEffect(() => void load(), [progress.length, batch?.done])
   // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
   useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft])
 
@@ -136,7 +138,21 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
               ))}
             </select>
           )}
-          <div className="row">
+          {batch && (
+            <div className="batch">
+              <div className="row">
+                <span>
+                  {batch.done} de {batch.total} concluídos
+                </span>
+                {batch.failed > 0 && <span className="error-text">{batch.failed === 1 ? '1 falhou' : `${batch.failed} falharam`}</span>}
+              </div>
+              <progress aria-label="Andamento da execução em grupo" max={batch.total} value={batch.done} />
+              <button onClick={() => void sentinel.stopTests()}>
+                <Square size={13} aria-hidden /> Interromper todos
+              </button>
+            </div>
+          )}
+          <div className="row" hidden={batch !== null}>
             <button className="grow" disabled={progress.length > 0 || listed.length === 0} onClick={() => run(listed)}>
               <Play size={14} aria-hidden /> Executar todos
             </button>
@@ -169,8 +185,18 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
               onChange={(testBrowser) => void save({ testBrowser })}
               notify={notify}
             />
-            {settings.testBrowser !== 'embutido' && (
+            {settings.testBrowser === 'embutido' ? (
+              <p className="hint">O navegador embutido executa um teste por vez e não grava vídeo.</p>
+            ) : (
               <>
+                <label>
+                  Testes ao mesmo tempo
+                  <select value={settings.testParallel} onChange={({ target }) => void save({ testParallel: Number(target.value) })}>
+                    {Array.from({ length: MAX_PARALLEL }, (_, index) => index + 1).map((count) => (
+                      <option key={count}>{count}</option>
+                    ))}
+                  </select>
+                </label>
                 <label className="check">
                   <input
                     type="checkbox"
@@ -183,6 +209,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
                   <input type="checkbox" checked={settings.testLogin} onChange={({ target }) => void save({ testLogin: target.checked })} />
                   Usar o login do navegador embutido
                 </label>
+                <VideoOption checked={settings.testVideo} onChange={(testVideo) => save({ testVideo })} notify={notify} />
               </>
             )}
             <ScheduleForm

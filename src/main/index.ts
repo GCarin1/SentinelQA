@@ -10,7 +10,7 @@ import { connectors as cliConnectors, type Connector } from './agents/connectors
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
-import { downloadBrowser, listBrowsers } from './browsers/external'
+import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
@@ -103,7 +103,7 @@ async function createWindow(): Promise<void> {
     const { connector, models } = store.settings()
     return { connector: connectors[connector], model: models[connector] }
   }
-  const automation = new Automation(browser, store, emit, selected)
+  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot))
   const testsOf = (feature: string) => store.tests().filter((test) => !feature || test.feature === feature)
   const scheduler = new Scheduler(async ({ feature }) => {
     const report = (ok: boolean, text: string) => {
@@ -183,9 +183,8 @@ async function createWindow(): Promise<void> {
   }
   let windowCount = 0
   /** Sem monitor escolhido, reparte as janelas entre os monitores e desloca as que caem no mesmo. */
-  const windowPosition = (displayId: number | null) => {
+  const windowPosition = (displayId: number | null, count = windowCount++) => {
     const displays = screen.getAllDisplays()
-    const count = windowCount++
     const { workArea } = displays.find(({ id }) => id === displayId) ?? displays[count % displays.length]!
     const shift = 40 * (Math.floor(count / (displayId === null ? displays.length : 1)) % 6)
     return { x: workArea.x + shift, y: workArea.y + shift }
@@ -332,6 +331,22 @@ async function createWindow(): Promise<void> {
       const image = store.failureImage(id)
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
     },
+    failureVideo: async (id) => store.failureVideo(id),
+    async saveVideo(id) {
+      const video = store.failureVideo(id)
+      if (!video) throw new Error('Este teste não tem vídeo guardado.')
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Salvar vídeo da falha',
+        defaultPath: join(app.getPath('documents'), `falha-do-teste-${id}.webm`),
+        filters: [{ name: 'Vídeo WebM', extensions: ['webm'] }],
+      })
+      if (canceled || !filePath) return null
+      writeFileSync(filePath, video)
+      shell.showItemInFolder(filePath)
+      return filePath
+    },
+    hasVideoRecorder: async () => hasVideoRecorder(),
+    downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
     async reportTest(id) {
       const { environments, viewport } = store.settings()
       const report = bugFromFailure(store.test(id), environments, viewport ?? browser.viewport)
@@ -352,6 +367,7 @@ async function createWindow(): Promise<void> {
       return store.addTest({ ...test, name: `${test.name} (cópia)` })
     },
     stopTest: async (id) => automation.stopTest(id),
+    stopTests: async () => automation.stopTests(),
     async renameTest(id, feature, name) {
       if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
       return store.updateTest(id, { feature: feature.trim(), name: name.trim() })
