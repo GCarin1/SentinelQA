@@ -1,3 +1,5 @@
+import type { TestSession } from './session'
+import type { UpdateChannel } from './version'
 import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
 import type { AccessibilityIssue } from './accessibility'
@@ -35,6 +37,8 @@ export interface NetworkEntry {
   durationMs: number | null
   /** A resposta veio de uma simulação, e não do sistema testado. */
   simulated?: boolean
+  /** Respondeu com sucesso, mas a página não leu o resto. Não é uma falha. */
+  interrupted?: boolean
 }
 
 export interface NetworkDetail extends NetworkEntry {
@@ -150,6 +154,8 @@ export interface Settings {
   /** Navegador e janela usados na reexecução dos testes. */
   testBrowser: BrowserId
   testWindow: boolean
+  /** Mostra o navegador embutido durante a execução de um teste. */
+  testWatch: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
   testLogin: boolean
   /** Quantos testes de um grupo rodam ao mesmo tempo em navegador externo. */
@@ -166,6 +172,8 @@ export interface Settings {
   vault: string
   /** Barra lateral só com os ícones. */
   compactSidebar: boolean
+  /** Que versões o aplicativo oferece. */
+  updateChannel: UpdateChannel
   /** Painel de rede e console. */
   logsOpen: boolean
   logsHeight: number
@@ -182,6 +190,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastUrl: '',
   testBrowser: 'embutido',
   testWindow: true,
+  testWatch: false,
   testLogin: false,
   testParallel: 3,
   testVideo: false,
@@ -192,6 +201,7 @@ export const DEFAULT_SETTINGS: Settings = {
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',
   compactSidebar: false,
+  updateChannel: '',
   logsOpen: true,
   logsHeight: 230,
   networkFilter: { ...NO_FILTER, api: true },
@@ -225,6 +235,19 @@ export interface Rect {
 }
 
 export type AgentMode = 'teste' | 'explorar' | 'tarefa'
+export type AgentDuration = 'curta' | 'normal' | 'longa'
+/** Limite de rodadas. Em cada uma, a IA olha a página e decide até algumas ações. Explorar percorre mais cenários. */
+export const AGENT_TURNS: Record<AgentMode, Record<AgentDuration, number>> = {
+  teste: { curta: 12, normal: 25, longa: 50 },
+  explorar: { curta: 15, normal: 40, longa: 80 },
+  tarefa: { curta: 12, normal: 25, longa: 50 },
+}
+
+/** Uma conexão e um modelo dela. */
+export interface AiChoice {
+  connector: ConnectorId
+  model: string
+}
 
 export interface AgentEntry {
   id: number
@@ -251,6 +274,10 @@ export interface AgentOptions {
   showWindow: boolean
   /** Leva ao navegador externo o login feito no embutido. */
   useLogin: boolean
+  /** Conexão e modelo deste agente. Ausentes usam os de Configurações. */
+  ai?: AiChoice
+  /** Quanto o agente pode trabalhar. Ausente é a normal. */
+  duration?: AgentDuration
 }
 
 export interface DisplayInfo {
@@ -265,6 +292,16 @@ export interface AgentState {
   mode: AgentMode
   browser: BrowserId
   connector: ConnectorId | 'ide'
+  /** Vazio é o padrão da conta. */
+  model: string
+  /** Rodada atual e o limite. O limite é null quando quem conduz é a IDE. */
+  turn: number
+  turns: number | null
+  /** Cenários do plano. */
+  planned: number
+  bugs: number
+  /** O usuário pediu para concluir. */
+  concluding: boolean
   viewport: Viewport
   running: boolean
   entries: AgentEntry[]
@@ -277,7 +314,9 @@ export interface AgentState {
 /** Teste em execução e o passo atual. */
 export interface TestProgress {
   testId: number
+  name: string
   step: number
+  steps: number
   /** Linha de exemplo em execução. */
   example: number
 }
@@ -373,6 +412,8 @@ export interface Api {
   startAgent(options: AgentOptions): Promise<number>
   /** Manda uma orientação a um agente em execução. */
   instructAgent(id: number, text: string): Promise<void>
+  /** O agente fecha o que está fazendo e termina com o que já salvou. */
+  concludeAgent(id: number): Promise<void>
   stopAgent(id: number): Promise<void>
   removeAgent(id: number): Promise<void>
   listTests(): Promise<TestCase[]>
@@ -396,6 +437,9 @@ export interface Api {
   stopTests(): Promise<void>
   updateSteps(id: number, steps: Step[], examples: Examples | null): Promise<TestCase>
   setTags(ids: number[], tags: string[]): Promise<TestCase[]>
+  /** Vazio tira os testes da pasta. */
+  moveTests(ids: number[], folder: string): Promise<TestCase[]>
+  setSession(id: number, session: TestSession): Promise<TestCase>
   /** Diz que regras dos documentos o teste confere. */
   setCovers(id: number, covers: Cover[]): Promise<TestCase>
   /** Telas que não bateram com a imagem aprovada na última execução. */
@@ -406,6 +450,7 @@ export interface Api {
   renameTest(id: number, feature: string, name: string): Promise<TestCase>
   setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
   deleteTest(id: number): Promise<void>
+  deleteTests(ids: number[]): Promise<void>
   proposeRepair(id: number): Promise<Repair>
   applyRepair(id: number, repair: Repair): Promise<TestCase>
   exportTest(id: number): Promise<string | null>
@@ -436,12 +481,14 @@ export interface Api {
   /** Configuração para colar à mão em outro cliente MCP. */
   ideConfig(): Promise<string>
   /** Põe um pedido na fila da IDE, ligado a um bug quando houver. */
-  addIdeTask(request: string, bugId: number | null): Promise<void>
+  addIdeTask(request: string, bugId: number | null, target?: string | null): Promise<void>
   removeIdeTask(id: number): Promise<void>
   copyText(text: string): Promise<void>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   version(): Promise<string>
+  /** Procura uma versão mais nova. Devolve o número dela, ou null. */
+  checkUpdate(): Promise<string | null>
   update(): Promise<void>
 }
 

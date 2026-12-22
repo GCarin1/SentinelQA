@@ -282,7 +282,7 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
                       <td className="url" title={entry.url}>
                         {shortUrl(entry.url)}
                       </td>
-                      <td className="kind">{entry.simulated ? 'Simulada' : entry.type}</td>
+                      <td className="kind">{entry.simulated ? 'Simulada' : entry.interrupted ? 'Interrompida' : entry.type}</td>
                       <td className="time">{entry.durationMs === null ? '' : `${entry.durationMs} ms`}</td>
                     </tr>
                   ))}

@@ -18,6 +18,10 @@ export interface IdeTask {
   bugId: number | null
   state: 'fila' | 'andamento' | 'concluida' | 'falhou'
   result: string | null
+  /** IDE que deve fazer a tarefa. Null aceita qualquer uma. */
+  target: string | null
+  /** IDE que pegou a tarefa. */
+  takenBy: string | null
   createdAt: string
 }
 

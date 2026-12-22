@@ -4,6 +4,7 @@ import { secretHeader, type Examples } from './data'
 import type { Method } from './methods'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
+import type { TestSession } from './session'
 import type { Viewport } from './types'
 
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
@@ -73,6 +74,10 @@ export interface TestCase {
   /** Regras dos documentos que este teste confere. */
   covers?: Cover[]
   viewport: Viewport | null
+  /** Pasta em que o teste aparece, como Cadastro/Clientes. */
+  folder?: string
+  /** Sessão em que o navegador começa. Ausente ou vazia decide pelo que o teste faz. */
+  session?: TestSession
   createdAt: string
   lastRun: TestRun | null
 }
@@ -194,11 +199,11 @@ export function toGherkin(test: Scenario): string {
   ].join('\n')
 }
 
-function locator(target: Target): string {
+function locator(target: Target, js: (text: string) => string): string {
   const selector = target.selectors[0] ?? 'body'
   const text = /^texto=([^|]*)\|([\s\S]*)$/.exec(selector)
-  if (!text) return `page.locator(${JSON.stringify(selector)})`
-  return `page.locator(${JSON.stringify(text[1])}).filter({ hasText: ${JSON.stringify(text[2])} }).first()`
+  if (!text) return `page.locator(${js(selector)})`
+  return `page.locator(${JSON.stringify(text[1])}).filter({ hasText: ${js(text[2]!)} }).first()`
 }
 
 /** Expressão que traz o valor de um nome escrito como <nome>, ou null quando o texto é literal. */
@@ -232,11 +237,11 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
     case 'recarregar':
       return ['await page.reload()']
     case 'clicar':
-      return [`await ${locator(step.target)}.click()`]
+      return [`await ${locator(step.target, js)}.click()`]
     case 'preencher':
-      return [`await ${locator(step.target)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
+      return [`await ${locator(step.target, js)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
     case 'selecionar':
-      return [`await ${locator(step.target)}.selectOption({ label: ${js(step.value)} })`]
+      return [`await ${locator(step.target, js)}.selectOption({ label: ${js(step.value)} })`]
     case 'tecla':
       return [`await page.keyboard.press(${js(step.value)})`]
     case 'ver-texto':
@@ -244,10 +249,10 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
     case 'nao-ver-texto':
       return [`await expect(page.locator('body')).not.toContainText(${js(step.value)})`]
     case 'ver-elemento':
-      return [`await expect(${locator(step.target)}).toBeVisible()`]
+      return [`await expect(${locator(step.target, js)}).toBeVisible()`]
     case 'ver-estado':
-      if (step.state !== 'recusado') return [`await expect(${locator(step.target)}).${step.state === 'habilitado' ? 'toBeEnabled' : 'toBeDisabled'}()`]
-      return [`await expect.poll(() => ${locator(step.target)}.evaluate((el) => el.matches(${JSON.stringify(REFUSED)}))).toBe(true)`]
+      if (step.state !== 'recusado') return [`await expect(${locator(step.target, js)}).${step.state === 'habilitado' ? 'toBeEnabled' : 'toBeDisabled'}()`]
+      return [`await expect.poll(() => ${locator(step.target, js)}.evaluate((el) => el.matches(${JSON.stringify(REFUSED)}))).toBe(true)`]
     case 'ver-url':
       return [`await expect.poll(() => page.url()).toContain(${js(step.value)})`]
     case 'requisicao': {
@@ -374,7 +379,7 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
-    ...(test.examples ? rowsAsCode(test.examples) : []),
+    ...(test.examples ? rowsAsCode(test.examples, (name) => (/^(CPF|CNPJ)_DE_TESTE/.test(name) ? environment(name) : null)) : []),
     ...(test.examples
       ? ['for (const [indice, exemplo] of exemplos.entries()) {', ...body(`${JSON.stringify(`${oneLine(test.name)}, exemplo `)} + (indice + 1)`).map((line) => `  ${line}`), '}']
       : body(JSON.stringify(oneLine(test.name)))),
@@ -382,7 +387,7 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
   ].join('\n')
 }
 
-function rowsAsCode({ columns, rows }: Examples): string[] {
-  const row = (cells: string[]) => `  ${JSON.stringify(Object.fromEntries(columns.map((name, index) => [name, cells[index] ?? ''])))},`
+function rowsAsCode({ columns, rows }: Examples, lookup: Lookup): string[] {
+  const row = (cells: string[]) => `  {${columns.map((name, index) => `${JSON.stringify(name)}:${expression(cells[index] ?? '', lookup)}`).join(',')}},`
   return ['const exemplos = [', ...rows.map(row), ']', '']
 }

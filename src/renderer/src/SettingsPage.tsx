@@ -9,10 +9,13 @@ import {
   type ConnectorId,
   type SecretId,
 } from '../../shared/connectors'
-import type { ConnectorStatus, Settings } from '../../shared/types'
+import type { ConnectorStatus, Settings, UpdateState } from '../../shared/types'
+import { isTestVersion, type UpdateChannel } from '../../shared/version'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { EnvironmentSettings } from './EnvironmentSettings'
+import { checkConnectors } from './AiSelect'
+import { UpdateButton } from './UpdateBar'
 import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 import { Badge, type Tone } from './ui/Badge'
@@ -49,24 +52,36 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   /** Relê o que mudou fora desta tela, como um perfil importado. */
   reload: () => Promise<unknown>
+  update: UpdateState | null
   notify: (notice: Notice | null) => void
 }
 
-export function SettingsPage({ settings, save, reload, notify }: Props) {
+export function SettingsPage({ settings, save, reload, update, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
   const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('ia')
+  const [searching, setSearching] = useState(false)
   const lastCheck = useRef(0)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const check = () => {
     // Uma verificação antiga que termina depois não pode cobrir a nova.
     const current = ++lastCheck.current
     setConnectors(null)
-    void sentinel
-      .connectors()
+    void checkConnectors()
       .then((found) => current === lastCheck.current && setConnectors(found))
       .catch(fail)
+  }
+  const search = async (tell = true) => {
+    setSearching(true)
+    try {
+      const found = await sentinel.checkUpdate()
+      if (tell) notify({ kind: 'ok', text: found ? `A versão ${found} está disponível.` : 'Você já tem a versão mais nova.' })
+    } catch (error) {
+      fail(error)
+    } finally {
+      setSearching(false)
+    }
   }
   const loadKeys = () => sentinel.savedKeys().then(setKeys).catch(fail)
   useEffect(() => {
@@ -240,7 +255,32 @@ export function SettingsPage({ settings, save, reload, notify }: Props) {
           <section>
             <h2>Sobre</h2>
             <p>SentinelQA {version}</p>
-            <p className="hint">Código aberto. Quando sai uma versão nova, o botão de atualizar aparece na barra lateral.</p>
+            {update && update.status !== 'nenhuma' ? (
+              <div className="row wrap">
+                <span>A versão {update.version} está disponível.</span>
+                <UpdateButton update={update} />
+              </div>
+            ) : null}
+            {update?.message && <p className="error-text">{update.message}</p>}
+            <div className="row wrap">
+              <button disabled={searching} onClick={() => void search()}>
+                <RefreshCw size={14} className={searching ? 'spin' : undefined} aria-hidden /> Procurar nova versão
+              </button>
+            </div>
+            <label>
+              Versões oferecidas
+              <select
+                value={settings.updateChannel || (isTestVersion(version) ? 'beta' : 'estavel')}
+                onChange={({ target }) => void save({ updateChannel: target.value as UpdateChannel }).then(() => search(false))}
+              >
+                <option value="estavel">Só as estáveis</option>
+                <option value="beta">Também as de teste (beta)</option>
+              </select>
+            </label>
+            <p className="hint">
+              Uma versão de teste sai antes e pode ter falhas. O aplicativo procura sozinho a cada 4 horas e avisa no alto da janela. Código
+              aberto.
+            </p>
           </section>
         )}
       </div>

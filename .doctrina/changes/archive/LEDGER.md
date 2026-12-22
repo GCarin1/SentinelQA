@@ -33,3 +33,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0006-conexao-por-api-e-modelo-local — Conexão por API e modelo local (specs: conectores-de-agente MODIFIED, perfil MODIFIED)
 - 2026-12-22 — 0024-bug-a-partir-de-uma-falha-de-teste — Bug a partir de uma falha de teste (specs: captura-de-bugs MODIFIED)
 - 2026-12-22 — 0032-ferramentas-de-api-cobertura-acessibilidade-e — Ferramentas de API, cobertura, acessibilidade e comparação visual (specs: base-de-conhecimento MODIFIED, modo-agente MODIFIED, navegador MODIFIED, perfil MODIFIED, ponte-ide MODIFIED, testes MODIFIED)
+- 2026-12-22 — 0034-ajustes-uso-real-beta — Ajustes do uso real do beta 13 (specs: distribuicao MODIFIED, modo-agente MODIFIED, navegador MODIFIED, ponte-ide MODIFIED, testes MODIFIED)

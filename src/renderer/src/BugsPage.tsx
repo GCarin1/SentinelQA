@@ -2,6 +2,7 @@ import { Bug as BugIcon, Flag, Plug, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { SEVERITIES, SEVERITY_LABEL, type Bug, type Settings, type Severity } from '../../shared/types'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
+import { IDE_PROMPT, type IdeTask } from '../../shared/ide'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
@@ -25,10 +26,14 @@ interface Props {
   select: (id: number) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
+  ideTasks: IdeTask[]
+  ideOnline: string[]
+  openIde: () => void
   notify: (notice: Notice | null) => void
 }
 
-export function BugsPage({ selected, select, settings, save, notify }: Props) {
+export function BugsPage({ selected, select, settings, save, ideTasks, ideOnline, openIde, notify }: Props) {
+  const ides = [...new Set(ideOnline)]
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [revision, setRevision] = useState(0)
   const [search, setSearch] = useState('')
@@ -87,6 +92,22 @@ export function BugsPage({ selected, select, settings, save, notify }: Props) {
       action: 'Excluir bug',
     })
     if (yes) await sentinel.deleteBug(id).then(load).catch(fail)
+  }
+
+  const task = ideTasks.find(({ bugId }) => bug && bugId === bug.id)
+  const sendToIde = async (id: number, ide: string | null) => {
+    try {
+      await sentinel.addIdeTask(`Organize o texto do bug ${id}`, id, ide)
+      await sentinel.copyText(IDE_PROMPT)
+      notify({
+        kind: 'ok',
+        text: ides.length
+          ? `Bug na fila da IDE${ide ? ` ${ide}` : ''}, e o pedido foi copiado. Cole no chat do agente dela: ele reescreve o título e o texto deste bug.`
+          : 'Bug na fila da IDE, e o pedido foi copiado. Nenhuma IDE está em uso agora: conecte uma na página IDE e cole o pedido no chat do agente dela.',
+      })
+    } catch (error) {
+      fail(error)
+    }
   }
 
   return (
@@ -149,17 +170,11 @@ export function BugsPage({ selected, select, settings, save, notify }: Props) {
               </Badge>
               <div className="spacer" />
               <Menu label="Mais">
-                <MenuItem
-                  icon={<Plug size={14} aria-hidden />}
-                  onClick={() =>
-                    sentinel
-                      .addIdeTask(`Organize o texto do bug ${bug.id}`, bug.id)
-                      .then(() => notify({ kind: 'ok', text: 'Bug na fila da IDE. Na página IDE você copia o pedido para o agente.' }))
-                      .catch(fail)
-                  }
-                >
-                  Enviar para a IDE
-                </MenuItem>
+                {(ides.length > 1 ? ides : [null]).map((ide) => (
+                  <MenuItem key={ide} icon={<Plug size={14} aria-hidden />} onClick={() => void sendToIde(bug.id, ide)}>
+                    {ide ? `Enviar para ${ide}` : 'Enviar para a IDE'}
+                  </MenuItem>
+                ))}
                 <MenuItem icon={<Trash2 size={14} aria-hidden />} danger onClick={() => void remove(bug.id)}>
                   Excluir
                 </MenuItem>
@@ -169,6 +184,23 @@ export function BugsPage({ selected, select, settings, save, notify }: Props) {
               Bug {bug.id}, relatado em {new Date(bug.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, em{' '}
               {bug.evidence.pageTitle || bug.evidence.pageUrl}
             </p>
+            {task && (
+              <p className="hint">
+                Texto pedido à IDE{(task.takenBy ?? task.target) && ` (${task.takenBy ?? task.target})`}:{' '}
+                {
+                  {
+                    fila: 'esperando você falar com o agente dela',
+                    andamento: 'em andamento',
+                    concluida: 'concluído',
+                    falhou: 'não concluído',
+                  }[task.state]
+                }
+                .{' '}
+                <button className="link" onClick={openIde}>
+                  Ver na página IDE
+                </button>
+              </p>
+            )}
           </header>
           <Tabs
             label="Partes do bug"

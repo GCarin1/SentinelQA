@@ -1,4 +1,5 @@
 import { addRecorded, checkFrom, WARNINGS, type Picked, type Recorded, type Recording } from '../shared/recording'
+import { withoutDocuments } from '../shared/documents'
 import type { Simulation } from '../shared/simulate'
 import { gherkinLines, isCheck, type Step, type TestCase } from '../shared/steps'
 import type { Viewport } from '../shared/types'
@@ -28,11 +29,14 @@ export class Recorder {
     private hold: () => () => void,
     private save: (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>) => TestCase,
     private emit: (state: Recording | null) => void,
+    /** Mostra CPF e CNPJ pelo nome, e não pelo valor. */
+    private mask: () => boolean = () => false,
   ) {}
 
   get state(): Recording | null {
     if (!this.release) return null
-    return { lines: gherkinLines(this.steps), hasCheck: this.steps.some(isCheck), warning: this.warning }
+    const steps = this.mask() ? withoutDocuments({ steps: this.steps }).test.steps : this.steps
+    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), warning: this.warning }
   }
 
   async start(): Promise<void> {

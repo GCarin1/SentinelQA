@@ -12,15 +12,15 @@ export const HELPERS = `
     return rect.width > 0 && rect.height > 0 && css.visibility !== 'hidden' && css.display !== 'none'
   }
   const clean = (text) => (text || '').replace(/\\s+/g, ' ').trim()
-  const find = (selector) => {
+  const matches = (selector) => {
     const text = /^texto=([^|]*)\\|([\\s\\S]*)$/.exec(selector)
     try {
-      const all = text
+      return text
         ? [...document.querySelectorAll(text[1])].filter((el) => clean(el.innerText) === text[2])
         : [...document.querySelectorAll(selector)]
-      return all.filter(visible)
     } catch { return [] }
   }
+  const find = (selector) => matches(selector).filter(visible)
 `
 
 /** Nome para pessoas e seletores candidatos de um elemento. Depende de HELPERS. */
@@ -40,22 +40,38 @@ export const DESCRIBE = `
     (el.querySelector('img[alt]') || { alt: '' }).alt ||
     (/^(submit|button)$/.test(el.type) ? el.value : '') || el.getAttribute('name') || el.id || el.localName
   ).slice(0, 80)
+  // Partes geradas mudam a cada abertura: um número longo (até um CNPJ), um uuid ou letras e números sem sentido.
+  const generated = (value) => /\\d{5,}|:r?\\w*:|«|[0-9a-f]{8}-[0-9a-f]{4}/i.test(value) ||
+    value.split(/[-_:.\\s]/).some((part) => part.length >= 6 && /\\d[a-z]/i.test(part) && /^[a-z0-9]+$/i.test(part))
   const selectorsOf = (el) => {
     const out = []
     const add = (selector) => { const hits = find(selector); if (hits.length === 1 && hits[0] === el) out.push(selector) }
-    for (const attr of ['data-testid', 'data-test', 'data-cy']) {
-      if (el.getAttribute(attr)) add('[' + attr + '=' + JSON.stringify(el.getAttribute(attr)) + ']')
-    }
-    if (el.id) add('#' + CSS.escape(el.id))
-    for (const attr of ['name', 'aria-label', 'placeholder']) {
-      if (el.getAttribute(attr)) add(el.localName + '[' + attr + '=' + JSON.stringify(el.getAttribute(attr)) + ']')
+    const attribute = (tag, attr, value, operator = '=') => tag + '[' + attr + operator + JSON.stringify(value) + ']'
+    const TEST_IDS = ['data-testid', 'data-test', 'data-cy']
+    const stable = (node, attr) => { const value = node.getAttribute(attr); return value && !generated(value) ? value : null }
+    for (const attr of TEST_IDS) if (stable(el, attr)) add(attribute('', attr, stable(el, attr)))
+    if (stable(el, 'id')) add('#' + CSS.escape(el.id))
+    for (const attr of ['name', 'formcontrolname', 'aria-label', 'placeholder']) {
+      const value = el.getAttribute(attr)
+      if (!value) continue
+      // "Notificações. 3 não lidas": o que vem antes da contagem não muda.
+      const start = attr === 'aria-label' ? value.split(/\\d/)[0] : value
+      if (start !== value && start.trim().length >= 8) add(attribute(el.localName, attr, start, '^='))
+      if (!generated(value)) add(attribute(el.localName, attr, value))
     }
     const text = clean(el.innerText)
     if (text && text.length <= 80 && !/^(input|select|textarea)$/.test(el.localName)) add('texto=' + el.localName + '|' + text)
+    const href = el.localName === 'a' && stable(el, 'href')
+    if (href && !/^#|^javascript:|[?]/i.test(href)) add(attribute('a', 'href', href))
+    if (stable(el, 'title')) add(attribute(el.localName, 'title', el.title))
     // A posição é o último recurso: numa mudança de tela ela aponta para outro elemento sem avisar.
     if (out.length) return out
     const path = []
     for (let node = el; node && node.nodeType === 1; node = node.parentElement) {
+      // Contada a partir de um ancestral com nome próprio, ela resiste a mudanças no resto da página.
+      const attr = node !== el && TEST_IDS.find((name) => stable(node, name))
+      const anchor = attr ? attribute('', attr, stable(node, attr)) : node !== el && stable(node, 'id') ? '#' + CSS.escape(node.id) : null
+      if (anchor && matches(anchor).length === 1) { path.unshift(anchor); break }
       const same = node.parentElement ? [...node.parentElement.children].filter((o) => o.localName === node.localName) : []
       path.unshift(node.localName + (same.length > 1 ? ':nth-of-type(' + (same.indexOf(node) + 1) + ')' : ''))
     }
@@ -93,23 +109,39 @@ export const SNAPSHOT = `(() => {
   return { url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 6000), elements }
 })()`
 
-/** Acha o elemento pelo primeiro seletor que aponta para um único alvo e diz se ele está pronto para uso. */
+/**
+ * Acha o elemento e diz se ele está pronto para uso. Vale o primeiro seletor que aponta para um só elemento visível.
+ * Se todos apontam para mais de um, vale o único que não está atrás de outro.
+ */
 export const LOCATE = (selectors: string[]) => `(() => {
   ${HELPERS}
-  let el = null
-  for (const selector of ${JSON.stringify(selectors)}) {
-    const hits = find(selector)
-    if (hits.length === 1) { el = hits[0]; break }
+  const selectors = ${JSON.stringify(selectors)}
+  const center = (el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+    const rect = el.getBoundingClientRect()
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
   }
-  if (!el) return { state: 'ausente' }
-  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
-  const rect = el.getBoundingClientRect()
-  const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2
+  const isReachable = (el, { x, y }) => {
+    const top = document.elementFromPoint(x, y)
+    return Boolean(top && (top === el || el.contains(top) || top.contains(el) || (el.labels && [...el.labels].some((l) => l.contains(top)))))
+  }
+  const found = selectors.map(find)
+  let el = found.find((hits) => hits.length === 1)?.[0]
+  if (!el) {
+    const many = found.filter((hits) => hits.length > 1 && hits.length <= 20)
+    for (const hits of many) {
+      const free = hits.filter((hit) => isReachable(hit, center(hit)))
+      if (free.length === 1) { el = free[0]; break }
+    }
+    if (!el) {
+      const count = Math.max(0, ...found.map((hits) => hits.length))
+      return count ? { state: 'repetido', count } : { state: selectors.some((selector) => matches(selector).length) ? 'escondido' : 'ausente' }
+    }
+  }
+  const { x, y } = center(el)
   window.__sentinelTarget = el
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { state: 'desabilitado' }
-  const top = document.elementFromPoint(x, y)
-  const reachable = top && (top === el || el.contains(top) || top.contains(el) || (el.labels && [...el.labels].some((l) => l.contains(top))))
-  return { state: reachable ? 'pronto' : 'encoberto', x, y, tag: el.localName, type: el.type || '' }
+  return { state: isReachable(el, { x, y }) ? 'pronto' : 'encoberto', x, y, tag: el.localName, type: el.type || '' }
 })()`
 
 /** Prepara um campo para receber texto. Campos de data e afins recebem o valor direto. */

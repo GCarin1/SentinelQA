@@ -31,6 +31,10 @@ export function IdePage({ tasks, online, notify }: Props) {
   const [clients, setClients] = useState<IdeClientStatus[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [request, setRequest] = useState('')
+  const [target, setTarget] = useState('')
+  const ides = [...new Set(online)]
+  // A IDE escolhida pode ter saído.
+  const chosen = ides.includes(target) ? target : ''
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const refresh = (work: Promise<IdeClientStatus[]>) => {
     setBusy(true)
@@ -87,7 +91,7 @@ export function IdePage({ tasks, online, notify }: Props) {
           className="bug-form"
           onSubmit={(event) => {
             event.preventDefault()
-            sentinel.addIdeTask(request, null).then(() => setRequest('')).catch(fail)
+            sentinel.addIdeTask(request, null, chosen || null).then(() => setRequest('')).catch(fail)
           }}
         >
           <label>
@@ -100,6 +104,17 @@ export function IdePage({ tasks, online, notify }: Props) {
               onChange={({ target }) => setRequest(target.value)}
             />
           </label>
+          {ides.length > 1 && (
+            <label>
+              Quem faz
+              <select value={chosen} onChange={({ target: { value } }) => setTarget(value)}>
+                <option value="">A primeira IDE que pedir</option>
+                {ides.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="row wrap">
             <button className="primary">Pôr na fila</button>
             <button type="button" onClick={() => copy(IDE_PROMPT, 'Pedido copiado. Cole no chat do agente da IDE.')}>
@@ -115,6 +130,12 @@ export function IdePage({ tasks, online, notify }: Props) {
                 {task.id}. {task.request}
               </strong>
               <Badge tone={TASK_TONE[task.state]}>{TASK_STATE[task.state]}</Badge>
+              {task.state === 'fila' && task.target && (
+                <p className="hint">
+                  Para: {task.target}.{!ides.includes(task.target) && ' Ela não está em uso agora: a tarefa espera ela voltar.'}
+                </p>
+              )}
+              {task.state !== 'fila' && task.takenBy && <p className="hint">Com: {task.takenBy}.</p>}
               {task.result && <p className="hint">{task.result}</p>}
               {task.state !== 'andamento' && (
                 <button className="link" onClick={() => sentinel.removeIdeTask(task.id).catch(fail)}>

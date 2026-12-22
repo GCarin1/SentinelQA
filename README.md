@@ -9,7 +9,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Relato de API:** escolha uma requisição e o bug nasce com método, URL, status, cabeçalhos, corpo e resposta.
 - **A IA que você já tem:** assinatura Claude ou Cursor, agente da IDE, chave de API ou modelo local.
 - **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
-- **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha.
+- **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha. Para cada agente, escolha a IA e a duração, acompanhe as rodadas e use **Concluir agora** quando já bastar.
 - **Fundamentos de teste incluídos:** o agente já conhece as técnicas do ISTQB para teste funcional, exploratório, negativo, de front, de back, de integração e automação. Você descreve a tarefa, e ele escolhe os cenários pelo risco.
 - **Automação sem repetição:** passos que se repetem viram métodos, que os próximos testes reutilizam.
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
@@ -50,7 +50,9 @@ Baixe `SentinelQA-Setup-<versão>.exe` em [Releases](https://github.com/GCarin1/
 
 ### Atualizar
 
-Quando sai uma versão nova, o botão **Atualizar** aparece na barra lateral. Quem usa a versão estável não recebe versões de teste.
+Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
+
+As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais novas. Se você usa uma delas, instale a seguinte uma vez pelo terminal ou pelo instalador; os seus dados continuam no lugar.
 
 ## Conectar a IA
 
@@ -69,7 +71,7 @@ O SentinelQA usa o programa oficial que você já tem no computador e não lê o
 
 1. Na página **IDE**, clique em **Conectar** no Cursor, no VS Code ou no Claude Code. Os outros servidores MCP que você já usa continuam lá.
 2. Reinicie a IDE e deixe o SentinelQA aberto.
-3. Ponha um pedido na fila, ou use **Enviar para a IDE** em um bug, e cole no chat da IDE o texto de **Copiar pedido para o agente**.
+3. Ponha um pedido na fila e cole no chat da IDE o texto de **Copiar pedido para o agente**. Em um bug, **Mais > Enviar para a IDE** faz as duas coisas: o agente dela reescreve o título e o texto do bug. Com mais de uma IDE em uso, você escolhe qual recebe.
 
 O agente da IDE aparece na aba **Agente**, onde você acompanha, orienta ou interrompe. Para outro programa que aceite MCP, a página tem uma configuração pronta para copiar.
 
@@ -104,6 +106,10 @@ No painel abaixo do site, na aba **Navegador**:
 ## Editar, agendar e compartilhar
 
 - **Editar passos** muda valores, ordem e verificações de um teste salvo, e acrescenta passos que não dependem de um elemento. Para trocar o elemento de um passo, grave de novo ou use a correção com IA.
+- **Ver a execução:** ao lado de **Executar**, escolha **Mostrar na tela**. O navegador embutido aparece na aba **Navegador** enquanto o teste roda, e os outros abrem a própria janela.
+- **Pastas** separam os testes por assunto, como `Cadastro/Clientes`. Use **Selecionar** para mover, executar ou excluir testes juntos. Executar uma pasta inclui as que estão dentro dela.
+- **Sessão do navegador:** um teste que faz login começa sem login, para a tela de acesso aparecer, e o seu login no navegador embutido não muda. Dá para trocar em cada teste.
+- **CPF e CNPJ** gravados em um teste aparecem pelo nome, como `<CNPJ_DE_TESTE>`, no Gherkin, no código e nas exportações, enquanto o mascaramento está ligado. O teste usa o valor real.
 - **Etiquetas** agrupam testes de funcionalidades diferentes, como `fumaça` e `regressão`. Use **Mais > Etiquetas** e filtre a lista por etiqueta ou por resultado.
 - **Agendamento** executa todos os testes, ou os de uma funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
 - **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.

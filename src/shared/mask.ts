@@ -1,3 +1,4 @@
+import { isCnpj, isCpf } from './documents'
 import type { Evidence } from './types'
 
 export const MASK = '[mascarado]'
@@ -28,10 +29,10 @@ const PATTERNS: [RegExp, Replacement][] = [
   [/\b(?:sk|pk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}/g, MASK],
   [/[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
   [/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, MASK],
-  [/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, MASK],
+  [/\b[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}\b/g, MASK],
   [/\b(?:\d{4}[ -]){3}\d{4}\b/g, MASK],
-  // CPF sem pontuação: só quando os dígitos verificadores conferem, para não esconder outros números
-  [/\b\d{11}\b/g, (digits) => (isCpf(digits) ? MASK : digits)],
+  // CPF ou CNPJ sem pontuação: só quando os dígitos verificadores conferem, para não esconder outros números
+  [/(?<!\d)(?:\d{14}|\d{11})(?!\d)/g, (digits) => (isCpf(digits) || isCnpj(digits) ? MASK : digits)],
   // "chave": "valor" em JSON cortado ou embutido em outro texto
   [new RegExp(`("[\\w-]*(?:${JSON_NAMES})[\\w-]*"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`, 'gi'), `$1${MASK}`],
   // O mesmo, em JSON guardado dentro de um texto de outro JSON
@@ -43,12 +44,6 @@ const PATTERNS: [RegExp, Replacement][] = [
   // chave=valor em formulários e textos soltos
   [new RegExp(`\\b([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
 ]
-
-function isCpf(digits: string): boolean {
-  if (/^(\d)\1+$/.test(digits)) return false
-  const check = (size: number) => (([...digits.slice(0, size)].reduce((sum, digit, index) => sum + Number(digit) * (size + 1 - index), 0) * 10) % 11) % 10
-  return check(9) === Number(digits[9]) && check(10) === Number(digits[10])
-}
 
 export function maskText(text: string): string {
   return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), text)

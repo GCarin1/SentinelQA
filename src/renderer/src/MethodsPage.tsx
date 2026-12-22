@@ -2,11 +2,13 @@ import { Blocks, Code, Copy, ListOrdered, Pencil, Undo2 } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { dataNames } from '../../shared/data'
 import type { Method } from '../../shared/methods'
+import { withoutDocuments } from '../../shared/documents'
 import { gherkinLines, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { StepEditor } from './StepEditor'
+import { canLeave } from './unsaved'
 import { confirmAction } from './ui/Dialog'
 import { GherkinLine } from './ui/Gherkin'
 
@@ -40,7 +42,7 @@ export function MethodsPage({ methods, tests, settings, busy, views, notify, rel
         <ul className="bug-list scroll">
           {methods.map(({ name, steps }) => (
             <li key={name}>
-              <button aria-current={name === method.name ? 'true' : undefined} onClick={() => setSelected(name)}>
+              <button aria-current={name === method.name ? 'true' : undefined} onClick={() => void canLeave().then((yes) => yes && setSelected(name))}>
                 <Blocks size={15} aria-hidden />
                 <div>
                   <span>{name}</span>
@@ -84,7 +86,10 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
   const [editing, setEditing] = useState(false)
   const [showCode, setShowCode] = useState(false)
   const names = dataNames(settings.environments)
-  const code = methodsToPlaywright([method], names)
+  // Na tela, CPF e CNPJ seguem a opção de mascaramento. O método guarda e usa o valor real.
+  const { methods, names: documents } = settings.mask ? withoutDocuments({ steps: [] }, [method]) : { methods: [method], names: [] }
+  const shown = methods[0]!
+  const code = methodsToPlaywright([shown], [...names, ...documents])
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const save = (next: { name: string; steps: LeafStep[] }, text: string) =>
     void sentinel
@@ -179,7 +184,7 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
         <pre className="code">{code}</pre>
       ) : (
         <ol className="steps">
-          {gherkinLines(method.steps).map((line, index) => (
+          {gherkinLines(shown.steps).map((line, index) => (
             <li key={index} style={{ '--i': index } as CSSProperties}>
               <GherkinLine text={line} />
             </li>

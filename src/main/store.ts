@@ -6,6 +6,7 @@ import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
 import type { Method } from '../shared/methods'
+import type { TestSession } from '../shared/session'
 import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import type { BugLink } from '../shared/trackers'
@@ -31,6 +32,8 @@ interface TestRow {
   examples: string
   tags: string
   covers: string
+  folder: string
+  session: string
   viewport: string
   last_run: string
   created_at: string
@@ -70,6 +73,8 @@ export class Store {
         examples TEXT NOT NULL DEFAULT 'null',
         tags TEXT NOT NULL DEFAULT '[]',
         covers TEXT NOT NULL DEFAULT '[]',
+        folder TEXT NOT NULL DEFAULT '',
+        session TEXT NOT NULL DEFAULT '',
         viewport TEXT NOT NULL,
         last_run TEXT NOT NULL DEFAULT 'null',
         created_at TEXT NOT NULL
@@ -106,6 +111,8 @@ export class Store {
         bug_id INTEGER,
         state TEXT NOT NULL DEFAULT 'fila',
         result TEXT,
+        target TEXT,
+        taken_by TEXT,
         created_at TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -123,6 +130,11 @@ export class Store {
       if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = ?").get(column)) {
         this.db.exec(`ALTER TABLE tests ADD COLUMN ${column} TEXT NOT NULL DEFAULT '[]'`)
       }
+    }
+    // Banco criado antes das pastas, da sessão por teste e da escolha da IDE.
+    const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"], ['ide_tasks', 'target', 'TEXT'], ['ide_tasks', 'taken_by', 'TEXT']]
+    for (const [table, column, type] of added) {
+      if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
     // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
     this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
@@ -241,9 +253,9 @@ export class Store {
 
   // ---- Testes ----
 
-  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers' | 'folder' | 'session'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
     const { lastInsertRowid } = this.db
-      .prepare('INSERT INTO tests (feature, name, steps, examples, tags, covers, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .prepare('INSERT INTO tests (feature, name, steps, examples, tags, covers, folder, session, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         test.feature,
         test.name,
@@ -251,6 +263,8 @@ export class Store {
         JSON.stringify(test.examples ?? null),
         JSON.stringify(test.tags ?? []),
         JSON.stringify(test.covers ?? []),
+        test.folder ?? '',
+        test.session ?? '',
         JSON.stringify(test.viewport),
         JSON.stringify(lastRun),
         createdAt,
@@ -269,11 +283,11 @@ export class Store {
   }
 
   /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. */
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; folder?: string; session?: TestSession; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     this.db
-      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, tags = ?, covers = ?, last_run = ? WHERE id = ?')
-      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.tags ?? []), JSON.stringify(next.covers ?? []), JSON.stringify(next.lastRun), id)
+      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, tags = ?, covers = ?, folder = ?, session = ?, last_run = ? WHERE id = ?')
+      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.tags ?? []), JSON.stringify(next.covers ?? []), next.folder ?? '', next.session ?? '', JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
       this.clearFailure(id)
       if (failure || video) mkdirSync(join(this.dir, 'falhas'), { recursive: true })
@@ -433,19 +447,24 @@ export class Store {
 
   ideTasks(): IdeTask[] {
     return this.db
-      .prepare('SELECT id, request, bug_id AS bugId, state, result, created_at AS createdAt FROM ide_tasks ORDER BY id DESC')
+      .prepare('SELECT id, request, bug_id AS bugId, state, result, target, taken_by AS takenBy, created_at AS createdAt FROM ide_tasks ORDER BY id DESC')
       .all() as unknown as IdeTask[]
   }
 
-  addIdeTask(request: string, bugId: number | null): void {
+  addIdeTask(request: string, bugId: number | null, target: string | null = null): void {
     this.db
-      .prepare('INSERT INTO ide_tasks (request, bug_id, created_at) VALUES (?, ?, ?)')
-      .run(request, bugId, new Date().toISOString())
+      .prepare('INSERT INTO ide_tasks (request, bug_id, target, created_at) VALUES (?, ?, ?, ?)')
+      .run(request, bugId, target, new Date().toISOString())
   }
 
   updateIdeTask(id: number, state: IdeTask['state'], result: string | null = null): void {
     const { changes } = this.db.prepare('UPDATE ide_tasks SET state = ?, result = ? WHERE id = ?').run(state, result, id)
     if (!changes) throw new Error(`Tarefa ${id} não encontrada.`)
+  }
+
+  takeIdeTask(id: number, client: string): void {
+    this.updateIdeTask(id, 'andamento')
+    this.db.prepare('UPDATE ide_tasks SET taken_by = ? WHERE id = ?').run(client, id)
   }
 
   deleteIdeTask(id: number): void {
@@ -509,6 +528,8 @@ function toTest(row: TestRow): TestCase {
     examples: JSON.parse(row.examples),
     tags: JSON.parse(row.tags),
     covers: JSON.parse(row.covers),
+    folder: row.folder,
+    session: row.session as TestSession,
     viewport: JSON.parse(row.viewport),
     lastRun: JSON.parse(row.last_run),
     createdAt: row.created_at,

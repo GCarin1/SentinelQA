@@ -8,7 +8,7 @@ import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/br
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
 import type { Login } from './login'
-import { hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido'>
 
@@ -205,10 +205,17 @@ export class ExternalBrowser implements BrowserPort {
     page.on('console', (message) => message.type() === 'error' && this.logError(message.text()))
     page.on('pageerror', (error) => this.logError(error.message))
     page.on('request', (request) => this.onRequest(request))
+    // O status fica conhecido antes do fim: uma resposta abandonada no meio não vira falha.
+    page.on('response', (response) => {
+      const entry = this.entries.get(response.request())
+      if (entry) entry.status = response.status()
+    })
     page.on('requestfinished', (request) => void this.onFinished(request))
     page.on('requestfailed', (request) => {
       const entry = this.entries.get(request)
-      if (entry) entry.error = `${entry.simulated ? `${SIMULATED}: ` : ''}${request.failure()?.errorText ?? 'Falhou'}`
+      const reason = request.failure()?.errorText ?? 'Falhou'
+      if (entry && wasInterrupted(entry.status, reason)) entry.interrupted = true
+      else if (entry) entry.error = `${entry.simulated ? `${SIMULATED}: ` : ''}${reason}`
       this.finish(request)
     })
   }

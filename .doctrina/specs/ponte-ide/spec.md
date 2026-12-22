@@ -6,7 +6,7 @@
 **Realizes:** SC2
 **Depends on:** navegador, captura-de-bugs, testes
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -27,11 +27,13 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 - Quando a IDE se desconecta com uma tarefa em andamento, o sistema deve devolver a tarefa à fila e fechar o navegador dela.
 - Quando o agente da IDE consulta as especificações, o sistema deve informar também os métodos existentes e aceitar o uso deles.
 - Quando o agente da IDE simula uma API ou informa as regras conferidas, o sistema deve tratar o pedido como o do agente do aplicativo.
+- Quando há mais de uma IDE conectada, o sistema deve permitir escolher qual delas recebe a tarefa.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve alterar a configuração de uma IDE quando não consegue interpretar o arquivo.
 - O sistema não deve aceitar no canal local quem não apresenta o segredo da execução atual.
+- O sistema não deve entregar a uma IDE a tarefa destinada a outra.
 
 ## Acceptance criteria
 
@@ -45,6 +47,7 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 8. [verified] O canal local recusa quem não tem o segredo — verified by `test/ide.test.ts`
 9. [verified] O agente da IDE lê e usa um método salvo — verified by `test/e2e-ide.test.ts`
 10. [verified] O agente da IDE simula uma API, confere campos do JSON e salva um teste ligado à regra do documento — verified by `test/e2e-ide.test.ts`
+11. [verified] Com duas IDEs conectadas, só a escolhida recebe a tarefa — verified by `test/e2e-agent-control.test.ts`
 
 ## Maturity
 

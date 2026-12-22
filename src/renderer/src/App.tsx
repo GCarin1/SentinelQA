@@ -4,7 +4,6 @@ import {
   Bug as BugIcon,
   ChartColumn,
   ClipboardCheck,
-  Download,
   Globe,
   ListChecks,
   PanelLeftClose,
@@ -26,6 +25,9 @@ import { KnowledgePage } from './KnowledgePage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
 import { TestsPage } from './TestsPage'
+import { canLeave } from './unsaved'
+import { UpdateBar } from './UpdateBar'
+import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
@@ -73,6 +75,10 @@ export function App() {
   const [openTest, setOpenTest] = useState<number | null>(null)
   const [showDoubts, setShowDoubts] = useState(false)
   const update = useEvent('update')
+  /** Versão que a pessoa deixou para depois, até fechar o aplicativo. */
+  const [postponed, setPostponed] = useState<string | null>(null)
+  /** A página voltou ao navegador para mostrar um teste. */
+  const [watching, setWatching] = useState(false)
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
   const batch = useEvent('batch', null)
@@ -86,6 +92,18 @@ export function App() {
   const running = agents.filter((item) => item.running)
   const embeddedInUse =
     running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
+
+  const testing = testProgress.length > 0 || batch !== null
+  const began = useRef(false)
+  useEffect(() => {
+    if (testing) began.current = true
+    else if (watching && began.current) {
+      setWatching(false)
+      // Quem foi para outra página enquanto o teste rodava continua nela.
+      setPage((now) => (now === 'navegador' ? 'testes' : now))
+    }
+    if (!testing) began.current = false
+  }, [testing, watching])
 
   const reload = () =>
     sentinel
@@ -140,7 +158,7 @@ export function App() {
                 className="nav"
                 title={compact ? label : undefined}
                 aria-current={page === id ? 'page' : undefined}
-                onClick={() => setPage(id)}
+                onClick={() => void canLeave().then((yes) => yes && setPage(id))}
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
@@ -159,25 +177,6 @@ export function App() {
           </div>
         ))}
         <div className="spacer" />
-        {update && update.status !== 'nenhuma' && (
-          <div className="update">
-            <button
-              className="primary"
-              disabled={update.status === 'baixando' || update.status === 'instalando'}
-              onClick={() => void sentinel.update()}
-            >
-              <Download size={15} aria-hidden />
-              <span>
-                {update.status === 'baixando'
-                  ? `Baixando ${update.percent}%`
-                  : update.status === 'instalando'
-                    ? 'Instalando'
-                    : `Atualizar para ${update.version}`}
-              </span>
-            </button>
-            {update.message && <p className="error-text">{update.message}</p>}
-          </div>
-        )}
         <button
           className="nav fold"
           aria-label={compact ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
@@ -188,6 +187,12 @@ export function App() {
         </button>
       </nav>
       <main>
+        {update &&
+          update.status !== 'nenhuma' &&
+          (update.version !== postponed || update.status === 'baixando' || update.status === 'instalando') && (
+            <UpdateBar update={update} later={() => setPostponed(update.version)} />
+          )}
+        {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
@@ -238,6 +243,10 @@ export function App() {
             notify={setNotice}
             goToAgent={() => setPage('agente')}
             goToBrowser={() => setPage('navegador')}
+            watch={() => {
+              setWatching(true)
+              setPage('navegador')
+            }}
             openBug={(id) => {
               setOpenBug(id)
               setPage('bugs')
@@ -246,7 +255,18 @@ export function App() {
         )}
         {page === 'conhecimento' && <KnowledgePage showDoubts={showDoubts} setShowDoubts={setShowDoubts} notify={setNotice} />}
         {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
-        {page === 'bugs' && <BugsPage selected={openBug} select={setOpenBug} settings={settings} save={save} notify={setNotice} />}
+        {page === 'bugs' && (
+          <BugsPage
+            ideTasks={ideTasks}
+            ideOnline={ideOnline}
+            openIde={() => setPage('ide')}
+            selected={openBug}
+            select={setOpenBug}
+            settings={settings}
+            save={save}
+            notify={setNotice}
+          />
+        )}
         {page === 'observabilidade' && (
           <ObservabilityPage
             activity={running.length + testProgress.length}
@@ -270,7 +290,7 @@ export function App() {
             }}
           />
         )}
-        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} notify={setNotice} />}
+        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} update={update} notify={setNotice} />}
         <Toast notice={notice} close={() => setNotice(null)} />
       </main>
       <ConfirmHost />

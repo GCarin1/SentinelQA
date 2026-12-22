@@ -51,7 +51,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -76,7 +76,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -94,7 +94,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -135,7 +135,7 @@
         "id": "ponte-ide",
         "path": ".doctrina/specs/ponte-ide/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.15.0",
+        "version": "0.16.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -758,6 +758,36 @@
           }
         ],
         "lane": "product (signals: criar)"
+      },
+      {
+        "id": "0034-ajustes-uso-real-beta",
+        "title": "Ajustes do uso real do beta 13",
+        "path": ".doctrina/changes/archive/2026-12-22-0034-ajustes-uso-real-beta",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

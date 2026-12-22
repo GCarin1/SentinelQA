@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
-import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright } from '../shared/steps'
+import { withoutDocuments } from '../shared/documents'
+import type { Method } from '../shared/methods'
+import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
@@ -62,13 +64,20 @@ export function exportToVault(store: Store, id: number, vault: string, mask: boo
   return file
 }
 
+/** Teste como pode sair do computador, com os nomes que o código lê de variáveis de ambiente. */
+export function visibleTest<T extends TestCase>(test: T, methods: Method[], data: string[], mask: boolean): { test: T; methods: Method[]; names: string[] } {
+  if (!mask) return { test, methods, names: data }
+  const safe = withoutDocuments(test, methods)
+  return { ...safe, names: [...data, ...safe.names] }
+}
+
 /** Grava o Gherkin e o código Playwright do teste, sem as senhas. Os métodos ficam em um arquivo comum a todos os testes da pasta. */
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
-  const names = dataNames(store.settings().environments)
-  const methods = store.methods()
-  const safe = withoutSecrets(test, names)
-  const base = fileBase('teste', id, test.name)
+  const { environments, mask } = store.settings()
+  const data = dataNames(environments)
+  const { test: safe, methods, names } = visibleTest(withoutSecrets(test, data), store.methods(), data, mask)
+  const base = fileBase('teste', id, safe.name)
   let name = base
   for (let n = 2; existsSync(join(targetDir, `${name}.feature`)) || existsSync(join(targetDir, `${name}.spec.ts`)); n++) {
     name = `${base}-${n}`

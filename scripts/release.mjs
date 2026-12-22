@@ -77,7 +77,7 @@ export function renderNotes({ version, commits, previous, files, date }) {
     '',
     '## Como instalar',
     '',
-    'Quem já usa o SentinelQA recebe esta versão pelo botão **Atualizar** do próprio aplicativo.',
+    'Quem já usa o SentinelQA vê esta versão no alto da janela, com o botão **Atualizar**. As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha na busca por atualizações: nelas, instale esta versão uma vez por aqui.',
     '',
     '**Pelo terminal (PowerShell):** baixa, confere o SHA256 e instala.',
     '',

@@ -6,6 +6,8 @@ import type { BrowserPort } from './browsers/port'
 import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
 
 const STEP_TIMEOUT = 6_000
+/** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite. */
+const BUSY_TIMEOUT = 20_000
 const POLL = 150
 
 export interface PageElement {
@@ -27,7 +29,9 @@ export interface PageSnapshot {
 }
 
 interface Located {
-  state: 'ausente' | 'desabilitado' | 'encoberto' | 'pronto'
+  state: 'ausente' | 'escondido' | 'repetido' | 'desabilitado' | 'encoberto' | 'pronto'
+  /** Quantos elementos servem, quando não dá para escolher um. */
+  count?: number
   x: number
   y: number
   tag: string
@@ -110,7 +114,7 @@ export class Driver {
       case 'ver-elemento':
         await this.until(
           signal,
-          async () => (await this.locate(step.target)).state !== 'ausente',
+          async () => !['ausente', 'escondido'].includes((await this.locate(step.target)).state),
           () => `O elemento "${step.target.label}" não apareceu na página.`,
         )
         return
@@ -166,10 +170,10 @@ export class Driver {
   async runAll(
     steps: LeafStep[],
     signal: AbortSignal,
-    onStep?: (index: number) => void,
+    onStep?: (index: number) => void | Promise<void>,
   ): Promise<{ failedStep: number | null; message: string | null }> {
     for (const [index, step] of steps.entries()) {
-      onStep?.(index)
+      await onStep?.(index)
       try {
         await this.perform(step, signal)
       } catch (error) {
@@ -181,7 +185,7 @@ export class Driver {
 
   private async inState(target: Target, state: ElementState): Promise<boolean> {
     const found = await this.locate(target)
-    if (found.state === 'ausente') return false
+    if (['ausente', 'escondido', 'repetido'].includes(found.state)) return false
     if (state === 'recusado') return this.browser.evaluate<boolean>(IS_REFUSED)
     return (found.state === 'desabilitado') === (state === 'desabilitado')
   }
@@ -198,12 +202,20 @@ export class Driver {
         found = await this.locate(target)
         return found.state === 'pronto'
       },
-      () =>
-        found?.state === 'desabilitado'
-          ? `"${target.label}" está desabilitado.`
-          : found?.state === 'encoberto'
-            ? `"${target.label}" está encoberto por outro elemento.`
-            : `O elemento "${target.label}" não foi encontrado.`,
+      () => {
+        switch (found?.state) {
+          case 'desabilitado':
+            return `"${target.label}" está desabilitado.`
+          case 'encoberto':
+            return `"${target.label}" está encoberto por outro elemento.`
+          case 'escondido':
+            return `O elemento "${target.label}" existe na página, mas está escondido.`
+          case 'repetido':
+            return `A página tem ${found.count} elementos iguais a "${target.label}", e não dá para saber qual usar.`
+          default:
+            return `O elemento "${target.label}" não foi encontrado em ${pageName(this.browser.url)}.`
+        }
+      },
     )
     return found!
   }
@@ -216,15 +228,23 @@ export class Driver {
   }
 
   private async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string): Promise<void> {
-    const limit = Date.now() + STEP_TIMEOUT
+    const start = Date.now()
     for (;;) {
       if (signal.aborted) throw new Cancelled()
       // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
       if (await check().catch(() => false)) return
-      if (Date.now() > limit) throw new Error(message())
+      const waited = Date.now() - start
+      if (waited > BUSY_TIMEOUT || (waited > STEP_TIMEOUT && !this.browser.busy)) throw new Error(message())
       await delay(POLL)
     }
   }
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Endereço sem o que vem depois do caminho, que pode ter dados. */
+function pageName(url: string): string {
+  if (!URL.canParse(url)) return 'uma página em branco'
+  const { host, pathname } = new URL(url)
+  return `${host}${pathname}`
+}

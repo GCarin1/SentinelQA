@@ -10,12 +10,14 @@ import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, identity, openMethods, reuseMethods, type Method } from '../shared/methods'
+import { withoutDocuments } from '../shared/documents'
+import { startsClean } from '../shared/session'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
-import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
+import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
 import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
@@ -25,8 +27,8 @@ import { compareShots } from './browsers/image'
 import { Cancelled, Driver, type PageSnapshot, type ScreenStep } from './driver'
 import type { PendingScreen, Store } from './store'
 
-/** Explorar percorre vários cenários. */
-const MAX_TURNS = { teste: 25, explorar: 40, tarefa: 25 }
+/** Pausa entre os passos de um teste que a pessoa está vendo. */
+const WATCH_PAUSE = 600
 /** Cada navegador externo consome algumas centenas de MB de memória. */
 const MAX_AGENTS = 6
 
@@ -41,6 +43,8 @@ interface Target {
   position: Position | null
   /** Leva ao navegador externo o login feito no embutido. */
   login: boolean
+  /** Começa sem o login de ninguém, mesmo no embutido. */
+  clean?: boolean
   /** Pasta para o vídeo, quando a execução é gravada. */
   videoDir?: string
 }
@@ -88,7 +92,7 @@ const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).m
 /** Coordena agentes e testes. Os navegadores externos rodam em paralelo; o embutido atende um por vez. */
 export class Automation {
   private sessions: Session[] = []
-  private tests = new Map<number, { controller: AbortController; step: number; example: number; slot: number }>()
+  private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; slot: number }>()
   private embeddedBusy = false
   private batch: { queue: number[]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
@@ -97,7 +101,7 @@ export class Automation {
     private embedded: SiteBrowser,
     private store: Store,
     private emit: Emit,
-    private model: () => AskModel,
+    private model: (choice?: AiChoice) => AskModel,
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
   ) {}
@@ -124,19 +128,19 @@ export class Automation {
 
   /** Abre o navegador escolhido, entrega ao trabalho e fecha no fim. */
   private async withBrowser<T>(
-    { browser, viewport, visible, position, login, videoDir }: Target,
+    { browser, viewport, visible, position, login, clean, videoDir }: Target,
     controller: AbortController,
     work: (port: BrowserPort) => Promise<T>,
   ): Promise<T> {
     if (browser === 'embutido') {
       const release = this.holdEmbedded()
       try {
-        return await this.embedded.automate(viewport, () => work(this.embedded))
+        return await this.embedded.automate(viewport, () => (clean ? this.embedded.withCleanSession(() => work(this.embedded)) : work(this.embedded)))
       } finally {
         release()
       }
     }
-    const session = login ? await this.embedded.login() : null
+    const session = login && !clean ? await this.embedded.login() : null
     const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null })
     external.onClosed = () => controller.abort(new Error('A janela do navegador foi fechada.'))
     const close = () => void external.close()
@@ -163,11 +167,11 @@ export class Automation {
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
-    this.tests.set(id, { controller, step: 0, example: 0, slot })
+    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, slot })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
-      return await work({ ...test, saved, from: open.from }, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin }, controller)
+      return await work({ ...test, saved, from: open.from }, rounds, { browser: testBrowser, viewport, visible: testWindow, position: this.place(slot), login: testLogin, clean: startsClean(saved.session ?? '', open.steps) }, controller)
     } finally {
       this.tests.delete(id)
       this.emitProgress()
@@ -175,7 +179,7 @@ export class Automation {
   }
 
   private emitProgress(): void {
-    this.emit('testProgress', [...this.tests].map(([testId, { step, example }]) => ({ testId, step, example })))
+    this.emit('testProgress', [...this.tests].map(([testId, { name, step, steps, example }]) => ({ testId, name, step, steps, example })))
   }
 
   stopTest(id: number): void {
@@ -260,7 +264,8 @@ export class Automation {
 
   private recordRun(id: number, videoDir: string | undefined): Promise<TestCase> {
     return this.withTest(id, async (test, rounds, target, controller) => {
-      const { environments, environment } = this.store.settings()
+      const { environments, environment, testWatch } = this.store.settings()
+      const watching = testWatch && target.browser === 'embutido'
       const started = Date.now()
       let video: string | null = null
       const screens: PendingScreen[] = []
@@ -268,9 +273,10 @@ export class Automation {
       for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
-          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens)).runAll(steps, controller.signal, (step) => {
+          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens)).runAll(steps, controller.signal, async (step) => {
             Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
             this.emitProgress()
+            if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
           })
           if (failedStep === null || controller.signal.aborted) return null
           // Sem a imagem, o resultado continua valendo.
@@ -396,7 +402,7 @@ export class Automation {
 
   // ---- Agentes ----
 
-  private open({ goal, mode, browser, viewport }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport'>, connector: AgentState['connector']): Session {
+  private open({ goal, mode, browser, viewport }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport'>, { connector, model, turns }: Pick<AgentState, 'connector' | 'model' | 'turns'>): Session {
     if (this.sessions.filter(({ state }) => state.running).length >= MAX_AGENTS) {
       throw new Error(`O limite é de ${MAX_AGENTS} agentes ao mesmo tempo. Espere um terminar.`)
     }
@@ -412,6 +418,12 @@ export class Automation {
         mode,
         browser,
         connector,
+        model,
+        turn: 0,
+        turns,
+        planned: 0,
+        bugs: 0,
+        concluding: false,
         viewport: viewport ?? this.embedded.viewport,
         running: true,
         entries: [],
@@ -429,8 +441,8 @@ export class Automation {
     // Quem não escreve o endereço quer testar o que está vendo.
     const site = hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
-    const session = this.open(options, this.store.settings().connector)
-    const { connector, model } = this.model()
+    const { connector, model } = this.model(options.ai)
+    const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     let cost: number | null = null
     const ask = async (prompt: string): Promise<Answer> => {
       const answer = await connector.ask(prompt, model, session.controller.signal)
@@ -448,7 +460,7 @@ export class Automation {
     position: Position | null,
     url: string,
   ): Promise<IdeAgent> {
-    const session = this.open({ goal, mode: 'tarefa', browser, viewport }, 'ide')
+    const session = this.open({ goal, mode: 'tarefa', browser, viewport }, { connector: 'ide', model: '', turns: null })
     const { signal } = session.controller
     const target = { browser, viewport: session.state.viewport, visible: showWindow, position, login: useLogin }
     return new Promise((resolve, reject) => {
@@ -514,6 +526,14 @@ export class Automation {
     this.session(id).controller.abort(new Cancelled())
   }
 
+  /** Termina com o que já existe: a IA ganha só mais uma rodada, para fechar o cenário atual. */
+  conclude(id: number): void {
+    const session = this.session(id)
+    if (!session.state.running || session.state.concluding) return
+    if (session.state.turns === null) throw new Error('Quem conduz este agente é a IDE. Peça para concluir no chat dela, ou interrompa aqui.')
+    this.patch(session, { concluding: true })
+  }
+
   instruct(id: number, text: string): void {
     const session = this.session(id)
     if (!session.state.running) throw new Error('Este agente já terminou. Inicie outro.')
@@ -531,7 +551,8 @@ export class Automation {
     session: Session,
     target: Target,
     source: () => Pick<Run, 'connector' | 'model' | 'costUsd'>,
-    work: (context: Context) => Promise<void>,
+    /** Devolve por que terminou, quando há o que dizer. */
+    work: (context: Context) => Promise<string | void>,
   ): Promise<void> {
     const { signal } = session.controller
     const { goal } = session.state
@@ -539,10 +560,13 @@ export class Automation {
     const actions: Context['actions'] = []
     let failure: string | null = null
     try {
-      await this.withBrowser(target, session.controller, (port) =>
+      const reason = await this.withBrowser(target, session.controller, (port) =>
         work({ session, port, driver: new Driver(port), signal, steps: [], start: 0, actions, history: [] }),
       )
-      this.add(session, 'fim', 'Concluído.')
+      const { testIds, bugs, doubts, turns } = session.state
+      const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
+      const left = [count(testIds.length, 'teste', 'testes'), count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
+      this.add(session, 'fim', turns === null ? 'Concluído.' : `Concluído. ${reason}\nDeixou ${left.slice(0, 2).join(', ')} e ${left[2]}.`)
     } catch (error) {
       failure = signal.aborted ? abortMessage(signal) : (error as Error).message
       this.add(session, 'erro', failure)
@@ -562,24 +586,31 @@ export class Automation {
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<void> {
+  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
-    const turns = MAX_TURNS[mode]
+    const turns = session.state.turns!
+    /** Última rodada, depois do pedido para concluir. */
+    let closing = false
+    const askedToEnd = 'Você pediu para concluir.'
     /** Cobranças feitas ao agente. Cada uma acontece uma vez só. */
     const asked = new Set<'negativo' | 'teste'>()
     let negative = false
     let badAnswers = 0
     for (let turn = 0; turn < turns; turn++) {
       if (signal.aborted) throw new Cancelled()
+      if (closing) return askedToEnd
+      closing = session.state.concluding
+      if (closing) history.push('O usuário pediu para concluir agora. Não faça mais ações. Se o cenário atual já foi verificado, envie "teste" com o nome dele. Responda com "concluido": true.')
+      this.patch(session, { turn: turn + 1 })
       const page = await driver.snapshot()
       this.showPreview(session, port)
       for (const text of session.inbox.splice(0)) {
         history.push(`Nova orientação do usuário, que vale mais que o pedido inicial: ${text}`)
         hostsIn(text).forEach((host) => allowed.add(host))
       }
-      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: turns - turn })
+      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn })
       let plan: AgentTurn
       try {
         plan = parseTurn((await ask(prompt)).text)
@@ -597,13 +628,14 @@ export class Automation {
         const lines = plan.plan.map(({ name, technique, negative }, index) => `${index + 1}. ${name}${negative ? ' (negativo)' : ''}${technique && `, ${technique}`}`)
         this.add(session, 'plano', lines.join('\n'))
         history.push(`Plano: ${lines.join('; ')}`)
+        this.patch(session, { planned: lines.length })
       }
-      const failed = await this.act(context, plan.actions, page, allowed)
+      const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
       for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId)
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       const ending = plan.done && !failed && session.inbox.length === 0
       if (mode === 'tarefa') {
-        if (ending) return
+        if (ending) return 'O agente fez o que foi pedido.'
         continue
       }
       // Um agente que termina sem dizer o nome do cenário ainda deixa o caminho salvo.
@@ -623,20 +655,25 @@ export class Automation {
         if (!ending) await this.nextScenario(context, allowed)
       }
       if (!ending) continue
+      if (closing) return askedToEnd
       if (mode === 'explorar' && !negative && !asked.has('negativo') && turns - turn > 3) {
         asked.add('negativo')
         history.push('Falta um cenário negativo: escolha uma entrada ou um uso que o sistema deve recusar e confirme que ele recusa. Se nada na área pode ser recusado, conclua sem ações e diga o motivo em "mensagem".')
         await this.nextScenario(context, allowed)
         continue
       }
-      return
+      return mode === 'explorar' ? 'O agente percorreu os cenários que planejou.' : 'O agente percorreu os cenários do pedido.'
     }
+    if (closing) return askedToEnd
     const saved = session.state.testIds.length
+    // Explorar não tem um fim natural: o limite é o tamanho que a pessoa escolheu.
+    if (mode === 'explorar' && saved) return `O limite de ${turns} rodadas chegou.`
     throw new Error(`O agente não concluiu em ${turns} rodadas.${saved ? ` ${saved === 1 ? 'Um teste foi salvo' : `${saved} testes foram salvos`} até aqui.` : ''} Divida o pedido em partes menores.`)
   }
 
   /** O que a IA precisa saber e que não depende da página. */
   private known(goal: string, docs: number[]) {
+    const { mask } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
     const doubts = this.store.doubts()
@@ -644,10 +681,10 @@ export class Automation {
     return {
       base: TESTING_KNOWLEDGE,
       knowledge: [answers && `# Dúvidas já respondidas pelo usuário\n${answers}`, selectKnowledge(chosen.length ? chosen : all, goal)].filter(Boolean).join('\n\n'),
-      methods: this.store.methods().slice(-60),
+      methods: (mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods()).slice(-60),
       tests: this.store.tests().slice(0, 80).map(({ feature, name }) => `${feature}: ${name}`),
       doubts: doubts.filter(({ answer }) => answer === null).map(({ title }) => title),
-      mask: this.store.settings().mask,
+      mask,
     }
   }
 
@@ -798,6 +835,7 @@ export class Automation {
     const { title, description, severity } = text
     const bug = this.store.addBug(await port.draft(title, known), { title, description, severity })
     history.push(`Defeito relatado: ${title}`)
+    this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)
     return bug.id
   }

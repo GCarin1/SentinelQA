@@ -9,6 +9,7 @@ import { dataNames, withoutSecrets } from '../../shared/data'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
 import type { Automation, IdeAgent } from '../automation'
 import { BUG_FORMAT } from '../agents/organize'
+import { visibleTest } from '../exporter'
 import { normalizeUrl } from '../browsers/port'
 import type { Store } from '../store'
 import type { IdeSession } from './server'
@@ -39,11 +40,16 @@ const bugText = (args: Args): BugText => {
 const lastRun = ({ lastRun: run }: TestCase) => (!run ? 'nunca executado' : (run.ok ? 'passou' : `falhou: ${run.message}`) + (run.environment ? `, em ${run.environment}` : ''))
 
 /** Ferramentas que o agente da IDE usa. Rodam no mesmo motor dos agentes do aplicativo. */
-export function createIdeSession(store: Store, automation: Automation, events: IdeEvents): IdeSession {
+export function createIdeSession(store: Store, automation: Automation, events: IdeEvents, client = ''): IdeSession {
   let agent: IdeAgent | null = null
   let closed = false
   const taken = new Set<number>()
   const clean = (text: string) => (store.settings().mask ? maskText(text) : text)
+  const gherkin = (test: TestCase) => {
+    const { environments, mask } = store.settings()
+    const data = dataNames(environments)
+    return clean(toGherkin(visibleTest(withoutSecrets(test, data), [], data, mask).test))
+  }
   const running = (): IdeAgent => {
     if (!agent) throw new Error('Nenhum navegador aberto. Use navegador_iniciar.')
     return agent
@@ -51,7 +57,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
 
   const tools: Record<string, (args: Args) => Promise<string> | string> = {
     proxima_tarefa() {
-      const task = store.ideTasks().findLast(({ state }) => state === 'fila')
+      const task = store.ideTasks().findLast(({ state, target }) => state === 'fila' && (target === null || target === client))
       if (!task) return 'A fila está vazia.'
       const bug = store.bugs().find(({ id }) => id === task.bugId)
       if (task.bugId !== null && !bug) {
@@ -59,7 +65,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
         events.tasksChanged()
         return this.proxima_tarefa!({})
       }
-      store.updateIdeTask(task.id, 'andamento')
+      store.takeIdeTask(task.id, client)
       taken.add(task.id)
       events.tasksChanged()
       const header = `Tarefa ${task.id}: ${task.request}`
@@ -119,7 +125,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
         ...(Array.isArray(args['regras']) ? { rules: args['regras'].map(String) } : {}),
       })
       const outcome = before.includes(test.id) ? 'já cobre este cenário' : 'salvo'
-      return `Teste ${test.id} ${outcome}.\n\n${clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))}`
+      return `Teste ${test.id} ${outcome}.\n\n${gherkin(test)}`
     },
     async navegador_encerrar() {
       await running().finish()
@@ -128,10 +134,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
     },
     listar_testes: () =>
       clean(store.tests().map((test) => `${test.id}. ${test.feature}: ${test.name} (${lastRun(test)})`).join('\n')) || 'Nenhum teste salvo.',
-    ver_teste(args) {
-      const test = store.test(integer(args, 'id'))
-      return clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))
-    },
+    ver_teste: (args) => gherkin(store.test(integer(args, 'id'))),
     async executar_teste(args) {
       const test = await automation.runTest(integer(args, 'id'))
       return clean(`Teste ${test.id} ${lastRun(test)}.`)

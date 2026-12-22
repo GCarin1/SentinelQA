@@ -64,6 +64,10 @@ export function RequestDetail({ entry, real, canReport, locked, onReport, onTest
       <strong className={failed(detail) ? 'error-text' : undefined}>
         {detail.method} {detail.status ?? detail.error ?? 'em andamento'}
       </strong>
+      {detail.status !== null && detail.error && <p className="error-text">A resposta chegou, mas o navegador não a entregou à página: {detail.error}</p>}
+      {detail.interrupted && (
+        <p className="hint">O sistema respondeu com sucesso e a página não leu o resto, em geral porque mudou de tela. Não é uma falha.</p>
+      )}
       {detail.simulated && <p className="warning-text">{SIMULATED}</p>}
       <p className="hint wide">{detail.url}</p>
       <div className="row wrap">

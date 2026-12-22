@@ -1,0 +1,70 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Seletores estáveis, sessão por teste, diagnóstico do elemento e documentos protegidos",
+      "kind": "run",
+      "command": "npx vitest run test/documents.test.ts test/recording.test.ts test/data.test.ts test/profile.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1124,
+      "fingerprint": "c8f956bdc90971d9223fc811387c99b125804ca95206bb00b0d0f51bd25750ca",
+      "at": "2026-12-22T14:13:47.242Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Reexecutar um login gravado, chamadas 200 interrompidas e campos repetidos, no aplicativo",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-replay.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 21893,
+      "fingerprint": "c8f956bdc90971d9223fc811387c99b125804ca95206bb00b0d0f51bd25750ca",
+      "at": "2026-12-22T14:13:48.788Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Página Testes: abas, exibição da execução, pastas e seleção múltipla",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-organize.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 10312,
+      "fingerprint": "c8f956bdc90971d9223fc811387c99b125804ca95206bb00b0d0f51bd25750ca",
+      "at": "2026-12-22T14:14:11.081Z",
+      "runs": 1
+    },
+    "4": {
+      "task": 4,
+      "text": "IA, duração, andamento e fim do agente, e IDE de destino das tarefas",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-agent-control.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12955,
+      "fingerprint": "c8f956bdc90971d9223fc811387c99b125804ca95206bb00b0d0f51bd25750ca",
+      "at": "2026-12-22T14:14:22.209Z",
+      "runs": 1
+    },
+    "5": {
+      "task": 5,
+      "text": "Versão mais nova, canal, faixa no topo, busca em Sobre e README",
+      "kind": "run",
+      "command": "npx vitest run test/updates.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 790,
+      "fingerprint": "c8f956bdc90971d9223fc811387c99b125804ca95206bb00b0d0f51bd25750ca",
+      "at": "2026-12-22T14:14:35.624Z",
+      "runs": 1
+    }
+  }
+}

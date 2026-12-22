@@ -1,0 +1,203 @@
+{
+  "change": "0034-ajustes-uso-real-beta",
+  "title": "Ajustes do uso real do beta 13",
+  "lane": "product",
+  "why": "O uso real do beta 13 mostrou falhas que os testes não pegavam: - Um login gravado falha na reexecução: a gravação deixa a pessoa dentro do sistema, e o teste procura o campo de login numa página que já entrou. - CPF e CNPJ digitados aparecem no Gherkin e no código, inclusive em seletores com o documento no id. - A edição de passos não tem saída clara, e um teste no navegador embutido roda sem a pessoa ver. - Chamadas que responderam 200 aparecem como falha quando a página não lê o resto da resposta. - O agente usa sempre a IA de Configurações, e a exploração não mostra quanto falta nem como termina. - Uma tarefa da IDE é pega por qualquer IDE conectada. - A atualização nunca aparece a partir do beta 9: o atualizador usa a primeira release da lista do GitHub, que põe beta.9 antes de beta.13.",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando o usuário procura uma versão nova em Sobre, o sistema deve informar o resultado da busca."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando o usuário escolhe receber versões de teste, o sistema deve oferecer também as pré-releases."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema não deve depender da ordem da lista de releases para achar a versão mais nova."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário inicia um agente, o sistema deve permitir escolher a conexão e o modelo de IA dele e a duração do trabalho."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário pede para concluir, o sistema deve encerrar o agente com o que já foi salvo, sem tratá-lo como erro."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando um agente termina, o sistema deve exibir o motivo e quantos testes, bugs e dúvidas ele deixou."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Enquanto um agente está em execução, o sistema deve exibir a rodada atual, o limite e os cenários previstos e salvos."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando uma chamada respondeu com sucesso e a página não leu o resto da resposta, o sistema deve exibi-la como interrompida, sem contá-la como falha."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "Quando há mais de uma IDE conectada, o sistema deve permitir escolher qual delas recebe a tarefa."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "O sistema não deve entregar a uma IDE a tarefa destinada a outra."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste faz login, o sistema deve executá-lo em sessão limpa, sem alterar o login do usuário no navegador embutido, e permitir trocar a sessão de cada teste."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um seletor encontra mais de um elemento ou nenhum visível, o sistema deve usar o único alcançável ou informar quantos encontrou, se está escondido e em que página."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário sai da edição de passos com alterações não salvas, o sistema deve pedir confirmação."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário escolhe ver a execução, o sistema deve mostrar o navegador durante o teste, inclusive o embutido."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário move testes para uma pasta, o sistema deve agrupá-los nela e permitir executar a pasta inteira."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve mostrar no Gherkin, no código, no relatório ou no que envia à IA o CPF ou CNPJ de um teste com o mascaramento ligado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve preferir um seletor com parte gerada, como um id com número longo ou um rótulo com contagem, quando há outro."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "A versão mais nova é escolhida pelo número em qualquer ordem da lista, com e sem versões de teste",
+      "proof": "test/updates.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Dois agentes usam conexões diferentes, escolhidas ao iniciar",
+      "proof": "test/e2e-agent-control.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Uma exploração mostra o andamento, conclui quando o usuário pede e resume o que deixou",
+      "proof": "test/e2e-agent-control.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "Uma chamada com resposta 200 abandonada pela página não aparece como falha, e uma recusada continua aparecendo",
+      "proof": "test/e2e-replay.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "Com duas IDEs conectadas, só a escolhida recebe a tarefa",
+      "proof": "test/e2e-agent-control.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um login gravado passa na reexecução com o usuário já dentro do sistema, e o login dele continua",
+      "proof": "test/e2e-replay.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um campo repetido na página é preenchido no lugar visível, e a falha diz por que o elemento não serviu",
+      "proof": "test/e2e-replay.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "CPF e CNPJ viram um nome no Gherkin e no código, e o teste executa com o valor real",
+      "proof": "test/documents.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Sair da edição sem salvar pede confirmação, e executar durante a edição salva antes",
+      "proof": "test/e2e-organize.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste no navegador embutido aparece na tela quando o usuário escolhe ver",
+      "proof": "test/e2e-organize.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Testes selecionados mudam de pasta, e a pasta executa só os dela",
+      "proof": "test/e2e-organize.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Seletores estáveis, sessão por teste, diagnóstico do elemento e documentos protegidos",
+      "kind": "run",
+      "command": "npx vitest run test/documents.test.ts test/recording.test.ts test/data.test.ts test/profile.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Reexecutar um login gravado, chamadas 200 interrompidas e campos repetidos, no aplicativo",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-replay.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Página Testes: abas, exibição da execução, pastas e seleção múltipla",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-organize.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 4,
+      "text": "IA, duração, andamento e fim do agente, e IDE de destino das tarefas",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-agent-control.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 5,
+      "text": "Versão mais nova, canal, faixa no topo, busca em Sobre e README",
+      "kind": "run",
+      "command": "npx vitest run test/updates.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "src/preload/**",
+      "test/**",
+      "src/renderer/**",
+      "scripts/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

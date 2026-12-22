@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Purpose
 
@@ -32,11 +32,15 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o agente vai repetir passos que um método já cobre, o sistema deve permitir que ele execute o método.
 - Quando o agente testa como a tela reage a uma falha de integração, o sistema deve permitir que ele simule a resposta da API e gravar a simulação no teste.
 - Quando o agente salva um teste e indica as regras conferidas, o sistema deve ligar o teste às regras que existem nos documentos e ignorar as demais.
+- Quando o usuário inicia um agente, o sistema deve permitir escolher a conexão e o modelo de IA dele e a duração do trabalho.
+- Quando o usuário pede para concluir, o sistema deve encerrar o agente com o que já foi salvo, sem tratá-lo como erro.
+- Quando um agente termina, o sistema deve exibir o motivo e quantos testes, bugs e dúvidas ele deixou.
 
 ### State-driven
 
 - Enquanto o agente está em execução, o sistema deve exibir cada ação e o resultado dela.
 - Enquanto houver agentes em execução, o sistema deve permitir iniciar outros em navegadores e viewports diferentes.
+- Enquanto um agente está em execução, o sistema deve exibir a rodada atual, o limite e os cenários previstos e salvos.
 
 ### Unwanted-behavior (must-not)
 
@@ -60,6 +64,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 11. [verified] Um cenário igual a um teste salvo não gera outro teste — verified by `test/e2e-qa.test.ts`
 12. [verified] Plano, dúvidas e métodos malformados na resposta da IA são ignorados sem perder o resto — verified by `test/agent.test.ts`
 13. [verified] O agente simula a lista vazia, salva o teste e ele roda sozinho, ligado à regra do documento — verified by `test/e2e-quality.test.ts`
+14. [verified] Dois agentes usam conexões diferentes, escolhidas ao iniciar — verified by `test/e2e-agent-control.test.ts`
+15. [verified] Uma exploração mostra o andamento, conclui quando o usuário pede e resume o que deixou — verified by `test/e2e-agent-control.test.ts`
 
 ## Maturity
 

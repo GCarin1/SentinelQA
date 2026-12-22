@@ -18,9 +18,7 @@ main > .toast { animation: none; }
 .marker { position: absolute; top: 0; left: 10px; right: 10px; height: 34px; border-radius: 7px; background: var(--raised); transition: transform var(--slow) var(--ease); }
 .running { margin-left: auto; color: var(--warning); font-weight: 400; }
 .running.dot { animation: breathe 1.4s ease-in-out infinite; }
-.update { display: grid; gap: 6px; }
-.update button { white-space: normal; }
-.compact .nav-group > small, .compact .brand span, .compact .nav > span, .compact .update span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.compact .nav-group > small, .compact .brand span, .compact .nav > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .compact .nav-group + .nav-group { padding-top: 12px; border-top: 1px solid var(--line); }
 .compact .nav { justify-content: center; }
 .compact small.running { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; overflow: hidden; color: transparent; background: var(--warning); }
@@ -269,7 +267,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .agent .entries > button { align-self: flex-start; }
 .thinking { animation: breathe 1.6s ease-in-out infinite; }
 .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
-.ask.grow { flex: 1; min-height: 0; align-content: start; padding-inline: 3px; margin-inline: -3px; }
+.ask.grow { flex: 1; min-height: 0; align-content: start; grid-auto-rows: max-content; padding-inline: 3px; margin-inline: -3px; }
 .agent-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 210px; overflow: auto; }
 .agent-list .row { gap: 2px; }
 .agent-list .pick { flex: 1; min-width: 0; align-items: flex-start; justify-content: flex-start; gap: 10px; padding: 7px 10px; background: none; border-color: transparent; text-align: left; }
@@ -425,3 +423,23 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .method-step { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .method-step legend { padding: 0 0 4px; font-weight: 600; }
 .plain { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+
+/* ---- Faixa no alto, pastas, seleção e andamento ---- */
+.top-bar { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.top-bar strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-bar .hint { flex: none; }
+.bug-list .folder { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; margin-top: 4px; background: var(--panel); }
+.bug-list .folder > button:first-child { flex: 1; min-width: 0; align-items: center; gap: 8px; font-weight: 600; }
+.bug-list .folder > button:first-child span { flex: 1; min-width: 0; }
+.bug-list .folder > button svg { transition: transform var(--quick) var(--ease); }
+.bug-list .folder > button[aria-expanded=true] > svg { transform: rotate(90deg); }
+.bug-list .folder > .icon { width: auto; flex: none; padding: 6px; }
+.bug-list button[aria-pressed=true] { background: var(--accent-soft); }
+.marking { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.marking .row:first-child { justify-content: space-between; }
+.detail-head select { width: auto; }
+.editor-bar { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; border-top: 1px solid var(--line); background: var(--bg); }
+.agent-progress { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.agent-progress .row { justify-content: space-between; }
+.agent-progress progress { width: 100%; }
+.entry.fim { white-space: pre-line; }

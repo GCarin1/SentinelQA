@@ -3,6 +3,7 @@ import {
   ChevronRight,
   CircleAlert,
   FileUp,
+  Flag,
   HelpCircle,
   ListChecks,
   LoaderCircle,
@@ -15,9 +16,19 @@ import { useEffect, useRef, useState } from 'react'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { KnowledgeDoc } from '../../shared/knowledge'
-import type { AgentMode, AgentState, DisplayInfo, Settings, Viewport } from '../../shared/types'
+import {
+  AGENT_TURNS,
+  type AgentDuration,
+  type AgentMode,
+  type AgentState,
+  type AiChoice,
+  type DisplayInfo,
+  type Settings,
+  type Viewport,
+} from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { AiSelect, aiName, usualAi } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
@@ -32,8 +43,10 @@ const MODES: { id: AgentMode; label: string; hint: string }[] = [
   { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
 ]
 
-export function agentStatus({ running, entries }: AgentState): { label: string; tone: Tone } {
-  if (running) return { label: 'Em execução', tone: 'andamento' }
+const DURATIONS: Record<AgentDuration, string> = { curta: 'Curta', normal: 'Normal', longa: 'Longa' }
+
+export function agentStatus({ running, concluding, entries }: AgentState): { label: string; tone: Tone } {
+  if (running) return { label: concluding ? 'Concluindo' : 'Em execução', tone: 'andamento' }
   return entries.at(-1)?.kind === 'fim' ? { label: 'Concluído', tone: 'ok' } : { label: 'Parou', tone: 'erro' }
 }
 
@@ -142,6 +155,8 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   const [displayId, setDisplayId] = useState<number | null>(null)
   const [showWindow, setShowWindow] = useState(true)
   const [useLogin, setUseLogin] = useState(false)
+  const [ai, setAi] = useState<AiChoice>(usualAi(settings))
+  const [duration, setDuration] = useState<AgentDuration>('normal')
 
   useEffect(() => {
     void sentinel.displays().then(setDisplays)
@@ -159,7 +174,7 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
   const start = () => {
     if (!goal.trim()) return
     sentinel
-      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin })
+      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin, ai, duration })
       .then(started)
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
@@ -191,6 +206,21 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
         ))}
       </div>
       <p className="hint">{MODES.find(({ id }) => id === mode)!.hint}</p>
+      <AiSelect label="IA do agente" value={ai} onChange={setAi} />
+      <label>
+        Duração
+        <select value={duration} onChange={({ target }) => setDuration(target.value as AgentDuration)}>
+          {Object.entries(DURATIONS).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}, até {AGENT_TURNS[mode][id as AgentDuration]} rodadas
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">
+        Em cada rodada, a IA olha a página e decide o que fazer. O agente termina quando cumpre o plano, no limite de rodadas ou quando você
+        pede para concluir.
+      </p>
       <details className="agent-options">
         <summary>
           <ChevronRight size={14} aria-hidden /> <span>Contexto e documentos</span>{' '}
@@ -296,8 +326,7 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
       </details>
       <p className="hint">
         Sem endereço no pedido, o agente testa o site aberto na aba Navegador. O pedido e o contexto vão à IA (
-        {CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo são os de Configurações no momento
-        do envio.
+        {CONNECTOR_NAME[ai.connector]}) como você escreveu, sem mascaramento.
       </p>
       <div className="row wrap">
         <button className="primary" disabled={!goal.trim()}>
@@ -316,6 +345,7 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
 function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentState } & Pick<Props, 'notify' | 'openTest' | 'openDoubts'>) {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
+  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
 
   useEffect(() => {
     // Sem retorno: nesta versão do Chromium scrollIntoView devolve uma Promise, e o React a chamaria.
@@ -332,6 +362,7 @@ function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentSta
 
   return (
     <>
+      <Progress agent={agent} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
       <div className="entries scroll" role="log">
         {agent.entries.map((entry) => (
           <div key={entry.id} className={`entry ${entry.kind}`}>
@@ -383,6 +414,38 @@ function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentSta
         </form>
       )}
     </>
+  )
+}
+
+/** Onde o agente está e quanto falta. */
+function Progress({ agent, conclude }: { agent: AgentState; conclude: () => void }) {
+  const { running, turn, turns, planned, testIds, bugs, concluding } = agent
+  if (turns === null) return null
+  const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
+  return (
+    <section className="agent-progress" aria-label="Andamento do agente">
+      <div className="row">
+        <span>
+          {running ? 'Rodada' : 'Terminou na rodada'} {turn} de {turns}
+        </span>
+        <small>{aiName(agent)}</small>
+      </div>
+      {running && <progress aria-label="Rodadas" max={turns} value={turn} />}
+      <div className="row">
+        <small>
+          {agent.mode !== 'tarefa' &&
+            (planned > 0
+              ? `${testIds.length} de ${count(planned, 'cenário previsto', 'cenários previstos')}, `
+              : `${count(testIds.length, 'teste salvo', 'testes salvos')}, `)}
+          {count(bugs, 'bug', 'bugs')}
+        </small>
+        {running && (
+          <button disabled={concluding} title="Fecha o cenário atual e termina com o que já salvou" onClick={conclude}>
+            <Flag size={13} aria-hidden /> {concluding ? 'Concluindo' : 'Concluir agora'}
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 

@@ -1,6 +1,7 @@
 import { BROWSER_LABEL } from './browsers'
 import { maskText } from './mask'
 import { withoutSecrets } from './data'
+import { withoutDocuments } from './documents'
 import { gherkinLines, type TestCase } from './steps'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
@@ -8,6 +9,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
 
 /** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. `image` dá a captura da falha, um JPEG em base64. */
 export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date()): string {
+  const visible = (test: TestCase) => (mask ? withoutDocuments(test).test : test)
   const text = (value: string) => escape(mask ? maskText(value) : value)
   const when = (date: string | Date) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   const passed = tests.filter(({ lastRun }) => lastRun?.ok).length
@@ -15,7 +17,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
   const features = [...new Set(tests.map(({ feature }) => feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
   const table = (test: TestCase): string => {
-    const { examples } = withoutSecrets(test)
+    const { examples } = visible(withoutSecrets(test))
     if (!examples) return ''
     const failed = test.lastRun?.failedExamples ?? []
     const cells = (tag: string, row: string[]) => row.map((cell) => `<${tag}>${text(cell)}</${tag}>`).join('')
@@ -23,7 +25,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     return `<table><tr><th>Exemplo</th>${cells('th', examples.columns)}</tr>${rows.join('')}</table>`
   }
   const scenario = (test: TestCase): string => {
-    const { id, name, steps, viewport, lastRun } = test
+    const { id, name, steps, viewport, lastRun } = visible(test)
     const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
     const details = [
       lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,

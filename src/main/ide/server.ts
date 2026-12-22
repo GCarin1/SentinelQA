@@ -24,7 +24,7 @@ export class IdeServer {
 
   constructor(
     private file: string,
-    private createSession: () => IdeSession,
+    private createSession: (client: string) => IdeSession,
     private onOnline: (clients: string[]) => void,
   ) {
     this.server = createServer((socket) => this.accept(socket))
@@ -83,7 +83,7 @@ export class IdeServer {
         if (!sameToken(String(message['token']), this.handshake.token)) return void socket.destroy()
         clearTimeout(timer)
         client = String(message['client'])
-        session = this.createSession()
+        session = this.createSession(client)
         this.online.push(client)
         return this.onOnline([...this.online])
       }

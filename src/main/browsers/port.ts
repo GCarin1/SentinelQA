@@ -65,6 +65,8 @@ export function normalizeUrl(input: string): string {
 }
 
 export const isData = (type: string) => /^(xhr|fetch)$/i.test(type)
+/** A página mudou, cancelou a chamada ou só queria avisar um servidor: a resposta já tinha chegado. */
+export const wasInterrupted = (status: number | null, reason: string) => status !== null && status < 400 && /ERR_ABORTED|ERR_BLOCKED_BY_ORB|NS_BINDING_ABORTED|cancell?ed/i.test(reason)
 export const hasFailed = (entry: NetworkDetail) => entry.error !== null || (entry.status ?? 0) >= 400
 
 /** CSS que para a página para uma comparação de telas e cobre o que muda sempre. */

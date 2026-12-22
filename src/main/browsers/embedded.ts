@@ -21,7 +21,7 @@ import { BINDING, PICK, RECORDER } from '../recorder-script'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { outline } from './image'
-import { hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const RECORDER_WORLD = 'sentinel-gravacao'
@@ -58,7 +58,8 @@ interface CdpResponse {
 }
 
 export class SiteBrowser implements BrowserPort {
-  readonly view: WebContentsView
+  view: WebContentsView
+  private cleanCount = 0
   private area: Rect | null = null
   private custom: Viewport | null
   private inspecting = false
@@ -84,36 +85,43 @@ export class SiteBrowser implements BrowserPort {
   private onPick: ((picked: Picked) => void) | null = null
 
   constructor(
-    window: BaseWindow,
+    private window: BaseWindow,
     private emit: Emit,
     viewport: Viewport | null,
   ) {
     this.custom = viewport
-    const partition = session.fromPartition('persist:site')
+    this.view = this.createView('persist:site')
+  }
+
+  private createView(name: string): WebContentsView {
+    const partition = session.fromPartition(name)
     partition.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
-    this.view = new WebContentsView({
+    const view = new WebContentsView({
       webPreferences: {
         session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false,
         // Um teste continua no ritmo normal com a janela atrás de outra.
         backgroundThrottling: false,
       },
     })
-    this.view.setVisible(false)
-    window.contentView.addChildView(this.view)
+    view.setVisible(false)
+    this.window.contentView.addChildView(view)
 
-    const wc = this.view.webContents
+    const wc = view.webContents
+    /** Durante uma sessão limpa, a página da pessoa espera sem mexer na tela. */
+    const current = () => this.view === view
     wc.setWindowOpenHandler(({ url }) => {
       // Sem abas por enquanto: um link de nova janela abre na mesma página.
-      if (/^https?:/i.test(url)) void this.navigate(url).catch(() => {})
+      if (/^https?:/i.test(url) && current()) void this.navigate(url).catch(() => {})
       return { action: 'deny' }
     })
     wc.on('will-navigate', (event) => {
       if (!/^(https?:|about:blank)/i.test(event.url)) event.preventDefault()
     })
     for (const event of ['did-start-loading', 'did-stop-loading', 'did-navigate-in-page', 'page-title-updated'] as const) {
-      wc.on(event as 'did-stop-loading', () => this.emitPage())
+      wc.on(event as 'did-stop-loading', () => current() && this.emitPage())
     }
     wc.on('did-navigate', (_event, url) => {
+      if (!current()) return
       this.loadError = null
       this.blank = url === 'about:blank'
       this.layout()
@@ -121,18 +129,20 @@ export class SiteBrowser implements BrowserPort {
     })
     wc.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
       // -3 é navegação cancelada por outra navegação, não uma falha.
-      if (!isMainFrame || code === -3) return
+      if (!isMainFrame || code === -3 || !current()) return
       this.loadError = `A página não abriu (${description || code}).`
       this.blank = false
       this.layout()
       this.emitPage()
     })
+    return view
   }
 
   async start(): Promise<void> {
-    const { debugger: cdp } = this.view.webContents
+    const { view } = this
+    const { debugger: cdp } = view.webContents
     cdp.attach('1.3')
-    cdp.on('message', (_event, method, params) => this.onCdp(method, params))
+    cdp.on('message', (_event, method, params) => this.view === view && this.onCdp(method, params))
     await this.view.webContents.loadURL('about:blank')
     for (const domain of ['Page', 'DOM', 'Runtime', 'Log', 'Overlay']) await cdp.sendCommand(`${domain}.enable`)
     await cdp.sendCommand('Network.enable', { maxPostDataSize: MAX_BODY })
@@ -238,6 +248,27 @@ export class SiteBrowser implements BrowserPort {
       this.custom = previous
       this.layout()
       await this.simulate(rules).catch(() => {})
+    }
+  }
+
+  /** Trabalha em um navegador à parte, sem os cookies nem os dados do usuário, e depois mostra de novo a página dele. */
+  async withCleanSession<T>(work: () => Promise<T>): Promise<T> {
+    const { view, blank, loadError, network, logs, active } = this
+    const clean = this.createView(`sessao-limpa-${++this.cleanCount}`)
+    view.setVisible(false)
+    Object.assign(this, { view: clean, blank: true, loadError: null, network: [], logs: [], active: new Map(), metricsKey: '' })
+    try {
+      await this.start()
+      this.flush()
+      this.emitPage()
+      return await work()
+    } finally {
+      Object.assign(this, { view, blank, loadError, network, logs, active, rules: [], metricsKey: '' })
+      if (!this.window.isDestroyed()) this.window.contentView.removeChildView(clean)
+      clean.webContents?.close()
+      this.layout()
+      this.emitPage()
+      this.flush()
     }
   }
 
@@ -411,7 +442,7 @@ export class SiteBrowser implements BrowserPort {
   /** Requisição direta com os cookies da sessão do site testado. */
   async fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }> {
     const { url, method, body } = request
-    const response = await session.fromPartition('persist:site').fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+    const response = await this.view.webContents.session.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
       method,
       credentials: 'include',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
@@ -604,7 +635,8 @@ export class SiteBrowser implements BrowserPort {
       case 'Network.loadingFailed': {
         const entry = this.active.get(params.requestId)
         if (!entry) return
-        entry.error = params.blockedReason ? `Bloqueada: ${params.blockedReason}` : entry.simulated ? `${SIMULATED}: ${params.errorText}` : params.errorText
+        if (!params.blockedReason && wasInterrupted(entry.status, params.canceled ? 'canceled' : params.errorText)) entry.interrupted = true
+        else entry.error = params.blockedReason ? `Bloqueada: ${params.blockedReason}` : entry.simulated ? `${SIMULATED}: ${params.errorText}` : params.errorText
         this.finish(params.requestId, params.timestamp)
         return
       }
@@ -720,8 +752,8 @@ export class SiteBrowser implements BrowserPort {
     this.emit(
       'network',
       this.network.map(
-        ({ id, method, url, type, status, statusText, error, startedAt, durationMs, simulated }): NetworkEntry => ({
-          id, method, url, type, status, statusText, error, startedAt, durationMs, ...(simulated ? { simulated } : {}),
+        ({ id, method, url, type, status, statusText, error, startedAt, durationMs, simulated, interrupted }): NetworkEntry => ({
+          id, method, url, type, status, statusText, error, startedAt, durationMs, ...(simulated ? { simulated } : {}), ...(interrupted ? { interrupted } : {}),
         }),
       ),
     )

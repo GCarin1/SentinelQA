@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.15.0
+**Version:** 0.16.0
 
 ## Purpose
 
@@ -54,6 +54,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um teste compara a tela, o sistema deve falhar se a mudança em relação à imagem aprovada passar do limite e exibir a aprovada, a atual e a diferença.
 - Quando o usuário aprova a tela atual, o sistema deve usá-la como referência para o mesmo teste, navegador e viewport.
 - Quando o usuário filtra os testes por resultado ou etiqueta, o sistema deve exibir e executar em grupo só os que atendem ao filtro.
+- Quando um teste faz login, o sistema deve executá-lo em sessão limpa, sem alterar o login do usuário no navegador embutido, e permitir trocar a sessão de cada teste.
+- Quando um seletor encontra mais de um elemento ou nenhum visível, o sistema deve usar o único alcançável ou informar quantos encontrou, se está escondido e em que página.
+- Quando o usuário sai da edição de passos com alterações não salvas, o sistema deve pedir confirmação.
+- Quando o usuário escolhe ver a execução, o sistema deve mostrar o navegador durante o teste, inclusive o embutido.
+- Quando o usuário move testes para uma pasta, o sistema deve agrupá-los nela e permitir executar a pasta inteira.
 
 ### Unwanted-behavior (must-not)
 
@@ -68,6 +73,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve quebrar testes quando um método é desfeito; deve devolver os passos a cada teste.
 - O sistema não deve aplicar a um teste a simulação que o usuário ligou no navegador.
 - O sistema não deve aprovar uma tela sem o pedido do usuário.
+- O sistema não deve mostrar no Gherkin, no código, no relatório ou no que envia à IA o CPF ou CNPJ de um teste com o mascaramento ligado.
+- O sistema não deve preferir um seletor com parte gerada, como um id com número longo ou um rótulo com contagem, quando há outro.
 
 ## Acceptance criteria
 
@@ -113,6 +120,12 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 40. [verified] Um teste com simulação dá o mesmo resultado no embutido e no Chrome, e a simulação do usuário volta depois — verified by `test/e2e-api.test.ts`
 41. [verified] A tela sem mudança passa e a tela alterada falha, no embutido e no Chrome, sem contar o elemento ignorado — verified by `test/e2e-quality.test.ts`
 42. [verified] Etiquetas e resultado filtram a lista, e o agendamento aceita uma etiqueta — verified by `test/e2e-quality.test.ts`
+43. [verified] Um login gravado passa na reexecução com o usuário já dentro do sistema, e o login dele continua — verified by `test/e2e-replay.test.ts`
+44. [verified] Um campo repetido na página é preenchido no lugar visível, e a falha diz por que o elemento não serviu — verified by `test/e2e-replay.test.ts`
+45. [verified] CPF e CNPJ viram um nome no Gherkin e no código, e o teste executa com o valor real — verified by `test/documents.test.ts`
+46. [verified] Sair da edição sem salvar pede confirmação, e executar durante a edição salva antes — verified by `test/e2e-organize.test.ts`
+47. [verified] Um teste no navegador embutido aparece na tela quando o usuário escolhe ver — verified by `test/e2e-organize.test.ts`
+48. [verified] Testes selecionados mudam de pasta, e a pasta executa só os dela — verified by `test/e2e-organize.test.ts`
 
 ## Maturity
 

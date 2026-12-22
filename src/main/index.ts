@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
-import { SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
+import { type AiChoice, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -25,7 +25,8 @@ import { openMethods, reuseMethods } from '../shared/methods'
 import { testReport } from '../shared/report'
 import { maskRequest, requestToTest, toCurl, toHar } from '../shared/network'
 import { checkSimulation } from '../shared/simulate'
-import { inGroup, parseTags } from '../shared/tags'
+import { SESSION_LABEL } from '../shared/session'
+import { inGroup, parseFolder, parseTags } from '../shared/tags'
 import { bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
@@ -103,9 +104,11 @@ async function createWindow(): Promise<void> {
   }
 
   const browser = new SiteBrowser(window, emit, store.settings().viewport)
-  const selected = () => {
-    const { connector, models } = store.settings()
-    return { connector: connectors[connector], model: models[connector] }
+  const selected = (choice?: AiChoice) => {
+    const { connector: usual, models } = store.settings()
+    const { connector, model } = choice ?? { connector: usual, model: models[usual] }
+    if (!Object.hasOwn(connectors, connector)) throw new Error('Esta conexão de IA não existe.')
+    return { connector: connectors[connector], model }
   }
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot))
   const testsOf = (feature: string) => store.tests().filter((test) => inGroup(test, feature))
@@ -133,20 +136,29 @@ async function createWindow(): Promise<void> {
     () => automation.holdEmbedded(),
     (test) => store.addTest({ ...test, steps: reuseMethods(test.steps, store.methods()) }),
     (state) => emit('recording', state),
+    () => store.settings().mask,
   )
-  const updater = new Updater((state) => emit('update', state))
+  const updater = new Updater(
+    (state) => emit('update', state),
+    () => store.settings().updateChannel,
+  )
 
   const handshakeFile = join(app.getPath('userData'), 'ponte.json')
   const registry = new IdeRegistry(launchFor(join(__dirname, 'mcp.js'), handshakeFile))
   const emitTasks = () => emit('ideTasks', store.ideTasks())
   const ide = new IdeServer(
     handshakeFile,
-    () =>
-      createIdeSession(store, automation, {
-        tasksChanged: emitTasks,
-        bugChanged: (id) => emit('bugChanged', id),
-        windowPosition: () => windowPosition(null),
-      }),
+    (client) =>
+      createIdeSession(
+        store,
+        automation,
+        {
+          tasksChanged: emitTasks,
+          bugChanged: (id) => emit('bugChanged', id),
+          windowPosition: () => windowPosition(null),
+        },
+        client,
+      ),
     (clients) => {
       ideOnline = clients
       emit('ideOnline', clients)
@@ -374,6 +386,7 @@ async function createWindow(): Promise<void> {
     async instructAgent(id, text) {
       if (text.trim()) automation.instruct(id, text.trim())
     },
+    concludeAgent: async (id) => automation.conclude(id),
     stopAgent: async (id) => automation.stopAgent(id),
     removeAgent: async (id) => automation.remove(id),
     listTests: async () => store.tests(),
@@ -419,6 +432,15 @@ async function createWindow(): Promise<void> {
       for (const id of ids) store.updateTest(id, { tags: checked })
       return store.tests()
     },
+    async moveTests(ids, folder) {
+      const checked = parseFolder(folder)
+      store.transaction(() => ids.forEach((id) => store.updateTest(id, { folder: checked })))
+      return store.tests()
+    },
+    async setSession(id, session) {
+      if (!Object.hasOwn(SESSION_LABEL, session)) throw new Error('Esta sessão não existe.')
+      return store.updateTest(id, { session })
+    },
     setCovers: async (id, covers) => store.updateTest(id, { covers: covers.map(({ doc, rule }) => ({ doc: String(doc), rule: String(rule) })) }),
     screenChanges: async (id) => store.screenChanges(id),
     async approveScreen(id, key) {
@@ -447,6 +469,9 @@ async function createWindow(): Promise<void> {
       return store.updateTest(id, { steps: steps.with(index, { ...step, value }) })
     },
     deleteTest: async (id) => store.deleteTest(id),
+    async deleteTests(ids) {
+      for (const id of ids) store.deleteTest(id)
+    },
     proposeRepair: (id) => automation.proposeRepair(id),
     applyRepair: async (id, repair) => automation.applyRepair(id, repair),
     async exportTest(id) {
@@ -548,10 +573,10 @@ async function createWindow(): Promise<void> {
       return registry.status()
     },
     ideConfig: async () => registry.manual,
-    async addIdeTask(request, bugId) {
+    async addIdeTask(request, bugId, target = null) {
       if (!request.trim()) throw new Error('Escreva o que a IDE deve fazer.')
       if (bugId !== null) store.bug(bugId)
-      store.addIdeTask(request.trim(), bugId)
+      store.addIdeTask(request.trim(), bugId, target)
       emitTasks()
     },
     async removeIdeTask(id) {
@@ -574,6 +599,7 @@ async function createWindow(): Promise<void> {
       return applySettings({ ...patch, environments, environment: environments.some(({ name }) => name === chosen) ? chosen : '' })
     },
     version: async () => app.getVersion(),
+    checkUpdate: () => updater.check(),
     update: () => updater.install(),
   }
   for (const [name, handler] of Object.entries(api)) {

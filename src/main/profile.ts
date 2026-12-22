@@ -4,7 +4,9 @@ import { CONNECTOR_NAME } from '../shared/connectors'
 import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
 import { pathParts } from '../shared/response'
 import { checkSimulation, EFFECTS } from '../shared/simulate'
-import { parseTags } from '../shared/tags'
+import { withoutDocuments } from '../shared/documents'
+import type { TestSession } from '../shared/session'
+import { parseFolder, parseTags } from '../shared/tags'
 import type { DoubtText } from '../shared/doubts'
 import { checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
@@ -12,7 +14,7 @@ import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../shared/steps'
 import { DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
-import { fileBase } from './exporter'
+import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
 
 /** A 2 trouxe métodos, e a 3, simulações e comparação de telas: versões anteriores não sabem executar. */
@@ -41,11 +43,16 @@ export function exportProfile(store: Store): Uint8Array {
   const tests = store.tests().map((test) => withoutSecrets(test, names))
   const files: Zippable = { 'LEIA-ME.txt': strToU8(README) }
   const methods = store.methods()
-  if (methods.length) files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(methods, names))
-  for (const test of tests) {
+  if (methods.length) {
+    const safe = settings.mask ? withoutDocuments({ steps: [] }, methods) : { methods, names: [] }
+    files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(safe.methods, [...names, ...safe.names]))
+  }
+  for (const saved of tests) {
+    // Os arquivos para ler seguem o mascaramento. O perfil.json leva o valor real, sem o qual o teste não rodaria no outro computador.
+    const { test, names: known } = visibleTest(saved, methods, names, settings.mask)
     const base = `testes/${fileBase('teste', test.id, test.name)}`
     files[`${base}.feature`] = strToU8(toGherkin(test))
-    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, names, methods))
+    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, known, methods))
   }
   for (const bug of bugs) {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
@@ -63,7 +70,7 @@ export function exportProfile(store: Store): Uint8Array {
         data: (item.data ?? []).map((datum) => (datum.secret ? { ...datum, value: '' } : datum)),
       })),
     },
-    testes: tests.map(({ feature, name, steps, examples, tags, covers, viewport, createdAt }) => ({ feature, name, steps, examples, tags, covers, viewport, createdAt })),
+    testes: tests.map(({ feature, name, steps, examples, tags, covers, folder, session, viewport, createdAt }) => ({ feature, name, steps, examples, tags, covers, folder, session, viewport, createdAt })),
     metodos: methods,
     duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
@@ -368,13 +375,15 @@ const bug = object({
 })
 
 const table = object({ columns: array(string), rows: array(array(string)) })
-const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'tags' | 'covers' | 'viewport' | 'createdAt'>> => (value, where) => {
+const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'tags' | 'covers' | 'folder' | 'session' | 'viewport' | 'createdAt'>> => (value, where) => {
   // Ausentes em perfis de versões anteriores.
-  const { examples, tags = [], covers = [] } = record(value, where)
+  const { examples, tags = [], covers = [], folder = '', session = '' } = record(value, where)
   const test = {
     ...object({ feature: string, name: string, steps: steps(methods), viewport: nullable(viewport), createdAt: date })(value, where),
     tags: parseTags(array(string)(tags, where).join(' ')),
     covers: array(object({ doc: string, rule: string }))(covers, where),
+    folder: parseFolder(string(folder, where)),
+    session: oneOf(['', 'limpa', 'atual'])(session, where) as TestSession,
   }
   if (examples === undefined || examples === null) return { ...test, examples: null }
   const parsed = table(examples, where)

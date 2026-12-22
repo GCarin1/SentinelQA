@@ -1,10 +1,13 @@
 import {
+  ArrowLeft,
   Bug as BugIcon,
   ChevronRight,
   Code,
   Copy,
   Download,
+  Eye,
   Film,
+  FolderInput,
   Image as ImageIcon,
   ListOrdered,
   Pencil,
@@ -17,14 +20,18 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
-import { CONNECTOR_NAME } from '../../shared/connectors'
-import { dataNames, secretColumns, withoutSecrets } from '../../shared/data'
+import { dataNames, secretColumns, withoutSecrets, type Examples } from '../../shared/data'
+import { withoutDocuments } from '../../shared/documents'
+import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
 import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { ScreenChanges } from './ScreenChanges'
+import { AiSelect, usualAi } from './AiSelect'
+import { FolderForm } from './FolderForm'
+import { canLeave } from './unsaved'
 import { StepEditor } from './StepEditor'
 import { TestHistory } from './TestHistory'
 import { testStatus, type Props as PageProps } from './TestsPage'
@@ -34,7 +41,7 @@ import { GherkinLine } from './ui/Gherkin'
 import { Menu, MenuItem } from './ui/Menu'
 import { Zoom } from './ui/Zoom'
 
-interface Props extends Pick<PageProps, 'progress' | 'settings' | 'notify'> {
+interface Props extends Pick<PageProps, 'progress' | 'settings' | 'save' | 'notify'> {
   test: TestCase
   methods: Method[]
   history: PastRun[]
@@ -44,6 +51,11 @@ interface Props extends Pick<PageProps, 'progress' | 'settings' | 'notify'> {
   reporting: boolean
   report: () => Promise<void>
   openBug: (id: number) => void
+  folders: string[]
+  /** Mostra o navegador embutido durante a execução. */
+  watch: () => void
+  /** A edição começou ou terminou. */
+  onEditing: (on: boolean) => void
   reload: () => Promise<void>
   replace: (test: TestCase) => void
   /** Relê a lista e mostra outro teste. */
@@ -58,8 +70,12 @@ export function TestDetail({
   reporting,
   report,
   openBug,
+  folders,
+  watch,
+  onEditing,
   progress,
   settings,
+  save,
   notify,
   reload,
   replace,
@@ -68,7 +84,15 @@ export function TestDetail({
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [tagging, setTagging] = useState<string | null>(null)
+  const [moving, setMoving] = useState(false)
   const [editingSteps, setEditingSteps] = useState(false)
+  const [draft, setDraft] = useState<{ steps: Step[]; examples: Examples | null } | null>(null)
+  const edit = (on: boolean) => {
+    setEditingSteps(on)
+    setDraft(null)
+    onEditing(on)
+  }
+  useEffect(() => () => onEditing(false), [])
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
   const current = progress.find(({ testId }) => testId === test.id)
@@ -77,12 +101,33 @@ export function TestDetail({
   const { lastRun, examples } = test
   const names = dataNames(settings.environments)
   const hidden = secretColumns(test)
+  // Na tela, CPF e CNPJ seguem a opção de mascaramento. O teste guarda e usa o valor real.
+  const view = settings.mask ? withoutDocuments(test, methods) : { test, methods, names: [] }
+  const shown = view.test
+  const session = test.session ?? ''
+  const opened = test.steps.flatMap((step) =>
+    step.action === 'usar' && !findMethod(methods, step.method) ? [] : expandStep(step, methods),
+  )
+  const embedded = settings.testBrowser === 'embutido'
   const failedStep = lastRun && !lastRun.ok ? lastRun.failedStep : null
   const outer = failedStep === null ? undefined : test.steps[failedStep]
   /** O passo que falhou, mesmo quando ele está dentro de um método. */
   const failed = outer?.action === 'usar' ? findMethod(methods, outer.method)?.steps[lastRun?.failedPart ?? -1] : outer
   const state = testStatus(test, running)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
+  const saveSteps = (steps: Step[], table: Examples | null) =>
+    sentinel.updateSteps(test.id, steps, table).then((next) => {
+      replace(next)
+      setRepair(null)
+      edit(false)
+    })
+  const run = async () => {
+    if (draft) await saveSteps(draft.steps, draft.examples)
+    else if (editingSteps) edit(false)
+    setRepair(null)
+    if (embedded && settings.testWatch) watch()
+    replace(await sentinel.runTest(test.id))
+  }
   const remove = async () => {
     const yes = await confirmAction({
       title: 'Excluir este teste?',
@@ -90,6 +135,21 @@ export function TestDetail({
       action: 'Excluir teste',
     })
     if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
+  }
+
+  /** Código do que está salvo ou, durante a edição, do que está escrito. */
+  const codeOf = (source: TestCase) => {
+    try {
+      const safe = withoutSecrets(source, names)
+      const {
+        test: visible,
+        methods: known,
+        names: documents,
+      } = settings.mask ? withoutDocuments(safe, methods) : { test: safe, methods, names: [] }
+      return toPlaywright(visible, [...names, ...documents], known)
+    } catch (error) {
+      return `// O código aparece quando os passos estiverem completos: ${messageOf(error)}`
+    }
   }
 
   return (
@@ -127,15 +187,30 @@ export function TestDetail({
         ) : (
           <div>
             <div className="row title">
-              <h2>{test.name}</h2>
+              <h2>{shown.name}</h2>
               <Badge tone={state.tone}>{state.label}</Badge>
             </div>
             <p className="hint">
-              {test.feature}
+              {test.folder && `${test.folder}, `}
+              {shown.feature}
               {test.viewport && `, ${test.viewport.width} x ${test.viewport.height}`}
               {lastRun &&
                 `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
             </p>
+            {moving && (
+              <FolderForm
+                folders={folders}
+                initial={test.folder ?? ''}
+                cancel={() => setMoving(false)}
+                save={(folder) =>
+                  void sentinel
+                    .moveTests([test.id], folder)
+                    .then(reload)
+                    .then(() => setMoving(false))
+                    .catch(fail)
+                }
+              />
+            )}
             {tagging !== null ? (
               <form
                 className="row wrap tagging"
@@ -175,26 +250,42 @@ export function TestDetail({
         )}
         <div className="row wrap">
           {running ? (
-            <button onClick={() => void sentinel.stopTest(test.id)}>
-              <Square size={13} aria-hidden /> Interromper
-            </button>
+            <>
+              <button onClick={() => void sentinel.stopTest(test.id)}>
+                <Square size={13} aria-hidden /> Interromper
+              </button>
+              {embedded && (
+                <button onClick={watch}>
+                  <Eye size={14} aria-hidden /> Assistir
+                </button>
+              )}
+            </>
           ) : (
-            <button
-              className="primary"
-              disabled={busy || editingSteps}
-              onClick={() => {
-                setRepair(null)
-                sentinel.runTest(test.id).then(replace).catch(fail)
-              }}
-            >
-              <Play size={14} aria-hidden /> Executar
+            <button className="primary" disabled={busy} onClick={() => void run().catch(fail)}>
+              <Play size={14} aria-hidden /> {draft ? 'Salvar e executar' : 'Executar'}
             </button>
           )}
-          <button disabled={busy || editingSteps} onClick={() => setEditingSteps(true)}>
-            <ListOrdered size={14} aria-hidden /> Editar passos
-          </button>
+          <select
+            aria-label="Exibição"
+            title="Vale para todos os testes"
+            disabled={busy}
+            value={(embedded ? settings.testWatch : settings.testWindow) ? 'tela' : 'fundo'}
+            onChange={({ target }) => void save({ [embedded ? 'testWatch' : 'testWindow']: target.value === 'tela' })}
+          >
+            <option value="fundo">Em segundo plano</option>
+            <option value="tela">Mostrar na tela</option>
+          </select>
+          {editingSteps ? (
+            <button onClick={() => void canLeave().then((yes) => yes && edit(false))}>
+              <ArrowLeft size={14} aria-hidden /> Voltar ao teste
+            </button>
+          ) : (
+            <button disabled={busy} onClick={() => edit(true)}>
+              <ListOrdered size={14} aria-hidden /> Editar passos
+            </button>
+          )}
           <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-            <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
+            <Code size={14} aria-hidden /> {showCode ? (editingSteps ? 'Ver passos' : 'Ver Gherkin') : 'Ver código'}
           </button>
           <Menu label="Mais">
             <MenuItem
@@ -223,6 +314,9 @@ export function TestDetail({
             <MenuItem icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing({ feature: test.feature, name: test.name })}>
               Renomear
             </MenuItem>
+            <MenuItem icon={<FolderInput size={14} aria-hidden />} onClick={() => setMoving(true)}>
+              Mover para pasta
+            </MenuItem>
             <MenuItem icon={<Tag size={14} aria-hidden />} onClick={() => setTagging(test.tags?.join(', ') ?? '')}>
               Etiquetas
             </MenuItem>
@@ -233,36 +327,35 @@ export function TestDetail({
         </div>
       </header>
 
-      {editingSteps ? (
-        <StepEditor
-          steps={test.steps}
-          examples={examples ?? null}
-          data={names}
-          methods={methods}
-          cancel={() => setEditingSteps(false)}
-          save={(steps, table) =>
-            void sentinel
-              .updateSteps(test.id, steps, table)
-              .then((next) => {
-                replace(next)
-                setRepair(null)
-                setEditingSteps(false)
-                notify({ kind: 'ok', text: 'Passos salvos. Execute o teste para conferir.' })
-              })
-              .catch(fail)
-          }
-        />
-      ) : showCode ? (
-        <pre className="code">{toPlaywright(withoutSecrets(test, names), names, methods)}</pre>
-      ) : (
+      {editingSteps && (
+        // Continua montado enquanto o código aparece, para a edição não se perder.
+        <div hidden={showCode}>
+          <StepEditor
+            steps={test.steps}
+            examples={examples ?? null}
+            data={names}
+            methods={methods}
+            onDraft={setDraft}
+            cancel={() => edit(false)}
+            save={(steps, table) =>
+              void saveSteps(steps, table)
+                .then(() => notify({ kind: 'ok', text: 'Passos salvos. Execute o teste para conferir.' }))
+                .catch(fail)
+            }
+          />
+        </div>
+      )}
+      {showCode ? (
+        <pre className="code">{codeOf({ ...test, ...draft })}</pre>
+      ) : editingSteps ? null : (
         <ol className="steps">
-          <li className="heading">Funcionalidade: {test.feature}</li>
+          <li className="heading">Funcionalidade: {shown.feature}</li>
           <li className="heading">
-            {scenarioKeyword(test)}: {test.name}
+            {scenarioKeyword(test)}: {shown.name}
           </li>
-          {gherkinLines(test.steps).map((line, index) => {
+          {gherkinLines(shown.steps).map((line, index) => {
             const done = running ? index < current.step : lastRun !== null && (failedStep === null || index < failedStep)
-            const step = test.steps[index]!
+            const step = shown.steps[index]!
             return (
               <li
                 key={index}
@@ -272,11 +365,11 @@ export function TestDetail({
                 }
               >
                 <GherkinLine text={line} />
-                {step.action === 'usar' && findMethod(methods, step.method) && (
+                {step.action === 'usar' && findMethod(view.methods, step.method) && (
                   <details className="inside" open={!running && index === failedStep}>
-                    <summary>{findMethod(methods, step.method)!.steps.length} passos</summary>
+                    <summary>{findMethod(view.methods, step.method)!.steps.length} passos</summary>
                     <ol>
-                      {expandStep({ ...step, values: hideSecrets(step) }, methods).map((leaf, part) => (
+                      {expandStep({ ...step, values: hideSecrets(step) }, view.methods).map((leaf, part) => (
                         <li
                           key={part}
                           className={!running && index === failedStep && part === lastRun?.failedPart ? 'error-text' : undefined}
@@ -288,7 +381,7 @@ export function TestDetail({
                   </details>
                 )}
                 {!running && index === failedStep && <p className="error-text">{lastRun?.message}</p>}
-                {needsSecret(step) && (
+                {needsSecret(test.steps[index]!) && (
                   <SecretField onSave={(value) => sentinel.setTestSecret(test.id, index, value).then(replace).catch(fail)} />
                 )}
               </li>
@@ -307,7 +400,7 @@ export function TestDetail({
                   </tr>
                 </thead>
                 <tbody>
-                  {examples.rows.map((row, line) => {
+                  {(shown.examples ?? examples).rows.map((row, line) => {
                     const failedRow = !running && lastRun?.failedExamples?.includes(line)
                     return (
                       <tr key={line}>
@@ -333,6 +426,12 @@ export function TestDetail({
         </ol>
       )}
 
+      {view.names.length > 0 && !editingSteps && (
+        <p className="hint">
+          Documentos aparecem como {view.names.map((name) => `<${name}>`).join(', ')} porque o mascaramento está ligado. O teste executa com
+          o valor real. No código, o valor vem de uma variável de ambiente com esse nome.
+        </p>
+      )}
       {lastRun && !lastRun.ok && !running && !editingSteps && (
         <ScreenChanges
           key={`telas ${lastRun.startedAt}`}
@@ -380,8 +479,15 @@ export function TestDetail({
                   }}
                 >
                   <Sparkles size={14} className={repairing ? 'pulse' : undefined} aria-hidden />{' '}
-                  {repairing ? 'Procurando o elemento' : `Propor correção com ${CONNECTOR_NAME[settings.connector]}`}
+                  {repairing ? 'Procurando o elemento' : 'Propor correção com IA'}
                 </button>
+                {!repairing && (
+                  <AiSelect
+                    label="IA que propõe"
+                    value={usualAi(settings)}
+                    onChange={({ connector, model }) => void save({ connector, models: { ...settings.models, [connector]: model } })}
+                  />
+                )}
                 {repairing && (
                   <button className="link" onClick={() => void sentinel.stopTest(test.id)}>
                     Interromper
@@ -437,6 +543,39 @@ export function TestDetail({
               </li>
             ))}
           </ul>
+        </details>
+      )}
+      {!editingSteps && (
+        <details className="covers">
+          <summary>
+            <ChevronRight size={14} aria-hidden /> <span>Sessão do navegador</span>{' '}
+            <small>{startsClean(session, opened) ? 'limpa, sem login' : embedded ? 'a do navegador embutido' : 'nova'}</small>
+          </summary>
+          <div className="fold-body">
+            <label>
+              O teste começa com
+              <select
+                value={session}
+                disabled={busy}
+                onChange={({ target }) =>
+                  void sentinel
+                    .setSession(test.id, target.value as TestSession)
+                    .then(replace)
+                    .catch(fail)
+                }
+              >
+                {Object.entries(SESSION_LABEL).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              Na automática, um teste que faz login começa em sessão limpa, porque quem já entrou não vê a tela de login. O seu login no
+              navegador embutido não muda.
+            </p>
+          </div>
         </details>
       )}
       {!editingSteps && <TestHistory runs={history} />}

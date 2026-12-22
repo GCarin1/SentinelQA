@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Purpose
 
@@ -30,6 +30,7 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando o usuário copia uma requisição como cURL ou exporta a lista em HAR, o sistema deve aplicar o mascaramento quando ele está ligado.
 - Quando o usuário simula a resposta de uma API, o sistema deve entregar à página a resposta, a demora ou a falha escolhida e marcar a chamada como simulada.
 - Quando o usuário verifica a acessibilidade da página, o sistema deve listar os problemas por gravidade e permitir abrir um bug a partir de um elemento.
+- Quando uma chamada respondeu com sucesso e a página não leu o resto da resposta, o sistema deve exibi-la como interrompida, sem contá-la como falha.
 
 ### State-driven
 
@@ -57,6 +58,7 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 11. [verified] Uma chamada simulada para outro servidor chega à página — verified by `test/e2e-api.test.ts`
 12. [verified] O console filtra por tipo e por texto sem diferenciar acentos — verified by `test/e2e-api.test.ts`
 13. [verified] Um problema de acessibilidade vira bug com o elemento, a captura e o que corrigir — verified by `test/e2e-quality.test.ts`
+14. [verified] Uma chamada com resposta 200 abandonada pela página não aparece como falha, e uma recusada continua aparecendo — verified by `test/e2e-replay.test.ts`
 
 ## Maturity
 

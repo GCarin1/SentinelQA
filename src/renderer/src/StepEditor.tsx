@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { canLeave, setUnsaved } from './unsaved'
 import { ExamplesEditor } from './ExamplesEditor'
 import { secretColumns, type Examples } from '../../shared/data'
 import { callMethod, type Method } from '../../shared/methods'
@@ -39,9 +40,11 @@ interface Props {
   params?: string[]
   save: (steps: Step[], examples: Examples | null) => void
   cancel: () => void
+  /** O que está escrito agora, ou null quando nada mudou. */
+  onDraft?: (draft: { steps: Step[]; examples: Examples | null } | null) => void
 }
 
-export function StepEditor({ steps, examples, data, methods = [], params, save, cancel }: Props) {
+export function StepEditor({ steps, examples, data, methods = [], params, save, cancel, onDraft }: Props) {
   const choices = [
     ...NEW_STEPS,
     ...methods.map(({ name, params: names, steps: inner }) => ({
@@ -53,6 +56,13 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
   const [items, setItems] = useState(() => steps.map((step, key) => ({ key, step })))
   const [table, setTable] = useState(examples)
   const [adding, setAdding] = useState(0)
+  const current = items.map(({ step }) => step)
+  const dirty = JSON.stringify([current, table]) !== JSON.stringify([steps, examples])
+  useEffect(() => {
+    setUnsaved(dirty)
+    onDraft?.(dirty ? { steps: current, examples: table } : null)
+  }, [items, table])
+  useEffect(() => () => setUnsaved(false), [])
   const change = (index: number, step: Step) => setItems(items.with(index, { ...items[index]!, step }))
   const swap = (a: number, b: number) => setItems(items.with(a, items[b]!).with(b, items[a]!))
 
@@ -62,10 +72,7 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
       aria-label="Editar passos"
       onSubmit={(event) => {
         event.preventDefault()
-        save(
-          items.map(({ step }) => step),
-          table,
-        )
+        save(current, table)
       }}
     >
       <ol>
@@ -151,14 +158,20 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
           )}
         </>
       )}
-      <p className="hint">
-        {params ? 'Salvar apaga o último resultado desses testes.' : 'Salvar apaga o último resultado, porque ele era do teste anterior.'}
-      </p>
-      <div className="row wrap">
-        <button className="primary">Salvar passos</button>
-        <button type="button" onClick={cancel}>
+      <div className="editor-bar row wrap">
+        <button className="primary" disabled={!dirty}>
+          Salvar passos
+        </button>
+        <button type="button" onClick={() => void canLeave().then((yes) => yes && cancel())}>
           Cancelar
         </button>
+        <span className="hint">
+          {dirty
+            ? params
+              ? 'Há mudanças não salvas. Salvar apaga o último resultado dos testes que usam o método.'
+              : 'Há mudanças não salvas. Salvar apaga o último resultado, que era do teste anterior.'
+            : 'Nada mudou ainda.'}
+        </span>
       </div>
     </form>
   )
