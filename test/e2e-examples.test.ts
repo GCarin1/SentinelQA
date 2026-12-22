@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { Store } from '../src/main/store'
 import { TestApp } from './app'
+import { pdf } from './fixtures'
 import { ExampleSystem } from './system'
 
 process.env['SENTINELQA_CHROME'] ??= '/opt/pw-browsers/chromium'
@@ -164,16 +165,20 @@ it('oferece relatar a falha como bug e só salva quando a pessoa confirma', asyn
   await sentinel.uiShot('bug-da-falha')
 })
 
-it('importa um documento do Word como especificação', async () => {
+it('importa um documento do Word e um PDF como especificações', async () => {
   const file = join(sentinel.dir, 'Requisitos.docx')
   const xml = '<w:document><w:body><w:p><w:r><w:t>Só gerente aprova.</w:t></w:r></w:p></w:body></w:document>'
   writeFileSync(file, zipSync({ 'word/document.xml': strToU8(xml) }))
-  await sentinel.app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
-  }, file)
+  const other = join(sentinel.dir, 'Limites.pdf')
+  writeFileSync(other, pdf('Limite de R$ 10 mil.'))
+  await sentinel.app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+  }, [file, other])
   await button('Conhecimento').click()
   await button('Importar arquivos').click()
   await ui.getByRole('button', { name: /^Requisitos\.docx/ }).click()
   expect(await ui.getByLabel('Conteúdo').inputValue()).toBe('Só gerente aprova.')
+  await ui.getByRole('button', { name: /^Limites\.pdf/ }).click()
+  expect(await ui.getByLabel('Conteúdo').inputValue()).toBe('Limite de R$ 10 mil.')
   expect(sentinel.errors).toEqual([])
 })

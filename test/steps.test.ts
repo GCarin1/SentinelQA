@@ -56,6 +56,11 @@ describe('protocolo do agente', () => {
     expect(() => toStep({ acao: 'apagar-tudo' }, elements)).toThrow('desconhecida')
     expect(() => toStep(null, elements)).toThrow('desconhecida')
   })
+  it('lê a tabela de exemplos e ignora uma malformada', () => {
+    const answer = (exemplos: unknown) => parseTurn(JSON.stringify({ concluido: true, teste: { funcionalidade: 'F', cenario: 'C', exemplos } })).test
+    expect(answer({ colunas: ['idade'], linhas: [[17], ['18']] })).toEqual({ feature: 'F', name: 'C', examples: { columns: ['idade'], rows: [['17'], ['18']] } })
+    for (const bad of [null, 'x', { colunas: ['a'] }, { colunas: ['a'], linhas: ['b'] }]) expect(answer(bad)).toEqual({ feature: 'F', name: 'C' })
+  })
   it('recusa resposta vazia', () => {
     expect(() => parseTurn('oi')).toThrow('JSON')
     expect(() => parseTurn('{"acoes":[]}')).toThrow('sem ações')

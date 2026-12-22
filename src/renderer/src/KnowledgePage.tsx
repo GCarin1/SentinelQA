@@ -52,7 +52,7 @@ export function KnowledgePage({ notify }: { notify: (notice: Notice | null) => v
           <p className="hint">
             Regras de negócio, critérios de aceite e contratos de API do sistema testado. O agente lê isto antes de criar
             testes, junto com a base de práticas de front e back que já vem no aplicativo. Um arquivo OpenAPI ou Swagger é
-            resumido por operação ao importar. De um documento do Word entram títulos, textos, listas e tabelas, sem as imagens.
+            resumido por operação ao importar. De um documento do Word entram títulos, textos, listas e tabelas, e de um PDF, o texto. As imagens ficam de fora.
           </p>
         </div>
         <label>

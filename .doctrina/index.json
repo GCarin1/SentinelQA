@@ -15,7 +15,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -76,7 +76,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -568,6 +568,34 @@
           }
         ],
         "lane": "product (signals: opens with \"mostrar\")"
+      },
+      {
+        "id": "0026-exemplos-criados-pela-ia",
+        "title": "Exemplos criados pela IA",
+        "path": ".doctrina/changes/archive/2026-12-22-0026-exemplos-criados-pela-ia",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0027-importar-especificacoes-em-pdf",
+        "title": "Importar especificações em PDF",
+        "path": ".doctrina/changes/archive/2026-12-22-0027-importar-especificacoes-em-pdf",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

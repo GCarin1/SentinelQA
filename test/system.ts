@@ -33,6 +33,10 @@ export const MODEL = `
     { acao: 'selecionar', ref: ref('Perfil'), valor: 'Gerente' },
     { acao: 'clicar', ref: ref('Entrar') },
   ] }
+  if (prompt.includes('todos os perfis')) return {
+    mensagem: 'Vou conferir', concluido: true, acoes: [{ acao: 'ver-texto', valor: 'Bem-vinda, Gerente' }], bugs: [],
+    teste: { funcionalidade: 'Acesso', cenario: 'Cada perfil entra', exemplos: { colunas: ['perfil', 'mensagem'], linhas: [['Gerente', 'Bem-vinda, Gerente'], ['Cliente', 'Bem-vinda, Cliente']] } },
+  }
   const esperado = /mensagem deve ser "([^"]+)"/.exec(prompt)[1]
   return {
     mensagem: 'Vou conferir', concluido: true, teste: { funcionalidade: 'Acesso', cenario: 'Gerente entra' },

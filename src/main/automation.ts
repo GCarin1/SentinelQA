@@ -1,6 +1,6 @@
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
-import { checkExamples, redact, resolveSteps, type Examples } from '../shared/data'
+import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { describeStep, isCheck, type Step, type TestCase } from '../shared/steps'
@@ -524,14 +524,25 @@ export class Automation {
     if (needsCheck && !useful.some(isCheck)) {
       throw new Error('Nenhum teste foi salvo: o agente não verificou nenhum resultado.')
     }
+    let scenario: Pick<TestCase, 'steps' | 'examples'> = { steps: useful }
+    let note = ''
+    if (named?.examples) {
+      try {
+        scenario = withExamples(useful, named.examples)
+        note = ` O agente percorreu só a primeira das ${named.examples.rows.length} linhas de exemplo. Execute o teste para conferir as outras.`
+      } catch (error) {
+        // O caminho percorrido vale mesmo quando a tabela não combina com ele.
+        note = ` A tabela de exemplos ficou de fora: ${(error as Error).message}`
+      }
+    }
     const test = this.store.addTest({
       feature: named?.feature || 'Sem funcionalidade definida',
       name: named?.name || goal.slice(0, 100),
-      steps: useful,
+      ...scenario,
       viewport,
     })
     this.patch(session, { testId: test.id })
-    this.add(session, 'mensagem', `Teste ${test.id} salvo: ${test.name}`)
+    this.add(session, 'mensagem', `Teste ${test.id} salvo: ${test.name}.${note}`)
     return test
   }
 

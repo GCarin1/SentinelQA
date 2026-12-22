@@ -1,0 +1,58 @@
+{
+  "change": "0027-importar-especificacoes-em-pdf",
+  "title": "Importar especificações em PDF",
+  "lane": "product",
+  "why": "Importar especificações em arquivos PDF",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário importa um PDF, o sistema deve guardar o texto das páginas, sem as imagens."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "O texto das páginas é lido em ordem, e um PDF sem texto é recusado com o motivo",
+      "proof": "test/pdf.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Um PDF importado aparece como especificação",
+      "proof": "test/e2e-examples.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Leitura do PDF",
+      "kind": "run",
+      "command": "npx vitest run test/pdf.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/pdf.ts",
+      "src/main/index.ts",
+      "src/renderer/src/KnowledgePage.tsx",
+      "test/**",
+      "README.md",
+      "package.json",
+      "package-lock.json"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

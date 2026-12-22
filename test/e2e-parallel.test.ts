@@ -105,3 +105,17 @@ it('executa todos os testes no Chrome, em paralelo e sem IA', async () => {
   expect(system.received).toHaveLength(3)
   sentinel.shot('testes-no-chrome')
 })
+
+it('cria a tabela de exemplos quando o pedido varia os dados', async () => {
+  system.received = []
+  await ui.getByRole('button', { name: 'Agente', exact: true }).click()
+  await start(`Em ${system.origin}/login, valide todos os perfis`, 'Chrome', 'Desktop 1440 x 900')
+  await ui.getByText('O agente percorreu só a primeira das 2 linhas de exemplo.').waitFor({ timeout: 15_000 })
+  await ui.getByRole('button', { name: 'Abrir o teste salvo' }).click()
+  await ui.getByText('Esquema do Cenário: Cada perfil entra').waitFor()
+  await ui.getByRole('button', { name: 'Executar', exact: true }).click()
+  await ui.getByText('última execução em').waitFor({ timeout: 20_000 })
+  expect((system.received as { perfil: string }[]).map(({ perfil }) => perfil)).toEqual(['Gerente', 'Gerente', 'Cliente'])
+  expect(await ui.locator('.steps .examples .dot.ok').count()).toBe(2)
+  await sentinel.uiShot('exemplos-da-ia')
+})

@@ -150,3 +150,41 @@ export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples
   // Trocar um valor de um ou dois caracteres estragaria a mensagem sem proteger nada.
   return secrets.filter((value) => value.length > 2).reduce((text, value) => text.replaceAll(value, 'a senha de teste'), message)
 }
+
+/**
+ * Transforma um caminho percorrido em Esquema do Cenário: os valores da primeira linha, usados nos passos, dão lugar ao nome da coluna.
+ * Lança o motivo quando a tabela não combina com os passos.
+ */
+export function withExamples(steps: Step[], { columns, rows }: Examples): Pick<TestCase, 'steps' | 'examples'> {
+  const [used] = rows
+  if (!used || rows.length < 2) throw new Error('A tabela de exemplos precisa de ao menos duas linhas.')
+  if (used.some((value) => !value)) throw new Error('A primeira linha de exemplos tem um valor vazio.')
+  if (new Set(used).size !== used.length) throw new Error('A primeira linha de exemplos repete um valor.')
+  const wrong = rows.findIndex((row) => row.length !== columns.length)
+  if (wrong >= 0) throw new Error(`A linha ${wrong + 1} dos exemplos não tem um valor por coluna.`)
+  // O valor mais longo sai primeiro: "Bem-vinda, Gerente" antes de "Gerente".
+  const pairs = columns.map((name, index) => ({ name: checkName(name), value: used[index]! })).sort((a, b) => b.value.length - a.value.length)
+  const names = new Map(pairs.map(({ name, value }) => [value, `<${name}>`]))
+  // Uma passada só, para um valor não ser trocado dentro do nome de uma coluna.
+  const pattern = new RegExp(`(?<![\\p{L}\\d])(?:${pairs.map(({ value }) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\d])`, 'gu')
+  const inside = (text: string) => text.replace(pattern, (found) => names.get(found)!)
+  const next = steps.map((step): Step => {
+    switch (step.action) {
+      case 'preencher':
+      case 'selecionar':
+        return { ...step, value: names.get(step.value) ?? step.value }
+      case 'ver-texto':
+      case 'nao-ver-texto':
+        return { ...step, value: inside(step.value) }
+      case 'requisicao':
+        return {
+          ...step,
+          ...(step.body === undefined ? {} : { body: inside(step.body) }),
+          ...(step.contains === undefined ? {} : { contains: inside(step.contains) }),
+        }
+      default:
+        return step
+    }
+  })
+  return { steps: next, examples: checkExamples({ columns, rows }, next) }
+}

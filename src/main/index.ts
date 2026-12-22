@@ -17,6 +17,7 @@ import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
 import { createIdeSession } from './ide/tools'
 import { docxToText } from './docx'
+import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
@@ -389,16 +390,17 @@ async function createWindow(): Promise<void> {
     async importKnowledge() {
       const { canceled, filePaths } = await dialog.showOpenDialog(window, {
         title: 'Escolha as especificações',
-        filters: [{ name: 'Documentos', extensions: ['md', 'txt', 'docx', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
+        filters: [{ name: 'Documentos', extensions: ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
         properties: ['openFile', 'multiSelections'],
       })
       for (const file of canceled ? [] : filePaths) {
         // Um contrato de API é resumido, então pode ser maior que um texto que entra inteiro.
         const { size } = statSync(file)
         if (size > 20 * 1024 * 1024) throw new Error(`${basename(file)} passa de 20 MB.`)
-        if (/\.docx$/i.test(file)) {
+        const read = /\.docx$/i.test(file) ? docxToText : /\.pdf$/i.test(file) ? pdfToText : null
+        if (read) {
           try {
-            store.saveKnowledge({ id: null, title: basename(file), content: docxToText(readFileSync(file)) })
+            store.saveKnowledge({ id: null, title: basename(file), content: await read(readFileSync(file)) })
           } catch (error) {
             throw new Error(`${basename(file)} ${(error as Error).message}`)
           }

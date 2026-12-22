@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withoutSecrets, type Datum } from '../src/shared/data'
+import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withExamples, withoutSecrets, type Datum } from '../src/shared/data'
 import { checkEnvironments, inEnvironment } from '../src/shared/environments'
 import { testReport } from '../src/shared/report'
 import { toGherkin, toPlaywright, type Step, type TestCase } from '../src/shared/steps'
@@ -115,4 +115,33 @@ it('cola células do Excel e aumenta a tabela', () => {
   expect(pasteCells(empty, 'p\t\n"duas\nlinhas ""ok"""\tdisse "oi"', 0, 0)!.rows).toEqual([['p', ''], ['duas\nlinhas "ok"', 'disse "oi"']])
   expect(pasteCells(table, 'um texto só', 0, 0)).toBeNull()
   expect(pasteCells(table, 'uma célula do Excel\r\n', 0, 0)).toBeNull()
+})
+
+it('transforma o caminho percorrido pela IA em esquema', () => {
+  const target = { label: 'Campo', selectors: ['#x'] }
+  const walked: Step[] = [
+    { action: 'abrir', url: 'https://x.test/Gerente' },
+    { action: 'selecionar', target, value: 'Gerente' },
+    { action: 'preencher', target, value: 's3nh4', secret: true },
+    { action: 'preencher', target, value: 'Gerente de contas' },
+    { action: 'ver-texto', value: 'Olá, Gerente. Gerentes veem tudo.' },
+    { action: 'requisicao', method: 'POST', url: '/api', status: 200, body: '{"perfil":"Gerente"}' },
+  ]
+  const table = { columns: ['perfil', 'senha'], rows: [['Gerente', 's3nh4'], ['Cliente', 'outra']] }
+  const result = withExamples(walked, table)
+  expect(result.steps.map((step) => ('value' in step ? step.value : step.action === 'requisicao' ? step.body : step.action === 'abrir' ? step.url : ''))).toEqual([
+    'https://x.test/Gerente', '<perfil>', '<senha>', 'Gerente de contas', 'Olá, <perfil>. Gerentes veem tudo.', '{"perfil":"<perfil>"}',
+  ])
+  // A primeira linha refaz exatamente o caminho percorrido, e a senha segue protegida.
+  expect(resolveSteps(result, [], '')[0]).toEqual(walked)
+  expect(secretColumns(result)).toEqual(['senha'])
+
+  const cases: [string[], string[][], string][] = [
+    [['perfil'], [['Gerente']], 'duas linhas'],
+    [['perfil'], [['Diretor'], ['Cliente']], 'Nenhum passo usa a coluna perfil'],
+    [['perfil', 'outro'], [['Gerente', 'Gerente'], ['a', 'b']], 'repete um valor'],
+    [['perfil', 'senha'], [['Gerente', 's3nh4'], ['Cliente']], 'A linha 2'],
+    [['perfil'], [[''], ['a']], 'vazio'],
+  ]
+  for (const [columns, rows, reason] of cases) expect(() => withExamples(walked, { columns, rows })).toThrow(reason)
 })
