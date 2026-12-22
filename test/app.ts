@@ -13,6 +13,10 @@ export class TestApp {
   readonly exports = join(this.dir, 'exportados')
   /** Pasta do usuário só do teste: as IDEs reais da máquina não são tocadas. */
   readonly home = join(this.dir, 'usuario')
+  /** Cada vez que o aplicativo abriu o CLI do Claude. */
+  readonly commands = join(this.dir, 'comandos.txt')
+  /** Endereços que o aplicativo pediu ao sistema para abrir. */
+  opened = () => this.app.evaluate(() => (globalThis as any).opened as string[])
   readonly errors: string[] = []
   app!: ElectronApplication
   ui!: Page
@@ -26,6 +30,7 @@ export class TestApp {
       cli,
       `#!/usr/bin/env node
 const args = process.argv.slice(2)
+require('node:fs').appendFileSync(${JSON.stringify(this.commands)}, args.join(' ') + '\\n')
 if (args[0] === 'auth') console.log('{"loggedIn":true}')
 else if (args[0] === 'mcp') {
   const fs = require('node:fs')
@@ -64,6 +69,8 @@ else {
     await this.app.evaluate(({ dialog, shell }, target) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
       shell.showItemInFolder = () => {}
+      const opened: string[] = ((globalThis as any).opened = [])
+      shell.openExternal = async (url) => void opened.push(url)
     }, this.exports)
   }
 
@@ -74,9 +81,26 @@ else {
     if (!(await block.evaluate((element) => (element as HTMLDetailsElement).open))) await block.locator('> summary').click()
   }
 
+  /** Abre as opções de execução da página Testes. */
+  async runOptions(): Promise<void> {
+    if (await this.ui.locator('.run-options:popover-open').count()) return
+    await this.ui.getByRole('button', { name: /^Como executar/ }).click()
+    await this.ui.locator('.run-options:popover-open').waitFor()
+  }
+
+  /** Abre um item da lista de Bugs ou de Testes. */
+  async openItem(item: string | number): Promise<void> {
+    const rows = typeof item === 'number' ? this.ui.locator(`.bug-list button[data-row="${item}"]`) : this.ui.locator('.bug-list button[data-row]', { hasText: item })
+    await rows.first().click()
+  }
+
   /** Escolhe uma ação do menu Mais. */
-  async more(action: string): Promise<void> {
-    await this.ui.getByRole('button', { name: 'Mais', exact: true }).click()
+  more(action: string): Promise<void> {
+    return this.menu('Mais', action)
+  }
+
+  async menu(name: string, action: string): Promise<void> {
+    await this.ui.getByRole('button', { name, exact: true }).click()
     await this.ui.getByRole('menuitem', { name: action, exact: true }).click()
   }
 

@@ -15,7 +15,11 @@ interface Message {
 
 const handshakeFile = process.argv[2] ?? ''
 const pending = new Map<number, { resolve: (text: string) => void; reject: (error: Error) => void }>()
-let client = 'IDE'
+/** Nome gravado na configuração da IDE. Sem ele, vale o que o programa informa. */
+const known = process.argv[3]
+/** Como cada IDE se apresenta em uma conexão feita antes de a configuração levar o nome. */
+const ALIAS: Record<string, string> = { 'claude-code': 'claude', 'cursor-vscode': 'cursor', 'Visual Studio Code': 'vscode' }
+let client = known ?? 'IDE'
 let socket: Promise<Socket> | null = null
 let nextId = 1
 
@@ -52,13 +56,17 @@ function link(): Promise<Socket> {
   return socket
 }
 
-async function call(tool: string, args: unknown): Promise<string> {
+/** Chamadas em andamento, pelo id que a IDE usou. */
+const running = new Map<unknown, number>()
+
+async function call(tool: string, args: unknown, request: unknown): Promise<string> {
   const connection = await link()
   const id = nextId++
-  return new Promise((resolve, reject) => {
+  running.set(request, id)
+  return new Promise<string>((resolve, reject) => {
     pending.set(id, { resolve, reject })
     connection.write(JSON.stringify({ id, tool, args }) + '\n')
-  })
+  }).finally(() => running.delete(request))
 }
 
 class RpcError extends Error {
@@ -70,10 +78,11 @@ class RpcError extends Error {
   }
 }
 
-async function answer({ method, params = {} }: Message): Promise<unknown> {
+async function answer({ id, method, params = {} }: Message): Promise<unknown> {
   switch (method) {
     case 'initialize': {
-      client = String((params['clientInfo'] as { name?: string } | undefined)?.name ?? client).slice(0, 60)
+      const name = String((params['clientInfo'] as { name?: string } | undefined)?.name ?? client).slice(0, 60)
+      client = known ?? ALIAS[name] ?? name
       const asked = String(params['protocolVersion'])
       return {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
@@ -90,7 +99,7 @@ async function answer({ method, params = {} }: Message): Promise<unknown> {
       const name = String(params['name'])
       if (!IDE_TOOLS.some((tool) => tool.name === name)) throw new RpcError(-32602, `Ferramenta desconhecida: ${name}`)
       try {
-        return { content: [{ type: 'text', text: await call(name, params['arguments'] ?? {}) }] }
+        return { content: [{ type: 'text', text: await call(name, params['arguments'] ?? {}, id) }] }
       } catch (error) {
         return { content: [{ type: 'text', text: (error as Error).message }], isError: true }
       }
@@ -110,6 +119,11 @@ createInterface({ input: process.stdin })
       message = JSON.parse(line)
     } catch {
       return send({ id: null, error: { code: -32700, message: 'JSON inválido' } })
+    }
+    if (message.method === 'notifications/cancelled') {
+      const cancel = running.get(message.params?.['requestId'])
+      if (cancel !== undefined) void socket?.then((connection) => connection.write(JSON.stringify({ cancel }) + '\n'), () => {})
+      return
     }
     // Sem id é notificação, e com id mas sem método é resposta: nenhuma das duas pede retorno.
     if (message.id === undefined || message.id === null || !message.method) return

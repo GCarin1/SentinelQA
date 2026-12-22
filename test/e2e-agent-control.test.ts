@@ -109,39 +109,41 @@ it('a exploração mostra o andamento, conclui quando a pessoa pede e resume o q
   await sentinel.uiShot('agente-fim')
 }, 30_000)
 
-it('com duas IDEs conectadas, só a escolhida recebe a tarefa', async () => {
-  await go('IDE')
-  const card = ui.getByRole('group', { name: 'Cursor', exact: true })
-  await card.getByRole('button', { name: 'Conectar', exact: true }).click()
-  await card.getByText('Conectado', { exact: true }).waitFor()
+it('com duas IDEs conectadas, só a escolhida recebe o pedido', async () => {
+  await go('Configurações')
+  const card = ui.getByRole('group', { name: 'Cursor, na IDE', exact: true })
+  await ui.getByRole('group', { name: 'Cursor, na IDE' }).getByRole('button', { name: 'Conectar', exact: true }).click()
+  await card.getByRole('button', { name: 'Desconectar' }).waitFor()
   const { mcpServers } = JSON.parse(readFileSync(join(sentinel.home, '.cursor', 'mcp.json'), 'utf8'))
-  for (const name of ['cursor-um', 'claude-dois']) {
-    const ide = new McpClient(mcpServers.sentinelqa, name)
-    ides.push(ide)
+  const { command, args, env } = mcpServers.sentinelqa
+  const cursor = new McpClient(mcpServers.sentinelqa, 'cursor-vscode')
+  // Outro programa usa a configuração copiada, sem o nome de uma IDE conhecida.
+  const other = new McpClient({ command, env, args: args.slice(0, 2) }, 'outra-ide')
+  ides.push(cursor, other)
+  for (const ide of ides) {
     await ide.start()
+    await ide.tool('listar_testes')
   }
-  const [cursor, claude] = ides as [McpClient, McpClient]
-  await cursor.tool('listar_testes')
-  await claude.tool('listar_testes')
-  await ui.getByLabel('Quem faz').selectOption('claude-dois')
-  await ui.getByLabel('Pedido', { exact: true }).fill('Teste o acesso')
-  await go('Pôr na fila')
-  await ui.getByText('Para: claude-dois.').waitFor()
-  await sentinel.uiShot('ide-destino')
-  expect(await cursor.tool('proxima_tarefa')).toContain('fila está vazia')
-  expect(await claude.tool('proxima_tarefa')).toContain('Teste o acesso')
-  await ui.getByText('Com: claude-dois.').waitFor()
-  await claude.tool('concluir_tarefa', { id: 1, resultado: 'Feito.' })
+  await ui.getByRole('group', { name: 'outra-ide, na IDE' }).waitFor()
+  await sentinel.uiShot('ide-conexoes')
 
-  // Um bug também vai para a IDE escolhida, e a tela diz onde ele está.
+  let first: string | null = null
+  const waiting = cursor.tool('esperar_pedido').then((text) => (first = text), () => {})
   await go('Bugs')
-  await sentinel.more('Enviar para cursor-um')
-  await ui.getByText('Texto pedido à IDE (cursor-um): esperando você falar com o agente dela').waitFor()
-  expect(await sentinel.app.evaluate(({ clipboard }) => clipboard.readText())).toContain('pegue a próxima tarefa da fila')
-  expect(await claude.tool('proxima_tarefa')).toContain('fila está vazia')
-  expect(await cursor.tool('proxima_tarefa')).toContain('Preço errado')
-  await ui.getByText('em andamento').waitFor()
+  await ui.locator('.bug-list button[data-row]').first().click()
+  await go('Editar')
+  await ui.getByLabel('IA', { exact: true }).selectOption({ label: 'outra-ide, na IDE' })
+  await go('Organizar com IA')
+  await ui.getByRole('status', { name: 'Pedido à IDE outra-ide' }).getByText('Copie o texto e cole no chat do agente.').waitFor()
   await sentinel.uiShot('bug-ide')
+  const request = await other.tool('esperar_pedido')
+  expect(request).toContain('Preço errado')
+  expect(first).toBe(null)
+  const id = Number(/^Pedido (\d+)/.exec(request)![1])
+  void other.tool('responder_pedido', { id, resposta: { title: 'Preço somado errado', description: 'Novo texto.', severity: 'alta' } }).catch(() => {})
+  await vi.waitFor(async () => expect(await ui.getByLabel('Título').inputValue()).toBe('Preço somado errado'))
+  expect(first).toBe(null)
+  void waiting
   expect(existsSync(cursorFile)).toBe(true)
   expect(sentinel.errors).toEqual([])
 }, 30_000)

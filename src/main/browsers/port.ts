@@ -1,3 +1,4 @@
+import type { DefectPlace } from '../driver-scripts'
 import type { Simulation } from '../../shared/simulate'
 import type { Draft, NetworkDetail, Viewport } from '../../shared/types'
 
@@ -37,8 +38,8 @@ export interface BrowserPort {
   detail(requestId: number): NetworkDetail | null
   failures(): NetworkDetail[]
   consoleErrors(): string[]
-  /** Evidência do estado atual, para bugs relatados pela IA. */
-  draft(title: string, requestId?: number): Promise<Draft>
+  /** Evidência do estado atual, para bugs relatados pela IA. Em um defeito de tela, `place` diz onde ele está. */
+  draft(title: string, requestId?: number, place?: DefectPlace): Promise<Draft>
   /** Troca as respostas simuladas. Uma lista vazia volta às respostas reais. */
   simulate(rules: Simulation[]): Promise<void>
   /** Página em PNG, no tamanho do viewport e com as animações paradas. O que casa com `ignore` sai coberto. */

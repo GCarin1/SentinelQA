@@ -1,44 +1,44 @@
 import {
   ChevronRight,
+  Download,
   FileText,
+  Folder,
   FolderInput,
   ListChecks,
   Play,
   RotateCcw,
   Search,
   Square,
-  Square as SquareIcon,
-  SquareCheck,
+  Tag,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { BROWSER_LABEL } from '../../shared/browsers'
 import type { Method } from '../../shared/methods'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { describeBatch, MAX_PARALLEL, type BatchProgress } from '../../shared/schedule'
-import { BrowserSelect } from './BrowserSelect'
+import { describeBatch, type BatchProgress } from '../../shared/schedule'
 import { plain } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
 import { isUnstable, type PastRun } from '../../shared/history'
+import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../shared/test-list'
 import { FolderForm } from './FolderForm'
 import { MethodsPage } from './MethodsPage'
 import { ReportPanel } from './ReportPanel'
-import { VideoOption } from './VideoOption'
-import { ScheduleForm } from './ScheduleForm'
 import { TestDetail } from './TestDetail'
 import { canLeave } from './unsaved'
 import { confirmAction } from './ui/Dialog'
-import { StatusIcon, type Tone } from './ui/Badge'
+import { Badge, type Tone } from './ui/Badge'
+import { Chips } from './ui/Chips'
+import { useListKeys, useSelection } from './ui/list'
+import { RunOptions } from './RunOptions'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { ago } from './ui/time'
 import { Views } from './ui/Views'
-
 export interface Props {
   selected: number | null
-  select: (id: number) => void
+  select: (id: number | null) => void
   progress: TestProgress[]
   batch: BatchProgress | null
   settings: Settings
@@ -50,7 +50,6 @@ export interface Props {
   watch: () => void
   openBug: (id: number) => void
 }
-
 const CLOSED_KEY = 'pastas-fechadas'
 const closedFolders = (): string[] => {
   try {
@@ -60,28 +59,14 @@ const closedFolders = (): string[] => {
     return []
   }
 }
-
-const RESULTS = {
-  '': 'Resultado',
-  passou: 'Passou',
-  falhou: 'Falhou',
-  instavel: 'Instável',
-  'nao-executado': 'Não executado',
-} as const
-type Result = keyof typeof RESULTS
-
-function hasResult({ lastRun }: TestCase, past: PastRun[], result: Result): boolean {
-  if (result === 'instavel') return isUnstable(past)
-  if (result === 'nao-executado') return !lastRun
-  return !result || lastRun?.ok === (result === 'passou')
-}
-
+const GROUPING_KEY = 'testes-agrupar'
+type Grouping = 'pasta' | 'funcionalidade'
 export function testStatus({ lastRun }: TestCase, running: boolean): { label: string; tone: Tone } {
   if (running) return { label: 'Executando', tone: 'andamento' }
   if (!lastRun) return { label: 'Não executado', tone: 'neutro' }
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
-
+const TONE: Record<Result, Tone> = { falhou: 'erro', instavel: 'aviso', 'nao-executado': 'neutro', passou: 'ok' }
 export function TestsPage({ selected, select, progress, batch, settings, save, notify, goToAgent, goToBrowser, watch, openBug }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [methods, setMethods] = useState<Method[]>([])
@@ -92,12 +77,12 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const [screenRevision, setScreenRevision] = useState(0)
   const [feature, setFeature] = useState('')
   const [search, setSearch] = useState('')
-  const [result, setResult] = useState<Result>('')
+  const [result, setResult] = useState<Result | ''>('')
   const [tag, setTag] = useState('')
-  const [editing, setEditing] = useState(false)
-  /** Testes marcados, ou null fora do modo de seleção. */
-  const [marked, setMarked] = useState<number[] | null>(null)
-  const [moving, setMoving] = useState(false)
+  /** O que a barra de seleção está pedindo. */
+  const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
+  const [newTags, setNewTags] = useState('')
+  const [grouping, setGrouping] = useState<Grouping>(localStorage.getItem(GROUPING_KEY) === 'funcionalidade' ? 'funcionalidade' : 'pasta')
   const [closed, setClosed] = useState<string[]>(closedFolders)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
@@ -109,12 +94,10 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
         setHistory(runs)
       })
       .catch(fail)
-
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
   useEffect(() => void load(), [progress.length, batch?.done])
   // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
   useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft?.id])
-
   /** Um teste que a pessoa pediu para ver não pode ficar escondido por um filtro. */
   const showAll = () => {
     setSearch('')
@@ -122,6 +105,51 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
     setResult('')
     setTag('')
   }
+  const all = tests ?? []
+  const past = (id: number) => history[id] ?? []
+  const features = [...new Set(all.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  // A funcionalidade escolhida pode ter sido renomeada ou excluída.
+  const chosenFeature = features.includes(feature) ? feature : ''
+  const tags = tagsOf(all)
+  const chosenTag = tags.includes(tag) ? tag : ''
+  const matching = all.filter(
+    (item) =>
+      (!chosenFeature || item.feature === chosenFeature) &&
+      (!chosenTag || item.tags?.includes(chosenTag)) &&
+      plain(`${item.name} ${item.feature} ${item.id} ${item.tags?.join(' ') ?? ''}`).includes(plain(search.trim())),
+  )
+  const listed = sortTests(
+    matching.filter((item) => !result || matchesResult(item, past(item.id), result)),
+    history,
+  )
+  const folders = foldersOf(all)
+  /** Sem nenhuma pasta criada, um grupo só não diz nada. */
+  const grouped = grouping === 'funcionalidade' || folders.length > 0
+  const groupOf = (item: TestCase) => (grouping === 'pasta' ? (item.folder ?? '') : item.feature)
+  const sections = grouped
+    ? [...new Set(listed.map(groupOf))]
+        // Sem pasta fica por último.
+        .sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b, 'pt-BR'))
+        .map((name) => ({ name, items: listed.filter((item) => groupOf(item) === name) }))
+    : [{ name: '', items: listed }]
+  const isClosed = (name: string) => grouped && closed.includes(name)
+  const ids = sections.flatMap(({ name, items }) => (isClosed(name) ? [] : items.map(({ id }) => id)))
+  const { chosen, clear, all: markAll, toggle, toggleAll } = useSelection(ids)
+  const test = all.find(({ id }) => id === selected) ?? null
+  const open = async (id: number) => {
+    if (id !== test?.id && (await canLeave())) select(id)
+  }
+  const closeDetail = useListKeys({
+    ids,
+    opened: showMethods ? null : (test?.id ?? null),
+    open,
+    close: async () => {
+      if (!(await canLeave())) return false
+      select(null)
+      return true
+    },
+    selectAll: showMethods ? () => {} : markAll,
+  })
   if (!tests) return <Skeleton />
   const views = methods.length > 0 && (
     <Views
@@ -163,59 +191,33 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
       </EmptyState>
     )
   }
-  const features = [...new Set(tests.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
-  // A funcionalidade escolhida pode ter sido renomeada ou excluída.
-  const chosen = features.includes(feature) ? feature : ''
-  const tags = tagsOf(tests)
-  const chosenTag = tags.includes(tag) ? tag : ''
-  const listed = tests.filter(
-    (item) =>
-      (!chosen || item.feature === chosen) &&
-      (!chosenTag || item.tags?.includes(chosenTag)) &&
-      hasResult(item, history[item.id] ?? [], result) &&
-      plain(`${item.name} ${item.feature} ${item.id}`).includes(plain(search.trim())),
-  )
   const broken = listed.filter(({ lastRun }) => lastRun && !lastRun.ok)
-  const folders = foldersOf(tests)
-  const sections = [...new Set(listed.map(({ folder = '' }) => folder))]
-    // Sem pasta fica por último.
-    .sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b, 'pt-BR'))
-    .map((folder) => {
-      const inside = listed.filter((item) => (item.folder ?? '') === folder)
-      const groups = [...new Set(inside.map((item) => item.feature))].map((name) => ({
-        name,
-        items: inside.filter((item) => item.feature === name),
-      }))
-      return { folder, count: inside.length, groups }
-    })
-  // Durante uma edição, um filtro não troca o teste aberto.
-  const test = (editing ? tests : listed).find(({ id }) => id === selected) ?? sections[0]?.groups[0]?.items[0]
-  const chosenTests = tests.filter(({ id }) => marked?.includes(id))
-  const toggleFolder = (name: string) => {
+  const busy = progress.length > 0 || batch !== null
+  const toggleGroup = (name: string) => {
     const next = closed.includes(name) ? closed.filter((item) => item !== name) : [...closed, name]
     setClosed(next)
     localStorage.setItem(CLOSED_KEY, JSON.stringify(next))
   }
-  const stopMarking = () => {
-    setMarked(null)
-    setMoving(false)
+  const finish = (list: TestCase[]) => {
+    setTests(list)
+    setAsking(null)
+    setNewTags('')
+    clear()
   }
-  const removeMarked = async () => {
-    const count = chosenTests.length
+  const removeChosen = async () => {
+    const count = chosen.length
     const yes = await confirmAction({
       title: count === 1 ? 'Excluir o teste selecionado?' : `Excluir os ${count} testes selecionados?`,
       text: 'As capturas e os vídeos das falhas deles também serão apagados deste computador.',
       action: 'Excluir',
     })
     if (!yes) return
-    await sentinel.deleteTests(chosenTests.map(({ id }) => id))
-    stopMarking()
+    if (test && chosen.includes(test.id)) select(null)
+    await sentinel.deleteTests(chosen)
+    clear()
     await load()
     notify({ kind: 'ok', text: count === 1 ? 'Teste excluído.' : `${count} testes excluídos.` })
   }
-  const setup = [BROWSER_LABEL[settings.testBrowser], settings.environment, settings.schedule.enabled && 'agendado']
-    .filter(Boolean)
-    .join(', ')
   const run = (items: TestCase[]) => {
     if (settings.testBrowser === 'embutido' && settings.testWatch) watch()
     return sentinel
@@ -223,329 +225,338 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
       .then((result) => notify({ kind: result.failed.length ? 'erro' : 'ok', text: describeBatch(result) }))
       .catch(fail)
   }
-
+  const countOf = (id: Result | '') => (id ? matching.filter((item) => matchesResult(item, past(item.id), id)).length : matching.length)
+  const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
   return (
-    <div className={draft ? 'bugs reporting' : 'bugs'}>
-      <div className="list-pane">
-        <header className="list-head">
-          <div className="row">
-            <h2>Testes</h2>
-            <span className="hint">{listed.length === tests.length ? tests.length : `${listed.length} de ${tests.length}`}</span>
-            <div className="spacer" />
-            <button className="link" aria-pressed={marked !== null} onClick={() => (marked ? stopMarking() : setMarked([]))}>
-              {marked ? 'Cancelar seleção' : 'Selecionar'}
-            </button>
-            <button
-              className="icon"
-              aria-label="Relatório"
-              title="Salvar relatório em HTML dos testes listados"
-              onClick={() =>
-                sentinel
-                  .exportReport(listed.map(({ id }) => id))
-                  .then((file) => file && notify({ kind: 'ok', text: `Relatório salvo em ${file}` }))
-                  .catch(fail)
-              }
-            >
-              <FileText size={16} />
-            </button>
-          </div>
+    <div className="register">
+      <header className="register-head">
+        <div className="row">
+          <h2>Testes</h2>
           {views}
           <label className="search">
             <Search size={14} aria-hidden />
             <input
               type="search"
               aria-label="Buscar testes"
-              placeholder="Buscar por nome ou número"
+              placeholder="Buscar nome, número ou etiqueta"
               value={search}
               onChange={({ target }) => setSearch(target.value)}
             />
           </label>
-          {features.length > 1 && (
-            <select aria-label="Funcionalidade" value={chosen} onChange={({ target }) => setFeature(target.value)}>
-              <option value="">Todas as funcionalidades</option>
-              {features.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+          <div className="spacer" />
+          <RunOptions settings={settings} save={save} features={features} tags={tags} notify={notify} />
+          <button
+            className="icon"
+            aria-label="Relatório"
+            title="Salvar relatório em HTML dos testes listados"
+            onClick={() =>
+              sentinel
+                .exportReport(listed.map(({ id }) => id))
+                .then((file) => file && notify({ kind: 'ok', text: `Relatório salvo em ${file}` }))
+                .catch(fail)
+            }
+          >
+            <FileText size={16} />
+          </button>
+          {broken.length > 0 && (
+            <button disabled={busy} onClick={() => run(broken)}>
+              <RotateCcw size={14} aria-hidden /> Repetir {broken.length === 1 ? 'a falha' : `as ${broken.length} falhas`}
+            </button>
           )}
-          <div className="row">
-            <select aria-label="Resultado" value={result} onChange={({ target }) => setResult(target.value as Result)}>
-              {Object.entries(RESULTS).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            {tags.length > 0 && (
-              <select aria-label="Etiqueta" value={chosenTag} onChange={({ target }) => setTag(target.value)}>
-                <option value="">Etiqueta</option>
-                {tags.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            )}
+          <button
+            className={test ? undefined : 'primary'}
+            title="Executa os testes listados"
+            disabled={busy || listed.length === 0}
+            onClick={() => run(listed)}
+          >
+            <Play size={14} aria-hidden /> Executar{' '}
+            {listed.length === tests.length ? 'todos' : listed.length === 1 ? '1 teste' : `${listed.length} testes`}
+          </button>
+        </div>
+        {batch && (
+          <div className="row batch">
+            <span>
+              {batch.done} de {batch.total} concluídos
+            </span>
+            {batch.failed > 0 && <span className="error-text">{batch.failed === 1 ? '1 falhou' : `${batch.failed} falharam`}</span>}
+            <progress aria-label="Andamento da execução em grupo" max={batch.total} value={batch.done} />
+            <button onClick={() => void sentinel.stopTests()}>
+              <Square size={13} aria-hidden /> Interromper todos
+            </button>
           </div>
-          {batch && (
-            <div className="batch">
-              <div className="row">
-                <span>
-                  {batch.done} de {batch.total} concluídos
-                </span>
-                {batch.failed > 0 && <span className="error-text">{batch.failed === 1 ? '1 falhou' : `${batch.failed} falharam`}</span>}
-              </div>
-              <progress aria-label="Andamento da execução em grupo" max={batch.total} value={batch.done} />
-              <button onClick={() => void sentinel.stopTests()}>
-                <Square size={13} aria-hidden /> Interromper todos
-              </button>
-            </div>
-          )}
-          {marked && (
-            <div className="marking" role="group" aria-label="Testes selecionados">
-              <div className="row">
-                <span>{marked.length === 1 ? '1 selecionado' : `${marked.length} selecionados`}</span>
-                <button className="link" onClick={() => setMarked(marked.length === listed.length ? [] : listed.map(({ id }) => id))}>
-                  {marked.length === listed.length ? 'Desmarcar todos' : 'Marcar todos'}
+        )}
+        {chosen.length > 0 ? (
+          <div className="row wrap" role="group" aria-label="Testes selecionados">
+            <strong>{chosen.length === 1 ? '1 selecionado' : `${chosen.length} selecionados`}</strong>
+            {asking === 'pasta' ? (
+              <FolderForm
+                folders={folders}
+                initial=""
+                cancel={() => setAsking(null)}
+                save={(folder) => void sentinel.moveTests(chosen, folder).then(finish).catch(fail)}
+              />
+            ) : asking === 'etiqueta' ? (
+              <form
+                className="row wrap tagging"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void sentinel.addTags(chosen, [newTags]).then(finish).catch(fail)
+                }}
+              >
+                <input
+                  autoFocus
+                  required
+                  aria-label="Etiquetas"
+                  placeholder="fumaça, regressão"
+                  value={newTags}
+                  onChange={({ target }) => setNewTags(target.value)}
+                />
+                <button className="primary">Acrescentar etiquetas</button>
+                <button type="button" onClick={() => setAsking(null)}>
+                  Cancelar
                 </button>
-              </div>
-              {moving ? (
-                <FolderForm
-                  folders={folders}
-                  initial=""
-                  cancel={() => setMoving(false)}
-                  save={(folder) =>
+              </form>
+            ) : (
+              <>
+                {chosen.length < ids.length && (
+                  <button className="link" onClick={markAll}>
+                    Marcar os {ids.length}
+                  </button>
+                )}
+                <button className="link" onClick={clear}>
+                  Limpar
+                </button>
+                <button disabled={busy} onClick={() => void run(listed.filter(({ id }) => chosen.includes(id)))}>
+                  <Play size={14} aria-hidden /> Executar
+                </button>
+                <button onClick={() => setAsking('pasta')}>
+                  <FolderInput size={14} aria-hidden /> Mover
+                </button>
+                <button onClick={() => setAsking('etiqueta')}>
+                  <Tag size={14} aria-hidden /> Etiquetar
+                </button>
+                <button
+                  title="Gherkin e Playwright de cada teste"
+                  onClick={() =>
                     void sentinel
-                      .moveTests(marked, folder)
-                      .then((list) => {
-                        setTests(list)
-                        stopMarking()
-                      })
+                      .exportTests(chosen)
+                      .then(
+                        (folder) =>
+                          folder &&
+                          notify({
+                            kind: 'ok',
+                            text: `${chosen.length === 1 ? '1 teste exportado' : `${chosen.length} testes exportados`} em ${folder}`,
+                          }),
+                      )
                       .catch(fail)
                   }
-                />
-              ) : (
-                <div className="row wrap">
-                  <button disabled={!marked.length || progress.length > 0} onClick={() => void run(chosenTests)}>
-                    <Play size={14} aria-hidden /> Executar
-                  </button>
-                  <button disabled={!marked.length} onClick={() => setMoving(true)}>
-                    <FolderInput size={14} aria-hidden /> Mover
-                  </button>
-                  <button
-                    className="danger"
-                    disabled={!marked.length || progress.length > 0}
-                    onClick={() => void removeMarked().catch(fail)}
-                  >
-                    <Trash2 size={14} aria-hidden /> Excluir
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-          <div className="row" hidden={batch !== null || marked !== null}>
-            <button className="grow" disabled={progress.length > 0 || listed.length === 0} onClick={() => run(listed)}>
-              <Play size={14} aria-hidden /> Executar todos
-            </button>
-            {broken.length > 0 && (
-              <button className="grow" disabled={progress.length > 0} onClick={() => run(broken)}>
-                <RotateCcw size={14} aria-hidden /> Repetir {broken.length === 1 ? 'a falha' : `as ${broken.length} falhas`}
-              </button>
+                >
+                  <Download size={14} aria-hidden /> Exportar
+                </button>
+                <button className="danger" disabled={busy} onClick={() => void removeChosen().catch(fail)}>
+                  <Trash2 size={14} aria-hidden /> Excluir
+                </button>
+              </>
             )}
           </div>
-        </header>
-        <details className="run-options">
-          <summary>
-            <ChevronRight size={14} aria-hidden /> <span>Como executar</span> <small>{setup}</small>
-          </summary>
-          <div className="fold-body">
-            {settings.environments.length > 0 && (
-              <label>
-                Ambiente
-                <select value={settings.environment} onChange={({ target }) => void save({ environment: target.value })}>
-                  <option value="">Endereços gravados no teste</option>
-                  {settings.environments.map(({ name }) => (
+        ) : (
+          <div className="row wrap">
+            <Chips
+              label="Resultado"
+              options={[
+                { id: '' as Result | '', label: 'Todos', count: countOf('') },
+                ...(Object.keys(RESULTS) as Result[]).map((id) => ({ id, label: RESULTS[id], count: countOf(id) })),
+              ]}
+              value={result}
+              change={setResult}
+            />
+            <div className="row selects">
+              {features.length > 1 && (
+                <select aria-label="Funcionalidade" value={chosenFeature} onChange={({ target }) => setFeature(target.value)}>
+                  <option value="">Toda funcionalidade</option>
+                  {features.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
                 </select>
-              </label>
-            )}
-            <BrowserSelect
-              label="Navegador"
-              value={settings.testBrowser}
-              onChange={(testBrowser) => void save({ testBrowser })}
-              notify={notify}
-            />
-            {settings.testBrowser === 'embutido' ? (
-              <>
-                <label className="check">
-                  <input type="checkbox" checked={settings.testWatch} onChange={({ target }) => void save({ testWatch: target.checked })} />
-                  Mostrar a execução na aba Navegador
-                </label>
-                <p className="hint">O navegador embutido executa um teste por vez e não grava vídeo.</p>
-              </>
-            ) : (
-              <>
-                <label>
-                  Testes ao mesmo tempo
-                  <select value={settings.testParallel} onChange={({ target }) => void save({ testParallel: Number(target.value) })}>
-                    {Array.from({ length: MAX_PARALLEL }, (_, index) => index + 1).map((count) => (
-                      <option key={count}>{count}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={settings.testWindow}
-                    onChange={({ target }) => void save({ testWindow: target.checked })}
-                  />
-                  Mostrar a janela
-                </label>
-                <label className="check">
-                  <input type="checkbox" checked={settings.testLogin} onChange={({ target }) => void save({ testLogin: target.checked })} />
-                  Usar o login do navegador embutido
-                </label>
-                <VideoOption checked={settings.testVideo} onChange={(testVideo) => save({ testVideo })} notify={notify} />
-              </>
-            )}
-            <ScheduleForm
-              schedule={settings.schedule}
-              features={features}
-              tags={tags}
-              embedded={settings.testBrowser === 'embutido'}
-              save={(schedule) => void save({ schedule })}
-            />
+              )}
+              {tags.length > 0 && (
+                <select aria-label="Etiqueta" value={chosenTag} onChange={({ target }) => setTag(target.value)}>
+                  <option value="">Toda etiqueta</option>
+                  {tags.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+              <select
+                aria-label="Agrupar por"
+                value={grouping}
+                onChange={({ target }) => {
+                  setGrouping(target.value as Grouping)
+                  localStorage.setItem(GROUPING_KEY, target.value)
+                }}
+              >
+                <option value="pasta">Por pasta</option>
+                <option value="funcionalidade">Por funcionalidade</option>
+              </select>
+            </div>
           </div>
-        </details>
-        <ul className="bug-list scroll">
-          {sections.flatMap(({ folder, count, groups }) => [
-            folders.length > 0 && (
-              <li key={`p ${folder}`} className="folder">
-                <button aria-expanded={!closed.includes(folder)} onClick={() => toggleFolder(folder)}>
-                  <ChevronRight size={14} aria-hidden />
-                  <span>{folder || 'Sem pasta'}</span>
-                  <small>{count}</small>
-                </button>
-                {folder && (
-                  <button
-                    className="icon"
-                    aria-label={`Executar a pasta ${folder}`}
-                    title="Executar a pasta e as que estão dentro dela"
-                    disabled={progress.length > 0 || batch !== null}
-                    onClick={() => void run(listed.filter((item) => inFolder(item, folder)))}
-                  >
-                    <Play size={13} aria-hidden />
-                  </button>
-                )}
-              </li>
-            ),
-            ...(folders.length > 0 && closed.includes(folder) ? [] : groups).flatMap(({ name, items }) => [
-              <li key={`f ${folder} ${name}`} className="group">
-                {name}
-              </li>,
-              ...items.map((item) => {
-                const { label, tone } = testStatus(
-                  item,
-                  progress.some(({ testId }) => testId === item.id),
-                )
-                const past = history[item.id] ?? []
-                return (
-                  <li key={item.id}>
+        )}
+      </header>
+      <div className={`register-body${test ? ' open' : ''}${draft ? ' reporting' : ''}`}>
+        <div className="register-list scroll">
+          {!test && listed.length > 0 && (
+            <div className="columns test-row" aria-hidden>
+              <span />
+              <span>Teste</span>
+              <span>Funcionalidade</span>
+              <span>Resultado</span>
+              <span>Histórico</span>
+              <span>Bugs</span>
+              <span>Quando</span>
+            </div>
+          )}
+          {listed.length === 0 && (
+            <div className="empty">
+              <p>Nenhum teste com estes filtros.</p>
+              <button onClick={showAll}>Mostrar todos</button>
+            </div>
+          )}
+          <ul className="bug-list rows">
+            {sections.flatMap(({ name, items }) => {
+              const members = items.map(({ id }) => id)
+              const label = name || 'Sem pasta'
+              return [
+                grouped && (
+                  <li key={`g ${name}`} className="folder">
+                    <input
+                      type="checkbox"
+                      aria-label={`Selecionar o grupo ${label}`}
+                      checked={members.every((id) => chosen.includes(id))}
+                      disabled={isClosed(name)}
+                      onChange={() => toggleAll(members)}
+                    />
+                    <button aria-expanded={!isClosed(name)} onClick={() => toggleGroup(name)}>
+                      <ChevronRight size={14} aria-hidden />
+                      {grouping === 'pasta' && <Folder size={14} aria-hidden />}
+                      <span>{label}</span>
+                      <small>{items.length}</small>
+                    </button>
                     <button
-                      aria-current={!marked && item.id === test?.id ? 'true' : undefined}
-                      aria-pressed={marked ? marked.includes(item.id) : undefined}
-                      onClick={() =>
-                        marked
-                          ? setMarked(marked.includes(item.id) ? marked.filter((id) => id !== item.id) : [...marked, item.id])
-                          : void canLeave().then((yes) => yes && select(item.id))
-                      }
+                      className="run-group"
+                      aria-label={grouping === 'pasta' && name ? `Executar a pasta ${name}` : `Executar ${label}`}
+                      title={grouping === 'pasta' && name ? 'Executa a pasta e as que estão dentro dela' : undefined}
+                      disabled={busy}
+                      onClick={() => void run(grouping === 'pasta' && name ? listed.filter((item) => inFolder(item, name)) : items)}
                     >
-                      {marked ? (
-                        marked.includes(item.id) ? (
-                          <SquareCheck size={15} aria-hidden />
-                        ) : (
-                          <SquareIcon size={15} aria-hidden />
-                        )
-                      ) : (
-                        <StatusIcon tone={tone} />
-                      )}
-                      <div>
-                        <span>{item.name}</span>
-                        <small>
-                          {label}
-                          {isUnstable(past) && ', instável'}, nº {item.id}
-                          {item.lastRun && `, ${ago(item.lastRun.startedAt)}`}
-                        </small>
-                      </div>
-                      {past.length > 1 && (
-                        <i className="spark" title={`Últimas ${past.length} execuções`} aria-hidden>
-                          {past.toReversed().map(({ startedAt, ok }) => (
-                            <b key={startedAt} className={ok ? 'ok' : 'erro'} />
-                          ))}
-                        </i>
-                      )}
+                      <Play size={12} aria-hidden /> Executar
                     </button>
                   </li>
-                )
-              }),
-            ]),
-          ])}
-        </ul>
-      </div>
-      {!test ? (
-        <div className="empty">
-          <p>Nenhum teste com estes filtros.</p>
-          <button onClick={showAll}>Mostrar todos</button>
+                ),
+                ...(isClosed(name) ? [] : items).map((item) => {
+                  const running = progress.some(({ testId }) => testId === item.id)
+                  const state = resultOf(item, past(item.id))
+                  const found = bugsOf(item.id).length
+                  const foundText = found === 1 ? '1 bug' : `${found} bugs`
+                  return (
+                    <li key={item.id} className="test-row">
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar o teste ${item.id}`}
+                        checked={chosen.includes(item.id)}
+                        onChange={() => {}}
+                        onClick={(event) => toggle(item.id, event)}
+                      />
+                      <button
+                        data-row={item.id}
+                        aria-current={item.id === test?.id ? 'true' : undefined}
+                        onClick={() => void open(item.id)}
+                      >
+                        <div className="what">
+                          <strong className="title">{item.name}</strong>
+                          <small>
+                            nº {item.id}
+                            {item.lastRun && <span className="narrow">, {ago(item.lastRun.startedAt)}</span>}
+                            {found > 0 && <b className="narrow new">, {foundText}</b>}
+                            {(item.tags?.length ?? 0) > 0 && <span className="wide">, {item.tags!.join(', ')}</span>}
+                          </small>
+                        </div>
+                        <small className="wide">{item.feature}</small>
+                        <Badge tone={running ? 'andamento' : TONE[state]}>
+                          {running
+                            ? 'Executando'
+                            : item.lastRun && isUnstable(past(item.id))
+                              ? `${item.lastRun.ok ? 'Passou' : 'Falhou'}, instável`
+                              : RESULTS[state]}
+                        </Badge>
+                        <Spark past={past(item.id)} />
+                        <small className="wide">{found > 0 && <b className="new">{foundText}</b>}</small>
+                        <small className="wide">{item.lastRun ? ago(item.lastRun.startedAt) : ''}</small>
+                      </button>
+                    </li>
+                  )
+                }),
+              ]
+            })}
+          </ul>
         </div>
-      ) : (
-        <TestDetail
-          key={test.id}
-          test={test}
-          methods={methods}
-          history={history[test.id] ?? []}
-          progress={progress}
-          settings={settings}
-          save={save}
-          folders={folders}
-          screenRevision={screenRevision}
-          watch={watch}
-          onEditing={(on) => {
-            setEditing(on)
-            if (on) select(test.id)
-          }}
-          notify={notify}
-          reload={load}
-          bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
-          reporting={draft !== null}
-          report={() => sentinel.reportTest(test.id).then(setDraft).catch(fail)}
-          openBug={openBug}
-          replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
-          open={async (id) => {
-            showAll()
-            await load()
-            select(id)
-          }}
-        />
-      )}
-      {draft && (
-        <ReportPanel
-          key={draft.id}
-          draft={draft}
-          settings={settings}
-          save={save}
-          zoom
-          onSaved={(bug) => {
-            setDraft(null)
-            notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
-            void load()
-          }}
-          onChange={(next) => {
-            setDraft(next)
-            // A tela guardada no teste também pode ter mudado.
-            setScreenRevision((value) => value + 1)
-          }}
-          onDiscard={() => setDraft(null)}
-        />
-      )}
+        {test && (
+          <TestDetail
+            key={test.id}
+            test={test}
+            methods={methods}
+            history={history[test.id] ?? []}
+            progress={progress}
+            settings={settings}
+            save={save}
+            folders={folders}
+            screenRevision={screenRevision}
+            watch={watch}
+            close={() => void closeDetail()}
+            notify={notify}
+            reload={load}
+            bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
+            reporting={draft !== null}
+            report={() => sentinel.reportTest(test.id).then(setDraft).catch(fail)}
+            openBug={openBug}
+            replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
+            open={async (id) => {
+              showAll()
+              await load()
+              select(id)
+            }}
+          />
+        )}
+        {draft && (
+          <ReportPanel
+            key={draft.id}
+            draft={draft}
+            settings={settings}
+            save={save}
+            zoom
+            onSaved={(bug) => {
+              setDraft(null)
+              notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
+              void load()
+            }}
+            onChange={(next) => {
+              setDraft(next)
+              // A tela guardada no teste também pode ter mudado.
+              setScreenRevision((value) => value + 1)
+            }}
+            onDiscard={() => setDraft(null)}
+          />
+        )}
+      </div>
     </div>
+  )
+}
+/** Da mais antiga para a mais nova. */
+function Spark({ past }: { past: PastRun[] }) {
+  return (
+    <i className="spark" title={past.length ? `Últimas ${past.length} execuções` : undefined} aria-hidden>
+      {past.toReversed().map(({ startedAt, ok }) => (
+        <b key={startedAt} className={ok ? 'ok' : 'erro'} />
+      ))}
+    </i>
   )
 }

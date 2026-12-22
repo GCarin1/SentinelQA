@@ -132,25 +132,24 @@ it('configura o Businessmap e o Obsidian', async () => {
 
 it('envia o bug a cada destino e guarda os endereços', async () => {
   await go('Bugs')
-  await ui.getByRole('tab', { name: 'Exportar' }).click()
-  await go('Enviar para o Jira')
+  await sentinel.openItem(4)
+  await sentinel.menu('Exportar', 'Enviar para o Jira')
   await ui.getByText('Bug 4 criado no Jira: QA-12.').waitFor()
   // Pela rede do aplicativo, o anexo precisa chegar inteiro.
   const upload = server.last('/rest/api/3/issue/QA-12/attachments').body
   expect(upload.includes(Buffer.from(PNG.split(',')[1]!, 'base64'))).toBe(true)
-  await go('Enviar para o Businessmap')
+  await sentinel.menu('Exportar', 'Enviar para o Businessmap')
   await ui.getByText('a API do Businessmap não recebe arquivos').waitFor()
-  await go('Enviar para o Obsidian')
+  await sentinel.menu('Exportar', 'Enviar para o Obsidian')
   await ui.getByText('Nota criada em').waitFor()
   expect(readdirSync(join(vault, 'SentinelQA'))).toContain('bug-0004-pagamento-falha.md')
   await ui.getByText('Jira QA-12').waitFor()
   await ui.getByText('Businessmap 77').waitFor()
-  await ui.getByRole('group', { name: 'Exportar' }).scrollIntoViewIfNeeded()
   await sentinel.uiShot('bug-exportado')
   await sentinel.app.evaluate(({ shell }) => {
     shell.openExternal = async (url) => void ((globalThis as any).aberto = url)
   })
-  await ui.getByRole('button', { name: 'Abrir', exact: true }).first().click()
+  await ui.getByRole('button', { name: /^Jira QA-12/ }).click()
   await vi.waitFor(async () => expect(await sentinel.app.evaluate(() => (globalThis as any).aberto)).toBe(`${server.origin}/browse/QA-12`))
 })
 
@@ -164,6 +163,7 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   for (const secret of ['token-jira', 'chave-bm', 'errado']) expect(file).not.toContain(secret)
 
   await go('Bugs')
+  await sentinel.openItem(4)
   await sentinel.more('Excluir')
   await go('Excluir bug')
   await vi.waitFor(async () => expect(await ui.locator('.bug-list li:not(.folder) button').count()).toBe(3))

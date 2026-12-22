@@ -1,20 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
+import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
-import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
+import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
+import { thumbnail } from './browsers/image'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
 import { IdeRegistry, launchFor } from './ide/register'
 import { IdeServer } from './ide/server'
+import { createIdeConnector, openIde } from './ide/connector'
+import { IdeDesk } from './ide/desk'
 import { createIdeSession } from './ide/tools'
 import { docxToText } from './docx'
 import { pdfToText } from './pdf'
@@ -64,7 +68,18 @@ async function createWindow(): Promise<void> {
   const vault = new Vault(join(app.getPath('userData'), 'chaves.json'), safeStorage)
   // A rede do Chromium respeita o proxy configurado no Windows.
   const request = (url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: 'omit' })
+  const handshakeFile = join(app.getPath('userData'), 'ponte.json')
+  const registry = new IdeRegistry(launchFor(join(__dirname, 'mcp.js'), handshakeFile), {
+    quiet: () => store.settings().ideOnly,
+    read: () => store.settings().claudeConnected,
+    write: (claudeConnected) => void store.saveSettings({ claudeConnected }),
+  })
+  const desk = new IdeDesk(
+    (state) => emit('ide', state),
+    (client) => openIde(client, (url) => shell.openExternal(url), store.settings().ideOnly),
+  )
   const connectors: Record<ConnectorId, Connector> = {
+    ide: createIdeConnector(desk, () => registry.status()),
     ...cliConnectors,
     ...createApiConnectors({
       key: (id) => vault.get(id),
@@ -122,7 +137,15 @@ async function createWindow(): Promise<void> {
       { label: `${info.tag}: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}`.replaceAll('&', '&&'), enabled: false },
       { type: 'separator' },
       { label: 'Relatar bug deste elemento', enabled: !reporting, click: act(async () => emit('draft', await browser.reportElement(target))) },
-      { label: 'Capturar APIs que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target)) },
+      { label: 'Ver medidas e estilos', enabled: !reporting, click: act(() => browser.measure(target)) },
+      { label: 'Verificar acessibilidade', click: act(() => browser.auditElement(target)) },
+      { type: 'separator' },
+      { label: 'Capturar APIs que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target, 'relatar')) },
+      { label: 'Simular falha na API que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target, 'simular')) },
+      { type: 'separator' },
+      // Os passos de um teste não alcançam o que está dentro de um quadro.
+      { label: 'Criar teste a partir dele', enabled: !reporting && !target.framed, click: act(() => browser.testFromElement(target)) },
+      { label: 'Testar com o agente', click: () => emit('agentGoal', elementGoal(name, info.selector)) },
       { type: 'separator' },
       {
         label: 'Copiar seletor',
@@ -139,14 +162,13 @@ async function createWindow(): Promise<void> {
           return 'Imagem do elemento copiada.'
         }),
       },
-      { type: 'separator' },
-      { label: 'Testar com o agente', click: () => emit('agentGoal', elementGoal(name, info.selector)) },
     ]).popup({ window })
   }
   const selected = (choice?: AiChoice) => {
-    const { connector: usual, models } = store.settings()
-    const { connector, model } = choice ?? { connector: usual, model: models[usual] }
+    const settings = store.settings()
+    const { connector, model } = choice ?? usualAi(settings)
     if (!Object.hasOwn(connectors, connector)) throw new Error('Esta conexão de IA não existe.')
+    if (settings.ideOnly && connector !== 'ide') throw new Error('Só a IDE está liberada em Configurações. Escolha uma IDE.')
     return { connector: connectors[connector], model }
   }
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot))
@@ -182,9 +204,6 @@ async function createWindow(): Promise<void> {
     () => store.settings().updateChannel,
   )
 
-  const handshakeFile = join(app.getPath('userData'), 'ponte.json')
-  const registry = new IdeRegistry(launchFor(join(__dirname, 'mcp.js'), handshakeFile))
-  const emitTasks = () => emit('ideTasks', store.ideTasks())
   const ide = new IdeServer(
     handshakeFile,
     (client) =>
@@ -192,18 +211,13 @@ async function createWindow(): Promise<void> {
         store,
         automation,
         {
-          tasksChanged: emitTasks,
           bugChanged: (id) => emit('bugChanged', id),
           windowPosition: () => windowPosition(null),
         },
+        desk,
         client,
       ),
-    (clients) => {
-      ideOnline = clients
-      emit('ideOnline', clients)
-    },
   )
-  let ideOnline: string[] = []
 
   const draftById = (id: string): Draft => {
     const draft = drafts.get(id)
@@ -349,13 +363,36 @@ async function createWindow(): Promise<void> {
       return draft
     },
     endApiCapture: async () => browser.endCapture(),
+    async reportMeasures() {
+      const draft = browser.reportMeasures()
+      drafts.set(draft.id, draft)
+      return draft
+    },
+    addTest: async (feature, name, steps, examples) => automation.addTest(feature, name, steps, examples, browser.viewport),
     async saveBug(draftId, text) {
       const bug = store.addBug(draftById(draftId), checkText(text))
       drafts.delete(draftId)
       return bug
     },
     listBugs: async () => store.bugs(),
-    visitBugs: async () => store.visitBugs(),
+    seeBugs: async (ids) => store.seeBugs(ids),
+    async changeBugs(ids, { status, severity }) {
+      if (status && !BUG_STATUSES.includes(status)) throw new Error('Este status não existe.')
+      if (severity && !SEVERITIES.includes(severity)) throw new Error('Esta severidade não existe.')
+      store.changeBugs(ids, { status, severity })
+    },
+    async bugThumb(id) {
+      const bug = store.bug(id)
+      return bug.images[0] ? thumbnail(store.image(id, bug.images[0].name), markedBox(bug), bug.evidence.viewport.width) : null
+    },
+    async exportBugs(ids) {
+      const folder = await pickFolder()
+      if (!folder) return null
+      const { mask } = store.settings()
+      const files = ids.map((id) => exportBug(store, id, folder, mask))
+      if (files[0]) shell.showItemInFolder(dirname(files[0]))
+      return folder
+    },
     updateBug: async (id, text) => store.updateBug(id, checkText(text)),
     async setBugStatus(id, status) {
       if (!BUG_STATUSES.includes(status)) throw new Error('Este status não existe.')
@@ -513,6 +550,11 @@ async function createWindow(): Promise<void> {
       for (const id of ids) store.updateTest(id, { tags: checked })
       return store.tests()
     },
+    async addTags(ids, tags) {
+      const checked = parseTags(tags.join(' '))
+      store.transaction(() => ids.forEach((id) => store.updateTest(id, { tags: [...new Set([...(store.test(id).tags ?? []), ...checked])] })))
+      return store.tests()
+    },
     async moveTests(ids, folder) {
       const checked = parseFolder(folder)
       store.transaction(() => ids.forEach((id) => store.updateTest(id, { folder: checked })))
@@ -561,6 +603,13 @@ async function createWindow(): Promise<void> {
       const file = exportTest(store, id, folder)
       shell.showItemInFolder(file)
       return file
+    },
+    async exportTests(ids) {
+      const folder = await pickFolder()
+      if (!folder) return null
+      const files = ids.map((id) => exportTest(store, id, folder))
+      if (files[0]) shell.showItemInFolder(files[0])
+      return folder
     },
     async exportReport(ids) {
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
@@ -628,7 +677,8 @@ async function createWindow(): Promise<void> {
     },
     connectors: () =>
       Promise.all(
-        Object.values(connectors).map((connector) =>
+        // Verificar uma assinatura abre o programa dela.
+        (store.settings().ideOnly ? [connectors.ide] : Object.values(connectors)).map((connector) =>
           connector.status().catch((error: Error) => ({
             id: connector.id,
             name: connector.name,
@@ -647,26 +697,20 @@ async function createWindow(): Promise<void> {
     ideClients: () => registry.status(),
     async connectIde(id) {
       await registry.connect(id)
-      return registry.status()
+      const clients = await registry.status()
+      const { models } = store.settings()
+      const connected = clients.find((item) => item.id === id && item.state === 'conectado')
+      // A primeira IDE conectada já fica escolhida.
+      if (!models.ide && connected) store.saveSettings({ models: { ...models, ide: connected.client } })
+      return clients
     },
     async disconnectIde(id) {
       await registry.disconnect(id)
       return registry.status()
     },
     ideConfig: async () => registry.manual,
-    async addIdeTask(request, bugId, target = null) {
-      if (!request.trim()) throw new Error('Escreva o que a IDE deve fazer.')
-      if (bugId !== null) store.bug(bugId)
-      store.addIdeTask(request.trim(), bugId, target)
-      emitTasks()
-    },
-    async removeIdeTask(id) {
-      if (store.ideTasks().some((task) => task.id === id && task.state === 'andamento')) {
-        throw new Error('A IDE está com esta tarefa. Espere terminar ou feche a conversa nela.')
-      }
-      store.deleteIdeTask(id)
-      emitTasks()
-    },
+    cancelIdeRequest: async (id) => desk.cancel(id),
+    reopenIde: async (id) => desk.reopen(id),
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
     async setSettings(patch) {
@@ -698,13 +742,13 @@ async function createWindow(): Promise<void> {
     emit('recording', recorder.state)
     emit('simulations', browser.simulations)
     emit('unseenBugs', store.unseenBugs())
-    emitTasks()
-    emit('ideOnline', ideOnline)
+    emit('ide', desk.state)
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
     scheduler.stop()
     ide.stop()
+    desk.stop()
     automation.stopAll()
     browser.view.webContents?.close()
     store.close()

@@ -1,0 +1,84 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
+import { Store } from '../src/main/store'
+import type { TestCase } from '../src/shared/steps'
+import { TestApp } from './app'
+import { evidence } from './fixtures'
+import { ExampleSystem } from './system'
+
+process.env['SENTINELQA_CHROME'] ??= '/opt/pw-browsers/chromium'
+
+const system = new ExampleSystem()
+const sentinel = new TestApp('return {}')
+let ui: TestApp['ui']
+const button = (name: string) => ui.getByRole('button', { name, exact: true })
+const titles = () => ui.locator('.bug-list .title').allInnerTexts()
+const tests = () => ui.evaluate(() => (window as any).sentinel.listTests()) as Promise<TestCase[]>
+const row = (name: string) => ui.locator('.test-row', { hasText: name })
+
+beforeAll(async () => {
+  await system.start()
+  const store = new Store(join(sentinel.dir, 'dados'))
+  const add = (name: string, folder: string, value: string) =>
+    store.addTest({ feature: 'Acesso', name, folder, viewport: null, steps: [{ action: 'abrir', url: `${system.origin}/login` }, { action: 'ver-texto', value }] })
+  add('Campo de e-mail', 'Login', 'E-mail')
+  add('Botão de entrada', 'Login', 'Texto que não existe')
+  add('Ainda sem execução', '', 'Senha')
+  const test = { id: 2, name: 'Botão de entrada', feature: 'Acesso', steps: [], message: 'Falhou', environment: '', example: null }
+  store.addBug({ evidence: { ...evidence, request: null, test }, images: [] }, { title: 'Botão com nome errado', description: 'd', severity: 'alta' }, { unseen: false })
+  store.saveSettings({ testBrowser: 'chrome', testWindow: false })
+  store.close()
+  await sentinel.launch()
+  ui = sentinel.ui
+  await button('Testes').click()
+}, 60_000)
+beforeEach(() => sentinel.explainFailure())
+afterAll(async () => {
+  await sentinel.app?.close()
+  system.stop()
+}, 20_000)
+
+it('em cada pasta, o que falhou vem primeiro, com as últimas execuções e os bugs ligados', async () => {
+  await button('Executar a pasta Login').click()
+  await ui.getByText('1 de 2 falharam: Botão de entrada.').waitFor({ timeout: 20_000 })
+  await expect.poll(titles).toEqual(['Botão de entrada', 'Campo de e-mail', 'Ainda sem execução'])
+  await expect.poll(() => row('Botão de entrada').locator('.spark .erro').count()).toBe(1)
+  expect(await row('Botão de entrada').innerText()).toContain('1 bug')
+  expect(await row('Campo de e-mail').locator('.spark .ok').count()).toBe(1)
+  // Nada é aberto sem a pessoa pedir.
+  expect(await ui.locator('.bug-detail').count()).toBe(0)
+  await sentinel.uiShot('testes-lista')
+  await ui.getByRole('group', { name: 'Resultado' }).getByRole('button', { name: 'Falhou 1' }).click()
+  await expect.poll(titles).toEqual(['Botão de entrada'])
+  await ui.getByRole('group', { name: 'Resultado' }).getByRole('button', { name: 'Todos 3' }).click()
+}, 40_000)
+
+it('etiqueta e exporta só os selecionados', async () => {
+  await ui.getByLabel('Selecionar o grupo Login').click()
+  const group = ui.getByRole('group', { name: 'Testes selecionados' })
+  await group.getByText('2 selecionados').waitFor()
+  await sentinel.uiShot('testes-lote')
+  await group.getByRole('button', { name: 'Exportar' }).click()
+  await ui.getByText('2 testes exportados em').waitFor()
+  expect(readdirSync(sentinel.exports, { recursive: true }).filter((file) => String(file).endsWith('.feature'))).toHaveLength(2)
+  await group.getByRole('button', { name: 'Etiquetar' }).click()
+  await group.getByLabel('Etiquetas').fill('Fumaça, regressão')
+  await group.getByRole('button', { name: 'Acrescentar etiquetas' }).click()
+  await expect.poll(async () => (await tests()).map(({ id, tags }) => [id, tags ?? []]).sort()).toEqual([[1, ['fumaça', 'regressão']], [2, ['fumaça', 'regressão']], [3, []]])
+  await expect.poll(() => group.count()).toBe(0)
+})
+
+it('abre o teste ao lado da lista, relata a falha e volta à largura toda', async () => {
+  await sentinel.openItem('Botão de entrada')
+  await ui.getByRole('heading', { name: 'Botão de entrada' }).waitFor()
+  await sentinel.uiShot('teste-aberto')
+  await button('Relatar outro bug').click()
+  await ui.locator('.report').getByRole('button', { name: 'Descartar relato' }).waitFor()
+  await sentinel.uiShot('teste-relato')
+  await ui.locator('.report').getByRole('button', { name: 'Descartar relato' }).click()
+  await ui.locator('.bug-detail').getByRole('heading').first().click()
+  await ui.keyboard.press('Escape')
+  await ui.locator('.bug-detail').waitFor({ state: 'detached' })
+  expect(sentinel.errors).toEqual([])
+})

@@ -1,3 +1,4 @@
+import { parsePlace } from '../agents/protocol'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../../shared/knowledge'
 import { answersAsKnowledge } from '../../shared/doubts'
@@ -8,14 +9,13 @@ import { describeStep, toGherkin, type TestCase } from '../../shared/steps'
 import { dataNames, withoutSecrets } from '../../shared/data'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
 import type { Automation, IdeAgent } from '../automation'
-import { BUG_FORMAT } from '../agents/organize'
 import { visibleTest } from '../exporter'
 import { normalizeUrl } from '../browsers/port'
 import type { Store } from '../store'
+import type { IdeDesk } from './desk'
 import type { IdeSession } from './server'
 
 export interface IdeEvents {
-  tasksChanged(): void
   bugChanged(id: number): void
   windowPosition(): { x: number; y: number }
 }
@@ -40,10 +40,10 @@ const bugText = (args: Args): BugText => {
 const lastRun = ({ lastRun: run }: TestCase) => (!run ? 'nunca executado' : (run.ok ? 'passou' : `falhou: ${run.message}`) + (run.environment ? `, em ${run.environment}` : ''))
 
 /** Ferramentas que o agente da IDE usa. Rodam no mesmo motor dos agentes do aplicativo. */
-export function createIdeSession(store: Store, automation: Automation, events: IdeEvents, client = ''): IdeSession {
+export function createIdeSession(store: Store, automation: Automation, events: IdeEvents, desk: IdeDesk, client: string): IdeSession {
+  const listener = desk.join(client)
   let agent: IdeAgent | null = null
   let closed = false
-  const taken = new Set<number>()
   const clean = (text: string) => (store.settings().mask ? maskText(text) : text)
   const gherkin = (test: TestCase) => {
     const { environments, mask } = store.settings()
@@ -55,37 +55,15 @@ export function createIdeSession(store: Store, automation: Automation, events: I
     return agent
   }
 
-  const tools: Record<string, (args: Args) => Promise<string> | string> = {
-    proxima_tarefa() {
-      const task = store.ideTasks().findLast(({ state, target }) => state === 'fila' && (target === null || target === client))
-      if (!task) return 'A fila está vazia.'
-      const bug = store.bugs().find(({ id }) => id === task.bugId)
-      if (task.bugId !== null && !bug) {
-        store.updateIdeTask(task.id, 'falhou', `O bug ${task.bugId} foi excluído antes da tarefa.`)
-        events.tasksChanged()
-        return this.proxima_tarefa!({})
-      }
-      store.takeIdeTask(task.id, client)
-      taken.add(task.id)
-      events.tasksChanged()
-      const header = `Tarefa ${task.id}: ${task.request}`
-      if (!bug) return header
-      return `${header}
-
-Reescreva o bug ${bug.id} com atualizar_bug e depois use concluir_tarefa.
-${BUG_FORMAT}
-
-<bug_atual>
-${bugToMarkdown(bug, store.settings().mask)}
-</bug_atual>`
-    },
-    concluir_tarefa(args) {
-      const id = integer(args, 'id')
-      if (!taken.has(id)) throw new Error(`A tarefa ${id} não está com você. Use proxima_tarefa.`)
-      store.updateIdeTask(id, args['falhou'] === true ? 'falhou' : 'concluida', string(args, 'resultado'))
-      taken.delete(id)
-      events.tasksChanged()
-      return `Tarefa ${id} encerrada.`
+  const tools: Record<string, (args: Args, onCancel: (cancel: () => void) => void) => Promise<string> | string> = {
+    esperar_pedido: (_args, onCancel) => desk.wait(listener, onCancel),
+    async responder_pedido(args, onCancel) {
+      const answer = args['resposta']
+      // Um agente pode mandar o JSON pedido como objeto, e não como texto.
+      const text = answer && typeof answer === 'object' ? JSON.stringify(answer) : string(args, 'resposta')
+      const used = desk.answer(listener, integer(args, 'id'), text)
+      const next = await desk.wait(listener, onCancel)
+      return used ? next : `Esse pedido já tinha sido encerrado, e a resposta foi descartada.\n\n${next}`
     },
     consultar_especificacoes(args) {
       const specs = selectKnowledge(store.knowledge(), String(args['assunto'] ?? ''))
@@ -144,7 +122,7 @@ ${bugToMarkdown(bug, store.settings().mask)}
     ver_bug: (args) => bugToMarkdown(store.bug(integer(args, 'id')), store.settings().mask),
     async criar_bug(args) {
       const request = args['requisicao'] === undefined ? null : integer(args, 'requisicao')
-      const id = await running().report(bugText(args), request)
+      const id = await running().report(bugText(args), request, parsePlace(args['elemento']))
       if (id === null) return 'Este defeito já foi relatado.'
       events.bugChanged(id)
       return `Bug ${id} criado.`
@@ -157,16 +135,15 @@ ${bugToMarkdown(bug, store.settings().mask)}
   }
 
   return {
-    async call(name, args) {
+    async call(name, args, onCancel) {
       if (!Object.hasOwn(tools, name)) throw new Error(`Ferramenta desconhecida: ${name}. Reinicie a IDE depois de atualizar o SentinelQA.`)
-      return tools[name]!(args)
+      return tools[name]!(args, onCancel)
     },
     close() {
       closed = true
       void agent?.finish()
-      // O que a IDE pegou e não terminou volta para a fila.
-      for (const id of taken) store.updateIdeTask(id, 'fila')
-      if (taken.size) events.tasksChanged()
+      // O que ela pegou e não respondeu volta à espera.
+      desk.leave(listener)
     },
   }
 }

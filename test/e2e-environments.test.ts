@@ -18,7 +18,7 @@ const button = (name: string) => ui.getByRole('button', { name, exact: true })
 const runTest = async (outcome: string, total: number) => {
   await button('Executar').click()
   await ui.getByText(new RegExp(`^Últimas execuções: \\d+ de ${total} `)).waitFor({ timeout: 15_000 })
-  await vi.waitFor(async () => expect(await ui.locator('.bug-list small').innerText()).toContain(outcome))
+  await vi.waitFor(async () => expect(await ui.locator('.bug-list .badge').innerText()).toContain(outcome))
 }
 
 beforeAll(async () => {
@@ -60,8 +60,9 @@ it('cadastra os ambientes e recusa um endereço com caminho', async () => {
 
 it('executa o mesmo teste em outro ambiente e mostra a tela da falha', async () => {
   await button('Testes').click()
+  await sentinel.openItem('Mostra o botão')
   await runTest('Passou', 1)
-  await sentinel.unfold('.run-options')
+  await sentinel.runOptions()
   await ui.getByLabel('Ambiente').selectOption('Produção')
   await runTest('Falhou', 2)
   await ui.getByText(/no Chrome, em Produção/).waitFor()
@@ -89,7 +90,9 @@ it('aponta como instável o que alterna no mesmo ambiente', async () => {
 })
 
 it('guarda também a tela do navegador embutido', async () => {
+  await sentinel.runOptions()
   await ui.locator('.run-options label', { hasText: /^Navegador/ }).locator('select').selectOption('embutido')
+  await ui.keyboard.press('Escape')
   await runTest('Falhou', 5)
   await ui.getByText(/no Navegador embutido, em Produção|no Embutido, em Produção/).waitFor()
   await vi.waitFor(async () => expect(await ui.getByAltText('Tela no momento da falha').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(300))

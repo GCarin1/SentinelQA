@@ -84,10 +84,14 @@ it('abre o menu do elemento e copia o seletor, também com a página reduzida', 
   expect(await openMenu(100, 82)).toEqual([
     { label: 'button: Comprar', enabled: false },
     { label: 'Relatar bug deste elemento', enabled: true },
+    { label: 'Ver medidas e estilos', enabled: true },
+    { label: 'Verificar acessibilidade', enabled: true },
     { label: 'Capturar APIs que ele aciona', enabled: true },
+    { label: 'Simular falha na API que ele aciona', enabled: true },
+    { label: 'Criar teste a partir dele', enabled: true },
+    { label: 'Testar com o agente', enabled: true },
     { label: 'Copiar seletor', enabled: true },
     { label: 'Copiar imagem do elemento', enabled: true },
-    { label: 'Testar com o agente', enabled: true },
   ])
   await ui.getByLabel('Viewport').selectOption({ label: 'Desktop 1920 x 1080' })
   await expect.poll(() => inSite('innerWidth')).toBe(1920)
@@ -155,7 +159,7 @@ it('lista as APIs iniciadas até 3 segundos depois do clique e relata só o elem
   sentinel.shot('relato-do-elemento')
   // Com um relato aberto, o menu não o troca por outro.
   const items = await openMenu(100, 82)
-  expect(items.filter(({ enabled }) => !enabled).map(({ label }) => label)).toEqual(['button: Comprar', 'Relatar bug deste elemento', 'Capturar APIs que ele aciona'])
+  expect(items.filter(({ enabled }) => !enabled).map(({ label }) => label)).toEqual(['button: Comprar', 'Relatar bug deste elemento', 'Ver medidas e estilos', 'Capturar APIs que ele aciona', 'Simular falha na API que ele aciona', 'Criar teste a partir dele'])
   await button('Salvar bug').click()
   await ui.getByText('Bug 1 salvo.').waitFor()
   const [bug] = await ui.evaluate(() => (window as any).sentinel.listBugs())
@@ -200,6 +204,7 @@ it('em um quadro de outra origem, usa a posição na página e não oferece a ca
     const items = await openMenu(260, 230)
     expect(items[0]!.label).toBe('button: Dentro')
     expect(items.find(({ label }) => label.startsWith('Capturar APIs'))!.enabled).toBe(false)
+    expect(items.find(({ label }) => label.startsWith('Simular falha'))!.enabled).toBe(false)
     await choose('Relatar bug deste elemento')
     await ui.getByRole('heading', { name: 'Novo bug' }).waitFor()
     const facts = await ui.locator('.facts').innerText()

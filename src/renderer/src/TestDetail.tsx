@@ -17,6 +17,7 @@ import {
   Tag,
   Trash2,
   Wrench,
+  X,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
@@ -56,8 +57,7 @@ interface Props extends Pick<PageProps, 'progress' | 'settings' | 'save' | 'noti
   screenRevision: number
   /** Mostra o navegador embutido durante a execução. */
   watch: () => void
-  /** A edição começou ou terminou. */
-  onEditing: (on: boolean) => void
+  close: () => void
   reload: () => Promise<void>
   replace: (test: TestCase) => void
   /** Relê a lista e mostra outro teste. */
@@ -75,7 +75,7 @@ export function TestDetail({
   folders,
   screenRevision,
   watch,
-  onEditing,
+  close,
   progress,
   settings,
   save,
@@ -93,9 +93,7 @@ export function TestDetail({
   const edit = (on: boolean) => {
     setEditingSteps(on)
     setDraft(null)
-    onEditing(on)
   }
-  useEffect(() => () => onEditing(false), [])
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
   const current = progress.find(({ testId }) => testId === test.id)
@@ -192,6 +190,10 @@ export function TestDetail({
             <div className="row title">
               <h2>{shown.name}</h2>
               <Badge tone={state.tone}>{state.label}</Badge>
+              <div className="spacer" />
+              <button className="icon" aria-label="Fechar o detalhe" title="Fechar (Esc)" onClick={close}>
+                <X size={16} />
+              </button>
             </div>
             <p className="hint">
               {test.folder && `${test.folder}, `}

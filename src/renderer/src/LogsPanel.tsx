@@ -75,6 +75,15 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
     setHost('')
     change(NO_FILTER)
   }
+  useEffect(
+    () =>
+      sentinel.on('elementAudit', (audit) => {
+        setChecked(audit)
+        setTab('acessibilidade')
+        void save({ logsOpen: true })
+      }),
+    [],
+  )
   const shownLogs = logs.filter((log) => matchesLog(log, settings.consoleFilter, logSearch)).toReversed()
 
   // Ao trocar de site, a busca anterior esconderia tudo.

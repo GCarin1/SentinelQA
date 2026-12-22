@@ -5,14 +5,14 @@ import type { Api, Bridge } from '../shared/types'
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
   'startRecording', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
-  'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'visitBugs', 'updateBug', 'setBugStatus', 'deleteBugs', 'setReporting', 'dropApiCall', 'reportApiCapture', 'endApiCapture', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
+  'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'seeBugs', 'changeBugs', 'bugThumb', 'exportBugs', 'exportTests', 'addTags', 'updateBug', 'setBugStatus', 'deleteBugs', 'setReporting', 'dropApiCall', 'reportApiCapture', 'endApiCapture', 'reportMeasures', 'addTest', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'concludeAgent', 'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'failureVideo', 'saveVideo', 'hasVideoRecorder', 'downloadVideoRecorder', 'reportTest', 'runTest', 'runTests', 'updateSteps', 'setTags', 'moveTests', 'setSession', 'setCovers', 'screenChanges', 'approveScreen', 'duplicateTest', 'exportReport', 'stopTest', 'stopTests', 'renameTest', 'setTestSecret', 'deleteTest', 'deleteTests',
   'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listDoubts', 'answerDoubt', 'deleteDoubt',
   'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
-  'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'addIdeTask',
-  'removeIdeTask', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update',
+  'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'cancelIdeRequest',
+  'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update',
 ] as const satisfies (keyof Api)[]
 
 // O compilador acusa aqui qualquer pedido da interface que faltar na lista.

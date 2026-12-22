@@ -99,12 +99,13 @@ it('interrompe só o agente escolhido', async () => {
 it('executa todos os testes no Chrome, em paralelo e sem IA', async () => {
   system.received = []
   await ui.getByRole('button', { name: 'Testes' }).click()
-  await sentinel.unfold('.run-options')
+  await sentinel.runOptions()
   await ui.getByRole('combobox', { name: 'Navegador' }).selectOption({ label: 'Chrome' })
   await ui.getByLabel('Mostrar a janela').click()
   await ui.getByRole('button', { name: 'Executar todos' }).click()
-  await expect.poll(() => ui.locator('.bug-list .status.ok').count(), { timeout: 25_000 }).toBe(3)
-  await ui.getByText('no Chrome').waitFor()
+  await expect.poll(() => ui.locator('.bug-list .badge.ok').count(), { timeout: 25_000 }).toBe(3)
+  await sentinel.openItem('Gerente entra')
+  await ui.locator('.detail-head').getByText('no Chrome').waitFor()
   expect(system.received).toHaveLength(3)
   sentinel.shot('testes-no-chrome')
 })

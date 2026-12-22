@@ -89,6 +89,7 @@ it('o aviso no Navegador não fica atrás do site', async () => {
 it('o menu Mais e a pergunta de exclusão funcionam pelo teclado', async () => {
   await button('Testes').click()
   const count = () => ui.locator('.bug-list button').count()
+  await ui.locator('.bug-list button').first().click()
   await button('Mais').focus()
   await ui.keyboard.press('Enter')
   await ui.getByRole('menuitem', { name: 'Exportar' }).waitFor()

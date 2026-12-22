@@ -19,7 +19,7 @@ import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/sc
 import type { BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
-import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
+import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
@@ -83,7 +83,7 @@ export interface IdeAgent {
   read(): Promise<string>
   act(actions: unknown[]): Promise<string>
   /** Devolve o número do bug, ou null quando ele já tinha sido relatado. */
-  report(bug: BugText, requestId: number | null): Promise<number | null>
+  report(bug: BugText, requestId: number | null, place: number | string | null): Promise<number | null>
   save(named: AgentScenario): TestCase
   /** Fecha o navegador e espera ele ficar livre. */
   finish(): Promise<void>
@@ -249,6 +249,13 @@ export class Automation {
     return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
   }
 
+  /** Um teste montado passo a passo passa pela mesma conferência de uma edição. */
+  addTest(feature: string, name: string, steps: Step[], examples: Examples | null, viewport: Viewport): TestCase {
+    if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
+    const checked = checkSteps(steps, this.store.methods())
+    return this.store.addTest({ feature: feature.trim(), name: name.trim(), steps: checked, examples: examples && checkExamples(examples, checked), viewport })
+  }
+
   async runTest(id: number): Promise<TestCase> {
     const { testBrowser, testVideo } = this.store.settings()
     const videoDir = testVideo && testBrowser !== 'embutido' && hasVideoRecorder() ? mkdtempSync(join(tmpdir(), 'sentinelqa-video-')) : undefined
@@ -411,12 +418,14 @@ export class Automation {
     if (browser === 'embutido' && this.embeddedBusy) {
       throw new Error('O navegador embutido já está em uso. Escolha outro navegador para este agente.')
     }
+    const run = randomUUID()
     const session: Session = {
-      run: randomUUID(),
+      run,
       controller: new AbortController(),
       inbox: [],
       state: {
         id: this.nextId++,
+        run,
         goal,
         mode,
         browser,
@@ -507,9 +516,9 @@ export class Automation {
         await this.act(context, actions, page, allowed)
         return `${clean(history.slice(before).join('\n'))}\n\n${await read()}`
       },
-      report: async (bug, requestId) => {
+      report: async (bug, requestId, place) => {
         check()
-        return this.reportBug(context, bug, requestId)
+        return this.reportBug(context, bug, requestId, defectPlace(page.elements, place))
       },
       save: (named) => {
         check()
@@ -633,8 +642,9 @@ export class Automation {
         history.push(`Plano: ${lines.join('; ')}`)
         this.patch(session, { planned: lines.length })
       }
+      // Antes das ações: o defeito está na página que o agente acabou de ver.
+      for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId, defectPlace(page.elements, bug.place))
       const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
-      for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId)
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       const ending = plan.done && !failed && session.inbox.length === 0
       if (mode === 'tarefa') {
@@ -832,11 +842,11 @@ export class Automation {
     }
   }
 
-  private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null): Promise<number | null> {
+  private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
     if (history.includes(`Defeito relatado: ${text.title}`)) return null
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
-    const bug = this.store.addBug(await port.draft(title, known), { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
+    const bug = this.store.addBug(await port.draft(title, known, place), { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
     history.push(`Defeito relatado: ${title}`)
     this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)

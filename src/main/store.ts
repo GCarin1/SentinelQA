@@ -1,7 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { IdeTask } from '../shared/ide'
 import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
@@ -12,7 +11,7 @@ import type { Step, TestCase, TestRun } from '../shared/steps'
 import { FAILURE_IMAGE } from '../shared/test-bug'
 import { markedPng } from './png'
 import type { BugLink } from '../shared/trackers'
-import { DEFAULT_SETTINGS, type Bug, type BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
+import { DEFAULT_SETTINGS, type Bug, type BugChange, BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
 
 interface BugRow {
@@ -112,16 +111,6 @@ export class Store {
         started_at TEXT NOT NULL,
         data TEXT NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS ide_tasks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        request TEXT NOT NULL,
-        bug_id INTEGER,
-        state TEXT NOT NULL DEFAULT 'fila',
-        result TEXT,
-        target TEXT,
-        taken_by TEXT,
-        created_at TEXT NOT NULL
-      );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
     // Banco criado antes da exportação para Jira e Businessmap.
@@ -147,13 +136,11 @@ export class Store {
         this.db.exec(`ALTER TABLE tests ADD COLUMN ${column} TEXT NOT NULL DEFAULT '[]'`)
       }
     }
-    // Banco criado antes das pastas, da sessão por teste e da escolha da IDE.
-    const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"], ['ide_tasks', 'target', 'TEXT'], ['ide_tasks', 'taken_by', 'TEXT']]
+    // Banco criado antes das pastas e da sessão por teste.
+    const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"]]
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
-    // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
-    this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
   }
 
   close(): void {
@@ -276,14 +263,19 @@ export class Store {
     return (this.db.prepare('SELECT COUNT(*) AS total FROM bugs WHERE unseen = 1').get() as { total: number }).total
   }
 
-  /** Os bugs como estavam antes da visita, com os novos ainda marcados. */
-  visitBugs(): Bug[] {
-    const bugs = this.bugs()
-    if (bugs.some(({ unseen }) => unseen)) {
-      this.db.exec('UPDATE bugs SET unseen = 0 WHERE unseen = 1')
-      this.onUnseen(0)
-    }
-    return bugs
+  /** A pessoa abriu estes bugs ou os marcou como vistos. */
+  seeBugs(ids: number[]): void {
+    const before = this.unseenBugs()
+    const see = this.db.prepare('UPDATE bugs SET unseen = 0 WHERE id = ?')
+    this.transaction(() => ids.forEach((id) => see.run(id)))
+    const left = this.unseenBugs()
+    if (left !== before) this.onUnseen(left)
+  }
+
+  /** Muda o status ou a severidade só dos bugs indicados. */
+  changeBugs(ids: number[], { status, severity }: BugChange): void {
+    const change = this.db.prepare('UPDATE bugs SET status = coalesce(?, status), severity = coalesce(?, severity) WHERE id = ?')
+    this.transaction(() => ids.forEach((id) => change.run(status ?? null, severity ?? null, id)))
   }
 
   bug(id: number): Bug {
@@ -510,34 +502,6 @@ export class Store {
 
   deleteKnowledge(id: number): void {
     this.db.prepare('DELETE FROM knowledge WHERE id = ?').run(id)
-  }
-
-  // ---- Tarefas da IDE ----
-
-  ideTasks(): IdeTask[] {
-    return this.db
-      .prepare('SELECT id, request, bug_id AS bugId, state, result, target, taken_by AS takenBy, created_at AS createdAt FROM ide_tasks ORDER BY id DESC')
-      .all() as unknown as IdeTask[]
-  }
-
-  addIdeTask(request: string, bugId: number | null, target: string | null = null): void {
-    this.db
-      .prepare('INSERT INTO ide_tasks (request, bug_id, target, created_at) VALUES (?, ?, ?, ?)')
-      .run(request, bugId, target, new Date().toISOString())
-  }
-
-  updateIdeTask(id: number, state: IdeTask['state'], result: string | null = null): void {
-    const { changes } = this.db.prepare('UPDATE ide_tasks SET state = ?, result = ? WHERE id = ?').run(state, result, id)
-    if (!changes) throw new Error(`Tarefa ${id} não encontrada.`)
-  }
-
-  takeIdeTask(id: number, client: string): void {
-    this.updateIdeTask(id, 'andamento')
-    this.db.prepare('UPDATE ide_tasks SET taken_by = ? WHERE id = ?').run(client, id)
-  }
-
-  deleteIdeTask(id: number): void {
-    this.db.prepare('DELETE FROM ide_tasks WHERE id = ?').run(id)
   }
 
   // ---- Histórico ----

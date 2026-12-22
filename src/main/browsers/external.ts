@@ -6,7 +6,10 @@ import { dirname, join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
 import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
-import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
+import type { Draft, ElementInfo, NetworkDetail, Rect, Viewport } from '../../shared/types'
+import { nativeImage } from 'electron'
+import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
+import { elementImages, image } from './image'
 import type { Login } from './login'
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
@@ -340,9 +343,10 @@ export class ExternalBrowser implements BrowserPort {
     return this.errors.slice(-10)
   }
 
-  async draft(title: string, requestId?: number): Promise<Draft> {
+  async draft(title: string, requestId?: number, place?: DefectPlace): Promise<Draft> {
     const request = requestId === undefined ? null : this.detail(requestId)
-    const shot = await this.page.screenshot({ type: 'png' })
+    const element = place ? await this.evaluate<ElementInfo | null>(FIND_DEFECT(place)) : null
+    const shot = nativeImage.createFromBuffer(await this.page.screenshot({ type: 'png' }))
     return {
       id: randomUUID(),
       title,
@@ -352,13 +356,11 @@ export class ExternalBrowser implements BrowserPort {
         viewport: this.viewport,
         userAgent: this.userAgent,
         capturedAt: new Date().toISOString(),
-        element: null,
+        element,
         request: request && { ...request },
         consoleErrors: this.consoleErrors(),
       },
-      images: [
-        { name: 'pagina.png', label: 'Página no momento do relato', dataUrl: `data:image/png;base64,${shot.toString('base64')}` },
-      ],
+      images: element ? elementImages(shot, element.box, this.viewport.width) : [image('pagina.png', 'Página no momento do relato', shot)],
     }
   }
 

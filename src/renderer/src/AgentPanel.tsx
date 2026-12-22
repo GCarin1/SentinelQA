@@ -1,4 +1,5 @@
 import {
+  Bug as BugIcon,
   Check,
   ChevronRight,
   CircleAlert,
@@ -14,7 +15,6 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
-import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import {
   AGENT_TURNS,
@@ -61,9 +61,11 @@ interface Props {
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
   openDoubts: () => void
+  /** Mostra só os bugs desta execução. */
+  openBugs: (run: { id: string; name: string }) => void
 }
 
-export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, notify, openTest, openDoubts }: Props) {
+export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, notify, openTest, openDoubts, openBugs }: Props) {
   const [creating, setCreating] = useState(false)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
@@ -138,7 +140,7 @@ export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, n
           }}
         />
       ) : (
-        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} openDoubts={openDoubts} />
+        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} openDoubts={openDoubts} openBugs={openBugs} />
       )}
     </aside>
   )
@@ -339,8 +341,8 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
         </div>
       </details>
       <p className="hint">
-        Sem endereço no pedido, o agente testa o site aberto na aba Navegador. O pedido e o contexto vão à IA (
-        {CONNECTOR_NAME[ai.connector]}) como você escreveu, sem mascaramento.
+        Sem endereço no pedido, o agente testa o site aberto na aba Navegador. O pedido e o contexto vão à IA ({aiName(ai)}) como você
+        escreveu, sem mascaramento.
       </p>
       <div className="row wrap">
         <button className="primary" disabled={!goal.trim()}>
@@ -356,7 +358,13 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
   )
 }
 
-function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentState } & Pick<Props, 'notify' | 'openTest' | 'openDoubts'>) {
+function Conversation({
+  agent,
+  notify,
+  openTest,
+  openDoubts,
+  openBugs,
+}: { agent: AgentState } & Pick<Props, 'notify' | 'openTest' | 'openDoubts' | 'openBugs'>) {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -376,7 +384,7 @@ function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentSta
 
   return (
     <>
-      <Progress agent={agent} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
+      <Progress agent={agent} openBugs={openBugs} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
       <div className="entries scroll" role="log">
         {agent.entries.map((entry) => (
           <div key={entry.id} className={`entry ${entry.kind}`}>
@@ -390,9 +398,7 @@ function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentSta
             </div>
           </div>
         ))}
-        {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && (
-          <p className="hint thinking">Aguardando: {CONNECTOR_NAME[agent.connector]}.</p>
-        )}
+        {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && <p className="hint thinking">Aguardando: {aiName(agent)}.</p>}
         {!agent.running &&
           agent.testIds.map((id) => (
             <button key={id} onClick={() => openTest(id)}>
@@ -432,9 +438,14 @@ function Conversation({ agent, notify, openTest, openDoubts }: { agent: AgentSta
 }
 
 /** Onde o agente está e quanto falta. */
-function Progress({ agent, conclude }: { agent: AgentState; conclude: () => void }) {
+function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: Props['openBugs']; conclude: () => void }) {
   const { running, turn, turns, planned, testIds, bugs, concluding } = agent
-  if (turns === null) return null
+  const see = !running && bugs > 0 && (
+    <button onClick={() => openBugs({ id: agent.run, name: agent.goal })}>
+      <BugIcon size={13} aria-hidden /> Ver os bugs
+    </button>
+  )
+  if (turns === null) return see ? <section className="agent-progress">{see}</section> : null
   const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
   return (
     <section className="agent-progress" aria-label="Andamento do agente">
@@ -458,6 +469,7 @@ function Progress({ agent, conclude }: { agent: AgentState; conclude: () => void
             <Flag size={13} aria-hidden /> {concluding ? 'Concluindo' : 'Concluir agora'}
           </button>
         )}
+        {see}
       </div>
     </section>
   )

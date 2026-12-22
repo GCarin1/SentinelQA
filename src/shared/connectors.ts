@@ -2,27 +2,27 @@ import type { TrackerId } from './trackers'
 
 export type CliConnectorId = 'claude' | 'cursor'
 export type ApiConnectorId = 'anthropic' | 'openai' | 'ollama' | 'lmstudio'
-export type ConnectorId = CliConnectorId | ApiConnectorId
+export type ConnectorId = CliConnectorId | ApiConnectorId | 'ide'
 /** Conexões que usam uma chave guardada no cofre. */
 export type KeyId = 'anthropic' | 'openai'
 /** Tudo o que o cofre guarda: chaves de IA e das ferramentas de exportação. */
 export type SecretId = KeyId | TrackerId
 export const SECRET_IDS: SecretId[] = ['anthropic', 'openai', 'jira', 'businessmap']
 
-export const CONNECTOR_NAME: Record<ConnectorId | 'ide', string> = {
+export const CONNECTOR_NAME: Record<ConnectorId, string> = {
   claude: 'Claude',
   cursor: 'Cursor',
   anthropic: 'Anthropic',
   openai: 'OpenAI ou compatível',
   ollama: 'Ollama',
   lmstudio: 'LM Studio',
-  ide: 'Agente da IDE',
+  ide: 'IDE',
 }
 
-export const CONNECTOR_GROUPS: { title: string; hint: string; ids: ConnectorId[] }[] = [
+export const CONNECTOR_GROUPS: { title: string; hint: string; ids: Exclude<ConnectorId, 'ide'>[] }[] = [
   {
-    title: 'Assinatura',
-    hint: 'Usa o programa oficial instalado no computador, com a conta em que você já entrou. O SentinelQA nunca lê o seu login.',
+    title: 'Assinatura, pelo terminal',
+    hint: 'Usa, sem abrir janela, o programa oficial instalado no computador, com a conta em que você já entrou. O SentinelQA nunca lê o seu login.',
     ids: ['claude', 'cursor'],
   },
   {

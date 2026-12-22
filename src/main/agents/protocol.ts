@@ -15,6 +15,8 @@ export interface AgentBug {
   description: string
   severity: Severity
   requestId: number | null
+  /** Defeito de tela: o número do elemento na lista ou o texto que aparece nele. */
+  place: number | string | null
 }
 
 /** Trecho do caminho percorrido que a IA quer guardar como método. Os números são os dos passos no histórico. */
@@ -69,7 +71,7 @@ const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
   "mensagem": "uma frase sobre o que você viu e vai fazer, sem termos técnicos",
   "plano": só na primeira resposta, até 8 cenários em ordem de risco: [ {"cenario": "...", "tecnica": "valor limite", "negativo": true} ], depois null,
   "acoes": [ até 6 ações, executadas em ordem; a sequência para na primeira que falhar ],
-  "bugs": [ {"titulo": "...", "descricao": "markdown com passos, resultado atual e esperado", "severidade": "baixa|media|alta|critica", "requisicao": número da requisição relacionada ou null} ],
+  "bugs": [ {"titulo": "...", "descricao": "markdown com passos, resultado atual e esperado", "severidade": "baixa|media|alta|critica", "requisicao": número da requisição relacionada ou null, "elemento": em um defeito de tela, o "ref" do elemento com defeito na lista atual ou, se ele não está nela, o texto exato que aparece nele; null em um defeito só de API} ],
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
   "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "regras": ["regra do documento que o cenário confere, copiada como está escrita"], "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
   "concluido": true quando não houver mais cenários a fazer
@@ -307,6 +309,7 @@ export function parseTurn(answer: string): AgentTurn {
           description: text(bug['descricao']).trim(),
           severity: SEVERITIES.includes(severity) ? severity : 'media',
           requestId: typeof bug['requisicao'] === 'number' ? bug['requisicao'] : null,
+          place: parsePlace(bug['elemento']),
         },
       ]
     }),
@@ -410,4 +413,16 @@ ${page.elements.map((el, ref) => clean(describeElement(el, ref))).join('\n')}
 </pagina_atual>
 
 Responda somente com JSON: {"ref": número do elemento} ou {"ref": null} quando nenhum corresponder com segurança.`
+}
+
+/** Um número é a posição na lista. Outro texto é o que aparece no elemento. */
+export function parsePlace(value: unknown): number | string | null {
+  if (typeof value === 'number') return value
+  return (typeof value === 'string' && value.trim()) || null
+}
+
+/** Um número escrito como texto é o da lista, se ele existir lá. Senão, é o que aparece na tela, como um "500". */
+export function defectPlace(elements: PageElement[], place: number | string | null): string[] | string | undefined {
+  const listed = typeof place === 'number' || /^\d+$/.test(place ?? '') ? elements[Number(place)]?.selectors : undefined
+  return listed ?? (typeof place === 'string' ? place : undefined)
 }

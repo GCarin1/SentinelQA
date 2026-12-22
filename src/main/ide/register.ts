@@ -25,6 +25,7 @@ export const launchFor = (script: string, handshakeFile: string): Launch => ({
 })
 
 interface FileClient {
+  client: string
   name: string
   hint: string
   file: string
@@ -42,6 +43,7 @@ function fileClients(): Record<Exclude<IdeClientId, 'claude'>, FileClient> {
       : join(process.env['XDG_CONFIG_HOME'] ?? join(home, '.config'), 'Code', 'User')
   return {
     cursor: {
+      client: 'cursor',
       name: 'Cursor',
       hint: 'Vale para todos os projetos.',
       file: join(home, '.cursor', 'mcp.json'),
@@ -50,6 +52,7 @@ function fileClients(): Record<Exclude<IdeClientId, 'claude'>, FileClient> {
       extra: {},
     },
     copilot: {
+      client: 'vscode',
       name: 'VS Code com Copilot',
       hint: 'Formato atual do VS Code, que também atende o Copilot CLI.',
       file: join(process.env['COPILOT_HOME'] ?? join(home, '.copilot'), 'mcp-config.json'),
@@ -58,6 +61,7 @@ function fileClients(): Record<Exclude<IdeClientId, 'claude'>, FileClient> {
       extra: { tools: ['*'] },
     },
     vscode: {
+      client: 'vscode',
       name: 'VS Code, formato anterior',
       hint: 'Use se as ferramentas não aparecerem com a opção acima.',
       file: join(vscode, 'mcp.json'),
@@ -89,7 +93,11 @@ function serversOf(config: Json, { root, file }: FileClient): Json {
 }
 
 export class IdeRegistry {
-  constructor(private launch: Launch) {}
+  constructor(
+    private launch: Launch,
+    /** Guarda o que o Claude Code respondeu, para mostrar sem abrir o programa. */
+    private claudeMemory: { quiet(): boolean; read(): boolean; write(connected: boolean): void } = { quiet: () => false, read: () => false, write: () => {} },
+  ) {}
 
   /** Configuração para colar à mão, no formato que a maioria dos clientes usa. */
   get manual(): string {
@@ -102,14 +110,15 @@ export class IdeRegistry {
   }
 
   async connect(id: IdeClientId): Promise<void> {
+    if (id === 'claude') this.allowTerminal()
     if (id === 'claude') {
       // O CLI recusa um nome repetido: tira o registro antigo antes de gravar o atual.
       await this.claude(['mcp', 'remove', '--scope', 'user', NAME])
-      const { command, args, env } = this.launch
+      const { command, args, env } = this.launchOf('claude')
       const variables = Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`])
       const result = await this.claude(['mcp', 'add', '--scope', 'user', NAME, ...variables, '--', command, ...args])
       if (result.code !== 0) throw new Error(`O Claude Code não aceitou a conexão: ${(result.stderr || result.stdout).trim().slice(0, 300)}`)
-      return
+      return this.claudeMemory.write(true)
     }
     const client = fileClients()[id]
     const config = readConfig(client.file)
@@ -117,15 +126,28 @@ export class IdeRegistry {
   }
 
   async disconnect(id: IdeClientId): Promise<void> {
-    if (id === 'claude') return void (await this.claude(['mcp', 'remove', '--scope', 'user', NAME]))
+    if (id === 'claude') this.allowTerminal()
+    if (id === 'claude') {
+      await this.claude(['mcp', 'remove', '--scope', 'user', NAME])
+      return this.claudeMemory.write(false)
+    }
     const client = fileClients()[id]
     const config = readConfig(client.file)
     const { [NAME]: _removed, ...others } = serversOf(config, client)
     this.write(client, config, others)
   }
 
-  private entry({ extra }: FileClient): Json {
-    return { type: 'stdio', ...this.launch, ...extra }
+  private allowTerminal(): void {
+    if (this.claudeMemory.quiet()) throw new Error('Conectar e desconectar o Claude Code usa o programa de terminal dele. Desligue "Usar só a IDE" para isso.')
+  }
+
+  /** Cada IDE se apresenta pelo que foi gravado na configuração dela, e não pelo nome que o programa escolhe. */
+  private launchOf(client: string): Launch {
+    return { ...this.launch, args: [...this.launch.args, client] }
+  }
+
+  private entry({ client, extra }: FileClient): Json {
+    return { type: 'stdio', ...this.launchOf(client), ...extra }
   }
 
   private write({ file, root }: FileClient, config: Json, servers: Json): void {
@@ -134,26 +156,29 @@ export class IdeRegistry {
   }
 
   private fileStatus(id: IdeClientId, client: FileClient): IdeClientStatus {
-    const base = { id, name: client.name, hint: client.hint, detail: null }
+    const base = { id, client: client.client, name: client.name, hint: client.hint, detail: null }
     if (!existsSync(client.installed)) return { ...base, state: 'nao-instalado' }
     try {
       const saved = serversOf(readConfig(client.file), client)[NAME]
       if (!saved) return { ...base, state: 'disponivel' }
       if (isDeepStrictEqual(saved, this.entry(client))) return { ...base, state: 'conectado' }
-      return { ...base, state: 'disponivel', detail: 'A conexão aponta para outra instalação do SentinelQA. Conecte de novo.' }
+      return { ...base, state: 'disponivel', detail: 'A conexão é de outra versão ou de outra instalação do SentinelQA. Conecte de novo e reinicie a IDE.' }
     } catch (error) {
       return { ...base, state: 'erro', detail: (error as Error).message }
     }
   }
 
   private async claudeStatus(): Promise<IdeClientStatus> {
-    const base = { id: 'claude' as const, name: 'Claude Code', hint: 'Terminal, extensão do VS Code e aplicativo.', detail: null }
+    const base = { id: 'claude' as const, client: 'claude', name: 'Claude Code', hint: 'Terminal, extensão do VS Code e aplicativo.', detail: null }
     if (!findCommand(['claude'])) return { ...base, state: 'nao-instalado' }
+    if (this.claudeMemory.quiet()) return { ...base, state: this.claudeMemory.read() ? 'conectado' : 'disponivel' }
     try {
       const { code, stdout } = await this.claude(['mcp', 'get', NAME])
+      const mine = code === 0 && stdout.includes(this.launch.args[0]!)
+      this.claudeMemory.write(mine)
       if (code !== 0) return { ...base, state: 'disponivel' }
-      if (stdout.includes(this.launch.args[0]!)) return { ...base, state: 'conectado' }
-      return { ...base, state: 'disponivel', detail: 'A conexão aponta para outra instalação do SentinelQA. Conecte de novo.' }
+      if (mine) return { ...base, state: 'conectado' }
+      return { ...base, state: 'disponivel', detail: 'A conexão é de outra versão ou de outra instalação do SentinelQA. Conecte de novo e reinicie a IDE.' }
     } catch (error) {
       return { ...base, state: 'erro', detail: (error as Error).message }
     }

@@ -39,7 +39,7 @@ afterAll(async () => {
 }, 20_000)
 
 it('baixa o gravador ao ligar a opção', async () => {
-  await sentinel.unfold('.run-options')
+  await sentinel.runOptions()
   await ui.getByText('baixa o gravador de vídeo').waitFor()
   await ui.getByLabel('Guardar o vídeo das falhas').click()
   await vi.waitFor(async () => expect(await ui.getByLabel('Guardar o vídeo das falhas').isChecked()).toBe(true), 40_000)
@@ -49,6 +49,7 @@ it('baixa o gravador ao ligar a opção', async () => {
 
 it('guarda o vídeo da falha, que o aplicativo reproduz e salva', async () => {
   await ui.getByLabel('Funcionalidade').selectOption('Acesso')
+  await ui.locator('.bug-list button').first().click()
   await button('Executar').click()
   await button('Ver vídeo').click({ timeout: 20_000 })
   const video = ui.getByLabel('Vídeo da falha')
@@ -74,14 +75,15 @@ it('guarda o vídeo da falha, que o aplicativo reproduz e salva', async () => {
 
 it('roda quantos testes a pessoa escolheu e interrompe o grupo inteiro', async () => {
   await ui.getByLabel('Funcionalidade').selectOption('Lentos')
+  await sentinel.runOptions()
   await ui.getByLabel('Testes ao mesmo tempo').selectOption('4')
-  await button('Executar todos').click()
+  await button('Executar 5 testes').click()
   await ui.getByText('4 ativos').waitFor()
   await ui.getByText('0 de 5 concluídos').waitFor()
   await sentinel.uiShot('execucao-em-grupo')
   await button('Interromper todos').click()
   await ui.getByText('Execução interrompida.').waitFor()
-  await button('Executar todos').waitFor()
+  await button('Executar 5 testes').waitFor()
   const tests = await ui.evaluate(() => window.sentinel.listTests())
   expect(tests.filter(({ feature }) => feature === 'Lentos').map(({ lastRun }) => lastRun)).toEqual([null, null, null, null, null])
   expect(sentinel.errors).toEqual([])

@@ -12,7 +12,7 @@ const sentinel = new TestApp('return {}')
 const reportFile = join(sentinel.dir, 'relatorio.html')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const dots = (kind: string) => ui.locator(`.bug-list .status.${kind}`).count()
+const dots = (kind: string) => ui.locator(`.bug-list .badge.${kind}`).count()
 
 beforeAll(async () => {
   await system.start()
@@ -39,7 +39,7 @@ afterAll(async () => {
 it('executa só a funcionalidade escolhida e diz o que falhou', async () => {
   await button('Testes').click()
   await ui.getByLabel('Funcionalidade').selectOption('Acesso')
-  await button('Executar todos').click()
+  await button('Executar 2 testes').click()
   await ui.getByText('1 de 2 falharam: Mostra o botão.').waitFor({ timeout: 15_000 })
   await vi.waitFor(async () => expect([await dots('ok'), await dots('erro')]).toEqual([1, 1]))
   await ui.getByLabel('Funcionalidade').selectOption('')
@@ -92,7 +92,7 @@ it('edita, acrescenta e reordena passos, e o teste corrigido passa', async () =>
 })
 
 it('no horário agendado, executa sozinho e avisa', async () => {
-  await sentinel.unfold('.run-options')
+  await sentinel.runOptions()
   await ui.getByText('Agendamento: desligado').click()
   const soon = new Date(Date.now() + 2 * 60_000)
   await ui.getByLabel('Horário').fill(soon.toTimeString().slice(0, 5))

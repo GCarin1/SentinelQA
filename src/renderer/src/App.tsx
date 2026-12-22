@@ -8,19 +8,19 @@ import {
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
-  Plug,
   Settings as SettingsIcon,
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
+import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
+import type { ElementMeasures } from '../../shared/element-style'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
 import { BugsPage, type Retest } from './BugsPage'
 import { CoveragePage } from './CoveragePage'
-import { IdePage } from './IdePage'
+import { IdeBar } from './IdeBar'
 import { KnowledgePage } from './KnowledgePage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
@@ -31,7 +31,7 @@ import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
-export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'ide' | 'configuracoes'
+export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
 
 const GROUPS = [
   {
@@ -54,7 +54,6 @@ const GROUPS = [
     title: 'Preparar',
     pages: [
       { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
-      { id: 'ide', label: 'IDE', Icon: Plug },
       { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
     ],
   },
@@ -72,11 +71,15 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [openBug, setOpenBug] = useState<number | null>(null)
+  /** Execução de agente cujos bugs a pessoa pediu para ver. */
+  const [bugRun, setBugRun] = useState<{ id: string; name: string } | null>(null)
   const [openTest, setOpenTest] = useState<number | null>(null)
   const [showDoubts, setShowDoubts] = useState(false)
   const [retest, setRetest] = useState<Retest | null>(null)
   const unseenBugs = useEvent('unseenBugs', 0)
   const apiCapture = useEvent('apiCapture', null)
+  const [measures, setMeasures] = useState<ElementMeasures | null>(null)
+  const [testDraft, setTestDraft] = useState<TestDraft | null>(null)
   const [agentGoal, setAgentGoal] = useState<{ text: string } | null>(null)
   const update = useEvent('update')
   /** Versão que a pessoa deixou para depois, até fechar o aplicativo. */
@@ -87,8 +90,6 @@ export function App() {
   const testProgress = useEvent('testProgress', [])
   const batch = useEvent('batch', null)
   const recording = useEvent('recording', null)
-  const ideTasks = useEvent('ideTasks', [])
-  const ideOnline = useEvent('ideOnline', [])
   const [previews, setPreviews] = useState<Record<number, string>>({})
   const [chosenAgent, setChosenAgent] = useState<number | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
@@ -99,6 +100,7 @@ export function App() {
 
   const testing = testProgress.length > 0 || batch !== null
   const began = useRef(false)
+  const asked = useRef(0)
   useEffect(() => {
     if (testing) began.current = true
     else if (watching && began.current) {
@@ -122,9 +124,25 @@ export function App() {
     const stops = [
       sentinel.on('draft', (next) => {
         setDraft(next)
+        setMeasures(null)
         toBrowser()
       }),
-      sentinel.on('apiCapture', (capture) => capture?.phase === 'espera' && toBrowser()),
+      sentinel.on('apiCapture', (capture) => {
+        // Uma chamada nova da página atualiza o painel, mas não muda de tela.
+        if (!capture || capture.asked === asked.current) return
+        asked.current = capture.asked
+        setMeasures(null)
+        toBrowser()
+      }),
+      sentinel.on('measures', (next) => {
+        setMeasures(next)
+        toBrowser()
+      }),
+      sentinel.on('testDraft', (next) => {
+        setTestDraft(next)
+        setMeasures(null)
+        toBrowser()
+      }),
       sentinel.on('agentGoal', (text) => {
         setAgentGoal({ text })
         setPage('agente')
@@ -136,7 +154,9 @@ export function App() {
     return () => stops.forEach((stop) => stop())
   }, [])
 
-  useEffect(() => void sentinel.setReporting(draft !== null), [draft !== null])
+  // Com um relato ou um teste aberto no painel, o menu do elemento não o troca por outro.
+  const editing = draft !== null || testDraft !== null
+  useEffect(() => void sentinel.setReporting(editing), [editing])
 
   useEffect(() => {
     if (notice?.kind !== 'ok') return
@@ -193,7 +213,7 @@ export function App() {
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
-                {id === 'bugs' && unseenBugs > 0 && page !== 'bugs' && (
+                {id === 'bugs' && unseenBugs > 0 && (
                   <small id="bugs-novos" className="count" aria-hidden title={unseenBugs === 1 ? '1 bug novo' : `${unseenBugs} bugs novos`}>
                     {unseenBugs}
                     <span className="sr-only">{unseenBugs === 1 ? ' novo' : ' novos'}</span>
@@ -229,6 +249,7 @@ export function App() {
           (update.version !== postponed || update.status === 'baixando' || update.status === 'instalando') && (
             <UpdateBar update={update} later={() => setPostponed(update.version)} />
           )}
+        <IdeBar notify={setNotice} />
         {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
@@ -258,6 +279,11 @@ export function App() {
                   setOpenTest(id)
                   setPage('testes')
                 }}
+                openBugs={(run) => {
+                  setBugRun(run)
+                  setOpenBug(null)
+                  setPage('bugs')
+                }}
                 openDoubts={() => {
                   setShowDoubts(true)
                   setPage('conhecimento')
@@ -270,6 +296,10 @@ export function App() {
           draft={draft}
           setDraft={setDraft}
           apiCapture={apiCapture}
+          measures={measures}
+          setMeasures={setMeasures}
+          testDraft={testDraft}
+          setTestDraft={setTestDraft}
           notify={setNotice}
         />
         {page === 'testes' && (
@@ -288,18 +318,15 @@ export function App() {
               setPage('navegador')
             }}
             openBug={(id) => {
+              setBugRun(null)
               setOpenBug(id)
               setPage('bugs')
             }}
           />
         )}
         {page === 'conhecimento' && <KnowledgePage showDoubts={showDoubts} setShowDoubts={setShowDoubts} notify={setNotice} />}
-        {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
         {page === 'bugs' && (
           <BugsPage
-            ideTasks={ideTasks}
-            ideOnline={ideOnline}
-            openIde={() => setPage('ide')}
             retest={retest}
             runRetest={(bugId, testId) => void runRetest(bugId, testId)}
             endRetest={() => setRetest(null)}
@@ -314,6 +341,16 @@ export function App() {
                   ),
                 (error) => setNotice({ kind: 'erro', text: messageOf(error) }),
               )
+            }}
+            run={bugRun}
+            showRun={setBugRun}
+            openTest={(id) => {
+              setOpenTest(id)
+              setPage('testes')
+            }}
+            createTest={(text) => {
+              setAgentGoal({ text })
+              setPage('agente')
             }}
             selected={openBug}
             select={setOpenBug}

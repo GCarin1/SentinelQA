@@ -38,13 +38,15 @@ interface Props {
   methods?: Method[]
   /** Parâmetros, quando os passos são de um método. */
   params?: string[]
+  /** Teste ainda não salvo: diz se já dá para salvar. Fica no painel do Navegador, que guarda a edição ao trocar de página. */
+  fresh?: boolean
   save: (steps: Step[], examples: Examples | null) => void
   cancel: () => void
   /** O que está escrito agora, ou null quando nada mudou. */
   onDraft?: (draft: { steps: Step[]; examples: Examples | null } | null) => void
 }
 
-export function StepEditor({ steps, examples, data, methods = [], params, save, cancel, onDraft }: Props) {
+export function StepEditor({ steps, examples, data, methods = [], params, fresh, save, cancel, onDraft }: Props) {
   const choices = [
     ...NEW_STEPS,
     ...methods.map(({ name, params: names, steps: inner }) => ({
@@ -59,10 +61,10 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
   const current = items.map(({ step }) => step)
   const dirty = JSON.stringify([current, table]) !== JSON.stringify([steps, examples])
   useEffect(() => {
-    setUnsaved(dirty ? 'os passos' : null)
+    if (fresh === undefined) setUnsaved(dirty ? 'os passos' : null)
     onDraft?.(dirty ? { steps: current, examples: table } : null)
   }, [items, table])
-  useEffect(() => () => setUnsaved(null), [])
+  useEffect(() => () => void (fresh === undefined && setUnsaved(null)), [])
   const change = (index: number, step: Step) => setItems(items.with(index, { ...items[index]!, step }))
   const swap = (a: number, b: number) => setItems(items.with(a, items[b]!).with(b, items[a]!))
 
@@ -159,18 +161,22 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
         </>
       )}
       <div className="editor-bar row wrap">
-        <button className="primary" disabled={!dirty}>
-          Salvar passos
+        <button className="primary" disabled={fresh === undefined ? !dirty : !fresh}>
+          {fresh === undefined ? 'Salvar passos' : 'Salvar teste'}
         </button>
-        <button type="button" onClick={() => void canLeave().then((yes) => yes && cancel())}>
+        <button type="button" onClick={() => (fresh === undefined ? void canLeave().then((yes) => yes && cancel()) : cancel())}>
           Cancelar
         </button>
         <span className="hint">
-          {dirty
-            ? params
-              ? 'Há mudanças não salvas. Salvar apaga o último resultado dos testes que usam o método.'
-              : 'Há mudanças não salvas. Salvar apaga o último resultado, que era do teste anterior.'
-            : 'Nada mudou ainda.'}
+          {fresh !== undefined
+            ? fresh
+              ? 'O teste fica na página Testes, para você executar.'
+              : 'Preencha a funcionalidade e o cenário para salvar.'
+            : dirty
+              ? params
+                ? 'Há mudanças não salvas. Salvar apaga o último resultado dos testes que usam o método.'
+                : 'Há mudanças não salvas. Salvar apaga o último resultado, que era do teste anterior.'
+              : 'Nada mudou ainda.'}
         </span>
       </div>
     </form>

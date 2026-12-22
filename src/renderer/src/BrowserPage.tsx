@@ -3,13 +3,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
-import type { ApiCapture, Draft, Settings, Viewport } from '../../shared/types'
+import type { ElementMeasures } from '../../shared/element-style'
+import type { ApiCapture, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { ApiCapturePanel } from './ApiCapturePanel'
 import { LogsPanel } from './LogsPanel'
+import { MeasuresPanel } from './MeasuresPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
+import { TestDraftPanel } from './TestDraftPanel'
 import { EmptyState } from './ui/EmptyState'
 import { PRESETS } from './viewports'
 
@@ -28,6 +31,10 @@ interface Props {
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
   apiCapture: ApiCapture | null
+  measures: ElementMeasures | null
+  setMeasures: (measures: ElementMeasures | null) => void
+  testDraft: TestDraft | null
+  setTestDraft: (draft: TestDraft | null) => void
   notify: (notice: Notice | null) => void
 }
 
@@ -43,6 +50,10 @@ export function BrowserPage({
   draft,
   setDraft,
   apiCapture,
+  measures,
+  setMeasures,
+  testDraft,
+  setTestDraft,
   notify,
 }: Props) {
   const page = useEvent('page')
@@ -59,6 +70,9 @@ export function BrowserPage({
 
   const act = (work: Promise<unknown>) => work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
+  const editing = draft !== null || testDraft !== null
+  /** Lugar livre para um painel do menu do elemento. */
+  const free = !draft && !side && !recording && !testDraft
   const locked = automated || recording !== null
   const setSimulations = (rules: Simulation[]) =>
     act(
@@ -188,7 +202,7 @@ export function BrowserPage({
           )}
           <button
             type="button"
-            disabled={!page?.url || draft !== null || automated || recording !== null}
+            disabled={!page?.url || editing || automated || recording !== null}
             title="Transforma o que você fizer no site em um teste, sem IA"
             onClick={() => act(sentinel.startRecording())}
           >
@@ -198,7 +212,7 @@ export function BrowserPage({
             type="button"
             className="primary"
             aria-pressed={recording === null && (page?.inspecting ?? false)}
-            disabled={!page?.url || draft !== null || automated || recording !== null}
+            disabled={!page?.url || editing || automated || recording !== null}
             title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
             onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
           >
@@ -268,7 +282,7 @@ export function BrowserPage({
           settings={settings}
           save={save}
           url={page?.url ?? ''}
-          canReport={draft === null}
+          canReport={!editing}
           locked={locked}
           simulations={simulations}
           setSimulations={setSimulations}
@@ -282,7 +296,35 @@ export function BrowserPage({
       {recording && !draft && !side && (
         <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} />
       )}
-      {apiCapture && !draft && !side && !recording && <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} />}
+      {apiCapture && free && !measures && (
+        <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} simulations={simulations} setSimulations={setSimulations} />
+      )}
+      {measures && free && (
+        <MeasuresPanel
+          measures={measures}
+          close={() => setMeasures(null)}
+          act={act}
+          notify={notify}
+          onDraft={(next) => {
+            setMeasures(null)
+            setDraft(next)
+          }}
+        />
+      )}
+      {testDraft && !draft && !recording && (
+        <div className="kept" hidden={Boolean(side)}>
+          <TestDraftPanel
+            draft={testDraft}
+            settings={settings}
+            close={() => setTestDraft(null)}
+            notify={notify}
+            onSaved={(test) => {
+              setTestDraft(null)
+              onRecorded(test)
+            }}
+          />
+        </div>
+      )}
       {draft && !side && (
         <ReportPanel
           key={draft.id}

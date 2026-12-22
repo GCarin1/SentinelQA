@@ -11,7 +11,7 @@ let ui: TestApp['ui']
 const go = (name: string) => ui.getByRole('button', { name, exact: true }).click()
 const tests = () => ui.evaluate(() => (window as any).sentinel.listTests()) as Promise<TestCase[]>
 const dialog = () => ui.getByRole('dialog')
-const open = (name: string) => ui.locator('.bug-list').getByRole('button', { name: new RegExp(name) }).click()
+const open = (name: string) => sentinel.openItem(name)
 
 beforeAll(async () => {
   await system.start()
@@ -80,6 +80,7 @@ it('mostra o teste no navegador embutido quando a pessoa quer ver, e volta ao fi
   expect(await ui.getByRole('status', { name: 'Teste em execução' }).count()).toBe(0)
   await ui.locator('.detail-head').getByText('Passou', { exact: true }).waitFor()
 
+  await sentinel.runOptions()
   await ui.getByLabel('Exibição').selectOption('Mostrar na tela')
   await go('Executar')
   const bar = ui.getByRole('status', { name: 'Teste em execução' })
@@ -89,13 +90,14 @@ it('mostra o teste no navegador embutido quando a pessoa quer ver, e volta ao fi
   sentinel.shot('assistir')
   await ui.locator('.detail-head').getByText('Passou', { exact: true }).waitFor()
   expect(await bar.count()).toBe(0)
+  await sentinel.runOptions()
   await ui.getByLabel('Exibição').selectOption('Em segundo plano')
+  await ui.keyboard.press('Escape')
 })
 
 it('move os testes marcados para uma pasta e executa só os dela', async () => {
-  await go('Selecionar')
-  await open('Tela de acesso')
-  await open('Lista de pedidos')
+  await ui.getByLabel('Selecionar o teste 1').click()
+  await ui.getByLabel('Selecionar o teste 3').click()
   const group = ui.getByRole('group', { name: 'Testes selecionados' })
   await group.getByText('2 selecionados').waitFor()
   await group.getByRole('button', { name: 'Mover' }).click()
@@ -118,8 +120,7 @@ it('move os testes marcados para uma pasta e executa só os dela', async () => {
 })
 
 it('exclui os testes marcados depois de perguntar', async () => {
-  await go('Selecionar')
-  await open('Perfil do acesso')
+  await ui.getByLabel('Selecionar o teste 2').click()
   await ui.getByRole('group', { name: 'Testes selecionados' }).getByRole('button', { name: 'Excluir' }).click()
   await dialog().getByRole('button', { name: 'Excluir', exact: true }).click()
   await ui.getByText('Teste excluído.').waitFor()

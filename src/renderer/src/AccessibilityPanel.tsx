@@ -11,6 +11,8 @@ const TONE: Record<Impact, Tone> = { critical: 'erro', serious: 'erro', moderate
 export interface Checked {
   url: string
   issues: AccessibilityIssue[]
+  /** Nome do elemento, quando só ele foi verificado. */
+  element?: string
 }
 
 interface Props {
@@ -34,7 +36,13 @@ export function AccessibilityPanel({ url, checked, setChecked, canReport, onDraf
       <div className="row wrap">
         <button disabled={!url || checking} onClick={verify}>
           <ScanEye size={14} className={checking ? 'pulse' : undefined} aria-hidden />{' '}
-          {checking ? 'Verificando' : checked ? 'Verificar de novo' : 'Verificar esta página'}
+          {checking
+            ? 'Verificando'
+            : !checked
+              ? 'Verificar esta página'
+              : checked.element
+                ? 'Verificar a página inteira'
+                : 'Verificar de novo'}
         </button>
         {checked && (
           <span className={checked.issues.length ? undefined : 'ok-text'}>
@@ -44,6 +52,11 @@ export function AccessibilityPanel({ url, checked, setChecked, canReport, onDraf
           </span>
         )}
       </div>
+      {checked?.element && (
+        <p>
+          Só o elemento <strong>{checked.element}</strong> e o que está dentro dele.
+        </p>
+      )}
       {!checked && (
         <p className="hint">
           Procura contraste baixo, campos sem nome, imagens sem descrição e outros problemas para quem usa teclado ou leitor de tela. A

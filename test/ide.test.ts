@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IdeRegistry, launchFor } from '../src/main/ide/register'
 import { IdeServer } from '../src/main/ide/server'
-import { Store } from '../src/main/store'
 
 let home: string
 beforeEach(() => {
@@ -34,7 +33,7 @@ describe('conexão com as IDEs', () => {
     expect(saved.mcpServers.sentinelqa).toEqual({
       type: 'stdio',
       command: process.execPath,
-      args: ['/app/mcp.js', '/dados/ponte.json'],
+      args: ['/app/mcp.js', '/dados/ponte.json', 'cursor'],
       env: { ELECTRON_RUN_AS_NODE: '1' },
     })
     expect((await state('cursor')).state).toBe('conectado')
@@ -73,7 +72,7 @@ describe('conexão com as IDEs', () => {
 it('o canal local recusa quem não tem o segredo e some ao fechar', async () => {
   const file = join(home, 'ponte.json')
   let sessions = 0
-  const server = new IdeServer(file, () => (sessions++, { call: async (tool) => `feito ${tool}`, close: () => {} }), () => {})
+  const server = new IdeServer(file, () => (sessions++, { call: async (tool) => `feito ${tool}`, close: () => {} }))
   await server.start()
   if (process.platform !== 'win32') expect(statSync(file).mode & 0o077).toBe(0)
   const { path, token } = JSON.parse(readFileSync(file, 'utf8'))
@@ -95,12 +94,29 @@ it('o canal local recusa quem não tem o segredo e some ao fechar', async () => 
   expect(existsSync(file)).toBe(false)
 })
 
-it('uma tarefa interrompida pelo fechamento volta para a fila', () => {
-  const store = new Store(home)
-  store.addIdeTask('testar', null)
-  store.updateIdeTask(1, 'andamento')
-  store.close()
-  const reopened = new Store(home)
-  expect(reopened.ideTasks()).toMatchObject([{ id: 1, state: 'fila' }])
-  reopened.close()
+it('uma chamada à escuta não segura as outras da mesma IDE e pode ser cancelada', async () => {
+  const file = join(home, 'ponte.json')
+  let release = (_text: string) => {}
+  const server = new IdeServer(file, () => ({
+    call: (tool, _args, onCancel) => {
+      if (tool !== 'esperar_pedido') return Promise.resolve(`feito ${tool}`)
+      onCancel(() => release('cancelado'))
+      return new Promise((resolve) => (release = resolve))
+    },
+    close: () => {},
+  }))
+  await server.start()
+  const { path, token } = JSON.parse(readFileSync(file, 'utf8'))
+  const replies: string[] = []
+  const socket = connect(path)
+  socket.on('data', (data) => replies.push(...String(data).trim().split('\n')))
+  const send = (message: object) => socket.write(`${JSON.stringify(message)}\n`)
+  send({ token, client: 'a' })
+  send({ id: 1, tool: 'esperar_pedido', args: {} })
+  send({ id: 2, tool: 'listar_testes', args: {} })
+  await vi.waitFor(() => expect(replies).toEqual(['{"id":2,"text":"feito listar_testes"}']))
+  send({ cancel: 1 })
+  await vi.waitFor(() => expect(replies[1]).toBe('{"id":1,"text":"cancelado"}'))
+  socket.end()
+  server.stop()
 })

@@ -35,16 +35,17 @@ it('um bug de uma versão anterior aparece como visto, sem origem', () => {
   updated.close()
 })
 
-it('a visita devolve os novos marcados e zera a contagem', () => {
+it('a contagem dos novos cai só com os que foram vistos', () => {
   const counts: number[] = []
   store.onUnseen = (count) => counts.push(count)
   store.addBug({ evidence, images: [] }, bug)
   store.addBug({ evidence, images: [] }, bug)
   store.addBug({ evidence, images: [] }, bug)
   store.deleteBugs([2])
-  expect(store.visitBugs().map(({ unseen }) => unseen)).toEqual([true, true])
-  expect(store.visitBugs().map(({ unseen }) => unseen)).toEqual([false, false])
-  expect(counts).toEqual([1, 2, 3, 2, 0])
+  store.seeBugs([1])
+  store.seeBugs([1])
+  expect(store.bugs().map(({ id, unseen }) => [id, unseen])).toEqual([[3, true], [1, false]])
+  expect(counts).toEqual([1, 2, 3, 2, 1])
 })
 
 it('exclui só os bugs indicados, com as imagens deles', () => {

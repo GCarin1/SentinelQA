@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { Automation } from '../src/main/automation'
-import { buildAgentPrompt, parseTurn, toStep } from '../src/main/agents/protocol'
+import { defectPlace, buildAgentPrompt, parseTurn, toStep } from '../src/main/agents/protocol'
 import { Store } from '../src/main/store'
 import { doubtsToMarkdown } from '../src/shared/doubts'
 import { TESTING_KNOWLEDGE } from '../src/shared/knowledge'
@@ -95,4 +95,15 @@ it('os documentos escolhidos são os únicos enviados', () => {
   expect(automation['known']('x', [2]).knowledge).toBe('# B\nregra B')
   expect(automation['known']('x', []).knowledge).toContain('regra A')
   expect(automation['known']('x', [99]).knowledge).toContain('regra A')
+})
+
+it('o defeito de tela aponta o elemento pelo número ou pelo texto', () => {
+  const elements = [{ kind: 'button', label: 'Pagar', value: '', options: [], disabled: false, selectors: ['#pagar'] }]
+  const place = (elemento: unknown) => defectPlace(elements, turn({ mensagem: 'ok', bugs: [{ titulo: 'Defeito', elemento }] }).bugs[0]!.place)
+  expect(place(0)).toEqual(['#pagar'])
+  expect(place('0')).toEqual(['#pagar'])
+  expect(place(' Total: R$ 10 ')).toBe('Total: R$ 10')
+  // Um número que não está na lista é um texto da tela.
+  expect(place('500')).toBe('500')
+  for (const junk of [null, undefined, 7, '', {}]) expect(place(junk)).toBeUndefined()
 })

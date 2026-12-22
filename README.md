@@ -20,12 +20,13 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
 - **Marcar e cobrir a captura:** desenhe caixas e setas no print do bug e cubra dados sensíveis. A cobertura troca os pixels, e a imagem original não fica guardada.
-- **Status e reteste:** cada bug fica aberto, corrigido ou validado. **Retestar** executa o teste ligado ao bug e sugere o status pelo resultado; você confirma. Sem teste ligado, abre a página em que o bug foi relatado.
-- **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor ou a imagem, leve o elemento para o agente ou descubra quais APIs ele aciona. Você clica, e o aplicativo lista as chamadas iniciadas até 3 segundos depois. Uma chamada periódica da página pode aparecer junto, e você a tira da lista. O menu não abre em sites que têm um menu próprio no botão direito, e a captura de APIs não alcança elementos dentro de um quadro (iframe).
-- **Lista de bugs organizada:** a barra lateral mostra quantos são novos, a lista agrupa por execução, página, severidade ou data, e você exclui vários de uma vez.
+- **Status e reteste:** cada bug fica aberto, corrigido ou validado. **Retestar** executa o teste ligado ao bug e sugere o status pelo resultado; você confirma. Sem teste ligado, **Abrir página** leva à tela em que o bug foi relatado.
+- **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor, confira a acessibilidade e as medidas dele, simule uma falha na API que ele aciona ou crie um teste a partir dele. [Ver como](#menu-do-elemento).
+- **Lista de bugs:** cada linha mostra a miniatura da tela ou a API com defeito. O detalhe abre ao lado, sem sair da lista, e você muda status e severidade, exporta ou exclui vários de uma vez.
+- **Bugs do agente com imagem:** um defeito de tela traz a página com o elemento contornado e a imagem só dele. Um defeito de API traz a chamada.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
-- **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.
+- **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e responde aos pedidos dele com a IA que você já usa nela.
 
 ## Instalar
 
@@ -60,7 +61,7 @@ As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais
 
 ## Conectar a IA
 
-Escolha a conexão e o modelo em **Configurações**, ou use a página **IDE**.
+Escolha a conexão e o modelo em **Configurações > Inteligência artificial**. Em cada pedido, a lista **IA** mostra todas as conexões, e as que faltam configurar aparecem com o motivo.
 
 ### Assinatura
 
@@ -73,11 +74,15 @@ O SentinelQA usa o programa oficial que você já tem no computador e não lê o
 
 ### Agente da IDE, sem chave e sem terminal
 
-1. Na página **IDE**, clique em **Conectar** no Cursor, no VS Code ou no Claude Code. Os outros servidores MCP que você já usa continuam lá.
+1. Em **Configurações > Inteligência artificial**, clique em **Conectar** no Cursor, no VS Code ou no Claude Code. Os outros servidores MCP que você já usa continuam lá.
 2. Reinicie a IDE e deixe o SentinelQA aberto.
-3. Ponha um pedido na fila e cole no chat da IDE o texto de **Copiar pedido para o agente**. Em um bug, **Mais > Enviar para a IDE** faz as duas coisas: o agente dela reescreve o título e o texto do bug. Com mais de uma IDE em uso, você escolhe qual recebe.
+3. Na lista **IA** de um bug, de um agente ou de um teste, escolha a IDE. O chat dela abre com o texto pronto, e você confirma lá. O agente da IDE fica à escuta e responde aos pedidos seguintes sem nova confirmação, até passar 5 minutos sem pedido.
 
-O agente da IDE aparece na aba **Agente**, onde você acompanha, orienta ou interrompe. Para outro programa que aceite MCP, a página tem uma configuração pronta para copiar.
+O modelo é o que você escolheu no chat da IDE, e cada resposta conta no uso da sua conta nela. Uma faixa no alto do SentinelQA mostra o pedido em espera, abre a IDE de novo ou cancela. Ligue **Usar só a IDE** para tirar as outras conexões das listas e não abrir nenhum programa de terminal.
+
+O agente da IDE também pode usar o navegador, os testes e os bugs por conta própria. Ele aparece na aba **Agente**, onde você acompanha, orienta ou interrompe. Para outro programa que aceite MCP, copie a configuração pronta na mesma tela.
+
+Se você conectou uma IDE em uma versão anterior, clique em **Conectar** de novo.
 
 ### Chave de API
 
@@ -107,11 +112,33 @@ No painel abaixo do site, na aba **Navegador**:
 - **Console** tem busca e filtro por tipo de mensagem.
 - **Acessibilidade** confere a página com o [axe-core](https://github.com/dequelabs/axe-core) e explica cada problema, que pode virar bug. A verificação automática encontra só parte dos problemas: navegação por teclado e leitor de tela ainda pedem teste manual.
 
+## Menu do elemento
+
+Na aba **Navegador**, clique com o botão direito em um elemento do site:
+
+- **Capturar APIs que ele aciona:** você clica nele, e o aplicativo lista as chamadas iniciadas até 3 segundos depois. Uma chamada periódica da página pode aparecer junto, e você a tira da lista.
+- **Simular falha na API que ele aciona:** depois do clique, escolha a chamada e a falha (erro 500, vazia, demora ou sem conexão). Ela vale no próximo clique e aparece na faixa **Voltar às respostas reais**. Atinge também os endereços que continuam o escolhido, como `/api/pedidos/1` para `/api/pedidos`.
+- **Verificar acessibilidade:** mostra só os problemas do elemento e do que está dentro dele.
+- **Ver medidas e estilos:** tamanho, espaçamentos, fonte, cores e o contraste do texto, para copiar ou relatar como bug. Quando a cor atrás do texto não é conhecida, como em uma imagem, um degradê ou um filtro, o painel diz isso em vez de dar um número.
+- **Criar teste a partir dele:** abre o teste com a página, a ação e a verificação do elemento. Você completa e salva.
+
+O menu não abre em sites que têm um menu próprio no botão direito nem durante um teste ou uma gravação. A captura de APIs e a criação de teste não alcançam elementos dentro de um quadro (iframe).
+
+## Organizar bugs e testes
+
+As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantidade de cada um, a lista e o detalhe ao lado.
+
+- Marque as caixas para agir em vários itens. Com **Shift**, marca do último até o atual; **Ctrl+A** marca todos os listados.
+- **Esc** fecha o detalhe, e **Alt** com as setas passa para o item anterior ou o próximo.
+- Um bug novo deixa de ser novo quando você o abre. O número na barra lateral é o que falta ver.
+- No fim de um agente, **Ver os bugs** abre a lista só com os daquela execução.
+- Em cada pasta de testes, os que falharam vêm primeiro.
+
 ## Editar, agendar e compartilhar
 
 - **Editar passos** muda valores, ordem e verificações de um teste salvo, e acrescenta passos que não dependem de um elemento. Para trocar o elemento de um passo, grave de novo ou use a correção com IA.
 - **Ver a execução:** ao lado de **Executar**, escolha **Mostrar na tela**. O navegador embutido aparece na aba **Navegador** enquanto o teste roda, e os outros abrem a própria janela.
-- **Pastas** separam os testes por assunto, como `Cadastro/Clientes`. Use **Selecionar** para mover, executar ou excluir testes juntos. Executar uma pasta inclui as que estão dentro dela.
+- **Pastas** separam os testes por assunto, como `Cadastro/Clientes`. Marque os testes para executar, mover, etiquetar, exportar ou excluir juntos. Executar uma pasta inclui as que estão dentro dela.
 - **Sessão do navegador:** um teste que faz login começa sem login, para a tela de acesso aparecer, e o seu login no navegador embutido não muda. Dá para trocar em cada teste.
 - **CPF e CNPJ** gravados em um teste aparecem pelo nome, como `<CNPJ_DE_TESTE>`, no Gherkin, no código e nas exportações, enquanto o mascaramento está ligado. O teste usa o valor real.
 - **Etiquetas** agrupam testes de funcionalidades diferentes, como `fumaça` e `regressão`. Use **Mais > Etiquetas** e filtre a lista por etiqueta ou por resultado.
@@ -129,7 +156,7 @@ No painel abaixo do site, na aba **Navegador**:
 - **Falha que é bug:** um teste que falhou oferece **Relatar bug**. O relato abre com a tela, os passos até a falha, a mensagem, o navegador e o ambiente, sem as senhas do teste. Nada vira bug sozinho: você revisa e decide se salva.
 - **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
 
-- **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. **Executar todos** e **Relatório** valem para os testes que estão na lista. Em navegador externo, **Testes ao mesmo tempo** define quantos rodam juntos, de 1 a 6; se o computador ficar lento, diminua. **Interromper todos** encerra o grupo.
+- **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. O botão **Executar** do alto e **Relatório** valem para os testes que estão na lista. Em navegador externo, **Testes ao mesmo tempo** define quantos rodam juntos, de 1 a 6; se o computador ficar lento, diminua. **Interromper todos** encerra o grupo.
 
 As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Use só contas de teste.
 

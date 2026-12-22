@@ -15,6 +15,7 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { EnvironmentSettings } from './EnvironmentSettings'
 import { checkConnectors } from './AiSelect'
+import { IdeSettings } from './IdeSettings'
 import { UpdateButton } from './UpdateBar'
 import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
@@ -63,6 +64,7 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
   const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('ia')
   const [searching, setSearching] = useState(false)
   const lastCheck = useRef(0)
+  const [round, setRound] = useState(0)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const check = () => {
     // Uma verificação antiga que termina depois não pode cobrir a nova.
@@ -99,7 +101,7 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
       })
       .catch(fail)
 
-  const card = (id: ConnectorId) => {
+  const card = (id: Exclude<ConnectorId, 'ide'>) => {
     const status = connectors?.find((item) => item.id === id)
     const model = settings.models[id]
     const models = status?.models ?? []
@@ -171,18 +173,24 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
           <section className="wide">
             <div className="row">
               <h2>Inteligência artificial</h2>
-              <button disabled={!connectors} onClick={check}>
+              <button
+                disabled={!connectors}
+                onClick={() => {
+                  check()
+                  setRound(round + 1)
+                }}
+              >
                 <RefreshCw size={14} className={connectors ? undefined : 'spin'} aria-hidden /> Verificar de novo
               </button>
             </div>
-            {CONNECTOR_GROUPS.map(({ title, hint, ids }) => (
+            <IdeSettings settings={settings} save={save} reload={reload} round={round} changed={check} notify={notify} />
+            {(settings.ideOnly ? [] : CONNECTOR_GROUPS).map(({ title, hint, ids }) => (
               <div key={title} className="connector-group">
                 <h3>{title}</h3>
                 <p className="hint">{hint}</p>
                 <div className="cards">{ids.map(card)}</div>
               </div>
             ))}
-            <p className="hint">Sem nenhuma dessas opções, a página IDE usa a IA que já vem na sua IDE.</p>
           </section>
         )}
         {section === 'ambientes' && <EnvironmentSettings settings={settings} save={save} notify={notify} />}

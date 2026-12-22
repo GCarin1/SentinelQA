@@ -14,7 +14,7 @@ const sentinel = new TestApp('return {}')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
 const input = (label: string) => ui.getByLabel(label, { exact: true })
-const listed = () => ui.locator('.bug-list li span').allInnerTexts()
+const listed = () => ui.locator('.bug-list .title').allInnerTexts()
 const field = (label: string, id: string) => ({ label, selectors: [`#${id}`] })
 
 beforeAll(async () => {
@@ -62,7 +62,7 @@ it('guarda a senha do ambiente sem mostrá-la', async () => {
 
 it('transforma o teste em esquema e envia os dados de cada linha', async () => {
   await button('Testes').click()
-  await button('Perfil entra Não executado, nº 2').click()
+  await sentinel.openItem('Perfil entra')
   await button('Editar passos').click()
   await ui.getByText('também pode usar: <senha>').waitFor()
   await input('Preencher "Senha"').fill('<senha>')
@@ -103,10 +103,10 @@ it('transforma o teste em esquema e envia os dados de cada linha', async () => {
 it('duplica, busca sem acento e repete só as falhas', async () => {
   await sentinel.more('Duplicar')
   await ui.getByRole('heading', { name: 'Perfil entra (cópia)' }).waitFor()
-  expect(await listed()).toEqual(['Perfil entra (cópia)', 'Perfil entra', 'Mostra a página'])
+  expect(await listed()).toEqual(['Perfil entra', 'Perfil entra (cópia)', 'Mostra a página'])
   await ui.getByLabel('Buscar testes').fill('PAGINA')
   await vi.waitFor(async () => expect(await listed()).toEqual(['Mostra a página']))
-  await button('Executar todos').click()
+  await button('Executar 1 teste').click()
   await ui.getByText('O teste passou.').waitFor({ timeout: 15_000 })
   await ui.getByLabel('Buscar testes').fill('nada disso')
   await ui.getByText('Nenhum teste com estes filtros.').waitFor()
@@ -162,7 +162,7 @@ it('oferece relatar a falha como bug e só salva quando a pessoa confirma', asyn
   await button('Relatar outro bug').waitFor()
   await sentinel.uiShot('falha-ja-relatada')
   await button('Bug 1').click()
-  await ui.getByRole('tab', { name: 'Evidências' }).click()
+  await ui.getByText('Dados técnicos').click()
   await ui.locator('.bug-detail').getByText('Teste', { exact: true }).waitFor()
   await sentinel.uiShot('bug-da-falha')
 })

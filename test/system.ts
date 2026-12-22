@@ -65,6 +65,11 @@ export function anthropicStream(text: string, stop = 'end_turn'): string {
     .join('')
 }
 
+/** Uma tela com um total errado fora da vista e uma lista que a API não entrega. */
+const ORDERS = `<!doctype html><title>Pedidos</title><body style="margin:0;height:2600px"><h1>Pedidos</h1>
+<p id="total" style="position:absolute;top:1800px;left:60px;width:220px;padding:20px;background:#ffd24d">Total: R$ -10,00</p>
+<script>fetch('/api/pedidos?chave=valor-da-url')</script>`
+
 /** Sistema de exemplo: login, API e os dados que cada login enviou. */
 export class ExampleSystem {
   changed = false
@@ -95,6 +100,10 @@ export class ExampleSystem {
         request.on('data', (chunk) => (body += chunk))
         request.on('end', () => (this.model = JSON.parse(body).model))
         response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: MODEL_BUG } }] }))
+      } else if (request.url?.startsWith('/api/pedidos')) {
+        response.writeHead(500, { 'Content-Type': 'application/json' }).end('{"erro":"banco fora do ar"}')
+      } else if (request.url === '/pedidos') {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(ORDERS)
       } else if (request.url === '/api/saude') {
         response.end('{"estado":"ativo"}')
       } else {

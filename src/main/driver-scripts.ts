@@ -1,4 +1,5 @@
 import { REFUSED } from '../shared/steps'
+import { DESCRIBE_ELEMENT } from './browsers/inspect-element'
 
 /**
  * Funções que rodam dentro da página testada. São enviadas como texto pelo
@@ -181,3 +182,24 @@ export const HAS_TEXT = (text: string) => `(() => {
 })()`
 
 export const IS_REFUSED = `window.__sentinelTarget.matches(${JSON.stringify(REFUSED)})`
+
+/** Onde está o defeito de tela: os seletores de um elemento da lista ou um texto que aparece na página. */
+export type DefectPlace = string[] | string
+
+/** Descreve o elemento com defeito e o traz para a tela. Null quando ele não é mais encontrado. */
+export const FIND_DEFECT = (place: DefectPlace) => `(() => {
+  ${HELPERS}
+  const place = ${JSON.stringify(place)}
+  const byText = () => {
+    const wanted = clean(place)
+    // O menor bloco que contém o texto.
+    return [...document.querySelectorAll('body *')]
+      .filter((el) => el.innerText && clean(el.innerText).includes(wanted) && visible(el))
+      .sort((a, b) => a.innerText.length - b.innerText.length || (a.contains(b) ? 1 : -1))[0]
+  }
+  const el = Array.isArray(place) ? place.map(find).find((all) => all.length === 1)?.[0] : byText()
+  if (!el) return null
+  const { top, left, bottom, right } = el.getBoundingClientRect()
+  if (top < 0 || left < 0 || bottom > innerHeight || right > innerWidth) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+  return (${DESCRIBE_ELEMENT}).call(el)
+})()`

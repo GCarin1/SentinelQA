@@ -18,12 +18,15 @@ import type {
 } from '../../shared/types'
 import { toIssues, issueText, type AccessibilityIssue, type RawIssue } from '../../shared/accessibility'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
-import type { Picked, Recorded } from '../../shared/recording'
+import { type Picked, type Recorded } from '../../shared/recording'
+import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
+import type { Step } from '../../shared/steps'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
-import { CLICK_BINDING, CLICK_WORLD, ELEMENT_FRAME, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
-import { outline } from './image'
+import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEMENT, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
+import { cropTo, elementImages, image, outline } from './image'
+import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
@@ -43,7 +46,7 @@ const fromHere = createRequire(__filename)
 let loadedAxe: { source: string; locale: string } | null = null
 const axe = () => (loadedAxe ??= { source: readFileSync(fromHere.resolve('axe-core/axe.min.js'), 'utf8'), locale: readFileSync(fromHere.resolve('axe-core/locales/pt_BR.json'), 'utf8') })
 
-type Emit = <K extends 'apiCapture' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
 
 /* Recortes do protocolo DevTools usados aqui. */
 interface CdpRequest {
@@ -78,6 +81,9 @@ interface Capture {
   selector: string
   draft: Draft
   phase: ApiCapture['phase']
+  /** Muda a cada pedido da pessoa no menu, e não quando uma chamada chega. */
+  asked: number
+  purpose: ApiCapture['purpose']
   /** Intervalo em que as chamadas contam, em ms. Vazio até o clique. */
   from: number
   until: number
@@ -112,6 +118,11 @@ export class SiteBrowser implements BrowserPort {
   private recording: { scriptId: string; onEvent: (event: Recorded) => void } | null = null
   /** Espera um clique para verificar, em vez de relatar um bug. */
   private capturing: Capture | null = null
+  private asked = 0
+  /** Relato pronto do elemento medido por último. */
+  private measured: Draft | null = null
+  /** Contexto do quadro em que a última verificação de acessibilidade foi feita. Null é a própria página. */
+  private auditedFrame: number | null = null
   /** Abre o menu de ações do elemento. */
   onElementMenu: (target: TargetElement) => void = () => {}
   private onPick: ((picked: Picked) => void) | null = null
@@ -415,8 +426,37 @@ export class SiteBrowser implements BrowserPort {
   /** Roda separado do site, que não enxerga a verificação nem a atrapalha. */
   async checkAccessibility(): Promise<AccessibilityIssue[]> {
     if (!this.url) throw new Error('Abra uma página antes de verificar a acessibilidade.')
+    const issues = await this.audit(await this.isolatedWorld(await this.mainFrame()), 'document')
+    this.auditedFrame = null
+    return issues
+  }
+
+  /** Só o elemento e o que está dentro dele. */
+  async auditElement({ objectId, name, framed }: TargetElement): Promise<void> {
+    this.checkMenu()
+    const { url } = this
+    const { result } = (await this.send('Runtime.callFunctionOn', { objectId, functionDeclaration: 'function () { return this.ownerDocument.documentElement }' })) as { result: { objectId: string } }
+    const { node: page } = (await this.send('DOM.describeNode', { objectId: result.objectId })) as { node: { frameId?: string } }
+    const contextId = await this.isolatedWorld((framed && page.frameId) || (await this.mainFrame()))
+    const { node } = (await this.send('DOM.describeNode', { objectId })) as { node: { backendNodeId: number } }
+    const { object } = (await this.send('DOM.resolveNode', { backendNodeId: node.backendNodeId, executionContextId: contextId })) as { object: { objectId: string } }
+    await this.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: 'function () { globalThis.sentinelAlvo = this }' })
+    const issues = await this.audit(contextId, 'sentinelAlvo')
+    this.auditedFrame = framed ? contextId : null
+    this.emit('elementAudit', { element: name, url, issues })
+  }
+
+  private async mainFrame(): Promise<string> {
     const { frameTree } = (await this.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } }
-    const { executionContextId: contextId } = (await this.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'sentinel-acessibilidade' })) as { executionContextId: number }
+    return frameTree.frame.id
+  }
+
+  private async isolatedWorld(frameId: string): Promise<number> {
+    const { executionContextId } = (await this.send('Page.createIsolatedWorld', { frameId, worldName: 'sentinel-acessibilidade' })) as { executionContextId: number }
+    return executionContextId
+  }
+
+  private async audit(contextId: number, scope: string): Promise<AccessibilityIssue[]> {
     const run = async (expression: string) => {
       const { result, exceptionDetails } = (await this.send('Runtime.evaluate', { expression, contextId, awaitPromise: true, returnByValue: true })) as { result: { value: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } }
       if (exceptionDetails) throw new Error(`A verificação não terminou: ${exceptionDetails.exception?.description?.split('\n')[0] ?? exceptionDetails.text}`)
@@ -424,27 +464,30 @@ export class SiteBrowser implements BrowserPort {
     }
     const { source, locale } = axe()
     await run(`${source};void 0`)
-    // Só o quadro principal: a verificação não entra em iframes.
-    return toIssues((await run(`axe.configure({ locale: ${locale} }), axe.run(document, { iframes: false, resultTypes: ['violations'] }).then(({ violations }) => JSON.parse(JSON.stringify(violations)))`)) as RawIssue[])
+    // Um quadro só: a verificação não entra em iframes.
+    return toIssues((await run(`axe.configure({ locale: ${locale} }), axe.run(${scope}, { iframes: false, resultTypes: ['violations'] }).then(({ violations }) => JSON.parse(JSON.stringify(violations)))`)) as RawIssue[])
+  }
+
+  /** Um elemento da última verificação, que pode ter sido em um quadro. */
+  private async audited(selector: string): Promise<string> {
+    const expression = `document.querySelector(${JSON.stringify(selector)})`
+    const context = this.auditedFrame === null ? {} : { contextId: this.auditedFrame }
+    const { result } = (await this.send('Runtime.evaluate', { expression, ...context }).catch(() => ({ result: {} }))) as { result: { objectId?: string } }
+    if (!result.objectId) throw new Error('Este elemento não está mais na página. Verifique de novo.')
+    return result.objectId
   }
 
   async highlight(selector: string): Promise<void> {
-    const found = await this.evaluate<boolean>(
-      `(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.scrollIntoView({ block: 'center' }); return !!el })()`,
-    )
-    if (!found) throw new Error('Este elemento não está mais na página. Verifique de novo.')
-    const { root } = (await this.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } }
-    const { nodeId } = (await this.send('DOM.querySelector', { nodeId: root.nodeId, selector })) as { nodeId: number }
-    await this.send('Overlay.highlightNode', { nodeId, highlightConfig: HIGHLIGHT })
+    const objectId = await this.audited(selector)
+    await this.send('Runtime.callFunctionOn', { objectId, functionDeclaration: "function () { this.scrollIntoView({ block: 'center' }) }" })
+    await this.send('Overlay.highlightNode', { objectId, highlightConfig: HIGHLIGHT })
     setTimeout(() => void this.send('Overlay.hideHighlight').catch(() => {}), 2500)
   }
 
   async reportAccessibility(issue: AccessibilityIssue, index: number): Promise<Draft> {
     const node = issue.nodes[index]
     if (!node) throw new Error('Este elemento não está mais na lista. Verifique de novo.')
-    const { result } = (await this.send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(node.selector)})` })) as { result: { objectId?: string } }
-    if (!result.objectId) throw new Error('Este elemento não está mais na página. Verifique de novo.')
-    return { ...(await this.draftFromElement(result.objectId)), title: issue.title, description: issueText(issue, node) }
+    return { ...(await this.draftFromElement(await this.audited(node.selector))), title: issue.title, description: issueText(issue, node) }
   }
 
   async stillShot(ignore: string[]): Promise<Buffer> {
@@ -509,7 +552,12 @@ export class SiteBrowser implements BrowserPort {
       .map((log) => log.text)
   }
 
-  async draft(title: string, requestId?: number): Promise<Draft> {
+  async draft(title: string, requestId?: number, place?: DefectPlace): Promise<Draft> {
+    const element = place && (await this.evaluate<ElementInfo | null>(FIND_DEFECT(place)))
+    if (element) {
+      const request = requestId === undefined ? null : this.detail(requestId)
+      return { id: randomUUID(), title, evidence: { ...this.evidence(), element, request: request && { ...request } }, images: elementImages(await this.capture(), element.box, this.viewport.width) }
+    }
     if (requestId !== undefined) return { ...(await this.draftFromRequest(requestId)), title }
     return {
       id: randomUUID(),
@@ -592,7 +640,8 @@ export class SiteBrowser implements BrowserPort {
       returnByValue: true,
     })) as { result: { value?: ElementInfo } }
     if (!result.value) throw new Error('Não foi possível ler o elemento.')
-    const element = result.value
+    const { framed } = await this.callOn<{ framed: boolean }>(objectId, ELEMENT_FRAME)
+    const element = framed ? { ...result.value, box: await this.boxInPage(objectId) } : result.value
     const shot = await this.capture()
     const images = [
       image('pagina.png', 'Página com o elemento marcado', outline(shot, element.box, this.viewport.width)),
@@ -612,6 +661,11 @@ export class SiteBrowser implements BrowserPort {
   /** O menu espera a vez: gravação, teste, agente e escolha de elemento usam o clique para outra coisa. */
   private get canOpenMenu(): boolean {
     return !this.blank && this.automations === 0 && !this.recording && !this.inspecting
+  }
+
+  /** Um teste agendado pode ter começado com o menu aberto. */
+  private checkMenu(): void {
+    if (!this.canOpenMenu) throw new Error('Espere o teste ou a gravação terminar para usar o menu do elemento.')
   }
 
   private async callOn<T>(objectId: string, functionDeclaration: string): Promise<T> {
@@ -667,7 +721,6 @@ export class SiteBrowser implements BrowserPort {
   /** Relato com a imagem só do elemento. As chamadas entram quando já foram capturadas para ele. */
   async reportElement(target: TargetElement): Promise<Draft> {
     const { info, name } = target
-    const known = this.capturing?.phase === 'pronto' && this.capturing.selector === info.selector && this.capturing.draft.evidence.pageUrl === this.view.webContents.getURL() ? this.capturing.calls : []
     return this.withCalls(
       {
         id: randomUUID(),
@@ -675,8 +728,51 @@ export class SiteBrowser implements BrowserPort {
         evidence: { ...this.evidence(), consoleErrors: [], element: { ...info, text: '', html: '', styles: {} } },
         images: [image('elemento.png', 'Elemento', await this.elementImage(target))],
       },
-      known,
+      this.captured(target),
     )
+  }
+
+  /** Chamadas já capturadas para este elemento, nesta página. */
+  private captured({ info }: TargetElement): NetworkDetail[] {
+    const { capturing } = this
+    const mine = capturing?.phase === 'pronto' && capturing.selector === info.selector && capturing.draft.evidence.pageUrl === this.view.webContents.getURL()
+    return mine ? capturing.calls : []
+  }
+
+  /** Mostra as medidas e guarda o relato para o caso de a pessoa querer abrir um bug. */
+  async measure(target: TargetElement): Promise<void> {
+    this.checkMenu()
+    const raw = await this.callOn<RawMeasures>(target.objectId, MEASURE_ELEMENT)
+    const measures = toMeasures(target.framed ? { ...raw, box: target.info.box } : raw, { name: target.name, ...target.info })
+    const draft = await this.reportElement(target)
+    const facts = measureFacts(measures)
+    this.measured = { ...draft, title: `Problema visual em ${target.name.slice(0, 50)}`, description: ['### Medidas e estilos', ...facts.map(([label, value]) => `- ${label}: ${value}`)].join('\n') }
+    this.emit('measures', measures)
+  }
+
+  reportMeasures(): Draft {
+    if (!this.measured) throw new Error('Estas medidas não existem mais. Abra o menu do elemento de novo.')
+    return { ...this.measured, id: randomUUID() }
+  }
+
+  /** Passos para a pessoa conferir e salvar. Nada é executado. */
+  async testFromElement({ objectId }: TargetElement): Promise<void> {
+    this.checkMenu()
+    const picked = await this.callOn<Picked | Extract<Recorded, { type: 'aviso' }>['reason']>(objectId, PICK)
+    if (typeof picked === 'string') {
+      throw new Error(picked === 'sombra' ? 'Esse componente isola os próprios elementos (shadow DOM), e um teste não os alcança.' : 'Não foi possível identificar esse elemento de um jeito que o teste encontre depois.')
+    }
+    const { action, value, secret } = await this.callOn<{ action: '' | 'clicar' | 'preencher' | 'selecionar'; value: string; secret?: boolean }>(objectId, ELEMENT_ACTION)
+    const { target } = picked
+    const act: Step[] =
+      action === 'clicar' ? [{ action, target }]
+      : action === 'preencher' ? [{ action, target, value, ...(secret ? { secret } : {}) }]
+      : action === 'selecionar' ? [{ action, target, value }]
+      : []
+    this.emit('testDraft', {
+      element: target.label,
+      steps: [...this.simulations.map((rule): Step => ({ action: 'simular', ...rule })), { action: 'abrir', url: this.url }, { action: 'ver-elemento', target }, ...act],
+    })
   }
 
   private withCalls(draft: Draft, calls: NetworkDetail[]): Draft {
@@ -685,10 +781,13 @@ export class SiteBrowser implements BrowserPort {
   }
 
   /** Espera a pessoa clicar no elemento e junta as chamadas de API que vierem. O aplicativo nunca clica. */
-  async captureApis(target: TargetElement): Promise<void> {
-    // Um teste agendado pode ter começado com o menu aberto.
-    if (!this.canOpenMenu) throw new Error('Espere o teste ou a gravação terminar para capturar as APIs.')
+  async captureApis(target: TargetElement, purpose: ApiCapture['purpose']): Promise<void> {
+    this.checkMenu()
     if (target.framed) throw new Error('A captura de APIs não alcança elementos dentro de um quadro da página.')
+    if (purpose === 'simular' && this.captured(target).length) {
+      Object.assign(this.capturing!, { purpose, asked: ++this.asked })
+      return this.emitCapture()
+    }
     this.endCapture()
     const draft = await this.reportElement(target)
     const { frameTree } = (await this.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } }
@@ -696,7 +795,7 @@ export class SiteBrowser implements BrowserPort {
     await this.send('Runtime.addBinding', { name: CLICK_BINDING, executionContextName: CLICK_WORLD })
     const { node } = (await this.send('DOM.describeNode', { objectId: target.objectId })) as { node: { backendNodeId: number } }
     const { object } = (await this.send('DOM.resolveNode', { backendNodeId: node.backendNodeId, executionContextId })) as { object: { objectId: string } }
-    this.capturing = { name: target.name, selector: target.info.selector, draft, phase: 'espera', from: 0, until: 0, calls: [], dropped: new Set() }
+    this.capturing = { name: target.name, selector: target.info.selector, draft, phase: 'espera', asked: ++this.asked, purpose, from: 0, until: 0, calls: [], dropped: new Set() }
     await this.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: WAIT_CLICK, arguments: [{ value: target.info.selector }] })
     this.emitCapture()
   }
@@ -730,7 +829,7 @@ export class SiteBrowser implements BrowserPort {
 
   private emitCapture(): void {
     const { capturing } = this
-    this.emit('apiCapture', capturing && { element: capturing.name, phase: capturing.phase, calls: capturing.calls.map(toEntry) })
+    this.emit('apiCapture', capturing && { element: capturing.name, phase: capturing.phase, asked: capturing.asked, purpose: capturing.purpose, calls: capturing.calls.map(toEntry) })
   }
 
   dropCall(id: number): void {
@@ -988,18 +1087,4 @@ const toEntry = ({ id, method, url, type, status, statusText, error, startedAt, 
 const plainDetail = (entry: NetworkDetail): NetworkDetail => {
   const { requestHeaders, requestBody, responseHeaders, responseBody } = entry
   return { ...toEntry(entry), requestHeaders, requestBody, responseHeaders, responseBody }
-}
-
-function image(name: string, label: string, content: NativeImage) {
-  return { name, label, dataUrl: content.toDataURL() }
-}
-
-function cropTo(shot: NativeImage, box: Rect, viewportWidth: number): NativeImage | null {
-  const size = shot.getSize()
-  const ratio = size.width / viewportWidth
-  const x = Math.max(0, Math.floor(box.x * ratio))
-  const y = Math.max(0, Math.floor(box.y * ratio))
-  const width = Math.min(size.width, Math.ceil((box.x + box.width) * ratio)) - x
-  const height = Math.min(size.height, Math.ceil((box.y + box.height) * ratio)) - y
-  return width > 0 && height > 0 ? shot.crop({ x, y, width, height }) : null
 }

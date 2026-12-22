@@ -14,8 +14,9 @@ let origin = ''
 /** O sistema testado, antes e depois da correção. */
 let fixed = false
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const listed = () => ui.locator('.bug-list li:not(.folder) span').allInnerTexts()
+const listed = () => ui.locator('.bug-list .title').allInnerTexts()
 const open = (title: string) => ui.locator('.bug-list button', { hasText: title }).click()
+const only = (name: string) => ui.getByRole('group', { name: 'Filtrar por status' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 const statusOf = (id: number) => {
   const store = new Store(data)
   try {
@@ -52,17 +53,16 @@ afterAll(async () => {
 }, 20_000)
 
 it('abre nos bugs não validados e filtra por status', async () => {
-  await expect.poll(listed).toEqual(['Fora do ar', 'Botão torto', 'Pagamento falha'])
-  const filter = ui.getByLabel('Filtrar por status')
-  await filter.selectOption('')
-  await expect.poll(listed).toEqual(['Fora do ar', 'Já conferido', 'Botão torto', 'Pagamento falha'])
-  await filter.selectOption('validado')
+  await expect.poll(listed).toEqual(['Pagamento falha', 'Fora do ar', 'Botão torto'])
+  await only('Todos')
+  await expect.poll(listed).toEqual(['Pagamento falha', 'Fora do ar', 'Já conferido', 'Botão torto'])
+  await only('Validados')
   await expect.poll(listed).toEqual(['Já conferido'])
-  await filter.selectOption('corrigido')
+  await only('Corrigidos')
   await ui.getByText('Nenhum bug corresponde ao filtro.').waitFor()
   await button('Mostrar todos').click()
   await expect.poll(listed).toHaveLength(4)
-  await filter.selectOption('pendentes')
+  await only('Pendentes')
 })
 
 it('um reteste que falha mantém o bug aberto', async () => {
@@ -95,19 +95,20 @@ it('um reteste que passa sugere validado e só grava depois da confirmação', a
   await ui.getByText('Bug 1: validado.').waitFor()
   expect(statusOf(1)).toBe('validado')
   // O bug aberto não some da frente de quem acabou de mudar o status.
-  await ui.getByRole('heading', { name: 'Pagamento falha' }).waitFor()
+  await ui.getByRole('heading', { name: 'Pagamento falha', level: 2 }).waitFor()
   await open('Botão torto')
   await expect.poll(listed).toEqual(['Fora do ar', 'Botão torto'])
 }, 60_000)
 
 it('um resultado mais novo do teste tira a sugestão antiga', async () => {
   fixed = true
-  await ui.getByLabel('Filtrar por status').selectOption('')
+  await only('Todos')
   await open('Pagamento falha')
   await button('Retestar').click()
   const result = ui.getByRole('group', { name: 'Resultado do reteste' })
   await result.getByText('O teste passou').waitFor({ timeout: 20_000 })
   await button('Testes').click()
+  await sentinel.openItem('Paga com cartão')
   fixed = false
   await button('Executar').click()
   await ui.locator('.detail-head .badge', { hasText: 'Falhou' }).waitFor({ timeout: 20_000 })
@@ -115,19 +116,19 @@ it('um resultado mais novo do teste tira a sugestão antiga', async () => {
   await open('Pagamento falha')
   await ui.getByLabel('Status do bug').waitFor()
   expect(await result.count()).toBe(0)
-  await ui.getByLabel('Filtrar por status').selectOption('pendentes')
+  await only('Pendentes')
 }, 60_000)
 
 it('avisa quando a página do bug não abre', async () => {
   await open('Fora do ar')
-  await button('Retestar').click()
+  await button('Abrir página').click()
   await ui.getByText('A página do bug não abriu.', { exact: false }).waitFor()
   await button('Bugs').click()
   await open('Botão torto')
 })
 
-it('sem teste ligado, retestar abre a página do bug', async () => {
-  await button('Retestar').click()
+it('sem teste ligado, abre a página do bug', async () => {
+  await button('Abrir página').click()
   await ui.getByText('Página do bug 2 aberta. O relato foi feito em 390 x 844.', { exact: false }).waitFor()
   await expect.poll(() => ui.getByLabel('Endereço').inputValue()).toBe(`${origin}/pagina-do-bug`)
   expect(statusOf(2)).toBe('aberto')

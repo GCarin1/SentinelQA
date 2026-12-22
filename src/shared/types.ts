@@ -1,3 +1,4 @@
+import type { ElementMeasures } from './element-style'
 import type { Mark } from './marks'
 import type { TestSession } from './session'
 import type { UpdateChannel } from './version'
@@ -9,7 +10,7 @@ import type { Examples } from './data'
 import type { Doubt } from './doubts'
 import type { Environment } from './environments'
 import type { PastRun } from './history'
-import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
+import type { IdeClientId, IdeClientStatus, IdeState } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { Method } from './methods'
 import type { History } from './metrics'
@@ -104,6 +105,12 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   critica: 'Crítica',
 }
 
+/** Mudança aplicada a um ou mais bugs. */
+export interface BugChange {
+  status?: BugStatus
+  severity?: Severity
+}
+
 export interface BugText {
   title: string
   description: string
@@ -151,6 +158,8 @@ export interface Bug extends BugText {
 export interface ModelOption {
   id: string
   label: string
+  /** Por que não dá para escolher agora. */
+  unavailable?: string
 }
 
 export interface ConnectorStatus {
@@ -164,7 +173,12 @@ export interface ConnectorStatus {
 export interface Settings {
   mask: boolean
   connector: ConnectorId
+  /** Na IDE, o modelo é a IDE que responde. */
   models: Record<ConnectorId, string>
+  /** As outras conexões saem dos seletores e nenhum programa de terminal é aberto. */
+  ideOnly: boolean
+  /** Última resposta do Claude Code sobre a conexão: consultar de novo abriria o programa dele. */
+  claudeConnected: boolean
   /** Endereço do servidor de cada conexão por API ou modelo local. */
   endpoints: Record<ApiConnectorId, string>
   viewport: Viewport | null
@@ -202,7 +216,9 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   mask: true,
   connector: 'claude',
-  models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '' },
+  models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '', ide: '' },
+  ideOnly: false,
+  claudeConnected: false,
   endpoints: DEFAULT_ENDPOINTS,
   viewport: null,
   lastUrl: '',
@@ -267,6 +283,12 @@ export interface AiChoice {
   model: string
 }
 
+/** A conexão de Configurações. */
+export const usualAi = ({ connector, models, ideOnly }: Settings): AiChoice => {
+  const id = ideOnly ? 'ide' : connector
+  return { connector: id, model: models[id] }
+}
+
 export interface AgentEntry {
   id: number
   kind: 'pedido' | 'mensagem' | 'plano' | 'duvida' | 'acao' | 'erro' | 'fim'
@@ -309,9 +331,11 @@ export interface AgentState {
   goal: string
   mode: AgentMode
   browser: BrowserId
-  connector: ConnectorId | 'ide'
+  connector: ConnectorId
   /** Vazio é o padrão da conta. */
   model: string
+  /** Identifica a execução nos bugs que ela relatou. */
+  run: string
   /** Rodada atual e o limite. O limite é null quando quem conduz é a IDE. */
   turn: number
   turns: number | null
@@ -407,10 +431,21 @@ export interface Api {
   /** Relato do elemento com as chamadas que ficaram na captura. */
   reportApiCapture(): Promise<Draft>
   endApiCapture(): Promise<void>
+  /** Relata o elemento medido, com os valores do painel. */
+  reportMeasures(): Promise<Draft>
+  /** Salva um teste montado passo a passo. */
+  addTest(feature: string, name: string, steps: Step[], examples: Examples | null): Promise<TestCase>
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
-  /** Lista os bugs para a página Bugs. Os novos passam a contar como vistos. */
-  visitBugs(): Promise<Bug[]>
+  seeBugs(ids: number[]): Promise<void>
+  changeBugs(ids: number[], change: BugChange): Promise<void>
+  /** Miniatura da captura para a lista. Null quando o bug não tem imagem. */
+  bugThumb(id: number): Promise<string | null>
+  /** Exporta vários bugs em Markdown para uma pasta. Devolve a pasta, ou null se a pessoa desistiu. */
+  exportBugs(ids: number[]): Promise<string | null>
+  exportTests(ids: number[]): Promise<string | null>
+  /** Acrescenta etiquetas sem tirar as que cada teste já tem. */
+  addTags(ids: number[], tags: string[]): Promise<TestCase[]>
   updateBug(id: number, text: BugText): Promise<Bug>
   /** Só a pessoa muda o status: um reteste apenas sugere. */
   setBugStatus(id: number, status: BugStatus): Promise<Bug>
@@ -514,9 +549,10 @@ export interface Api {
   disconnectIde(id: IdeClientId): Promise<IdeClientStatus[]>
   /** Configuração para colar à mão em outro cliente MCP. */
   ideConfig(): Promise<string>
-  /** Põe um pedido na fila da IDE, ligado a um bug quando houver. */
-  addIdeTask(request: string, bugId: number | null, target?: string | null): Promise<void>
-  removeIdeTask(id: number): Promise<void>
+  /** Desiste de um pedido feito à IDE. */
+  cancelIdeRequest(id: number): Promise<void>
+  /** Abre de novo o chat da IDE para um pedido em espera. */
+  reopenIde(id: number): Promise<void>
   copyText(text: string): Promise<void>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
@@ -532,6 +568,23 @@ export interface ApiCapture {
   /** Espera o clique da pessoa, escuta as chamadas ou já terminou. */
   phase: 'espera' | 'escuta' | 'pronto'
   calls: NetworkEntry[]
+  /** Muda a cada pedido no menu. */
+  asked: number
+  /** O que a pessoa pediu no menu: relatar as chamadas ou simular uma falha nelas. */
+  purpose: 'relatar' | 'simular'
+}
+
+/** Problemas de acessibilidade só de um elemento e do que está dentro dele. */
+export interface ElementAudit {
+  element: string
+  url: string
+  issues: AccessibilityIssue[]
+}
+
+/** Teste começado a partir de um elemento. Nada foi salvo. */
+export interface TestDraft {
+  element: string
+  steps: Step[]
 }
 
 export interface Events {
@@ -551,16 +604,18 @@ export interface Events {
   recording: Recording | null
   /** Fim de uma execução agendada. */
   scheduled: { ok: boolean; text: string }
-  /** Fila de tarefas da IDE. */
-  ideTasks: IdeTask[]
-  /** Agentes de IDE conectados agora. */
-  ideOnline: string[]
+  /** IDEs conectadas e os pedidos feitos a elas. */
+  ide: IdeState
   /** Bug alterado fora da interface. */
   bugChanged: number
   /** Quantos bugs a pessoa ainda não viu. */
   unseenBugs: number
   /** Captura das chamadas de um elemento, ou null. */
   apiCapture: ApiCapture | null
+  /** Pedidos do menu do elemento. */
+  elementAudit: ElementAudit
+  measures: ElementMeasures
+  testDraft: TestDraft
   /** Resultado de uma ação do menu do elemento. */
   notice: { ok: boolean; text: string }
   /** Pedido para o agente, a partir de um elemento. */

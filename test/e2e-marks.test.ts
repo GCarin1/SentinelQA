@@ -159,6 +159,7 @@ it('o arquivo salvo e a exportação saem com os pixels opacos, e nenhum arquivo
 
 it('no bug salvo, só troca a captura depois da confirmação', async () => {
   await go('Bugs')
+  await sentinel.openItem('Saldo aparece errado')
   const before = await api<string>('bugImage', 1, 'pagina.png')
   await ui.getByRole('button', { name: /^Marcar ou cobrir: Página/ }).click()
   await editor().getByRole('button', { name: 'Caixa' }).click()
@@ -206,6 +207,7 @@ it('a tela da falha no teste recebe só a cobertura, e a página mostra a versã
   mkdirSync(join(sentinel.dir, 'dados', 'falhas'), { recursive: true })
   writeFileSync(file, Buffer.from(jpeg, 'base64'))
   await go('Testes')
+  await sentinel.openItem(1)
   const shown = ui.locator('.failure img').first()
   await shown.waitFor()
   await go('Relatar bug')

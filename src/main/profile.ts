@@ -59,7 +59,7 @@ export function exportProfile(store: Store): Uint8Array {
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento e os servidores de IA só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, ...preferences } = settings
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
@@ -431,8 +431,10 @@ function readSettings(value: unknown): Partial<Settings> {
   // `endpoints` fica de fora: um arquivo de outra pessoa não escolhe para onde vão as evidências.
   const checks: { [K in keyof Settings]?: Check<Settings[K]> } = {
     mask: boolean,
-    connector: oneOf(Object.keys(DEFAULT_SETTINGS.models) as (keyof typeof CONNECTOR_NAME & Settings['connector'])[]),
-    models: texts(DEFAULT_SETTINGS.models),
+    connector: oneOf(Object.keys(CONNECTOR_NAME) as Settings['connector'][]),
+    // Uma conexão que ainda não existia quando o perfil foi exportado fica no padrão.
+    models: (item, where) => texts(DEFAULT_SETTINGS.models)({ ...DEFAULT_SETTINGS.models, ...record(item, where) }, where),
+    ideOnly: boolean,
     viewport: nullable(viewport),
     testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
     testWindow: boolean,

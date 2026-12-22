@@ -99,6 +99,7 @@ it('o login gravado passa com a pessoa já dentro do sistema, e o login dela con
   expect(saved.steps[1]).toMatchObject({ action: 'preencher', value: CNPJ })
   // Na tela, o documento aparece pelo nome, no Gherkin e no código.
   await ui.getByRole('button', { name: 'Testes', exact: true }).click()
+  await sentinel.openItem('Entrar com CNPJ')
   await ui.locator('.steps').getByText('<CNPJ_DE_TESTE>').waitFor()
   await ui.getByRole('button', { name: 'Ver código' }).click()
   await vi.waitFor(async () => expect(await ui.locator('pre.code').innerText()).toContain('CNPJ_DE_TESTE'))

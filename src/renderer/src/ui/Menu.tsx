@@ -4,7 +4,7 @@ import { useId, type KeyboardEvent, type ReactNode } from 'react'
 const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)')]
 
 /** Ações menos usadas. O popover nativo cuida do Esc, do clique fora e da camada. */
-export function Menu({ label, children }: { label: string; children: ReactNode }) {
+export function Menu({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   const id = useId()
   const move = (event: KeyboardEvent<HTMLElement>) => {
     const list = items(event.currentTarget)
@@ -17,7 +17,7 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
   return (
     <>
       <button type="button" popoverTarget={id} aria-haspopup="menu">
-        <Ellipsis size={15} aria-hidden /> {label}
+        {icon ?? <Ellipsis size={15} aria-hidden />} {label}
       </button>
       <div
         id={id}
@@ -35,7 +35,7 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
 }
 
 interface ItemProps {
-  icon: ReactNode
+  icon?: ReactNode
   danger?: boolean
   disabled?: boolean
   onClick: () => void

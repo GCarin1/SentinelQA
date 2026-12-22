@@ -32,11 +32,11 @@ afterAll(async () => {
 }, 20_000)
 
 it('conecta o Cursor e o Claude Code pela interface, sem terminal', async () => {
-  await go('IDE')
+  await go('Configurações')
   for (const name of ['Cursor', 'Claude Code']) {
-    const card = ui.getByRole('group', { name, exact: true })
+    const card = ui.getByRole('group', { name: `${name}, na IDE`, exact: true })
     await card.getByRole('button', { name: 'Conectar', exact: true }).click()
-    await card.getByText('Conectado', { exact: true }).waitFor()
+    await card.getByRole('button', { name: 'Desconectar' }).waitFor()
   }
   sentinel.shot('ide')
   const { mcpServers } = JSON.parse(readFileSync(join(sentinel.home, '.cursor', 'mcp.json'), 'utf8'))
@@ -47,12 +47,9 @@ it('conecta o Cursor e o Claude Code pela interface, sem terminal', async () => 
   expect(result.tools.length).toBeGreaterThan(10)
 })
 
-it('a IDE pega a tarefa da fila, testa o sistema e o resultado aparece no aplicativo', async () => {
-  await ui.getByLabel('Pedido').fill('Teste o acesso do gerente')
-  await go('Pôr na fila')
-  await ui.getByText('Na fila', { exact: true }).waitFor()
-  expect(await ide.tool('proxima_tarefa')).toContain('Teste o acesso do gerente')
-  await ui.getByText('Em uso agora por: cursor-teste').waitFor()
+it('a IDE testa o sistema por conta própria, com as ferramentas do aplicativo', async () => {
+  await ide.tool('listar_testes')
+  await ui.getByRole('group', { name: 'Cursor, na IDE' }).getByText('Em uso').waitFor()
 
   const page = await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Acesso do gerente' })
   const after = await ide.tool('navegador_agir', {
@@ -72,10 +69,6 @@ it('a IDE pega a tarefa da fila, testa o sistema e o resultado aparece no aplica
   expect(await ide.tool('criar_bug', { titulo: 'Senha sem proteção', descricao: 'Vista no login.', severidade: 'alta' })).toContain('Bug 1 criado')
   await ide.tool('navegador_encerrar')
   expect(await ide.tool('executar_teste', { id: 1 })).toContain('passou')
-
-  await ide.tool('concluir_tarefa', { id: 1, resultado: 'Teste 1 criado e aprovado.' })
-  await ui.getByText('Teste 1 criado e aprovado.').waitFor()
-  sentinel.shot('ide-tarefa')
 })
 
 it('o agente da IDE lê um método salvo e o usa em um passo', async () => {
@@ -118,17 +111,75 @@ it('o agente da IDE simula a API, confere campos do JSON e liga o teste à regra
   await ui.getByText('1 de 1 regras têm teste.').waitFor()
 }, 20_000)
 
-it('o bug enviado para a IDE volta com o texto escrito por ela', async () => {
+/** A chamada em que o agente da IDE está à escuta agora. */
+let listening: Promise<string>
+const listen = (tool: string, args: object = {}) => {
+  listening = ide.tool(tool, args)
+  listening.catch(() => {})
+}
+/** O pedido que chegou e o número dele. */
+const read = (text: string) => ({ id: Number(/^Pedido (\d+) do SentinelQA/.exec(text)![1]), text })
+
+it('o texto de um bug é organizado pela IDE escolhida no seletor e volta para revisão', async () => {
   await go('Bugs')
-  await sentinel.more('Enviar para a IDE')
-  await ui.getByText('Bug na fila da IDE').waitFor()
-  const task = await ide.tool('proxima_tarefa')
-  expect(task).toContain('Vista no login.')
-  await ide.tool('atualizar_bug', { id: 1, titulo: 'Senha trafega em texto puro', descricao: '### Resumo\nNovo texto.', severidade: 'critica' })
+  await sentinel.openItem('Senha sem proteção')
+  await go('Editar')
+  await ui.getByLabel('IA', { exact: true }).selectOption({ label: 'Cursor, na IDE' })
+  await go('Organizar com IA')
+  // Ninguém está à escuta: o aplicativo abre o chat com o texto pronto e espera a pessoa confirmar lá.
+  const bar = ui.getByRole('status', { name: 'Pedido à IDE Cursor' })
+  await bar.getByText('O chat abriu com o texto pronto.').waitFor()
+  await sentinel.uiShot('ide-espera')
+  const [url] = await sentinel.opened()
+  expect(url).toMatch(/^cursor:\/\/anysphere\.cursor-deeplink\/prompt\?text=/)
+  expect(decodeURIComponent(url!)).toContain('esperar_pedido')
+
+  const { id, text } = read(await ide.tool('esperar_pedido'))
+  expect(text).toContain('Vista no login.')
+  await bar.waitFor({ state: 'detached' })
+  listen('responder_pedido', { id, resposta: { title: 'Senha trafega em texto puro', description: '### Resumo\nNovo texto.', severity: 'critica' } })
   await vi.waitFor(async () => expect(await ui.getByLabel('Título').inputValue()).toBe('Senha trafega em texto puro'))
-  await ide.tool('concluir_tarefa', { id: 2, resultado: 'Bug reescrito.' })
-  expect(await ide.tool('proxima_tarefa')).toContain('fila está vazia')
+  // Nada muda no bug salvo antes de a pessoa salvar.
+  expect(await ide.tool('listar_bugs')).toContain('Senha sem proteção')
+  await go('Salvar alterações')
+  await ui.getByText('Bug 1 atualizado.').waitFor()
+
+  await go('Editar')
+  await ui.getByLabel('IA', { exact: true }).selectOption({ label: 'Cursor, na IDE' })
+  // Com o agente à escuta, o próximo pedido chega sem abrir a IDE de novo. Cancelado, a resposta atrasada não aparece.
+  await go('Organizar com IA')
+  const second = read(await listening)
+  await bar.getByRole('button', { name: 'Cancelar pedido' }).click()
+  await ui.getByText('Pedido à IDE cancelado.').waitFor()
+  expect(await sentinel.opened()).toHaveLength(1)
+  listen('responder_pedido', { id: second.id, resposta: '{"title":"Tarde demais","description":"x","severity":"baixa"}' })
+  await ide.tool('listar_testes')
+  expect(await ui.getByLabel('Título').inputValue()).toBe('Senha trafega em texto puro')
 })
+
+it('um agente do aplicativo conduz o navegador com as decisões da IDE e salva o teste', async () => {
+  await go('Agente')
+  await go('Novo agente')
+  await ui.getByLabel('Pedido ao agente').fill(`Teste o acesso em ${system.origin}/login`)
+  await ui.getByLabel('IA do agente').selectOption({ label: 'Cursor, na IDE' })
+  await go('Iniciar agente')
+  // O pedido chega à escuta que já estava aberta, junto do aviso de que a resposta anterior foi descartada.
+  const received = await listening
+  expect(received).toContain('a resposta foi descartada')
+  const first = read(received.slice(received.indexOf('Pedido')))
+  expect(first.text).toContain('Teste o acesso em')
+  await ui.getByText('Aguardando: Cursor, na IDE.').waitFor()
+  const second = read(await ide.tool('responder_pedido', { id: first.id, resposta: { mensagem: 'Vou abrir o login', plano: [{ cenario: 'Gerente entra' }], acoes: [{ acao: 'abrir', url: `${system.origin}/login` }], bugs: [], concluido: false } }))
+  const acoes = [
+    { acao: 'selecionar', ref: refOf(second.text, 'Perfil'), valor: 'Gerente' },
+    { acao: 'clicar', ref: refOf(second.text, 'Entrar') },
+    { acao: 'ver-texto', valor: 'Bem-vinda, Gerente' },
+  ]
+  sentinel.shot('ide-agente')
+  listen('responder_pedido', { id: second.id, resposta: { mensagem: 'Vou entrar', acoes, bugs: [], teste: { funcionalidade: 'Acesso', cenario: 'Gerente entra pela IDE' }, concluido: true } })
+  await go('Abrir o teste salvo')
+  await ui.getByRole('heading', { name: 'Gerente entra pela IDE' }).waitFor()
+}, 20_000)
 
 it('interromper no aplicativo tira o navegador da IDE', async () => {
   await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Outro teste' })
@@ -139,18 +190,46 @@ it('interromper no aplicativo tira o navegador da IDE', async () => {
   await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'De novo' })
 })
 
-it('quando a IDE fecha, a tarefa volta para a fila e o navegador é liberado', async () => {
-  await go('IDE')
-  await ui.getByLabel('Pedido').fill('Tarefa interrompida')
-  await go('Pôr na fila')
-  await ui.getByText('Na fila', { exact: true }).waitFor()
-  await ide.tool('proxima_tarefa')
-  await ui.getByText('Com a IDE', { exact: true }).waitFor()
+it('quando a IDE fecha, o pedido volta à espera e o navegador é liberado', async () => {
+  await go('Bugs')
+  await go('Editar')
+  await ui.getByLabel('IA', { exact: true }).selectOption({ label: 'Cursor, na IDE' })
+  await go('Organizar com IA')
+  expect(await listening).toContain('Senha trafega')
+  const before = (await sentinel.opened()).length
   ide.stop()
-  await ui.getByText('Na fila', { exact: true }).waitFor()
-  await ui.getByText('Nenhuma IDE em uso agora.').waitFor()
-  await ui.locator('.running').waitFor({ state: 'detached' })
-})
+  const bar = ui.getByRole('status', { name: 'Pedido à IDE Cursor' })
+  await bar.getByText('Esperando Cursor').waitFor({ timeout: 20_000 })
+  await ui.locator('.sidebar .running').waitFor({ state: 'detached' })
+  await bar.getByText('Cursor foi fechado no meio do pedido.').waitFor()
+  expect((await sentinel.opened()).length).toBe(before)
+  await bar.getByRole('button', { name: 'Abrir de novo' }).click()
+  await vi.waitFor(async () => expect((await sentinel.opened()).length).toBe(before + 1))
+  await bar.getByRole('button', { name: 'Cancelar pedido' }).click()
+  await bar.waitFor({ state: 'detached' })
+}, 40_000)
+
+it('com a opção de usar só a IDE, nenhum programa de assinatura é aberto', async () => {
+  await go('Configurações')
+  await ui.getByLabel('Usar só a IDE').click()
+  await ui.getByRole('group', { name: 'OpenAI ou compatível' }).waitFor({ state: 'detached' })
+  await sentinel.uiShot('ide-exclusiva')
+  // Verificações iniciadas antes da troca terminam primeiro.
+  await ui.waitForTimeout(1_000)
+  const before = readFileSync(sentinel.commands, 'utf8')
+  await go('Verificar de novo')
+  await ui.getByRole('group', { name: 'Claude Code, na IDE' }).getByRole('button', { name: 'Desconectar' }).waitFor()
+  await go('Bugs')
+  await go('Editar')
+  const options = await ui.getByLabel('IA', { exact: true }).locator('option').allInnerTexts()
+  expect(options.filter((text) => !text.includes('na IDE'))).toEqual([])
+  const refused = await ui.evaluate(() => (window as any).sentinel.askBug(1, 'nota', { connector: 'claude', model: '' }).catch((error: Error) => error.message))
+  expect(refused).toContain('Só a IDE está liberada')
+  expect(readFileSync(sentinel.commands, 'utf8')).toBe(before)
+  await go('Configurações')
+  await ui.getByLabel('Usar só a IDE').click()
+  await ui.getByRole('group', { name: 'OpenAI ou compatível' }).waitFor()
+}, 20_000)
 
 it('a chave de API vai cifrada para o cofre e o modelo local responde', async () => {
   // Sem chaveiro no ambiente de teste, o Electron usa a cifra embutida dele.
@@ -170,6 +249,7 @@ it('a chave de API vai cifrada para o cofre e o modelo local responde', async ()
   for (const file of files) expect(readFileSync(join(sentinel.dir, 'dados', file), 'latin1')).not.toContain('sk-segredo-123')
 
   await go('Bugs')
+  await go('Editar')
   await go('Organizar com IA')
   await vi.waitFor(async () => expect(await ui.getByLabel('Título').inputValue()).toBe('Título do modelo'))
   expect(system.authorization).toBe('Bearer sk-segredo-123')

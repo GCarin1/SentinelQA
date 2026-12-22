@@ -4,11 +4,12 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import type { Handshake } from '../../shared/ide'
+import { LISTEN_TOOLS, type Handshake } from '../../shared/ide'
 
 /** Uma IDE conectada. `close` devolve o que ela deixou em andamento. */
 export interface IdeSession {
-  call(tool: string, args: Record<string, unknown>): Promise<string>
+  /** `onCancel` recebe como desistir da chamada, quando ela aceita. */
+  call(tool: string, args: Record<string, unknown>, onCancel: (cancel: () => void) => void): Promise<string>
   close(): void
 }
 
@@ -19,13 +20,11 @@ const sameToken = (a: string, b: string) => a.length === b.length && timingSafeE
 export class IdeServer {
   private server: Server
   private sockets = new Set<Socket>()
-  private online: string[] = []
   private stopped = false
 
   constructor(
     private file: string,
     private createSession: (client: string) => IdeSession,
-    private onOnline: (clients: string[]) => void,
   ) {
     this.server = createServer((socket) => this.accept(socket))
   }
@@ -57,7 +56,8 @@ export class IdeServer {
   private accept(socket: Socket): void {
     this.sockets.add(socket)
     let session: IdeSession | null = null
-    let client = ''
+    /** Chamadas à escuta e como desistir de cada uma. */
+    const cancels = new Map<unknown, () => void>()
     // Uma chamada por vez: as ações dependem da página que a anterior deixou.
     let queue = Promise.resolve()
     const timer = setTimeout(() => socket.destroy(), HELLO_TIMEOUT)
@@ -67,8 +67,6 @@ export class IdeServer {
       this.sockets.delete(socket)
       if (!session || this.stopped) return
       session.close()
-      this.online.splice(this.online.indexOf(client), 1)
-      this.onOnline([...this.online])
     })
     const reply = (message: object) => void (socket.writable && socket.write(JSON.stringify(message) + '\n'))
 
@@ -82,18 +80,23 @@ export class IdeServer {
       if (!session) {
         if (!sameToken(String(message['token']), this.handshake.token)) return void socket.destroy()
         clearTimeout(timer)
-        client = String(message['client'])
-        session = this.createSession(client)
-        this.online.push(client)
-        return this.onOnline([...this.online])
+        session = this.createSession(String(message['client']))
+        return
       }
+      if ('cancel' in message) return void cancels.get(message['cancel'])?.()
       const current = session
-      queue = queue
-        .then(() => current.call(String(message['tool']), (message['args'] ?? {}) as Record<string, unknown>))
-        .then(
-          (text) => reply({ id: message['id'], text }),
-          (error: Error) => reply({ id: message['id'], error: error.message }),
-        )
+      const { id } = message
+      const tool = String(message['tool'])
+      const work = () =>
+        current
+          .call(tool, (message['args'] ?? {}) as Record<string, unknown>, (cancel) => cancels.set(id, cancel))
+          .then(
+            (text) => reply({ id, text }),
+            (error: Error) => reply({ id, error: error.message }),
+          )
+          .finally(() => cancels.delete(id))
+      if (LISTEN_TOOLS.includes(tool)) void work()
+      else queue = queue.then(work)
     })
   }
 }
