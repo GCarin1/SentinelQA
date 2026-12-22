@@ -75,7 +75,7 @@ it('a IDE pega a tarefa da fila, testa o sistema e o resultado aparece no aplica
 
 it('o bug enviado para a IDE volta com o texto escrito por ela', async () => {
   await go('Bugs')
-  await go('Enviar para a IDE')
+  await sentinel.more('Enviar para a IDE')
   await ui.getByText('Bug na fila da IDE').waitFor()
   const task = await ide.tool('proxima_tarefa')
   expect(task).toContain('Vista no login.')

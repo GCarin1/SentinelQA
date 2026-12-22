@@ -12,7 +12,7 @@ const sentinel = new TestApp('return {}')
 const reportFile = join(sentinel.dir, 'relatorio.html')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const dots = (kind: string) => ui.locator(`.bug-list .dot.${kind}`).count()
+const dots = (kind: string) => ui.locator(`.bug-list .status.${kind}`).count()
 
 beforeAll(async () => {
   await system.start()
@@ -41,9 +41,9 @@ it('executa só a funcionalidade escolhida e diz o que falhou', async () => {
   await ui.getByLabel('Funcionalidade').selectOption('Acesso')
   await button('Executar todos').click()
   await ui.getByText('1 de 2 falharam: Mostra o botão.').waitFor({ timeout: 15_000 })
-  await vi.waitFor(async () => expect([await dots('ok'), await dots('critica')]).toEqual([1, 1]))
+  await vi.waitFor(async () => expect([await dots('ok'), await dots('erro')]).toEqual([1, 1]))
   await ui.getByLabel('Funcionalidade').selectOption('')
-  expect([await dots('ok'), await dots('critica')]).toEqual([1, 1])
+  expect([await dots('ok'), await dots('erro')]).toEqual([1, 1])
 })
 
 it('exporta o relatório que qualquer navegador abre', async () => {
@@ -63,7 +63,7 @@ it('exporta o relatório que qualquer navegador abre', async () => {
 })
 
 it('edita, acrescenta e reordena passos, e o teste corrigido passa', async () => {
-  await ui.getByRole('button', { name: /^Mostra o botão/ }).click()
+  await ui.getByRole('button', { name: /Mostra o botão/ }).click()
   await button('Editar passos').click()
   await ui.getByLabel('Texto que aparece').fill('')
   await button('Salvar passos').click()
@@ -92,6 +92,7 @@ it('edita, acrescenta e reordena passos, e o teste corrigido passa', async () =>
 })
 
 it('no horário agendado, executa sozinho e avisa', async () => {
+  await sentinel.unfold('.run-options')
   await ui.getByText('Agendamento: desligado').click()
   const soon = new Date(Date.now() + 2 * 60_000)
   await ui.getByLabel('Horário').fill(soon.toTimeString().slice(0, 5))

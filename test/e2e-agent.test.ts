@@ -24,6 +24,7 @@ afterAll(async () => {
 
 it('guarda a especificação do sistema', async () => {
   await ui.getByRole('button', { name: 'Conhecimento' }).click()
+  await ui.getByRole('button', { name: 'Escrever' }).click()
   await ui.getByLabel('Título').fill('Regras de acesso')
   await ui.getByLabel('Conteúdo').fill('Ao entrar como gerente, a mensagem deve ser "Bem-vinda, Gerente".')
   await ui.getByRole('button', { name: 'Salvar', exact: true }).click()
@@ -88,7 +89,7 @@ it('falha com motivo quando o seletor muda, e só troca o teste após aprovaçã
 })
 
 it('exporta .feature e .spec.ts sem a senha', async () => {
-  await ui.getByRole('button', { name: 'Exportar' }).click()
+  await sentinel.more('Exportar')
   await ui.getByText('Exportado em').waitFor()
   const files = readdirSync(sentinel.exports).sort()
   expect(files.map((file) => file.replace(/^.*\d-gerente-entra/, ''))).toEqual(['.feature', '.spec.ts'])

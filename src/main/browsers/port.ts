@@ -34,7 +34,8 @@ export function normalizeUrl(input: string): string {
   if (!text) throw new Error('Informe um endereço.')
   const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(text)
   const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(text)
-  const url = new URL(hasScheme ? text : `${local ? 'http' : 'https'}://${text}`)
+  const url = URL.parse(hasScheme ? text : `${local ? 'http' : 'https'}://${text}`)
+  if (!url) throw new Error(`Este endereço não é válido: ${text}`)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('Só é possível abrir endereços http e https.')
   }

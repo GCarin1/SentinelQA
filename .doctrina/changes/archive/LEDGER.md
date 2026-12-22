@@ -26,3 +26,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0025-saude-dos-testes — Saúde dos testes (specs: observabilidade MODIFIED)
 - 2026-12-22 — 0026-exemplos-criados-pela-ia — Exemplos criados pela IA (specs: modo-agente MODIFIED)
 - 2026-12-22 — 0027-importar-especificacoes-em-pdf — Importar especificações em PDF (specs: base-de-conhecimento MODIFIED)
+- 2026-12-22 — 0028-revisao-de-design-e-ux — Revisão de design e UX (specs: navegador MODIFIED)

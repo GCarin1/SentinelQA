@@ -1,0 +1,93 @@
+{
+  "change": "0028-revisao-de-design-e-ux",
+  "title": "Revisão de design e UX",
+  "lane": "product",
+  "why": "Revisar o design e a experiência de uso de todas as telas: hierarquia, navegação, estados, transições e respostas visuais",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Enquanto nenhum site estiver aberto, o sistema deve exibir a tela inicial com um campo de endereço no lugar do site."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando o usuário recolhe ou redimensiona o painel de rede e console, o sistema deve ajustar o site ao espaço livre e lembrar a escolha."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "O sistema não deve exibir um aviso atrás do site aberto."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "Sem site aberto, a camada do site fica oculta e a tela inicial abre o endereço informado",
+      "proof": "test/e2e-ui.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "Com o painel aberto, redimensionado ou recolhido, a posição do site coincide com a área reservada a ele",
+      "proof": "test/e2e-ui.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "O aviso no Navegador aparece abaixo do site, com o painel aberto ou recolhido",
+      "proof": "test/e2e-ui.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Base visual, estrutura e navegador",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Comparação de períodos e agrupamento por semana",
+      "kind": "run",
+      "command": "npx vitest run test/metrics.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Testes da interface nova e dos caminhos que mudaram",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-ui.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/renderer/src/**",
+      "src/main/browsers/embedded.ts",
+      "src/main/browsers/port.ts",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/shared/types.ts",
+      "src/shared/metrics.ts",
+      "src/renderer/src/ObservabilityPage.tsx",
+      "test/metrics.test.ts",
+      "test/e2e*.ts",
+      "test/app.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

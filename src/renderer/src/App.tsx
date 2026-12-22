@@ -1,5 +1,18 @@
-import { BookOpen, Bot, Bug as BugIcon, ChartColumn, Download, Globe, ListChecks, Plug, Settings as SettingsIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  BookOpen,
+  Bot,
+  Bug as BugIcon,
+  ChartColumn,
+  Download,
+  Globe,
+  ListChecks,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plug,
+  Settings as SettingsIcon,
+  ShieldCheck,
+} from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
@@ -11,18 +24,30 @@ import { KnowledgePage } from './KnowledgePage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
 import { TestsPage } from './TestsPage'
+import { ConfirmHost } from './ui/Dialog'
+import { Toast } from './ui/Toast'
 
 export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'conhecimento' | 'ide' | 'configuracoes'
 
-const PAGES = [
-  { id: 'navegador', label: 'Navegador', Icon: Globe },
-  { id: 'agente', label: 'Agente', Icon: Bot },
-  { id: 'testes', label: 'Testes', Icon: ListChecks },
-  { id: 'bugs', label: 'Bugs', Icon: BugIcon },
-  { id: 'observabilidade', label: 'Observabilidade', Icon: ChartColumn },
-  { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
-  { id: 'ide', label: 'IDE', Icon: Plug },
-  { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
+const GROUPS = [
+  {
+    title: 'Testar',
+    pages: [
+      { id: 'navegador', label: 'Navegador', Icon: Globe },
+      { id: 'agente', label: 'Agente', Icon: Bot },
+      { id: 'testes', label: 'Testes', Icon: ListChecks },
+      { id: 'bugs', label: 'Bugs', Icon: BugIcon },
+    ],
+  },
+  { title: 'Acompanhar', pages: [{ id: 'observabilidade', label: 'Observabilidade', Icon: ChartColumn }] },
+  {
+    title: 'Preparar',
+    pages: [
+      { id: 'conhecimento', label: 'Conhecimento', Icon: BookOpen },
+      { id: 'ide', label: 'IDE', Icon: Plug },
+      { id: 'configuracoes', label: 'Configurações', Icon: SettingsIcon },
+    ],
+  },
 ] as const
 
 export interface Notice {
@@ -80,18 +105,48 @@ export function App() {
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
 
+  // O marcador desliza até a página escolhida.
+  const nav = useRef<HTMLElement>(null)
+  const [marker, setMarker] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    setMarker(nav.current?.querySelector<HTMLElement>('[aria-current=page]')?.offsetTop ?? null)
+  }, [page, ready, settings.compactSidebar])
+
   if (!ready) return null
+  const compact = settings.compactSidebar
   return (
-    <div className="app">
-      <nav className="sidebar">
-        <div className="brand">SentinelQA</div>
-        {PAGES.map(({ id, label, Icon }) => (
-          <button key={id} className="nav" aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
-            <Icon size={16} /> {label}
-            {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
-            {id === 'agente' && running.length > 0 && <small className="running">{running.length} ativo{running.length > 1 && 's'}</small>}
-            {id === 'testes' && testProgress.length > 0 && <small className="running">{testProgress.length} ativo{testProgress.length > 1 && 's'}</small>}
-          </button>
+    <div className={compact ? 'app compact' : 'app'}>
+      <nav className="sidebar" ref={nav}>
+        <div className="brand">
+          <ShieldCheck size={20} strokeWidth={1.75} aria-hidden /> <span>SentinelQA</span>
+        </div>
+        {marker !== null && <i className="marker" style={{ transform: `translateY(${marker}px)` }} aria-hidden />}
+        {GROUPS.map(({ title, pages }) => (
+          <div key={title} className="nav-group" role="group" aria-label={title}>
+            <small aria-hidden>{title}</small>
+            {pages.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                className="nav"
+                title={compact ? label : undefined}
+                aria-current={page === id ? 'page' : undefined}
+                onClick={() => setPage(id)}
+              >
+                <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
+                {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
+                {id === 'agente' && running.length > 0 && (
+                  <small className="running">
+                    {running.length} ativo{running.length > 1 && 's'}
+                  </small>
+                )}
+                {id === 'testes' && testProgress.length > 0 && (
+                  <small className="running">
+                    {testProgress.length} ativo{testProgress.length > 1 && 's'}
+                  </small>
+                )}
+              </button>
+            ))}
+          </div>
         ))}
         <div className="spacer" />
         {update && update.status !== 'nenhuma' && (
@@ -101,26 +156,28 @@ export function App() {
               disabled={update.status === 'baixando' || update.status === 'instalando'}
               onClick={() => void sentinel.update()}
             >
-              <Download size={14} />
-              {update.status === 'baixando'
-                ? `Baixando ${update.percent}%`
-                : update.status === 'instalando'
-                  ? 'Instalando'
-                  : `Atualizar para ${update.version}`}
+              <Download size={15} aria-hidden />
+              <span>
+                {update.status === 'baixando'
+                  ? `Baixando ${update.percent}%`
+                  : update.status === 'instalando'
+                    ? 'Instalando'
+                    : `Atualizar para ${update.version}`}
+              </span>
             </button>
             {update.message && <p className="error-text">{update.message}</p>}
           </div>
         )}
+        <button
+          className="nav fold"
+          aria-label={compact ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
+          title={compact ? 'Expandir' : undefined}
+          onClick={() => void save({ compactSidebar: !compact })}
+        >
+          {compact ? <PanelLeftOpen size={17} strokeWidth={1.75} /> : <PanelLeftClose size={17} strokeWidth={1.75} />} <span>Recolher</span>
+        </button>
       </nav>
       <main>
-        {notice && (
-          <div className={`notice ${notice.kind}`} role="status">
-            <span>{notice.text}</span>
-            <button className="link" onClick={() => setNotice(null)}>
-              Fechar
-            </button>
-          </div>
-        )}
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
@@ -186,7 +243,9 @@ export function App() {
           />
         )}
         {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} notify={setNotice} />}
+        <Toast notice={notice} close={() => setNotice(null)} />
       </main>
+      <ConfirmHost />
     </div>
   )
 }

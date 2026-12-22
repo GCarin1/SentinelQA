@@ -36,6 +36,7 @@ async function start(goal: string, browser: string, viewport: string): Promise<v
   const another = ui.getByRole('button', { name: 'Novo agente' })
   if (await another.isVisible()) await another.click()
   await ui.getByLabel('Pedido ao agente').fill(goal)
+  await sentinel.unfold('.agent-options')
   await ui.getByLabel('Navegador do agente').selectOption({ label: browser })
   await ui.getByLabel('Viewport do agente').selectOption({ label: viewport })
   await ui.getByRole('button', { name: 'Iniciar agente' }).click()
@@ -49,7 +50,7 @@ declare global {
 }
 
 const agents = () => ui.locator('.agent-list li')
-const finished = () => ui.locator('.agent-list .dot.ok').count()
+const finished = () => ui.locator('.agent-list .status.ok').count()
 
 it('coordena três agentes ao mesmo tempo, em navegadores e viewports diferentes', async () => {
   await ui.getByRole('button', { name: 'Agente', exact: true }).click()
@@ -61,6 +62,7 @@ it('coordena três agentes ao mesmo tempo, em navegadores e viewports diferentes
   await expect.poll(() => ui.locator('.agent-grid img').count(), { timeout: 15_000 }).toBe(2)
   await sentinel.uiShot('agentes-em-paralelo')
   await ui.getByRole('button', { name: 'Novo agente' }).click()
+  await sentinel.unfold('.agent-options')
   await ui.getByLabel('Navegador do agente').selectOption({ label: 'Chrome' })
   await sentinel.uiShot('novo-agente')
   await ui.getByRole('button', { name: 'Cancelar' }).click()
@@ -97,10 +99,11 @@ it('interrompe só o agente escolhido', async () => {
 it('executa todos os testes no Chrome, em paralelo e sem IA', async () => {
   system.received = []
   await ui.getByRole('button', { name: 'Testes' }).click()
+  await sentinel.unfold('.run-options')
   await ui.getByRole('combobox', { name: 'Navegador' }).selectOption({ label: 'Chrome' })
   await ui.getByLabel('Mostrar a janela').click()
   await ui.getByRole('button', { name: 'Executar todos' }).click()
-  await expect.poll(() => ui.locator('.bug-list .dot.ok').count(), { timeout: 25_000 }).toBe(3)
+  await expect.poll(() => ui.locator('.bug-list .status.ok').count(), { timeout: 25_000 }).toBe(3)
   await ui.getByText('no Chrome').waitFor()
   expect(system.received).toHaveLength(3)
   sentinel.shot('testes-no-chrome')
@@ -116,6 +119,6 @@ it('cria a tabela de exemplos quando o pedido varia os dados', async () => {
   await ui.getByRole('button', { name: 'Executar', exact: true }).click()
   await ui.getByText('última execução em').waitFor({ timeout: 20_000 })
   expect((system.received as { perfil: string }[]).map(({ perfil }) => perfil)).toEqual(['Gerente', 'Gerente', 'Cliente'])
-  expect(await ui.locator('.steps .examples .dot.ok').count()).toBe(2)
+  expect(await ui.locator('.steps .examples .status.ok').count()).toBe(2)
   await sentinel.uiShot('exemplos-da-ia')
 })

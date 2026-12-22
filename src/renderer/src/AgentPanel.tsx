@@ -1,4 +1,4 @@
-import { Check, CircleAlert, LoaderCircle, Plus, Square, X } from 'lucide-react'
+import { Check, ChevronRight, CircleAlert, ListChecks, LoaderCircle, Plus, SendHorizontal, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { CONNECTOR_NAME } from '../../shared/connectors'
@@ -6,6 +6,7 @@ import type { AgentMode, AgentState, DisplayInfo, Settings, Viewport } from '../
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { BrowserSelect } from './BrowserSelect'
+import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
 
 const MODES: { id: AgentMode; label: string; hint: string }[] = [
@@ -14,9 +15,9 @@ const MODES: { id: AgentMode; label: string; hint: string }[] = [
   { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
 ]
 
-export function agentStatus({ running, entries }: AgentState): { label: string; className: string } {
-  if (running) return { label: 'Em execução', className: 'alta' }
-  return entries.at(-1)?.kind === 'fim' ? { label: 'Concluído', className: 'ok' } : { label: 'Parou', className: 'critica' }
+export function agentStatus({ running, entries }: AgentState): { label: string; tone: Tone } {
+  if (running) return { label: 'Em execução', tone: 'andamento' }
+  return entries.at(-1)?.kind === 'fim' ? { label: 'Concluído', tone: 'ok' } : { label: 'Parou', tone: 'erro' }
 }
 
 interface Props {
@@ -46,7 +47,7 @@ export function AgentPanel({ agents, agent, select, settings, notify, openTest }
       {agents.length > 0 && (
         <ul className="agent-list">
           {agents.map((item) => {
-            const { label, className } = agentStatus(item)
+            const { label, tone } = agentStatus(item)
             return (
               <li key={item.id} className="row">
                 <button
@@ -57,17 +58,30 @@ export function AgentPanel({ agents, agent, select, settings, notify, openTest }
                     select(item.id)
                   }}
                 >
-                  <i className={`dot ${className}`} title={label} />
-                  <span>
-                    {BROWSER_LABEL[item.browser]}: {item.goal}
-                  </span>
+                  <StatusIcon tone={tone} />
+                  <div>
+                    <span title={item.goal}>{item.goal}</span>
+                    <small>
+                      {label}, {BROWSER_LABEL[item.browser]}, {item.viewport.width} x {item.viewport.height}
+                    </small>
+                  </div>
                 </button>
                 {item.running ? (
-                  <button className="icon" aria-label="Interromper agente" title="Interromper" onClick={() => sentinel.stopAgent(item.id).catch(fail)}>
+                  <button
+                    className="icon"
+                    aria-label="Interromper agente"
+                    title="Interromper"
+                    onClick={() => sentinel.stopAgent(item.id).catch(fail)}
+                  >
                     <Square size={13} />
                   </button>
                 ) : (
-                  <button className="icon" aria-label="Remover agente" title="Remover da lista" onClick={() => sentinel.removeAgent(item.id).catch(fail)}>
+                  <button
+                    className="icon"
+                    aria-label="Remover agente"
+                    title="Remover da lista"
+                    onClick={() => sentinel.removeAgent(item.id).catch(fail)}
+                  >
                     <X size={14} />
                   </button>
                 )}
@@ -145,56 +159,66 @@ function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
         ))}
       </div>
       <p className="hint">{MODES.find(({ id }) => id === mode)!.hint}</p>
-      <BrowserSelect label="Navegador do agente" value={browser} onChange={setBrowser} notify={notify} />
-      <label>
-        Viewport do agente
-        <select
-          value={viewport ? PRESETS.findIndex(({ size }) => size === viewport) : -1}
-          onChange={({ target }) => setViewport(PRESETS[Number(target.value)]?.size ?? null)}
-        >
-          <option value={-1}>O mesmo da aba Navegador</option>
-          {PRESETS.map(({ label }, index) => (
-            <option key={label} value={index}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {browser === 'embutido' ? (
-        <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
-      ) : (
-        <>
-          <label className="check">
-            <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
-            Mostrar a janela do navegador
+      <details className="agent-options">
+        <summary>
+          <ChevronRight size={14} aria-hidden /> <span>Navegador e tela</span>{' '}
+          <small>
+            {BROWSER_LABEL[browser]}, {viewport ? `${viewport.width} x ${viewport.height}` : 'tela da aba Navegador'}
+          </small>
+        </summary>
+        <div className="fold-body">
+          <BrowserSelect label="Navegador do agente" value={browser} onChange={setBrowser} notify={notify} />
+          <label>
+            Viewport do agente
+            <select
+              value={viewport ? PRESETS.findIndex(({ size }) => size === viewport) : -1}
+              onChange={({ target }) => setViewport(PRESETS[Number(target.value)]?.size ?? null)}
+            >
+              <option value={-1}>O mesmo da aba Navegador</option>
+              {PRESETS.map(({ label }, index) => (
+                <option key={label} value={index}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </label>
-          {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
-            <label>
-              Monitor
-              <select value={displayId ?? ''} onChange={({ target }) => setDisplayId(target.value ? Number(target.value) : null)}>
-                <option value="">Distribuir entre os monitores</option>
-                {displays.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {browser === 'embutido' ? (
+            <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
+          ) : (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
+                Mostrar a janela do navegador
+              </label>
+              {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
+                <label>
+                  Monitor
+                  <select value={displayId ?? ''} onChange={({ target }) => setDisplayId(target.value ? Number(target.value) : null)}>
+                    <option value="">Distribuir entre os monitores</option>
+                    {displays.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="check">
+                <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
+                Usar o login do navegador embutido
+              </label>
+              <p className="hint">
+                {useLogin
+                  ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
+                  : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
+              </p>
+            </>
           )}
-          <label className="check">
-            <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
-            Usar o login do navegador embutido
-          </label>
-          <p className="hint">
-            {useLogin
-              ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
-              : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
-          </p>
-        </>
-      )}
+        </div>
+      </details>
       <p className="hint">
-        O pedido vai à IA ({CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo
-        são os de Configurações no momento do envio.
+        O pedido vai à IA ({CONNECTOR_NAME[settings.connector]}) como você escreveu, sem mascaramento. A conexão e o modelo são os de
+        Configurações no momento do envio.
       </p>
       <div className="row wrap">
         <button className="primary" disabled={!goal.trim()}>
@@ -242,10 +266,12 @@ function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<
           </div>
         ))}
         {agent.running && agent.entries.at(-1)?.outcome !== 'andamento' && (
-          <p className="hint">Aguardando: {CONNECTOR_NAME[agent.connector]}.</p>
+          <p className="hint thinking">Aguardando: {CONNECTOR_NAME[agent.connector]}.</p>
         )}
         {agent.testId !== null && !agent.running && (
-          <button onClick={() => openTest(agent.testId!)}>Abrir o teste salvo</button>
+          <button onClick={() => openTest(agent.testId!)}>
+            <ListChecks size={14} aria-hidden /> Abrir o teste salvo
+          </button>
         )}
         <div ref={end} />
       </div>
@@ -265,7 +291,9 @@ function Conversation({ agent, notify, openTest }: { agent: AgentState } & Pick<
             onChange={({ target }) => setText(target.value)}
             onKeyDown={(event) => submitOnEnter(event, instruct)}
           />
-          <button disabled={!text.trim()}>Enviar orientação</button>
+          <button disabled={!text.trim()}>
+            <SendHorizontal size={14} aria-hidden /> Enviar orientação
+          </button>
         </form>
       )}
     </>

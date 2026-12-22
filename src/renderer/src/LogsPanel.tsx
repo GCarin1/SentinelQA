@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import type { NetworkDetail, NetworkEntry } from '../../shared/types'
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import type { NetworkDetail, NetworkEntry, Settings } from '../../shared/types'
 import { sentinel, useEvent } from './bridge'
 
 const failed = (entry: NetworkEntry) => entry.error !== null || (entry.status ?? 0) >= 400
@@ -9,7 +10,21 @@ function shortUrl(url: string): string {
   return `${host}${pathname}${search}`
 }
 
-export function LogsPanel({ canReport, onReport }: { canReport: boolean; onReport: (id: number) => void }) {
+interface Props {
+  settings: Settings
+  save: (patch: Partial<Settings>) => Promise<void>
+  canReport: boolean
+  onReport: (id: number) => void
+}
+
+const MIN = 120
+const MAX = 520
+const fit = (height: number) => Math.min(MAX, Math.max(MIN, Math.round(height)))
+
+export function LogsPanel({ settings, save, canReport, onReport }: Props) {
+  const open = settings.logsOpen
+  const [height, setHeight] = useState(fit(settings.logsHeight))
+  const drag = useRef<{ y: number; height: number } | null>(null)
   const network = useEvent('network', [])
   const logs = useEvent('console', [])
   const [tab, setTab] = useState<'rede' | 'console'>('rede')
@@ -29,28 +44,77 @@ export function LogsPanel({ canReport, onReport }: { canReport: boolean; onRepor
 
   const rows = (onlyFailures ? network.filter(failed) : network).toReversed()
   const errors = logs.filter((log) => log.level === 'error').length
+  const failures = network.filter(failed).length
+  const show = (next: 'rede' | 'console') => {
+    setTab(next)
+    if (!open) void save({ logsOpen: true })
+  }
+  const handle = {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      drag.current = { y: event.clientY, height }
+    },
+    onPointerMove: (event: PointerEvent) => {
+      if (drag.current) setHeight(fit(drag.current.height + drag.current.y - event.clientY))
+    },
+    onPointerUp: () => {
+      drag.current = null
+      void save({ logsHeight: height })
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      const step = { ArrowUp: 24, ArrowDown: -24 }[event.key]
+      if (!step) return
+      event.preventDefault()
+      setHeight(fit(height + step))
+      void save({ logsHeight: fit(height + step) })
+    },
+  }
 
   return (
-    <section className="logs">
+    <section className={open ? 'logs' : 'logs closed'} style={open ? { height } : undefined}>
+      {open && (
+        <div
+          className="resize"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Altura do painel"
+          aria-valuenow={height}
+          aria-valuemin={MIN}
+          aria-valuemax={MAX}
+          tabIndex={0}
+          {...handle}
+        />
+      )}
       <header>
-        <button className="tab" aria-pressed={tab === 'rede'} onClick={() => setTab('rede')}>
-          Rede <span className="count">{network.length}</span>
+        <button className="tab" aria-pressed={open && tab === 'rede'} onClick={() => show('rede')}>
+          Rede <span className={failures > 0 ? 'count bad' : 'count'}>{failures > 0 ? `${failures} com falha` : network.length}</span>
         </button>
-        <button className="tab" aria-pressed={tab === 'console'} onClick={() => setTab('console')}>
-          Console <span className="count">{errors > 0 ? `${errors} com erro` : logs.length}</span>
+        <button className="tab" aria-pressed={open && tab === 'console'} onClick={() => show('console')}>
+          Console <span className={errors > 0 ? 'count bad' : 'count'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
         </button>
         <div className="spacer" />
-        {tab === 'rede' && (
+        {open && tab === 'rede' && (
           <label className="check">
             <input type="checkbox" checked={onlyFailures} onChange={({ target }) => setOnlyFailures(target.checked)} />
             Só falhas
           </label>
         )}
-        <button className="link" onClick={() => void sentinel.clearLogs()}>
-          Limpar
+        {open && (
+          <button className="icon" aria-label="Limpar registros" title="Limpar registros" onClick={() => void sentinel.clearLogs()}>
+            <Trash2 size={14} />
+          </button>
+        )}
+        <button
+          className="icon"
+          aria-expanded={open}
+          aria-label={open ? 'Recolher o painel' : 'Abrir o painel'}
+          title={open ? 'Recolher o painel' : 'Abrir o painel'}
+          onClick={() => void save({ logsOpen: !open })}
+        >
+          {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </button>
       </header>
-      {tab === 'console' ? (
+      {!open ? null : tab === 'console' ? (
         <ul className="console">
           {logs.toReversed().map((log) => (
             <li key={log.id} className={log.level}>
@@ -73,7 +137,7 @@ export function LogsPanel({ canReport, onReport }: { canReport: boolean; onRepor
                     onClick={() => setSelected(entry.id === selected ? null : entry.id)}
                   >
                     <td className="method">{entry.method}</td>
-                    <td className="status">{entry.status ?? (entry.error ? 'Falhou' : '...')}</td>
+                    <td className="status-code">{entry.status ?? (entry.error ? 'Falhou' : '...')}</td>
                     <td className="url" title={entry.url}>
                       {shortUrl(entry.url)}
                     </td>
@@ -83,9 +147,7 @@ export function LogsPanel({ canReport, onReport }: { canReport: boolean; onRepor
                 ))}
               </tbody>
             </table>
-            {rows.length === 0 && (
-              <p className="hint">{onlyFailures ? 'Nenhuma requisição com falha.' : 'Nenhuma requisição ainda.'}</p>
-            )}
+            {rows.length === 0 && <p className="hint">{onlyFailures ? 'Nenhuma requisição com falha.' : 'Nenhuma requisição ainda.'}</p>}
           </div>
           {detail && (
             <div className="detail scroll">

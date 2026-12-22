@@ -50,6 +50,26 @@ export function periodStart(days: number, now = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1)
 }
 
+/** Separa o período pedido do período de mesma duração logo antes dele. */
+export function splitPeriods({ runs, tests, bugs }: History, days: number, now = new Date()): { current: History; previous: History } {
+  const start = periodStart(days, now).toISOString()
+  return {
+    current: { tests, runs: runs.filter(({ startedAt }) => startedAt >= start), bugs: bugs.filter(({ createdAt }) => createdAt >= start) },
+    previous: { tests, runs: runs.filter(({ startedAt }) => startedAt < start), bugs: bugs.filter(({ createdAt }) => createdAt < start) },
+  }
+}
+
+/** Soma os dias em grupos de sete que terminam hoje. O primeiro grupo pode ser menor. */
+export function byWeek(days: DayCount[]): (DayCount & { last: string })[] {
+  const first = days.length % 7
+  const starts = [...(first ? [0] : []), ...Array.from({ length: Math.floor(days.length / 7) }, (_, index) => first + index * 7)]
+  return starts.map((start, index) => {
+    const group = days.slice(start, starts[index + 1])
+    const sum = (key: 'passed' | 'failed') => group.reduce((total, day) => total + day[key], 0)
+    return { day: group[0]!.day, last: group.at(-1)!.day, passed: sum('passed'), failed: sum('failed') }
+  })
+}
+
 function testHealth({ runs, tests }: Pick<History, 'runs' | 'tests'>): TestHealth[] {
   const byTest = new Map<number, Run[]>()
   for (const run of runs) {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
@@ -31,6 +31,8 @@ import { Store } from './store'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
 import { Vault } from './vault'
+
+const DOCUMENTS = ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv']
 
 function checkText(text: BugText): BugText {
   const title = String(text.title).trim()
@@ -85,7 +87,7 @@ async function createWindow(): Promise<void> {
     minHeight: 640,
     show: false,
     title: 'SentinelQA',
-    backgroundColor: '#1b1c1e',
+    backgroundColor: '#17181a',
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true },
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -387,13 +389,18 @@ async function createWindow(): Promise<void> {
       store.saveKnowledge({ id, title: title.trim(), content })
       return store.knowledge()
     },
-    async importKnowledge() {
-      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-        title: 'Escolha as especificações',
-        filters: [{ name: 'Documentos', extensions: ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv'] }],
-        properties: ['openFile', 'multiSelections'],
-      })
-      for (const file of canceled ? [] : filePaths) {
+    async importKnowledge(dropped) {
+      const choose = async () => {
+        const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+          title: 'Escolha as especificações',
+          filters: [{ name: 'Documentos', extensions: DOCUMENTS }],
+          properties: ['openFile', 'multiSelections'],
+        })
+        return canceled ? [] : filePaths
+      }
+      for (const file of dropped ?? (await choose())) {
+        // Um arquivo arrastado não passou pelo filtro da janela de escolha.
+        if (!DOCUMENTS.includes(extname(file).slice(1).toLowerCase())) throw new Error(`${basename(file)} não é aceito. Use ${DOCUMENTS.join(', ')}.`)
         // Um contrato de API é resumido, então pode ser maior que um texto que entra inteiro.
         const { size } = statSync(file)
         if (size > 20 * 1024 * 1024) throw new Error(`${basename(file)} passa de 20 MB.`)

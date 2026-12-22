@@ -1,6 +1,7 @@
 import { BROWSER_LABEL } from '../../shared/browsers'
 import type { AgentState } from '../../shared/types'
 import { agentStatus } from './AgentPanel'
+import { Badge } from './ui/Badge'
 
 interface Props {
   agents: AgentState[]
@@ -20,16 +21,15 @@ export function AgentGrid({ agents, previews, selected, select }: Props) {
             <small>
               {agent.viewport.width} x {agent.viewport.height}
             </small>
+            <i className="spacer" />
+            <Badge tone={agentStatus(agent).tone}>{agentStatus(agent).label}</Badge>
           </span>
           {previews[agent.id] ? (
             <img src={previews[agent.id]} alt={`Tela atual do ${BROWSER_LABEL[agent.browser]}`} />
           ) : (
-            <span className="empty">{agent.running ? 'Abrindo o navegador' : 'Sem imagem'}</span>
+            <span className="waiting">{agent.running ? 'Abrindo o navegador' : 'Sem imagem'}</span>
           )}
           <span className="goal">{agent.goal}</span>
-          <small>
-            <i className={`dot ${agentStatus(agent).className}`} /> {agentStatus(agent).label}
-          </small>
         </button>
       ))}
     </div>

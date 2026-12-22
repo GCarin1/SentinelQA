@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Api, Bridge } from '../shared/types'
 
 // A lista fecha a ponte: a interface só alcança estes canais.
@@ -29,4 +29,4 @@ const on: Bridge['on'] = (event, listener) => {
   return () => void ipcRenderer.off(`event:${event}`, handler)
 }
 
-contextBridge.exposeInMainWorld('sentinel', { ...bridge, on })
+contextBridge.exposeInMainWorld('sentinel', { ...bridge, on, pathOf: (file: File) => webUtils.getPathForFile(file) })

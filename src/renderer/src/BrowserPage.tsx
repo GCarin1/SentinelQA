@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CircleDot, MousePointerClick, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, Globe, MousePointerClick, RotateCw } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
@@ -8,6 +8,7 @@ import { messageOf, sentinel, useEvent } from './bridge'
 import { LogsPanel } from './LogsPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
+import { EmptyState } from './ui/EmptyState'
 import { PRESETS } from './viewports'
 
 interface Props {
@@ -33,6 +34,9 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
   const [viewport, setViewport] = useState(settings.viewport)
   const [custom, setCustom] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
+
+  // Lido uma vez: a lista de endereços não muda enquanto a tela inicial está aberta.
+  const [lastUrl] = useState(settings.lastUrl)
 
   const act = (work: Promise<unknown>) => work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
@@ -66,9 +70,7 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
     setViewport(size)
     void act(sentinel.setViewport(size))
   }
-  const preset = PRESETS.findIndex(
-    ({ size }) => size.width === viewport?.width && size.height === viewport.height,
-  )
+  const preset = PRESETS.findIndex(({ size }) => size.width === viewport?.width && size.height === viewport.height)
   const isCustom = custom || (viewport !== null && preset < 0)
 
   return (
@@ -82,13 +84,31 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
             void act(sentinel.navigate(address))
           }}
         >
-          <button type="button" className="icon" aria-label="Voltar" disabled={!page?.canGoBack || recording !== null} onClick={() => act(sentinel.goBack())}>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Voltar"
+            disabled={!page?.canGoBack || recording !== null}
+            onClick={() => act(sentinel.goBack())}
+          >
             <ArrowLeft size={16} />
           </button>
-          <button type="button" className="icon" aria-label="Avançar" disabled={!page?.canGoForward || recording !== null} onClick={() => act(sentinel.goForward())}>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Avançar"
+            disabled={!page?.canGoForward || recording !== null}
+            onClick={() => act(sentinel.goForward())}
+          >
             <ArrowRight size={16} />
           </button>
-          <button type="button" className="icon" aria-label="Recarregar" disabled={!page?.url || recording !== null} onClick={() => act(sentinel.reload())}>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Recarregar"
+            disabled={!page?.url || recording !== null}
+            onClick={() => act(sentinel.reload())}
+          >
             <RotateCw size={16} />
           </button>
           <input
@@ -145,7 +165,7 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
             title="Transforma o que você fizer no site em um teste, sem IA"
             onClick={() => act(sentinel.startRecording())}
           >
-            <CircleDot size={15} /> Gravar teste
+            <CircleDot size={15} aria-hidden /> <span className="label">Gravar teste</span>
           </button>
           <button
             type="button"
@@ -155,32 +175,45 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
             title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
             onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
           >
-            <MousePointerClick size={15} />
-            {page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}
+            <MousePointerClick size={15} aria-hidden />{' '}
+            <span className="label">{page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}</span>
           </button>
         </form>
         <div className="stage" ref={stage}>
-          {!page?.url && (
-            <div className="empty">
-              <h2>Abra o sistema que você vai testar</h2>
-              <p>Digite o endereço acima. As requisições e o console aparecem no painel de baixo.</p>
-            </div>
-          )}
+          {!page?.url &&
+            (side ? (
+              <EmptyState
+                Icon={Globe}
+                title="O navegador embutido está livre"
+                text="Quando um agente usar este navegador, você acompanha o trabalho dele aqui."
+              />
+            ) : (
+              <EmptyState
+                Icon={Globe}
+                title="Abra o sistema que você vai testar"
+                text="Clique em um elemento para relatar um bug, grave um teste enquanto usa o site ou acompanhe as requisições no painel de baixo."
+              >
+                <StartForm lastUrl={lastUrl} open={(url) => act(sentinel.navigate(url))} />
+              </EmptyState>
+            ))}
         </div>
-        <div className="statusbar">
-          {page?.error ? (
-            <span className="error-text">{page.error}</span>
-          ) : (
-            <span>{page?.loading ? 'Carregando' : page?.title}</span>
-          )}
-          {page?.url && (
-            <span>
-              {page.viewport.width} x {page.viewport.height}
-              {page.scale < 1 && `, exibido em ${Math.round(page.scale * 100)}%`}
-            </span>
-          )}
-        </div>
-        <LogsPanel canReport={draft === null} onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))} />
+        {page?.url || page?.error ? (
+          <div className="statusbar">
+            {page?.error ? <span className="error-text">{page.error}</span> : <span>{page?.loading ? 'Carregando' : page?.title}</span>}
+            {page?.url && (
+              <span>
+                {page.viewport.width} x {page.viewport.height}
+                {page.scale < 1 && `, exibido em ${Math.round(page.scale * 100)}%`}
+              </span>
+            )}
+          </div>
+        ) : null}
+        <LogsPanel
+          settings={settings}
+          save={save}
+          canReport={draft === null}
+          onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))}
+        />
       </div>
       {side}
       {recording && !draft && !side && (
@@ -203,5 +236,36 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
         />
       )}
     </div>
+  )
+}
+
+function StartForm({ lastUrl, open }: { lastUrl: string; open: (url: string) => void }) {
+  const [url, setUrl] = useState('')
+  return (
+    <form
+      className="start"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (url.trim()) open(url)
+      }}
+    >
+      <div className="row">
+        <input
+          aria-label="Site para testar"
+          placeholder="https://homologacao.exemplo.com"
+          spellCheck={false}
+          value={url}
+          onChange={({ target }) => setUrl(target.value)}
+        />
+        <button className="primary" disabled={!url.trim()}>
+          Abrir site
+        </button>
+      </div>
+      {lastUrl && (
+        <button type="button" className="link" onClick={() => open(lastUrl)}>
+          Voltar para {lastUrl}
+        </button>
+      )}
+    </form>
   )
 }

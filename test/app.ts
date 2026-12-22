@@ -67,6 +67,19 @@ else {
     }, this.exports)
   }
 
+  /** Abre um bloco recolhido, se ainda não estiver aberto. */
+  async unfold(selector: string): Promise<void> {
+    const block = this.ui.locator(selector)
+    await block.waitFor()
+    if (!(await block.evaluate((element) => (element as HTMLDetailsElement).open))) await block.locator('> summary').click()
+  }
+
+  /** Escolhe uma ação do menu Mais. */
+  async more(action: string): Promise<void> {
+    await this.ui.getByRole('button', { name: 'Mais', exact: true }).click()
+    await this.ui.getByRole('menuitem', { name: action, exact: true }).click()
+  }
+
   /** Numa falha, mostra o que estava na janela. Chamar em beforeEach. */
   explainFailure(): void {
     onTestFailed(async () => console.error(this.errors.join('\n'), await this.ui.locator('body').innerText()))

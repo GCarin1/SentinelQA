@@ -140,6 +140,7 @@ it('mantém os bugs depois de reiniciar e exporta em Markdown', async () => {
   expect(await ui.locator('.bug-list button').count()).toBe(2)
   await ui.locator('.shots img').first().waitFor()
   sentinel.shot('bugs')
+  await ui.getByRole('tab', { name: 'Exportar' }).click()
   await ui.getByRole('button', { name: 'Exportar Markdown' }).click()
   await ui.getByText('Exportado em').waitFor()
   const [folder] = readdirSync(sentinel.exports)

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
-import { axisTop, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
+import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { Badge, StatusIcon } from './ui/Badge'
+import { Skeleton } from './ui/EmptyState'
 
 const PERIODS = [7, 30, 90]
 const PAGE = 50
@@ -11,7 +14,8 @@ const KIND_LABEL: Record<Run['kind'], string> = { teste: 'Teste', agente: 'Agent
 
 const number = new Intl.NumberFormat('pt-BR')
 const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
-const money = (value: number) => `US$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: value < 1 ? 4 : 2 })}`
+const money = (value: number) =>
+  `US$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: value < 1 ? 4 : 2 })}`
 const duration = (ms: number) => {
   const seconds = Math.round(ms / 1000)
   if (ms < 1000) return `${ms} ms`
@@ -34,7 +38,7 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
   useEffect(() => {
     let current = true
     sentinel
-      .history(days)
+      .history(days * 2)
       .then((history) => current && setLoaded({ days, history }))
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
     return () => {
@@ -42,8 +46,10 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
     }
   }, [days, activity])
 
-  if (!loaded) return null
-  const metrics = summarize(loaded.history, loaded.days)
+  if (!loaded) return <Skeleton />
+  const { current, previous } = splitPeriods(loaded.history, loaded.days)
+  const metrics = summarize(current, loaded.days)
+  const weekly = loaded.days > 30
   return (
     <div className="observability scroll" aria-busy={loaded.days !== days}>
       <div className="row">
@@ -56,61 +62,121 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
           ))}
         </div>
       </div>
-      <Tiles metrics={metrics} />
+      <Tiles metrics={metrics} before={summarize(previous, loaded.days)} days={loaded.days} />
       <div className="charts">
-        <RunsChart days={metrics.days} />
+        <RunsChart key={loaded.days} days={weekly ? byWeek(metrics.days) : metrics.days} weekly={weekly} />
         <SeverityChart metrics={metrics} />
       </div>
       <HealthTable key={`saude-${loaded.days}`} health={metrics.health} openTest={openTest} />
-      <RunList key={loaded.days} runs={loaded.history.runs} />
+      <RunList key={loaded.days} runs={current.runs} />
     </div>
   )
 }
 
-function Tiles({ metrics }: { metrics: Metrics }) {
+/** Diferença para o período anterior. Sem dados antes, não há o que comparar. */
+function Change({
+  now,
+  before,
+  unit = '',
+  good,
+  days,
+}: {
+  now: number
+  before: number | null
+  unit?: string
+  good?: 'mais' | 'menos'
+  days: number
+}) {
+  if (before === null) return null
+  const change = Math.round(now - before)
+  if (change === 0) return <small>Igual aos {days} dias anteriores</small>
+  const up = change > 0
+  const Icon = up ? TrendingUp : TrendingDown
+  const tone = !good ? '' : up === (good === 'mais') ? 'ok-text' : 'error-text'
+  return (
+    <small className="change">
+      <Icon size={13} className={tone} aria-hidden /> {number.format(Math.abs(change))}
+      {unit} a {up ? 'mais' : 'menos'} que nos {days} dias anteriores
+    </small>
+  )
+}
+
+function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; days: number }) {
   const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced } = metrics
   const tiles = [
     {
       label: 'Aprovação dos testes',
       value: passRate === null ? 'Sem dados' : percent.format(passRate),
       hint: testRuns ? `${number.format(passed)} de ${number.format(testRuns)} execuções` : 'Nenhum teste executado',
+      change: passRate !== null && (
+        <Change
+          now={Math.round(passRate * 100)}
+          before={before.passRate === null ? null : Math.round(before.passRate * 100)}
+          unit=" pontos"
+          good="mais"
+          days={days}
+        />
+      ),
     },
-    { label: 'Execuções de teste', value: number.format(testRuns), hint: `${number.format(testRuns - passed)} com falha` },
-    { label: 'Bugs registrados', value: number.format(bugs), hint: `${number.format(metrics.severities[0]!.count)} de severidade crítica` },
+    {
+      label: 'Execuções de teste',
+      value: number.format(testRuns),
+      hint: `${number.format(testRuns - passed)} com falha`,
+      change: <Change now={testRuns} before={before.testRuns || null} days={days} />,
+    },
+    {
+      label: 'Bugs registrados',
+      value: number.format(bugs),
+      hint: `${number.format(metrics.severities[0]!.count)} de severidade crítica`,
+      change: <Change now={bugs} before={before.bugs || null} days={days} />,
+    },
     { label: 'Execuções com IA', value: number.format(aiRuns), hint: 'Agentes e textos de bug' },
     {
       label: 'Custo informado da IA',
       value: costUsd === null ? 'Indisponível' : money(costUsd),
-      hint: aiRuns === 0 ? 'Nenhuma execução com IA' : unpriced ? `${number.format(unpriced)} sem custo informado` : 'Na assinatura, é uma estimativa',
+      hint:
+        aiRuns === 0
+          ? 'Nenhuma execução com IA'
+          : unpriced
+            ? `${number.format(unpriced)} sem custo informado`
+            : 'Na assinatura, é uma estimativa',
     },
   ]
   return (
     <dl className="tiles">
-      {tiles.map(({ label, value, hint }) => (
+      {tiles.map(({ label, value, hint, change }) => (
         <div key={label}>
           <dt>{label}</dt>
           <dd>{value}</dd>
           <small>{hint}</small>
+          {change}
         </div>
       ))}
     </dl>
   )
 }
 
-function RunsChart({ days }: { days: DayCount[] }) {
+function RunsChart({ days, weekly }: { days: (DayCount & { last?: string })[]; weekly: boolean }) {
+  const title = weekly ? 'Execuções de teste por semana' : 'Execuções de teste por dia'
+  const label = ({ day, last }: { day: string; last?: string }) =>
+    last && last !== day ? `${dayLabel(day)} a ${dayLabel(last)}` : dayLabel(day)
   const [active, setActive] = useState<number | null>(null)
   const total = (day: DayCount) => day.passed + day.failed
   const top = axisTop(Math.max(...days.map(total)))
-  const every = days.length <= 7 ? 1 : days.length <= 30 ? 5 : 15
+  const every = days.length <= 7 ? 1 : weekly ? 2 : 5
   const day = active === null ? null : days[active]
   const empty = days.every((item) => total(item) === 0)
   return (
-    <section className="chart" aria-label="Execuções de teste por dia">
+    <section className="chart" aria-label={title}>
       <div className="row">
-        <h3>Execuções de teste por dia</h3>
+        <h3>{title}</h3>
         <div className="legend">
-          <span><i className="passed" /> Passou</span>
-          <span><i className="failed" /> Falhou</span>
+          <span>
+            <i className="passed" /> Passou
+          </span>
+          <span>
+            <i className="failed" /> Falhou
+          </span>
         </div>
       </div>
       {empty ? (
@@ -128,7 +194,7 @@ function RunsChart({ days }: { days: DayCount[] }) {
                 <li
                   key={item.day}
                   tabIndex={total(item) ? 0 : undefined}
-                  aria-label={`${dayLabel(item.day)}: ${item.passed} passou, ${item.failed} falhou`}
+                  aria-label={`${label(item)}: ${item.passed} passou, ${item.failed} falhou`}
                   onPointerEnter={() => setActive(index)}
                   onFocus={() => setActive(index)}
                   onBlur={() => setActive(null)}
@@ -140,23 +206,43 @@ function RunsChart({ days }: { days: DayCount[] }) {
               ))}
             </ol>
             {day && (
-              <div className={`tip ${active! > days.length / 2 ? 'left' : ''}`} style={{ '--at': (active! + 0.5) / days.length } as React.CSSProperties}>
-                <small>{dayLabel(day.day)}</small>
-                <span><i className="passed" /> <strong>{day.passed}</strong> passou</span>
-                <span><i className="failed" /> <strong>{day.failed}</strong> falhou</span>
+              <div
+                className={`tip ${active! > days.length / 2 ? 'left' : ''}`}
+                style={{ '--at': (active! + 0.5) / days.length } as CSSProperties}
+              >
+                <small>{label(day)}</small>
+                <span>
+                  <i className="passed" /> <strong>{day.passed}</strong> passou
+                </span>
+                <span>
+                  <i className="failed" /> <strong>{day.failed}</strong> falhou
+                </span>
               </div>
             )}
           </div>
           <details>
-            <summary>Ver em tabela</summary>
+            <summary>
+              <ChevronRight size={14} aria-hidden /> Ver em tabela
+            </summary>
             <table className="numbers">
               <thead>
-                <tr><th>Dia</th><th>Passou</th><th>Falhou</th></tr>
+                <tr>
+                  <th>{weekly ? 'Semana' : 'Dia'}</th>
+                  <th>Passou</th>
+                  <th>Falhou</th>
+                </tr>
               </thead>
               <tbody>
-                {days.filter(total).toReversed().map((item) => (
-                  <tr key={item.day}><td>{dayLabel(item.day)}</td><td>{item.passed}</td><td>{item.failed}</td></tr>
-                ))}
+                {days
+                  .filter(total)
+                  .toReversed()
+                  .map((item) => (
+                    <tr key={item.day}>
+                      <td>{label(item)}</td>
+                      <td>{item.passed}</td>
+                      <td>{item.failed}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </details>
@@ -212,21 +298,43 @@ function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id
         </div>
       </div>
       <p className="hint">
-        {unstable === 0 ? 'Nenhum teste instável no período.' : unstable === 1 ? '1 teste instável no período.' : `${unstable} testes instáveis no período.`} Entram os testes ainda salvos,
-        com execuções feitas a partir do beta 7.
+        {unstable === 0
+          ? 'Nenhum teste instável no período.'
+          : unstable === 1
+            ? '1 teste instável no período.'
+            : `${unstable} testes instáveis no período.`}{' '}
+        Entram os testes ainda salvos, com execuções feitas a partir do beta 7.
       </p>
       <table>
         <thead>
-          <tr><th>Teste</th><th>Falhas</th><th>Taxa de falha</th><th>Duração média</th><th>Situação</th></tr>
+          <tr>
+            <th>Teste</th>
+            <th>Falhas</th>
+            <th>Taxa de falha</th>
+            <th>Duração média</th>
+            <th>Situação</th>
+          </tr>
         </thead>
         <tbody>
           {sorted.slice(0, shown).map(({ id, name, runs, failed, averageMs, unstable }) => (
             <tr key={id}>
-              <td><button className="link" onClick={() => openTest(id)}>{name}</button></td>
-              <td>{number.format(failed)} de {number.format(runs)}</td>
-              <td>{percent.format(failed / runs)}</td>
+              <td>
+                <button className="link" onClick={() => openTest(id)}>
+                  {name}
+                </button>
+              </td>
+              <td>
+                {number.format(failed)} de {number.format(runs)}
+              </td>
+              <td>
+                <i className="meter" style={{ '--part': failed / runs } as CSSProperties} aria-hidden /> {percent.format(failed / runs)}
+              </td>
               <td>{duration(Math.round(averageMs))}</td>
-              <td>{unstable ? 'Instável' : failed === 0 ? 'Estável' : 'Com falhas'}</td>
+              <td>
+                <Badge tone={unstable ? 'aviso' : failed === 0 ? 'ok' : 'erro'}>
+                  {unstable ? 'Instável' : failed === 0 ? 'Estável' : 'Com falhas'}
+                </Badge>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -245,7 +353,7 @@ function RunList({ runs }: { runs: Run[] }) {
       {runs.slice(0, shown).map((run) => (
         <details key={run.id}>
           <summary>
-            <i className={`dot ${run.ok ? 'passed' : 'failed'}`} />
+            <StatusIcon tone={run.ok ? 'ok' : 'erro'} />
             <span className="title">{run.title}</span>
             <small>{KIND_LABEL[run.kind]}</small>
             <small>{run.ok ? 'Concluído' : 'Falhou'}</small>
@@ -255,7 +363,8 @@ function RunList({ runs }: { runs: Run[] }) {
           </summary>
           <div>
             <p className="hint">
-              {[run.connector, run.model, run.browser && BROWSER_LABEL[run.browser]].filter(Boolean).join(', ') || 'Sem detalhes da conexão'}
+              {[run.connector, run.model, run.browser && BROWSER_LABEL[run.browser]].filter(Boolean).join(', ') ||
+                'Sem detalhes da conexão'}
             </p>
             {run.message && <p className="error-text">{run.message}</p>}
             <ol>

@@ -1,0 +1,358 @@
+import { Bug as BugIcon, Code, Copy, Download, ListOrdered, Pencil, Play, Sparkles, Square, Trash2, Wrench } from 'lucide-react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { BROWSER_LABEL } from '../../shared/browsers'
+import { CONNECTOR_NAME } from '../../shared/connectors'
+import { dataNames, secretColumns, withoutSecrets } from '../../shared/data'
+import type { PastRun } from '../../shared/history'
+import { gherkinLines, scenarioKeyword, toPlaywright, type TestCase } from '../../shared/steps'
+import type { Bug, Repair } from '../../shared/types'
+import { messageOf, sentinel } from './bridge'
+import { StepEditor } from './StepEditor'
+import { TestHistory } from './TestHistory'
+import { testStatus, type Props as PageProps } from './TestsPage'
+import { Badge, StatusIcon } from './ui/Badge'
+import { confirmAction } from './ui/Dialog'
+import { GherkinLine } from './ui/Gherkin'
+import { Menu, MenuItem } from './ui/Menu'
+import { Zoom } from './ui/Zoom'
+
+interface Props extends Pick<PageProps, 'progress' | 'settings' | 'notify'> {
+  test: TestCase
+  history: PastRun[]
+  /** Bugs já relatados a partir deste teste. */
+  bugs: Bug[]
+  /** Há um relato aberto, deste ou de outro teste. */
+  reporting: boolean
+  report: () => Promise<void>
+  openBug: (id: number) => void
+  reload: () => Promise<void>
+  replace: (test: TestCase) => void
+  /** Relê a lista e mostra outro teste. */
+  open: (id: number) => Promise<void>
+}
+
+export function TestDetail({ test, history, bugs, reporting, report, openBug, progress, settings, notify, reload, replace, open }: Props) {
+  const [showCode, setShowCode] = useState(false)
+  const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
+  const [editingSteps, setEditingSteps] = useState(false)
+  const [repair, setRepair] = useState<Repair | null>(null)
+  const [repairing, setRepairing] = useState(false)
+  const current = progress.find(({ testId }) => testId === test.id)
+  const running = current !== undefined && !repairing
+  const busy = current !== undefined || repairing
+  const { lastRun, examples } = test
+  const names = dataNames(settings.environments)
+  const hidden = secretColumns(test)
+  const failedStep = lastRun && !lastRun.ok ? lastRun.failedStep : null
+  const failed = failedStep === null ? undefined : test.steps[failedStep]
+  const state = testStatus(test, running)
+  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
+  const remove = async () => {
+    const yes = await confirmAction({
+      title: 'Excluir este teste?',
+      text: `"${test.name}" e as capturas das falhas dele serão apagados deste computador.`,
+      action: 'Excluir teste',
+    })
+    if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
+  }
+
+  return (
+    <section className="bug-detail scroll">
+      <header className="detail-head">
+        {editing ? (
+          <form
+            className="bug-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              sentinel
+                .renameTest(test.id, editing.feature, editing.name)
+                .then((next) => {
+                  replace(next)
+                  setEditing(null)
+                })
+                .catch(fail)
+            }}
+          >
+            <label>
+              Funcionalidade
+              <input value={editing.feature} onChange={({ target }) => setEditing({ ...editing, feature: target.value })} />
+            </label>
+            <label>
+              Cenário
+              <input value={editing.name} onChange={({ target }) => setEditing({ ...editing, name: target.value })} />
+            </label>
+            <div className="row wrap">
+              <button className="primary">Salvar nome</button>
+              <button type="button" onClick={() => setEditing(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div>
+            <div className="row title">
+              <h2>{test.name}</h2>
+              <Badge tone={state.tone}>{state.label}</Badge>
+            </div>
+            <p className="hint">
+              {test.feature}
+              {test.viewport && `, ${test.viewport.width} x ${test.viewport.height}`}
+              {lastRun &&
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
+            </p>
+          </div>
+        )}
+        <div className="row wrap">
+          {running ? (
+            <button onClick={() => void sentinel.stopTest(test.id)}>
+              <Square size={13} aria-hidden /> Interromper
+            </button>
+          ) : (
+            <button
+              className="primary"
+              disabled={busy || editingSteps}
+              onClick={() => {
+                setRepair(null)
+                sentinel.runTest(test.id).then(replace).catch(fail)
+              }}
+            >
+              <Play size={14} aria-hidden /> Executar
+            </button>
+          )}
+          <button disabled={busy || editingSteps} onClick={() => setEditingSteps(true)}>
+            <ListOrdered size={14} aria-hidden /> Editar passos
+          </button>
+          <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+            <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
+          </button>
+          <Menu label="Mais">
+            <MenuItem
+              icon={<Download size={14} aria-hidden />}
+              onClick={() =>
+                sentinel
+                  .exportTest(test.id)
+                  .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
+                  .catch(fail)
+              }
+            >
+              Exportar
+            </MenuItem>
+            <MenuItem
+              icon={<Copy size={14} aria-hidden />}
+              disabled={editingSteps}
+              onClick={() =>
+                sentinel
+                  .duplicateTest(test.id)
+                  .then(({ id }) => open(id))
+                  .catch(fail)
+              }
+            >
+              Duplicar
+            </MenuItem>
+            <MenuItem icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing({ feature: test.feature, name: test.name })}>
+              Renomear
+            </MenuItem>
+            <MenuItem icon={<Trash2 size={14} aria-hidden />} danger disabled={busy} onClick={() => void remove()}>
+              Excluir
+            </MenuItem>
+          </Menu>
+        </div>
+      </header>
+
+      {editingSteps ? (
+        <StepEditor
+          steps={test.steps}
+          examples={examples ?? null}
+          data={names}
+          cancel={() => setEditingSteps(false)}
+          save={(steps, table) =>
+            void sentinel
+              .updateSteps(test.id, steps, table)
+              .then((next) => {
+                replace(next)
+                setRepair(null)
+                setEditingSteps(false)
+                notify({ kind: 'ok', text: 'Passos salvos. Execute o teste para conferir.' })
+              })
+              .catch(fail)
+          }
+        />
+      ) : showCode ? (
+        <pre className="code">{toPlaywright(withoutSecrets(test, names), names)}</pre>
+      ) : (
+        <ol className="steps">
+          <li className="heading">Funcionalidade: {test.feature}</li>
+          <li className="heading">
+            {scenarioKeyword(test)}: {test.name}
+          </li>
+          {gherkinLines(test.steps).map((line, index) => {
+            const done = running ? index < current.step : lastRun !== null && (failedStep === null || index < failedStep)
+            const step = test.steps[index]!
+            return (
+              <li
+                key={index}
+                style={{ '--i': index } as CSSProperties}
+                className={
+                  running && index === current.step ? 'current' : !running && index === failedStep ? 'failed' : done ? 'done' : undefined
+                }
+              >
+                <GherkinLine text={line} />
+                {!running && index === failedStep && <p className="error-text">{lastRun?.message}</p>}
+                {step.action === 'preencher' && step.secret && !step.value && (
+                  <SecretField onSave={(value) => sentinel.setTestSecret(test.id, index, value).then(replace).catch(fail)} />
+                )}
+              </li>
+            )
+          })}
+          {examples && (
+            <li className="heading">
+              Exemplos{running && `: ${current.example + 1} de ${examples.rows.length}`}
+              <table className="examples">
+                <thead>
+                  <tr>
+                    <th />
+                    {examples.columns.map((name) => (
+                      <th key={name}>{name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {examples.rows.map((row, line) => {
+                    const failedRow = !running && lastRun?.failedExamples?.includes(line)
+                    return (
+                      <tr key={line}>
+                        <td>
+                          {!running && lastRun ? (
+                            <>
+                              <StatusIcon tone={failedRow ? 'erro' : 'ok'} /> {failedRow ? 'Falhou' : 'Passou'}
+                            </>
+                          ) : (
+                            line + 1
+                          )}
+                        </td>
+                        {row.map((cell, column) => (
+                          <td key={column}>{hidden.includes(examples.columns[column]!) ? '(senha)' : cell}</td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </li>
+          )}
+        </ol>
+      )}
+
+      {lastRun && !lastRun.ok && !running && !editingSteps && (
+        <section className="failure" aria-label="Falha">
+          <FailureImage key={lastRun.startedAt} id={test.id} />
+          <div className="failure-actions">
+            <h3>O que fazer com esta falha</h3>
+            <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>
+            <button disabled={busy || reporting} onClick={() => void report()}>
+              <BugIcon size={14} aria-hidden /> {bugs.length > 0 ? 'Relatar outro bug' : 'Relatar bug'}
+            </button>
+            {bugs.length > 0 && (
+              <p className="hint">
+                Já relatados:
+                {bugs.map(({ id, title }) => (
+                  <button key={id} className="link" title={title} onClick={() => openBug(id)}>
+                    Bug {id}
+                  </button>
+                ))}
+              </p>
+            )}
+            {failed && 'target' in failed && !repair && (
+              <>
+                <p className="hint">Se a tela mudou de propósito, a IA procura o elemento novo e você aprova a troca.</p>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setRepairing(true)
+                    sentinel
+                      .proposeRepair(test.id)
+                      .then(setRepair)
+                      .catch(fail)
+                      .finally(() => setRepairing(false))
+                  }}
+                >
+                  <Sparkles size={14} className={repairing ? 'pulse' : undefined} aria-hidden />{' '}
+                  {repairing ? 'Procurando o elemento' : `Propor correção com ${CONNECTOR_NAME[settings.connector]}`}
+                </button>
+                {repairing && (
+                  <button className="link" onClick={() => void sentinel.stopTest(test.id)}>
+                    Interromper
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      )}
+      {repair && failed && 'target' in failed && !editingSteps && (
+        <div className="proposal">
+          <h3>
+            <Wrench size={14} aria-hidden /> Correção proposta
+          </h3>
+          <p>
+            Trocar "{failed.target.label}" por "{repair.target.label}".
+          </p>
+          <pre>{`Antes:  ${failed.target.selectors[0]}\nDepois: ${repair.target.selectors[0]}`}</pre>
+          <div className="row wrap">
+            <button
+              className="primary"
+              onClick={() =>
+                sentinel
+                  .applyRepair(test.id, repair)
+                  .then((next) => {
+                    replace(next)
+                    setRepair(null)
+                    notify({ kind: 'ok', text: 'Correção aplicada. Execute o teste para conferir.' })
+                  })
+                  .catch(fail)
+              }
+            >
+              Aprovar correção
+            </button>
+            <button onClick={() => setRepair(null)}>Descartar</button>
+          </div>
+        </div>
+      )}
+      {!editingSteps && <TestHistory runs={history} />}
+    </section>
+  )
+}
+
+function FailureImage({ id }: { id: number }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => void sentinel.failureImage(id).then(setUrl, () => {}), [id])
+  if (!url) return null
+  return (
+    <figure>
+      <Zoom src={url} alt="Tela no momento da falha" />
+      <figcaption className="hint">Tela no momento da falha</figcaption>
+    </figure>
+  )
+}
+
+function SecretField({ onSave }: { onSave: (value: string) => void }) {
+  const [value, setValue] = useState('')
+  return (
+    <form
+      className="row secret"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSave(value)
+      }}
+    >
+      <input
+        type="password"
+        aria-label="Senha de teste"
+        placeholder="Senha de teste"
+        value={value}
+        onChange={({ target }) => setValue(target.value)}
+      />
+      <button disabled={!value}>Salvar senha</button>
+    </form>
+  )
+}

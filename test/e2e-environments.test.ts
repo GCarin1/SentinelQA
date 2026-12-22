@@ -42,6 +42,7 @@ afterAll(async () => {
 
 it('cadastra os ambientes e recusa um endereço com caminho', async () => {
   await button('Configurações').click()
+  await button('Ambientes de teste').click()
   const add = async (name: string, site: string) => {
     await ui.getByLabel('Nome do ambiente').fill(name)
     await ui.getByLabel('Endereço do site').fill(site)
@@ -60,6 +61,7 @@ it('cadastra os ambientes e recusa um endereço com caminho', async () => {
 it('executa o mesmo teste em outro ambiente e mostra a tela da falha', async () => {
   await button('Testes').click()
   await runTest('Passou', 1)
+  await sentinel.unfold('.run-options')
   await ui.getByLabel('Ambiente').selectOption('Produção')
   await runTest('Falhou', 2)
   await ui.getByText(/no Chrome, em Produção/).waitFor()
@@ -95,6 +97,7 @@ it('guarda também a tela do navegador embutido', async () => {
 
 it('excluir o ambiente em uso volta aos endereços gravados', async () => {
   await button('Configurações').click()
+  await button('Ambientes de teste').click()
   await button('Excluir ambiente Produção').click()
   await vi.waitFor(async () => expect(await ui.getByRole('group', { name: 'Produção' }).count()).toBe(0))
   await button('Testes').click()

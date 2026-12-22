@@ -94,6 +94,7 @@ it('uma execução do agente mostra ações, duração e custo, ou que o custo f
 
 it('configura o Jira pela interface, com motivo quando o token está errado', async () => {
   await go('Configurações')
+  await go('Exportação de bugs')
   const jira = ui.getByRole('group', { name: 'Jira' })
   await jira.getByLabel('Site do Jira').fill(server.origin)
   await jira.getByRole('button', { name: 'Usar site' }).click()
@@ -131,6 +132,7 @@ it('configura o Businessmap e o Obsidian', async () => {
 
 it('envia o bug a cada destino e guarda os endereços', async () => {
   await go('Bugs')
+  await ui.getByRole('tab', { name: 'Exportar' }).click()
   await go('Enviar para o Jira')
   await ui.getByText('Bug 4 criado no Jira: QA-12.').waitFor()
   // Pela rede do aplicativo, o anexo precisa chegar inteiro.
@@ -154,6 +156,7 @@ it('envia o bug a cada destino e guarda os endereços', async () => {
 
 it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await go('Configurações')
+  await go('Perfil')
   await pick(profile)
   await go('Exportar perfil')
   await ui.getByText('Perfil exportado em').waitFor()
@@ -161,10 +164,11 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   for (const secret of ['token-jira', 'chave-bm', 'errado']) expect(file).not.toContain(secret)
 
   await go('Bugs')
-  ui.on('dialog', (dialog) => dialog.accept())
-  await go('Excluir')
+  await sentinel.more('Excluir')
+  await go('Excluir bug')
   await vi.waitFor(async () => expect(await ui.locator('.bug-list button').count()).toBe(3))
   await go('Configurações')
+  await go('Exportação de bugs')
   // A conta muda depois da exportação: ao restaurar a antiga, o token atual não pode ir junto.
   const jira = ui.getByRole('group', { name: 'Jira' })
   await jira.getByLabel('E-mail da conta').fill('bia@empresa.com')
@@ -172,8 +176,10 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await jira.getByLabel('Token de API').fill('token-da-bia')
   await jira.getByRole('button', { name: 'Guardar' }).click()
   await jira.getByText('Token de API no cofre').waitFor()
+  await go('Perfil')
   await go('Importar perfil')
   await ui.getByText('Itens novos: testes 0, especificações 0, bugs 1.').waitFor()
+  await go('Exportação de bugs')
   await jira.getByLabel('Token de API').waitFor()
   expect(await jira.getByLabel('E-mail da conta').inputValue()).toBe('ana@empresa.com')
   await go('Bugs')

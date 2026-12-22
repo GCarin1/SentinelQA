@@ -1,9 +1,24 @@
+import { Bug as BugIcon, Flag, Plug, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { SEVERITY_LABEL, type Bug, type Settings } from '../../shared/types'
+import { SEVERITIES, SEVERITY_LABEL, type Bug, type Settings, type Severity } from '../../shared/types'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { BugForm } from './BugForm'
+import { BugForm, EvidenceFacts } from './BugForm'
+import { Badge, type Tone } from './ui/Badge'
+import { confirmAction } from './ui/Dialog'
+import { EmptyState, Skeleton } from './ui/EmptyState'
+import { Menu, MenuItem } from './ui/Menu'
+import { Tabs } from './ui/Tabs'
+import { ago } from './ui/time'
+import { Zoom } from './ui/Zoom'
+
+const SEVERITY_TONE: Record<Severity, Tone> = { baixa: 'neutro', media: 'destaque', alta: 'aviso', critica: 'erro' }
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
 
 interface Props {
   selected: number | null
@@ -16,12 +31,21 @@ interface Props {
 export function BugsPage({ selected, select, settings, save, notify }: Props) {
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [revision, setRevision] = useState(0)
+  const [search, setSearch] = useState('')
+  const [severity, setSeverity] = useState<Severity | ''>('')
   const [sending, setSending] = useState<TrackerId | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listBugs().then(setBugs).catch(fail)
   const send = async (bug: Bug, target: TrackerId) => {
     const previous = bug.links.findLast((link) => link.target === target)
-    if (previous && !confirm(`O bug ${bug.id} já está no ${TRACKER_NAME[target]} (${previous.label}). Criar outro item?`)) return
+    if (previous) {
+      const again = await confirmAction({
+        title: 'Criar outro item?',
+        text: `O bug ${bug.id} já está no ${TRACKER_NAME[target]} (${previous.label}).`,
+        action: 'Criar outro',
+      })
+      if (!again) return
+    }
     setSending(target)
     try {
       const { link, warning } = await sentinel.sendBug(bug.id, target)
@@ -42,105 +66,181 @@ export function BugsPage({ selected, select, settings, save, notify }: Props) {
     return sentinel.on('bugChanged', () => void load().then(() => setRevision((value) => value + 1)))
   }, [])
 
-  if (!bugs) return null
+  if (!bugs) return <Skeleton />
   if (bugs.length === 0) {
     return (
-      <div className="empty">
-        <h2>Nenhum bug salvo</h2>
-        <p>No Navegador, use "Relatar elemento" ou escolha uma requisição no painel Rede.</p>
-      </div>
+      <EmptyState
+        Icon={BugIcon}
+        title="Nenhum bug salvo"
+        text='No Navegador, use "Relatar elemento" ou escolha uma requisição no painel Rede.'
+      />
     )
   }
-  const bug = bugs.find(({ id }) => id === selected) ?? bugs[0]!
+  const listed = bugs.filter(
+    (item) => (!severity || item.severity === severity) && plain(`${item.title} ${item.id}`).includes(plain(search.trim())),
+  )
+  const bug = listed.find(({ id }) => id === selected) ?? listed[0]
+  const remove = async (id: number) => {
+    const yes = await confirmAction({
+      title: `Excluir o bug ${id}?`,
+      text: 'O relato e as capturas dele serão apagados deste computador. Itens já criados em outras ferramentas continuam lá.',
+      action: 'Excluir bug',
+    })
+    if (yes) await sentinel.deleteBug(id).then(load).catch(fail)
+  }
 
   return (
     <div className="bugs">
-      <ul className="bug-list scroll">
-        {bugs.map((item) => (
-          <li key={item.id}>
-            <button aria-current={item.id === bug.id ? 'true' : undefined} onClick={() => select(item.id)}>
-              <span>{item.title}</span>
-              <small>
-                <i className={`dot ${item.severity}`} /> {SEVERITY_LABEL[item.severity]}, bug {item.id},{' '}
-                {new Date(item.createdAt).toLocaleDateString('pt-BR')}
-              </small>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <section className="bug-detail scroll" key={`${bug.id}-${revision}`}>
-        <Shots bug={bug} />
-        <BugForm
-          initial={bug}
-          evidence={bug.evidence}
-          settings={settings}
-          save={save}
-          ask={(note) => sentinel.askBug(bug.id, note)}
-          submit={async ({ title, description, severity }) => {
-            await sentinel.updateBug(bug.id, { title, description, severity })
-            await load()
-            notify({ kind: 'ok', text: `Bug ${bug.id} atualizado.` })
-          }}
-          submitLabel="Salvar alterações"
-          actions={
-            <>
-              <button
-                type="button"
-                onClick={() =>
-                  sentinel
-                    .addIdeTask(`Organize o texto do bug ${bug.id}`, bug.id)
-                    .then(() => notify({ kind: 'ok', text: 'Bug na fila da IDE. Na página IDE você copia o pedido para o agente.' }))
-                    .catch(fail)
-                }
-              >
-                Enviar para a IDE
-              </button>
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  if (!confirm(`Excluir o bug ${bug.id} e as capturas dele?`)) return
-                  sentinel.deleteBug(bug.id).then(load).catch(fail)
-                }}
-              >
-                Excluir
-              </button>
-            </>
-          }
-        />
-        <div className="exports" role="group" aria-label="Exportar">
-          <h3>Exportar</h3>
-          <p className="hint">Usa o texto salvo do bug.</p>
-          <div className="row wrap">
-            <button
-              onClick={() =>
-                sentinel
-                  .exportMarkdown(bug.id)
-                  .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
-                  .catch(fail)
-              }
-            >
-              Exportar Markdown
-            </button>
-            <button onClick={() => sentinel.exportObsidian(bug.id).then((file) => notify({ kind: 'ok', text: `Nota criada em ${file}` })).catch(fail)}>
-              Enviar para o Obsidian
-            </button>
-            {(['jira', 'businessmap'] as const).map((target) => (
-              <button key={target} disabled={sending !== null} onClick={() => void send(bug, target)}>
-                {sending === target ? 'Enviando' : `Enviar para o ${TRACKER_NAME[target]}`}
-              </button>
-            ))}
+      <div className="list-pane">
+        <header className="list-head">
+          <div className="row">
+            <h2>Bugs</h2>
+            <span className="hint">{listed.length === bugs.length ? bugs.length : `${listed.length} de ${bugs.length}`}</span>
+            <div className="spacer" />
           </div>
-          {bug.links.map((link) => (
-            <p key={link.url}>
-              {TRACKER_NAME[link.target]} {link.label}, {new Date(link.createdAt).toLocaleDateString('pt-BR')}
-              <button className="link" onClick={() => sentinel.openLink(bug.id, link.url).catch(fail)}>
-                Abrir
+          <label className="search">
+            <Search size={14} aria-hidden />
+            <input
+              type="search"
+              aria-label="Buscar bugs"
+              placeholder="Buscar por título ou número"
+              value={search}
+              onChange={({ target }) => setSearch(target.value)}
+            />
+          </label>
+          <select
+            aria-label="Filtrar por severidade"
+            value={severity}
+            onChange={({ target }) => setSeverity(target.value as Severity | '')}
+          >
+            <option value="">Todas as severidades</option>
+            {SEVERITIES.toReversed().map((item) => (
+              <option key={item} value={item}>
+                {SEVERITY_LABEL[item]} ({bugs.filter((saved) => saved.severity === item).length})
+              </option>
+            ))}
+          </select>
+        </header>
+        <ul className="bug-list scroll">
+          {listed.map((item) => (
+            <li key={item.id}>
+              <button aria-current={item.id === bug?.id ? 'true' : undefined} onClick={() => select(item.id)}>
+                <i className={`edge ${item.severity}`} aria-hidden />
+                <div>
+                  <span>{item.title}</span>
+                  <small>
+                    {SEVERITY_LABEL[item.severity]}, nº {item.id}, {ago(item.createdAt)}
+                  </small>
+                </div>
               </button>
-            </p>
+            </li>
           ))}
-        </div>
-      </section>
+        </ul>
+      </div>
+      {!bug ? (
+        <p className="empty">Nenhum bug corresponde ao filtro.</p>
+      ) : (
+        <section className="bug-detail scroll" key={`${bug.id}-${revision}`}>
+          <header className="detail-head">
+            <div className="row title">
+              <h2>{bug.title}</h2>
+              <Badge tone={SEVERITY_TONE[bug.severity]} icon={Flag}>
+                {SEVERITY_LABEL[bug.severity]}
+              </Badge>
+              <div className="spacer" />
+              <Menu label="Mais">
+                <MenuItem
+                  icon={<Plug size={14} aria-hidden />}
+                  onClick={() =>
+                    sentinel
+                      .addIdeTask(`Organize o texto do bug ${bug.id}`, bug.id)
+                      .then(() => notify({ kind: 'ok', text: 'Bug na fila da IDE. Na página IDE você copia o pedido para o agente.' }))
+                      .catch(fail)
+                  }
+                >
+                  Enviar para a IDE
+                </MenuItem>
+                <MenuItem icon={<Trash2 size={14} aria-hidden />} danger onClick={() => void remove(bug.id)}>
+                  Excluir
+                </MenuItem>
+              </Menu>
+            </div>
+            <p className="hint">
+              Bug {bug.id}, relatado em {new Date(bug.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}, em{' '}
+              {bug.evidence.pageTitle || bug.evidence.pageUrl}
+            </p>
+          </header>
+          <Tabs
+            label="Partes do bug"
+            tabs={[
+              {
+                title: 'Relato',
+                content: (
+                  <div className="with-shots">
+                    <BugForm
+                      initial={bug}
+                      settings={settings}
+                      save={save}
+                      ask={(note) => sentinel.askBug(bug.id, note)}
+                      submit={async ({ title, description, severity }) => {
+                        await sentinel.updateBug(bug.id, { title, description, severity })
+                        await load()
+                        notify({ kind: 'ok', text: `Bug ${bug.id} atualizado.` })
+                      }}
+                      submitLabel="Salvar alterações"
+                    />
+                    <Shots bug={bug} />
+                  </div>
+                ),
+              },
+              { title: 'Evidências', content: <EvidenceFacts evidence={bug.evidence} /> },
+              {
+                title: 'Exportar',
+                content: (
+                  <div className="exports" role="group" aria-label="Exportar">
+                    <p className="hint">Usa o texto salvo do bug.</p>
+                    <div className="row wrap">
+                      <button
+                        onClick={() =>
+                          sentinel
+                            .exportMarkdown(bug.id)
+                            .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
+                            .catch(fail)
+                        }
+                      >
+                        Exportar Markdown
+                      </button>
+                      <button
+                        onClick={() =>
+                          sentinel
+                            .exportObsidian(bug.id)
+                            .then((file) => notify({ kind: 'ok', text: `Nota criada em ${file}` }))
+                            .catch(fail)
+                        }
+                      >
+                        Enviar para o Obsidian
+                      </button>
+                      {(['jira', 'businessmap'] as const).map((target) => (
+                        <button key={target} disabled={sending !== null} onClick={() => void send(bug, target)}>
+                          {sending === target ? 'Enviando' : `Enviar para o ${TRACKER_NAME[target]}`}
+                        </button>
+                      ))}
+                    </div>
+                    {bug.links.map((link) => (
+                      <p key={link.url}>
+                        {TRACKER_NAME[link.target]} {link.label}, {new Date(link.createdAt).toLocaleDateString('pt-BR')}
+                        <button className="link" onClick={() => sentinel.openLink(bug.id, link.url).catch(fail)}>
+                          Abrir
+                        </button>
+                      </p>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </section>
+      )}
     </div>
   )
 }
@@ -153,7 +253,7 @@ function Shots({ bug }: { bug: Bug }) {
   return (
     <div className="shots">
       {urls.map((url, index) => (
-        <img key={index} className="shot" src={url} alt={bug.images[index]?.label} />
+        <Zoom key={index} className="shot" src={url} alt={bug.images[index]?.label ?? 'Captura'} />
       ))}
     </div>
   )

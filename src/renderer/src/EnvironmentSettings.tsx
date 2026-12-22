@@ -1,3 +1,4 @@
+import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Settings } from '../../shared/types'
 import type { Datum } from '../../shared/data'
@@ -68,7 +69,9 @@ export function EnvironmentSettings({ settings: { environments }, save, notify }
         {field('Nome do ambiente', 'name', 'Homologação')}
         {field('Endereço do site', 'site', 'https://homologacao.exemplo.com')}
         {field('Endereço da API, se for outro', 'api', 'https://api.homologacao.exemplo.com')}
-        <button>Adicionar ambiente</button>
+        <button>
+          <Plus size={14} aria-hidden /> Adicionar ambiente
+        </button>
       </form>
     </section>
   )
@@ -79,7 +82,9 @@ function EnvironmentData({ data, change }: { data: Datum[]; change: (data: Datum
   const [draft, setDraft] = useState<Datum>({ name: '', value: '', secret: false })
   return (
     <details className="environment-data">
-      <summary>Dados deste ambiente: {data.length}</summary>
+      <summary>
+        <ChevronRight size={14} aria-hidden /> <span>Dados deste ambiente: {data.length}</span>
+      </summary>
       <p className="hint">
         Nos passos do teste, escreva o nome entre {'< >'}, como {'<senha>'}. Os valores ficam neste computador sem criptografia:
         use só contas de teste. Os marcados como senha não vão nas exportações.

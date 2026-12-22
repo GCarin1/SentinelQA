@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Base visual, estrutura e navegador",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 718,
+      "fingerprint": "0c8f8f1f6a181ead9cdd8b1fa34f7175cae8a3a7c1e09b211cc94fd97ca029c9",
+      "at": "2026-12-22T04:02:53.546Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Comparação de períodos e agrupamento por semana",
+      "kind": "run",
+      "command": "npx vitest run test/metrics.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 745,
+      "fingerprint": "0c8f8f1f6a181ead9cdd8b1fa34f7175cae8a3a7c1e09b211cc94fd97ca029c9",
+      "at": "2026-12-22T04:02:54.303Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Testes da interface nova e dos caminhos que mudaram",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-ui.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 5462,
+      "fingerprint": "0c8f8f1f6a181ead9cdd8b1fa34f7175cae8a3a7c1e09b211cc94fd97ca029c9",
+      "at": "2026-12-22T04:02:59.778Z",
+      "runs": 1
+    }
+  }
+}

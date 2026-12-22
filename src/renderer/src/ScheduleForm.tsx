@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { nextRun, type Schedule } from '../../shared/schedule'
 
 const DAYS = [
@@ -27,7 +28,9 @@ export function ScheduleForm({ schedule, features, embedded, save }: Props) {
       : 'escolha dia e horário'
   return (
     <details className="schedule">
-      <summary>Agendamento: {summary}</summary>
+      <summary>
+        <ChevronRight size={14} aria-hidden /> <span>Agendamento: {summary}</span>
+      </summary>
       <label className="check">
         <input type="checkbox" checked={enabled} onChange={({ target }) => save({ ...schedule, enabled: target.checked })} />
         Executar nestes dias

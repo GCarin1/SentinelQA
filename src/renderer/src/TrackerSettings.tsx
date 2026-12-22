@@ -5,6 +5,7 @@ import type { ModelOption, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { TextSetting } from './TextSetting'
+import { Badge } from './ui/Badge'
 
 interface Props {
   settings: Settings
@@ -19,18 +20,28 @@ interface Props {
 export function TrackerSettings(props: Props) {
   const { settings, reloadSettings, notify } = props
   return (
-    <section>
+    <section className="wide">
       <h2>Exportação de bugs</h2>
       <p className="hint">Os tokens ficam criptografados pelo sistema operacional e são apagados se o site ou a conta mudar.</p>
-      <JiraCard {...props} />
-      <BusinessmapCard {...props} />
-      <div className="connector" role="group" aria-label="Obsidian">
-        <strong>Obsidian</strong>
-        <span className={`state ${settings.vault ? 'pronto' : ''}`}>{settings.vault ? 'Configurado' : 'Falta o cofre'}</span>
-        <p className="hint">{settings.vault || 'Escolha a pasta que você abre no Obsidian. As notas ficam na subpasta SentinelQA.'}</p>
-        <button onClick={() => sentinel.chooseVault().then(reloadSettings).then(() => notify(null)).catch((error) => notify({ kind: 'erro', text: messageOf(error) }))}>
-          Escolher cofre
-        </button>
+      <div className="cards">
+        <JiraCard {...props} />
+        <BusinessmapCard {...props} />
+        <div className="connector" role="group" aria-label="Obsidian">
+          <strong>Obsidian</strong>
+          <Badge tone={settings.vault ? 'ok' : 'neutro'}>{settings.vault ? 'Configurado' : 'Falta o cofre'}</Badge>
+          <p className="hint">{settings.vault || 'Escolha a pasta que você abre no Obsidian. As notas ficam na subpasta SentinelQA.'}</p>
+          <button
+            onClick={() =>
+              sentinel
+                .chooseVault()
+                .then(reloadSettings)
+                .then(() => notify(null))
+                .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+            }
+          >
+            Escolher cofre
+          </button>
+        </div>
       </div>
     </section>
   )
@@ -55,7 +66,17 @@ function useOptions<T>(enabled: boolean, load: () => Promise<T>, deps: unknown[]
   return state
 }
 
-function Pick({ label, value, options, change }: { label: string; value: string; options: ModelOption[] | null; change: (id: string) => void }) {
+function Pick({
+  label,
+  value,
+  options,
+  change,
+}: {
+  label: string
+  value: string
+  options: ModelOption[] | null
+  change: (id: string) => void
+}) {
   return (
     <label>
       {label}
@@ -89,7 +110,7 @@ function State({ id, saved, ready, error }: { id: TrackerId; saved: boolean; rea
   return (
     <>
       <strong>{TRACKER_NAME[id]}</strong>
-      <span className={`state ${ready && !error ? 'pronto' : ''}`}>{text}</span>
+      <Badge tone={error ? 'aviso' : ready ? 'ok' : saved ? 'aviso' : 'neutro'}>{text}</Badge>
       {error && <p className="error-text">{error}</p>}
     </>
   )
@@ -99,7 +120,11 @@ function JiraCard({ settings, save, keys, setKey, reloadKeys }: Props) {
   const { jira } = settings
   const saved = keys.includes('jira') && !!jira.site && !!jira.email
   const projects = useOptions(saved, () => sentinel.jiraProjects(), [jira.site, jira.email])
-  const types = useOptions(saved && !!projects.data && !!jira.project, () => sentinel.jiraTypes(jira.project), [jira.site, jira.email, jira.project])
+  const types = useOptions(saved && !!projects.data && !!jira.project, () => sentinel.jiraTypes(jira.project), [
+    jira.site,
+    jira.email,
+    jira.project,
+  ])
   const set = (patch: Partial<Settings['jira']>) => save({ jira: { ...jira, ...patch } })
 
   // Sem escolha feita, o tipo "Bug" do projeto é o palpite mais útil.
@@ -120,12 +145,20 @@ function JiraCard({ settings, save, keys, setKey, reloadKeys }: Props) {
         action="Usar site"
         submit={(site) => set({ site, project: '', issueType: '' }).then(reloadKeys)}
       />
-      <TextSetting key={`e ${jira.email}`} label="E-mail da conta" initial={jira.email} action="Usar e-mail" submit={(email) => set({ email }).then(reloadKeys)} />
+      <TextSetting
+        key={`e ${jira.email}`}
+        label="E-mail da conta"
+        initial={jira.email}
+        action="Usar e-mail"
+        submit={(email) => set({ email }).then(reloadKeys)}
+      />
       <Secret id="jira" label="Token de API" keys={keys} setKey={setKey} />
       {saved && !projects.error && (
         <>
           <Pick label="Projeto" value={jira.project} options={projects.data} change={(project) => void set({ project, issueType: '' })} />
-          {jira.project && !types.error && <Pick label="Tipo de item" value={jira.issueType} options={types.data} change={(issueType) => void set({ issueType })} />}
+          {jira.project && !types.error && (
+            <Pick label="Tipo de item" value={jira.issueType} options={types.data} change={(issueType) => void set({ issueType })} />
+          )}
         </>
       )}
       {!keys.includes('jira') && <p className="hint">Crie o token em id.atlassian.com, em Segurança, Tokens de API.</p>}
@@ -137,7 +170,10 @@ function BusinessmapCard({ settings, save, keys, setKey, reloadKeys }: Props) {
   const { businessmap: map } = settings
   const saved = keys.includes('businessmap') && !!map.site
   const boards = useOptions(saved, () => sentinel.boards(), [map.site])
-  const places = useOptions<BoardPlaces>(saved && !!boards.data && !!map.board, () => sentinel.boardPlaces(map.board), [map.site, map.board])
+  const places = useOptions<BoardPlaces>(saved && !!boards.data && !!map.board, () => sentinel.boardPlaces(map.board), [
+    map.site,
+    map.board,
+  ])
   const set = (patch: Partial<Settings['businessmap']>) => save({ businessmap: { ...map, ...patch } })
   // Cada fluxo do quadro tem as próprias raias.
   const lanesOf = (column: string) => {
@@ -147,7 +183,12 @@ function BusinessmapCard({ settings, save, keys, setKey, reloadKeys }: Props) {
 
   return (
     <div className="connector" role="group" aria-label="Businessmap">
-      <State id="businessmap" saved={saved} ready={saved && !!map.board && !!map.column && !!map.lane} error={boards.error ?? places.error} />
+      <State
+        id="businessmap"
+        saved={saved}
+        ready={saved && !!map.board && !!map.column && !!map.lane}
+        error={boards.error ?? places.error}
+      />
       <TextSetting
         key={map.site}
         label="Site do Businessmap"
@@ -172,7 +213,9 @@ function BusinessmapCard({ settings, save, keys, setKey, reloadKeys }: Props) {
               }}
             />
           )}
-          {map.column && places.data && <Pick label="Raia" value={map.lane} options={lanesOf(map.column)} change={(lane) => void set({ lane })} />}
+          {map.column && places.data && (
+            <Pick label="Raia" value={map.lane} options={lanesOf(map.column)} change={(lane) => void set({ lane })} />
+          )}
         </>
       )}
       {!keys.includes('businessmap') && <p className="hint">A chave fica no Businessmap, no menu da sua conta, em API.</p>}

@@ -53,6 +53,8 @@ export class SiteBrowser implements BrowserPort {
   private flushTimer: NodeJS.Timeout | null = null
   private metricsKey = ''
   private automations = 0
+  /** Sem site aberto, a interface mostra a tela inicial no lugar da camada nativa. */
+  private blank = true
   private recording: { scriptId: string; onEvent: (event: Recorded) => void } | null = null
   /** Espera um clique para verificar, em vez de relatar um bug. */
   private onPick: ((picked: Picked) => void) | null = null
@@ -87,14 +89,18 @@ export class SiteBrowser implements BrowserPort {
     for (const event of ['did-start-loading', 'did-stop-loading', 'did-navigate-in-page', 'page-title-updated'] as const) {
       wc.on(event as 'did-stop-loading', () => this.emitPage())
     }
-    wc.on('did-navigate', () => {
+    wc.on('did-navigate', (_event, url) => {
       this.loadError = null
+      this.blank = url === 'about:blank'
+      this.layout()
       this.emitPage()
     })
     wc.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
       // -3 é navegação cancelada por outra navegação, não uma falha.
       if (!isMainFrame || code === -3) return
       this.loadError = `A página não abriu (${description || code}).`
+      this.blank = false
+      this.layout()
       this.emitPage()
     })
   }
@@ -161,7 +167,7 @@ export class SiteBrowser implements BrowserPort {
   }
 
   private layout(): void {
-    const shown = this.area !== null && this.area.width > 0 && this.area.height > 0
+    const shown = !this.blank && this.area !== null && this.area.width > 0 && this.area.height > 0
     this.view.setVisible(shown || this.automations > 0)
     if (!shown || !this.area) {
       // Fora da tela, mas ainda desenhada: a automação segue enquanto o usuário olha outra página.

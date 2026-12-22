@@ -1,7 +1,9 @@
+import { Copy, Plug, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { IDE_PROMPT, type IdeClientStatus, type IdeTask } from '../../shared/ide'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { Badge, type Tone } from './ui/Badge'
 
 const CLIENT_STATE: Record<IdeClientStatus['state'], string> = {
   conectado: 'Conectado',
@@ -15,6 +17,9 @@ const TASK_STATE: Record<IdeTask['state'], string> = {
   concluida: 'Concluída',
   falhou: 'Não concluída',
 }
+
+const CLIENT_TONE: Record<IdeClientStatus['state'], Tone> = { conectado: 'ok', disponivel: 'destaque', 'nao-instalado': 'neutro', erro: 'aviso' }
+const TASK_TONE: Record<IdeTask['state'], Tone> = { fila: 'neutro', andamento: 'andamento', concluida: 'ok', falhou: 'erro' }
 
 interface Props {
   tasks: IdeTask[]
@@ -37,29 +42,29 @@ export function IdePage({ tasks, online, notify }: Props) {
   useEffect(() => void refresh(sentinel.ideClients()), [])
 
   return (
-    <div className="settings scroll">
+    <div className="settings ide scroll">
       <section>
         <div className="row">
           <h2>Conexão com a IDE</h2>
-          <button className="link" disabled={busy} onClick={() => refresh(sentinel.ideClients())}>
-            Verificar de novo
+          <button disabled={busy} onClick={() => refresh(sentinel.ideClients())}>
+            <RefreshCw size={14} className={busy ? 'spin' : undefined} aria-hidden /> Verificar de novo
           </button>
         </div>
         <p className="hint">
           O agente da sua IDE passa a usar o navegador, os testes e os bugs do SentinelQA, com a IA que você já tem nela. Depois
           de conectar, reinicie a IDE e mantenha o SentinelQA aberto.
         </p>
-        <p role="status">{online.length ? `Em uso agora por: ${online.join(', ')}` : 'Nenhuma IDE em uso agora.'}</p>
+        <p role="status" className={online.length ? 'live on' : 'live'}>{online.length ? `Em uso agora por: ${online.join(', ')}` : 'Nenhuma IDE em uso agora.'}</p>
         {!clients && <p className="hint">Verificando as IDEs.</p>}
         {clients?.map((client) => (
           <div key={client.id} className="connector" role="group" aria-label={client.name}>
             <strong>{client.name}</strong>
-            <span className={`state ${client.state === 'conectado' ? 'pronto' : ''}`}>{CLIENT_STATE[client.state]}</span>
+            <Badge tone={CLIENT_TONE[client.state]}>{CLIENT_STATE[client.state]}</Badge>
             <p className="hint">{client.hint}</p>
             {client.detail && <p className="warning-text">{client.detail}</p>}
             {client.state === 'disponivel' && (
               <button disabled={busy} onClick={() => refresh(sentinel.connectIde(client.id))}>
-                Conectar
+                <Plug size={14} aria-hidden /> Conectar
               </button>
             )}
             {client.state === 'conectado' && (
@@ -98,7 +103,7 @@ export function IdePage({ tasks, online, notify }: Props) {
           <div className="row wrap">
             <button className="primary">Pôr na fila</button>
             <button type="button" onClick={() => copy(IDE_PROMPT, 'Pedido copiado. Cole no chat do agente da IDE.')}>
-              Copiar pedido para o agente
+              <Copy size={14} aria-hidden /> Copiar pedido para o agente
             </button>
           </div>
         </form>
@@ -109,7 +114,7 @@ export function IdePage({ tasks, online, notify }: Props) {
               <strong>
                 {task.id}. {task.request}
               </strong>
-              <span className={`state ${task.state === 'concluida' ? 'pronto' : ''}`}>{TASK_STATE[task.state]}</span>
+              <Badge tone={TASK_TONE[task.state]}>{TASK_STATE[task.state]}</Badge>
               {task.result && <p className="hint">{task.result}</p>}
               {task.state !== 'andamento' && (
                 <button className="link" onClick={() => sentinel.removeIdeTask(task.id).catch(fail)}>

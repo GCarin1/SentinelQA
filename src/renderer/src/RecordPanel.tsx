@@ -4,6 +4,7 @@ import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { GherkinLine } from './ui/Gherkin'
 
 interface Props {
   recording: Recording
@@ -15,6 +16,8 @@ interface Props {
 export function RecordPanel({ recording: { lines, hasCheck, warning }, picking, notify, onSaved }: Props) {
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
+  // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
+  const [leaving, setLeaving] = useState(false)
   const end = useRef<HTMLLIElement>(null)
   const act = (work: Promise<unknown>) => void work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
@@ -26,20 +29,30 @@ export function RecordPanel({ recording: { lines, hasCheck, warning }, picking, 
     <aside className="report record" aria-label="Gravação">
       <header className="row">
         <h2>Gravando teste</h2>
-        <button
-          className="danger"
-          onClick={() => {
-            if (lines.length < 2 || confirm('Descartar esta gravação?')) act(sentinel.discardRecording())
-          }}
-        >
-          Descartar
-        </button>
+        {!leaving && (
+          <button className="danger" onClick={() => (lines.length < 2 ? act(sentinel.discardRecording()) : setLeaving(true))}>
+            Descartar
+          </button>
+        )}
       </header>
+      {leaving && (
+        <div className="callout" role="alertdialog" aria-label="Descartar esta gravação?">
+          <p>Descartar esta gravação? Os {lines.length} passos serão perdidos.</p>
+          <div className="row wrap">
+            <button autoFocus onClick={() => setLeaving(false)}>
+              Continuar gravando
+            </button>
+            <button className="danger" onClick={() => act(sentinel.discardRecording())}>
+              Descartar gravação
+            </button>
+          </div>
+        </div>
+      )}
       <p className="hint">Use o site ao lado. Cada ação vira um passo, sem IA.</p>
       <ol className="steps scroll">
         {lines.map((line, index) => (
           <li key={index} ref={index === lines.length - 1 ? end : undefined}>
-            {line}
+            <GherkinLine text={line} />
           </li>
         ))}
       </ol>

@@ -48,6 +48,7 @@ afterAll(async () => {
 
 it('guarda a senha do ambiente sem mostrá-la', async () => {
   await button('Configurações').click()
+  await button('Ambientes de teste').click()
   await ui.getByText('Dados deste ambiente: 0').click()
   await ui.getByLabel('Nome do dado').fill('senha')
   await ui.getByLabel('É senha').check()
@@ -61,7 +62,7 @@ it('guarda a senha do ambiente sem mostrá-la', async () => {
 
 it('transforma o teste em esquema e envia os dados de cada linha', async () => {
   await button('Testes').click()
-  await button('Perfil entra Não executado, Acesso').click()
+  await button('Perfil entra Não executado, nº 2').click()
   await button('Editar passos').click()
   await ui.getByText('também pode usar: <senha>').waitFor()
   await input('Preencher "Senha"').fill('<senha>')
@@ -100,7 +101,7 @@ it('transforma o teste em esquema e envia os dados de cada linha', async () => {
 }, 40_000)
 
 it('duplica, busca sem acento e repete só as falhas', async () => {
-  await button('Duplicar').click()
+  await sentinel.more('Duplicar')
   await ui.getByRole('heading', { name: 'Perfil entra (cópia)' }).waitFor()
   expect(await listed()).toEqual(['Perfil entra (cópia)', 'Perfil entra', 'Mostra a página'])
   await ui.getByLabel('Buscar testes').fill('PAGINA')
@@ -161,6 +162,7 @@ it('oferece relatar a falha como bug e só salva quando a pessoa confirma', asyn
   await button('Relatar outro bug').waitFor()
   await sentinel.uiShot('falha-ja-relatada')
   await button('Bug 1').click()
+  await ui.getByRole('tab', { name: 'Evidências' }).click()
   await ui.locator('.bug-detail').getByText('Teste', { exact: true }).waitFor()
   await sentinel.uiShot('bug-da-falha')
 })

@@ -151,6 +151,11 @@ export interface Settings {
   businessmap: BusinessmapSettings
   /** Pasta do cofre do Obsidian. */
   vault: string
+  /** Barra lateral só com os ícones. */
+  compactSidebar: boolean
+  /** Painel de rede e console. */
+  logsOpen: boolean
+  logsHeight: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -169,6 +174,9 @@ export const DEFAULT_SETTINGS: Settings = {
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',
+  compactSidebar: false,
+  logsOpen: true,
+  logsHeight: 230,
 }
 
 export interface PageState {
@@ -349,7 +357,8 @@ export interface Api {
   exportReport(ids: number[]): Promise<string | null>
   listKnowledge(): Promise<KnowledgeDoc[]>
   saveKnowledge(doc: Omit<KnowledgeDoc, 'id'> & { id: number | null }): Promise<KnowledgeDoc[]>
-  importKnowledge(): Promise<KnowledgeDoc[]>
+  /** Sem arquivos, abre a janela de escolha. */
+  importKnowledge(files?: string[]): Promise<KnowledgeDoc[]>
   deleteKnowledge(id: number): Promise<KnowledgeDoc[]>
   connectors(): Promise<ConnectorStatus[]>
   /** Conexões com chave guardada. A chave em si nunca volta para a interface. */
@@ -395,4 +404,6 @@ export interface Events {
 
 export type Bridge = Api & {
   on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void): () => void
+  /** Caminho de um arquivo arrastado para a janela. */
+  pathOf(file: File): string
 }

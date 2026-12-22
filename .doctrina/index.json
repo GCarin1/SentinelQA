@@ -94,7 +94,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -592,6 +592,20 @@
         "specs_affected": [
           {
             "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0028-revisao-de-design-e-ux",
+        "title": "Revisão de design e UX",
+        "path": ".doctrina/changes/archive/2026-12-22-0028-revisao-de-design-e-ux",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "navegador",
             "operation": "MODIFIED"
           }
         ],

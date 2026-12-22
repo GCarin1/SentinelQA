@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import { CONNECTOR_NAME } from '../../shared/connectors'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Evidence, type Settings } from '../../shared/types'
 import { messageOf } from './bridge'
 
 interface Props {
   initial: BugText
-  evidence: Evidence
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   ask: (note: string) => Promise<BugText>
@@ -13,10 +13,9 @@ interface Props {
   submitLabel: string
   /** Rótulo da ação que pede o texto à IA e já salva. */
   createLabel?: string
-  actions?: ReactNode
 }
 
-export function BugForm({ initial, evidence, settings, save, ask, submit, submitLabel, createLabel, actions }: Props) {
+export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel }: Props) {
   const [text, setText] = useState(initial)
   const [previous, setPrevious] = useState<BugText | null>(null)
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
@@ -78,7 +77,7 @@ export function BugForm({ initial, evidence, settings, save, ask, submit, submit
         </label>
         <div className="row wrap">
           <button type="button" onClick={() => during('ia', organize)}>
-            {busy === 'ia' ? `Aguardando ${ai}` : `Organizar com ${ai}`}
+            <Sparkles size={14} className={busy === 'ia' ? 'pulse' : undefined} aria-hidden /> {busy === 'ia' ? `Aguardando ${ai}` : `Organizar com ${ai}`}
           </button>
           {createLabel && (
             <button type="button" onClick={() => during('ia', async () => submit(await organize()))}>
@@ -110,17 +109,15 @@ export function BugForm({ initial, evidence, settings, save, ask, submit, submit
             {error}
           </p>
         )}
-        <div className="row wrap">
+        <div className="row wrap submit">
           <button className="primary">{submitLabel}</button>
-          {actions}
         </div>
       </fieldset>
-      <EvidenceFacts evidence={evidence} />
     </form>
   )
 }
 
-function EvidenceFacts({ evidence }: { evidence: Evidence }) {
+export function EvidenceFacts({ evidence }: { evidence: Evidence }) {
   const { element, request, viewport, test } = evidence
   const facts: [string, string][] = [
     ['Página', evidence.pageUrl],

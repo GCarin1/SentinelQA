@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { axisTop, periodStart, summarize } from '../src/shared/metrics'
+import { axisTop, byWeek, periodStart, splitPeriods, summarize } from '../src/shared/metrics'
 import type { Run } from '../src/shared/types'
 
 const now = new Date(2026, 11, 22, 15)
@@ -46,4 +46,21 @@ it('ordena os testes salvos pela taxa de falha e aponta os instáveis', () => {
   ])
   // Os totais continuam contando testes excluídos e registros antigos.
   expect(testRuns).toBe(10)
+})
+
+it('compara com o período anterior sem misturar os registros', () => {
+  const start = periodStart(7, now)
+  const before = new Date(start.getTime() - 1).toISOString()
+  const history = { tests: [], runs: [run({}), run({ startedAt: start.toISOString() }), run({ startedAt: before })], bugs: [{ severity: 'alta' as const, createdAt: before }] }
+  const { current, previous } = splitPeriods(history, 7, now)
+  expect([current.runs.length, previous.runs.length, current.bugs.length, previous.bugs.length]).toEqual([2, 1, 0, 1])
+})
+
+it('agrupa por semana sem perder nenhuma execução', () => {
+  const days = summarize({ runs: [run({}), run({ ok: false }), run({ startedAt: periodStart(90, now).toISOString() })], tests: [], bugs: [] }, 90, now).days
+  const weeks = byWeek(days)
+  expect(weeks).toHaveLength(13)
+  expect(weeks[0]).toMatchObject({ day: days[0]!.day, passed: 1, failed: 0 })
+  expect(weeks.at(-1)).toEqual({ day: '2026-12-16', last: '2026-12-22', passed: 1, failed: 1 })
+  expect(byWeek(days.slice(-7))).toHaveLength(1)
 })
