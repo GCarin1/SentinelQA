@@ -1,6 +1,6 @@
 # Intake — SentinelQA
 
-- **Status:** pending
+- **Status:** converted
 - **Date:** 2026-12-22
 - **Source:** ../../../tmp/claude-0/s/516531177168/scratchpad/intake.md
 
@@ -40,3 +40,21 @@ A ideia aqui é um projeto que centraliza tudo que um QA vai fazer + LLM, o mais
 ## Processo
 
 - Usar o Doctrina nesse projeto de ponta a ponta.
+
+## Segunda rodada: respostas do dono (2026-12-22)
+
+1. Stack: pode seguir o que for mais eficiente, não precisa ser Python.
+2. Apenas build de Windows por enquanto.
+3. Local, mas pode salvar o seu perfil, e pode exportar seu perfil e testes para que não fique preso.
+4. Primeiros conectores: Claude e Cursor.
+5. Observabilidade: ambas (métricas de QA e atividade do agente: ações, tempo, custo).
+6. Exportação: Jira, Businessmap, Markdown, Obsidian.
+7. Ok para tudo (aprovação extra em credenciais/conectores e em captura de dados).
+8. Incluir um botão de update caso tenha uma atualização no GitHub, para que o usuário não precise ir para o GitHub sempre.
+
+Propostas do agente a que essas respostas se referem: conectores de assinatura usam o CLI oficial já logado
+na máquina, sem tocar em login ou token; chaves ficam no cofre do sistema operacional; o SentinelQA expõe um
+servidor MCP para o agente da IDE e enfileira tarefas para ele; cada ação da IA vira um passo estruturado que
+gera Gherkin e código Playwright; reexecutar não usa IA; se um seletor quebrar, a IA propõe a correção e o
+usuário aprova; develop publica pré-release e main publica a versão estável, com notas, instalador e
+SHA256SUMS.txt.

@@ -4,20 +4,212 @@
   "framework_version": "0.29.3",
   "last_updated": "2026-12-22",
   "artifacts": {
-    "entrypoint": {
-      "path": "AGENTS.md"
-    },
     "product": {
       "path": ".doctrina/product.md",
       "status": "active",
       "version": "0.1.0",
       "last_updated": "2026-12-22"
     },
-    "specs": [],
-    "decisions": [],
+    "specs": [
+      {
+        "id": "base-de-conhecimento",
+        "path": ".doctrina/specs/base-de-conhecimento/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC3"
+        ]
+      },
+      {
+        "id": "captura-de-bugs",
+        "path": ".doctrina/specs/captura-de-bugs/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC1"
+        ],
+        "depends_on": [
+          "navegador"
+        ]
+      },
+      {
+        "id": "conectores-de-agente",
+        "path": ".doctrina/specs/conectores-de-agente/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC2"
+        ]
+      },
+      {
+        "id": "distribuicao",
+        "path": ".doctrina/specs/distribuicao/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC6"
+        ]
+      },
+      {
+        "id": "exportacao",
+        "path": ".doctrina/specs/exportacao/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC5"
+        ],
+        "depends_on": [
+          "captura-de-bugs"
+        ]
+      },
+      {
+        "id": "modo-agente",
+        "path": ".doctrina/specs/modo-agente/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC2",
+          "SC3"
+        ],
+        "depends_on": [
+          "conectores-de-agente",
+          "navegador",
+          "base-de-conhecimento",
+          "testes"
+        ]
+      },
+      {
+        "id": "navegador",
+        "path": ".doctrina/specs/navegador/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC1"
+        ]
+      },
+      {
+        "id": "observabilidade",
+        "path": ".doctrina/specs/observabilidade/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC4"
+        ],
+        "depends_on": [
+          "captura-de-bugs",
+          "testes",
+          "modo-agente"
+        ]
+      },
+      {
+        "id": "perfil",
+        "path": ".doctrina/specs/perfil/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC5"
+        ],
+        "depends_on": [
+          "testes"
+        ]
+      },
+      {
+        "id": "ponte-ide",
+        "path": ".doctrina/specs/ponte-ide/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC2"
+        ],
+        "depends_on": [
+          "navegador",
+          "captura-de-bugs",
+          "testes"
+        ]
+      },
+      {
+        "id": "testes",
+        "path": ".doctrina/specs/testes/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "planned — especificado antes do código",
+        "realizes": [
+          "SC3"
+        ],
+        "depends_on": [
+          "navegador"
+        ]
+      }
+    ],
+    "decisions": [
+      {
+        "id": "0001",
+        "path": ".doctrina/decisions/0001-aplicativo-desktop-em-electron-com-typescript.md",
+        "title": "Aplicativo desktop em Electron com TypeScript",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Usar Electron com TypeScript em todo o código e React na interface."
+      },
+      {
+        "id": "0002",
+        "path": ".doctrina/decisions/0002-dados-locais-em-sqlite-e-testes-em-arquivos-abertos.md",
+        "title": "Dados locais em SQLite e testes em arquivos abertos",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Guardar bugs, execuções e preferências em SQLite, evidências em arquivos e credenciais no cofre do sistema operacional."
+      },
+      {
+        "id": "0003",
+        "path": ".doctrina/decisions/0003-conexao-por-assinatura-usa-o-cli-oficial-e-nunca-o-token.md",
+        "title": "Conexão por assinatura usa o CLI oficial e nunca o token",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Executar o CLI oficial, instalado e autenticado pelo próprio usuário, como processo filho."
+      },
+      {
+        "id": "0004",
+        "path": ".doctrina/decisions/0004-passos-estruturados-como-origem-do-gherkin-e-do-codigo.md",
+        "title": "Passos estruturados como origem do Gherkin e do código",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "Registrar cada ação do agente como passo estruturado, com ação, alvo, seletores alternativos e verificação."
+      },
+      {
+        "id": "0005",
+        "path": ".doctrina/decisions/0005-releases-por-branch-com-atualizacao-pelo-aplicativo.md",
+        "title": "Releases por branch com atualização pelo aplicativo",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "O trabalho segue da branch de trabalho para a develop e depois para a main."
+      }
+    ],
     "changes": [],
     "changes_archive": [],
     "skills": [],
-    "contracts": []
+    "contracts": [],
+    "entrypoint": {
+      "path": "AGENTS.md"
+    }
   }
 }

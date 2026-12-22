@@ -57,25 +57,22 @@ scaffolds from canonical templates and syncs `index.json`.
 
 ## Stack and tooling
 
-<!-- Replace with the project's actual stack. Keep this section short. -->
-- Runtime:
-- Package manager:
-- Test runner:
-- Linter / formatter:
+- Runtime: Electron + TypeScript, React UI, Windows only (ADR 0001). No application code yet.
+- Package manager: npm
 
 ## Commands
 
-<!-- Use exact, copy-pasteable commands. Avoid prose. -->
 ```
-# install
-# build
-# test
-# lint
+npm install
+npx doctrina validate
 ```
 
-## Repository structure
+## Repository rules
 
-<!-- Outline the top-level directories an agent needs to know about. -->
+- Flow: working branch -> `develop` (pre-release) -> `main` (stable) (ADR 0005).
+- Commits follow Conventional Commits; versions and notes derive from them.
+- GitHub Actions is reserved for releases.
+- UI: no neon colours, no emojis.
 
 ## Conventions and boundaries
 
