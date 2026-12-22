@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -30,6 +30,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o agente conclui um cenário e segue para outro, o sistema deve salvar um teste por cenário e, em navegador externo, começar o seguinte com a sessão limpa.
 - Quando a tela diverge de um documento, o sistema deve registrar uma dúvida com o que diz o documento e o que mostra a tela, sem tratá-la como bug.
 - Quando o agente vai repetir passos que um método já cobre, o sistema deve permitir que ele execute o método.
+- Quando o agente testa como a tela reage a uma falha de integração, o sistema deve permitir que ele simule a resposta da API e gravar a simulação no teste.
+- Quando o agente salva um teste e indica as regras conferidas, o sistema deve ligar o teste às regras que existem nos documentos e ignorar as demais.
 
 ### State-driven
 
@@ -57,6 +59,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 10. [verified] Uma exploração sem cenário negativo é devolvida ao agente uma vez antes de terminar — verified by `test/e2e-qa.test.ts`
 11. [verified] Um cenário igual a um teste salvo não gera outro teste — verified by `test/e2e-qa.test.ts`
 12. [verified] Plano, dúvidas e métodos malformados na resposta da IA são ignorados sem perder o resto — verified by `test/agent.test.ts`
+13. [verified] O agente simula a lista vazia, salva o teste e ele roda sozinho, ligado à regra do documento — verified by `test/e2e-quality.test.ts`
 
 ## Maturity
 

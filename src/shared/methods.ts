@@ -1,4 +1,4 @@
-import { checkName, mapTexts, nameValues } from './data'
+import { checkName, mapTexts, nameValues, secretValues } from './data'
 import { isCheck, type LeafStep, type Step, type TestCase, type UseStep } from './steps'
 
 /** Sequência de passos com nome, guardada uma vez e usada por vários testes. */
@@ -39,7 +39,7 @@ export function callMethod(methods: Method[], name: string, values: Record<strin
   const { name: method, params, steps } = required(methods, name)
   const missing = params.find((param) => values[param] === undefined)
   if (missing) throw new Error(`Informe ${missing} para usar o método ${method}.`)
-  const secret = params.filter((param) => steps.some((step) => step.action === 'preencher' && step.secret && step.value === `<${param}>`))
+  const secret = params.filter((param) => steps.some((step) => secretValues(step).includes(`<${param}>`)))
   return {
     action: 'usar',
     method,
@@ -197,8 +197,11 @@ export function createMethod(name: string, steps: Step[], values: Record<string,
   }
   for (const [param, value] of Object.entries(values)) add(checkName(param), value)
   for (const step of leaves) {
-    if (step.action !== 'preencher' || !step.secret || isName(step.value)) continue
-    add(step.target.label.replace(/[<>|"\n]/g, ' ').trim().toLowerCase().slice(0, 40).trim() || 'senha', step.value)
+    for (const value of secretValues(step)) {
+      if (isName(value)) continue
+      const label = step.action === 'preencher' ? step.target.label.replace(/[<>|"\n]/g, ' ').trim().toLowerCase().slice(0, 40).trim() : 'token'
+      add(label || 'senha', value)
+    }
   }
   const named = nameValues(leaves, pairs)
   const used = namesIn(named)
@@ -208,7 +211,7 @@ export function createMethod(name: string, steps: Step[], values: Record<string,
 /** Confere os passos de um método editado à mão. Um parâmetro que nenhum passo usa deixa de existir. */
 export function editedMethod(method: Method, steps: LeafStep[]): Method {
   if (steps.length === 0) throw new Error('O método precisa de ao menos um passo.')
-  const open = steps.findIndex((step) => step.action === 'preencher' && step.secret && !isName(step.value))
+  const open = steps.findIndex((step) => secretValues(step).some((value) => !isName(value)))
   if (open >= 0) throw new Error(`Passo ${open + 1}: a senha fica no teste, não no método. Escreva o nome de um parâmetro, como <senha>.`)
   const used = namesIn(steps)
   return { ...method, params: method.params.filter((param) => used.includes(param)), steps }

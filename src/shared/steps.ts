@@ -1,6 +1,9 @@
 import type { BrowserId } from './browsers'
-import type { Examples } from './data'
+import type { Cover } from './coverage'
+import { secretHeader, type Examples } from './data'
 import type { Method } from './methods'
+import { pathParts, type FieldCheck } from './response'
+import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
 import type { Viewport } from './types'
 
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
@@ -28,7 +31,20 @@ export type LeafStep =
   | { action: 'ver-elemento'; target: Target }
   | { action: 'ver-estado'; target: Target; state: ElementState }
   | { action: 'ver-url'; value: string }
-  | { action: 'requisicao'; method: string; url: string; body?: string; status: number; contains?: string }
+  | {
+      action: 'requisicao'
+      method: string
+      url: string
+      headers?: Record<string, string>
+      body?: string
+      status: number
+      contains?: string
+      fields?: FieldCheck[]
+    }
+  | ({ action: 'simular' } & Simulation)
+  | { action: 'parar-simulacao' }
+  /** Compara a tela com a imagem aprovada. A tolerância é a porcentagem de pontos que pode mudar. */
+  | { action: 'ver-tela'; name: string; tolerance: number; ignore?: string[] }
 
 /** Chamada de um método guardado, com os valores deste teste. */
 export interface UseStep {
@@ -53,6 +69,9 @@ export interface TestCase {
   steps: Step[]
   /** Uma execução por linha. Ausente ou null executa uma vez. */
   examples?: Examples | null
+  tags?: string[]
+  /** Regras dos documentos que este teste confere. */
+  covers?: Cover[]
   viewport: Viewport | null
   createdAt: string
   lastRun: TestRun | null
@@ -77,6 +96,12 @@ export interface TestRun {
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`
+
+/** O nome de um dado pode aparecer. A credencial escrita no passo, não. */
+function visibleHeader(name: string, value: string): string {
+  const found = secretHeader(name, value)
+  return !found || /^<[^<>]+>$/.test(found.secret) ? value : `${found.scheme}a senha de teste`
+}
 
 export function describeStep(step: Step): string {
   switch (step.action) {
@@ -105,9 +130,20 @@ export function describeStep(step: Step): string {
     case 'ver-url':
       return `o endereço contém ${quote(step.value)}`
     case 'requisicao':
-      return `a requisição ${step.method} ${quote(step.url)}${step.body ? ` com o corpo ${quote(step.body)}` : ''} retorna ${step.status}${
-        step.contains ? ` e contém ${quote(step.contains)}` : ''
-      }`
+      return [
+        `a requisição ${step.method} ${quote(step.url)}`,
+        ...Object.entries(step.headers ?? {}).map(([name, value]) => ` com o cabeçalho ${quote(`${name}: ${visibleHeader(name, value)}`)}`),
+        step.body ? ` com o corpo ${quote(step.body)}` : '',
+        ` retorna ${step.status}`,
+        step.contains ? ` e contém ${quote(step.contains)}` : '',
+        ...(step.fields ?? []).map(({ path, value }) => ` e o campo ${path} é ${quote(value)}`),
+      ].join('')
+    case 'simular':
+      return describeSimulation(step, quote)
+    case 'parar-simulacao':
+      return 'volto a usar as respostas reais'
+    case 'ver-tela':
+      return `a tela ${quote(step.name)} está igual à aprovada`
     case 'usar': {
       const values = Object.entries(step.values).map(([name, value]) => `${name}: ${step.secret?.includes(name) ? 'a senha de teste' : quote(value)}`)
       return `${step.check ? 'confiro' : 'executo'} ${quote(step.method)}${values.length ? ` (${values.join(', ')})` : ''}`
@@ -119,7 +155,7 @@ export function describeStep(step: Step): string {
 export const isCheck = (step: Step): boolean => (step.action === 'usar' ? step.check === true : /^(ver-|nao-ver|requisicao)/.test(step.action))
 
 function keyword(step: Step): string {
-  if (step.action === 'abrir') return 'Dado que'
+  if (step.action === 'abrir' || step.action === 'simular') return 'Dado que'
   return isCheck(step) ? 'Então' : 'Quando'
 }
 
@@ -134,7 +170,7 @@ export function gherkinLines(steps: Step[]): string[] {
   })
 }
 
-type Scenario = Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>
+type Scenario = Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags'>
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 export const scenarioKeyword = ({ examples }: Pick<TestCase, 'examples'>): string => (examples ? 'Esquema do Cenário' : 'Cenário')
@@ -150,6 +186,7 @@ export function toGherkin(test: Scenario): string {
     '# language: pt',
     `Funcionalidade: ${oneLine(test.feature)}`,
     '',
+    ...(test.tags?.length ? [`  ${test.tags.map((tag) => `@${tag}`).join(' ')}`] : []),
     `  ${scenarioKeyword(test)}: ${oneLine(test.name)}`,
     ...gherkinLines(test.steps).map((line) => `    ${line}`),
     ...(test.examples ? ['', '    Exemplos:', ...table(test.examples)] : []),
@@ -214,16 +251,50 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
     case 'ver-url':
       return [`await expect.poll(() => page.url()).toContain(${js(step.value)})`]
     case 'requisicao': {
-      const options = [`method: ${js(step.method)}`]
-      if (step.body) options.push(`headers: { 'Content-Type': 'application/json' }`, `data: ${js(step.body, true)}`)
+      const written = Object.entries(step.headers ?? {}).map(([name, value]) => {
+        const found = secretHeader(name, value)
+        const code = found && js(value) === JSON.stringify(value) ? `${found.scheme ? `${JSON.stringify(found.scheme)} + ` : ''}(${SECRET})` : js(value)
+        return `${JSON.stringify(name)}: ${code}`
+      })
+      if (step.body && !Object.keys(step.headers ?? {}).some((name) => /^content-type$/i.test(name))) written.unshift(`'Content-Type': 'application/json'`)
+      const options = [`method: ${js(step.method)}`, ...(written.length ? [`headers: { ${written.join(', ')} }`] : []), ...(step.body ? [`data: ${js(step.body, true)}`] : [])]
       return [
         '{',
         `  const response = await page.request.fetch(${js(step.url)}, { ${options.join(', ')} })`,
         `  expect(response.status()).toBe(${step.status})`,
         ...(step.contains ? [`  expect(await response.text()).toContain(${js(step.contains)})`] : []),
+        ...(step.fields?.length
+          ? [
+              '  const dados = await response.json()',
+              "  const texto = (valor: unknown) => (typeof valor === 'object' && valor !== null ? JSON.stringify(valor) : String(valor))",
+              ...step.fields.map(({ path, value }) => `  expect(texto(dados${(pathParts(path) ?? []).map((part) => `?.[${JSON.stringify(part)}]`).join('')})).toBe(${js(value)})`),
+            ]
+          : []),
         '}',
       ]
     }
+    case 'simular': {
+      const { effect, method, status, body, seconds } = step
+      const answer = {
+        resposta: [`await route.fulfill({ status: ${status}, headers: ${JSON.stringify(simulatedHeaders(body, undefined))}${body ? `, body: ${js(body, true)}` : ''} })`],
+        lenta: [`await new Promise((resolve) => setTimeout(resolve, ${(seconds ?? 0) * 1000}))`, 'await route.fallback()'],
+        'sem-conexao': ['await route.abort()'],
+      }[effect]
+      return [
+        `await page.route((url) => url.href.includes(${js(step.url)}), async (route) => {`,
+        `  if (!['xhr', 'fetch'].includes(route.request().resourceType())${method ? ` || route.request().method() !== ${JSON.stringify(method)}` : ''}) return route.fallback()`,
+        ...answer.map((line) => `  ${line}`),
+        '})',
+      ]
+    }
+    case 'parar-simulacao':
+      return ["await page.unrouteAll({ behavior: 'ignoreErrors' })"]
+    case 'ver-tela':
+      return [
+        `await expect(page).toHaveScreenshot(${JSON.stringify(`${step.name}.png`)}, { maxDiffPixelRatio: ${step.tolerance / 100}${
+          step.ignore?.length ? `, mask: [${step.ignore.map((selector) => `page.locator(${JSON.stringify(selector)})`).join(', ')}]` : ''
+        } })`,
+      ]
     case 'usar': {
       const method = methods.find(({ name }) => name === step.method)
       if (!method) throw new Error(`O método ${step.method} não existe mais.`)
@@ -296,7 +367,8 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
   const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
   const names = functionNames(methods)
   const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]
-  const body = (title: string) => [`test(${title}, async ({ page }) => {`, ...lines.map((line) => `  ${line}`), '})']
+  const tag = test.tags?.length ? `{ tag: ${JSON.stringify(test.tags.map((item) => `@${item}`))} }, ` : ''
+  const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...lines.map((line) => `  ${line}`), '})']
   return [
     "import { expect, test } from '@playwright/test'",
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),

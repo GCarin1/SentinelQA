@@ -1,10 +1,11 @@
 # Change 0032-ferramentas-de-api-cobertura-acessibilidade-e — Ferramentas de API, cobertura, acessibilidade e comparação visual
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
-- **Owner:**
+- **Owner:** GCarin1
 - **Lane:** product (signals: criar)
-- **Affects specs:** testes
+- **Affects specs:** testes, navegador, base-de-conhecimento, modo-agente, ponte-ide, perfil
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -31,7 +32,7 @@ Filtrar chamadas de API na Rede e no Console, detalhe completo, copiar como cURL
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Status do bug e reteste ficam na 0033, e marcação da captura na 0030. As imagens aprovadas não vão no perfil. A verificação de acessibilidade não entra em iframes. A simulação não altera o passo de requisição à API.
 
 ## Verification
 
@@ -43,9 +44,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/base-de-conhecimento/delta.md=6112568d,a594f893,86bd9669,00593181,d90b5a5b specs/modo-agente/delta.md=a0fd65a4,67ad7021,e0bca416,d90b5a5b specs/navegador/delta.md=be51335b,41fdcc34,421b89b6,8e2205c2,09b16c6f,502b29c5,f5b236f6,3d611a5c,74a26ef4,efa15317,cbe13754,86985101,2f21504f,0984e184,d90b5a5b specs/perfil/delta.md=51b1d2ed,fbea1553,d90b5a5b specs/ponte-ide/delta.md=a2119bcb,83e96c4c,d90b5a5b specs/testes/delta.md=e5199152,1c1ddf13,4d808960,93edc201,02e3203d,9cd7c523,ad88113b,f8f14209,cf679a54,16c87ae3,737617bb,ea09f0a7,c442d406,d90b5a5b -->

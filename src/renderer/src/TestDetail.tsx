@@ -1,5 +1,6 @@
 import {
   Bug as BugIcon,
+  ChevronRight,
   Code,
   Copy,
   Download,
@@ -10,6 +11,7 @@ import {
   Play,
   Sparkles,
   Square,
+  Tag,
   Trash2,
   Wrench,
 } from 'lucide-react'
@@ -22,6 +24,7 @@ import type { PastRun } from '../../shared/history'
 import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
+import { ScreenChanges } from './ScreenChanges'
 import { StepEditor } from './StepEditor'
 import { TestHistory } from './TestHistory'
 import { testStatus, type Props as PageProps } from './TestsPage'
@@ -64,6 +67,7 @@ export function TestDetail({
 }: Props) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
+  const [tagging, setTagging] = useState<string | null>(null)
   const [editingSteps, setEditingSteps] = useState(false)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
@@ -132,6 +136,41 @@ export function TestDetail({
               {lastRun &&
                 `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
             </p>
+            {tagging !== null ? (
+              <form
+                className="row wrap tagging"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  sentinel
+                    .setTags([test.id], [tagging])
+                    .then((list) => {
+                      replace(list.find(({ id }) => id === test.id) ?? test)
+                      setTagging(null)
+                    })
+                    .catch(fail)
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label="Etiquetas"
+                  placeholder="fumaça, regressão"
+                  value={tagging}
+                  onChange={({ target }) => setTagging(target.value)}
+                />
+                <button className="primary">Salvar etiquetas</button>
+                <button type="button" onClick={() => setTagging(null)}>
+                  Cancelar
+                </button>
+              </form>
+            ) : (
+              (test.tags?.length ?? 0) > 0 && (
+                <ul className="tags" aria-label="Etiquetas">
+                  {test.tags!.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              )
+            )}
           </div>
         )}
         <div className="row wrap">
@@ -183,6 +222,9 @@ export function TestDetail({
             </MenuItem>
             <MenuItem icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing({ feature: test.feature, name: test.name })}>
               Renomear
+            </MenuItem>
+            <MenuItem icon={<Tag size={14} aria-hidden />} onClick={() => setTagging(test.tags?.join(', ') ?? '')}>
+              Etiquetas
             </MenuItem>
             <MenuItem icon={<Trash2 size={14} aria-hidden />} danger disabled={busy} onClick={() => void remove()}>
               Excluir
@@ -292,6 +334,19 @@ export function TestDetail({
       )}
 
       {lastRun && !lastRun.ok && !running && !editingSteps && (
+        <ScreenChanges
+          key={`telas ${lastRun.startedAt}`}
+          id={test.id}
+          fail={fail}
+          onApproved={(left) =>
+            notify({
+              kind: 'ok',
+              text: left ? 'Tela aprovada. Ainda há outra para conferir.' : 'Tela aprovada. Execute o teste para conferir.',
+            })
+          }
+        />
+      )}
+      {lastRun && !lastRun.ok && !running && !editingSteps && (
         <section className="failure" aria-label="Falha">
           <FailureView key={lastRun.startedAt} id={test.id} notify={notify} />
           <div className="failure-actions">
@@ -369,6 +424,20 @@ export function TestDetail({
             <button onClick={() => setRepair(null)}>Descartar</button>
           </div>
         </div>
+      )}
+      {!editingSteps && (test.covers?.length ?? 0) > 0 && (
+        <details className="covers">
+          <summary>
+            <ChevronRight size={14} aria-hidden /> <span>Regras conferidas</span> <small>{test.covers!.length}</small>
+          </summary>
+          <ul>
+            {test.covers!.map(({ doc, rule }) => (
+              <li key={`${doc} ${rule}`}>
+                {rule} <small>{doc}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {!editingSteps && <TestHistory runs={history} />}
     </section>

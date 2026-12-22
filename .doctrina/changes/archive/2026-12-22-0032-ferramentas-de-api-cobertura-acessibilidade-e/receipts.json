@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Rede: filtro, detalhe, cURL, HAR, teste a partir da requisição e campos do JSON",
+      "kind": "run",
+      "command": "npx vitest run test/network.test.ts test/api-step.test.ts test/steps.test.ts test/data.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 876,
+      "fingerprint": "139f5cb59d63da0fe48ea97f9b0039072c3a31bcbdbb760dcd36dc53a44e7312",
+      "at": "2026-12-22T13:22:45.602Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Simulação de respostas, etiquetas, cobertura e comparação visual no motor e no perfil",
+      "kind": "run",
+      "command": "npx vitest run test/simulate.test.ts test/coverage.test.ts test/visual.test.ts test/profile.test.ts test/agent.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1205,
+      "fingerprint": "139f5cb59d63da0fe48ea97f9b0039072c3a31bcbdbb760dcd36dc53a44e7312",
+      "at": "2026-12-22T13:22:46.939Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas de Rede, Console, Acessibilidade, Testes e Cobertura, prova no aplicativo e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-api.test.ts test/e2e-quality.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 22457,
+      "fingerprint": "139f5cb59d63da0fe48ea97f9b0039072c3a31bcbdbb760dcd36dc53a44e7312",
+      "at": "2026-12-22T13:22:48.541Z",
+      "runs": 1
+    }
+  }
+}

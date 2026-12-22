@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.14.0
+**Version:** 0.15.0
 
 ## Purpose
 
@@ -48,6 +48,12 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um teste usa um método, o sistema deve executar os passos dele com os valores do teste e indicar em qual passo do método houve falha.
 - Quando o usuário aprova a correção de um elemento que está em um método, o sistema deve corrigir o método para todos os testes que o usam.
 - Quando o usuário exporta um teste que usa métodos, o sistema deve gravar os métodos como funções em um arquivo comum, sem repeti-los no teste.
+- Quando o usuário cria um teste a partir de uma requisição, o sistema deve gerar um passo de API com método, endereço, cabeçalhos, corpo e status, e guardar as credenciais fora do Gherkin.
+- Quando um passo de API declara campos do JSON, o sistema deve conferir cada um na resposta e informar o valor recebido quando ele difere.
+- Quando um teste tem um passo de simulação, o sistema deve aplicá-la às chamadas da página até o passo que a encerra ou o fim do cenário.
+- Quando um teste compara a tela, o sistema deve falhar se a mudança em relação à imagem aprovada passar do limite e exibir a aprovada, a atual e a diferença.
+- Quando o usuário aprova a tela atual, o sistema deve usá-la como referência para o mesmo teste, navegador e viewport.
+- Quando o usuário filtra os testes por resultado ou etiqueta, o sistema deve exibir e executar em grupo só os que atendem ao filtro.
 
 ### Unwanted-behavior (must-not)
 
@@ -60,6 +66,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve manter o vídeo de um teste que passou, foi editado ou foi excluído.
 - O sistema não deve guardar senha em um método nem dois métodos com os mesmos passos.
 - O sistema não deve quebrar testes quando um método é desfeito; deve devolver os passos a cada teste.
+- O sistema não deve aplicar a um teste a simulação que o usuário ligou no navegador.
+- O sistema não deve aprovar uma tela sem o pedido do usuário.
 
 ## Acceptance criteria
 
@@ -100,6 +108,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 35. [verified] Uma correção aprovada em um teste vale para os outros que usam o mesmo método — verified by `test/e2e-qa.test.ts`
 36. [verified] Desfazer um método mantém os testes executáveis — verified by `test/methods.test.ts`
 37. [verified] Voltar, recarregar e conferir campo recusado ou botão desabilitado funcionam no embutido e no Chrome — verified by `test/e2e-qa.test.ts`
+38. [verified] Um teste criado de uma requisição repete a chamada com as credenciais e não as mostra — verified by `test/e2e-api.test.ts`
+39. [verified] Um campo do JSON diferente do esperado falha com o valor recebido — verified by `test/e2e-api.test.ts`
+40. [verified] Um teste com simulação dá o mesmo resultado no embutido e no Chrome, e a simulação do usuário volta depois — verified by `test/e2e-api.test.ts`
+41. [verified] A tela sem mudança passa e a tela alterada falha, no embutido e no Chrome, sem contar o elemento ignorado — verified by `test/e2e-quality.test.ts`
+42. [verified] Etiquetas e resultado filtram a lista, e o agendamento aceita uma etiqueta — verified by `test/e2e-quality.test.ts`
 
 ## Maturity
 

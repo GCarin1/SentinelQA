@@ -1,4 +1,5 @@
 import type { Environment } from './environments'
+import type { FieldCheck } from './response'
 import type { LeafStep, Step, TestCase } from './steps'
 
 /** Tabela de exemplos de um Esquema do Cenário. */
@@ -30,7 +31,9 @@ function texts(step: Step): string[] {
     case 'abrir':
       return [step.url]
     case 'requisicao':
-      return [step.url, step.body ?? '', step.contains ?? '']
+      return [step.url, step.body ?? '', step.contains ?? '', ...Object.values(step.headers ?? {}), ...(step.fields ?? []).map(({ value }) => value)]
+    case 'simular':
+      return [step.url, step.body ?? '']
     case 'usar':
       return Object.values(step.values)
     default:
@@ -85,6 +88,10 @@ export const dataNames = (environments: Environment[]): string[] => [
 
 const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
 
+const mapValues = (map: Record<string, string>, change: (value: string, name: string) => string): Record<string, string> =>
+  Object.fromEntries(Object.entries(map).map(([name, value]) => [name, change(value, name)]))
+const mapFields = (fields: FieldCheck[], change: (value: string) => string): FieldCheck[] => fields.map(({ path, value }) => ({ path, value: change(value) }))
+
 /** Troca os textos de um passo em que um dado pode aparecer. Dentro de um corpo JSON, o valor entra codificado. */
 export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: string) => string) => string): LeafStep {
   switch (step.action) {
@@ -94,9 +101,13 @@ export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: s
       return {
         ...step,
         url: swap(step.url),
+        ...(step.headers && { headers: mapValues(step.headers, (value) => swap(value)) }),
         ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }),
         ...(step.contains === undefined ? {} : { contains: swap(step.contains) }),
+        ...(step.fields && { fields: mapFields(step.fields, (value) => swap(value)) }),
       }
+    case 'simular':
+      return { ...step, url: swap(step.url), ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }) }
     default:
       return 'value' in step ? { ...step, value: swap(step.value) } : step
   }
@@ -123,17 +134,30 @@ export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?
   })
 }
 
-const SECRET_NAME = /senha|segredo|passw|\bpwd\b|token|secret|api[-_ ]?key/i
+const SECRET_NAME =
+  /senha|segredo|passw|passphrase|passcode|\bpwd\b|token|secret|credential|authorization|cookie|(api|private)[-_ ]?key|^x-(auth|session)|session[-_ ]?id|card[-_ ]?number|numero[-_ ]?cartao|^(pass|otp|pin|jwt|sid|cvv|cvc)( \d+)?$/i
+
+export const isSecretName = (name: string): boolean => SECRET_NAME.test(name)
+
+const SCHEME = /^(?:(?:Bearer|Basic|Token|ApiKey)(?:\s+|$))?/i
+
+/** Cabeçalho que leva uma credencial, separado do tipo que vem antes dela, como Bearer. */
+export function secretHeader(name: string, value: string): { scheme: string; secret: string } | null {
+  if (!isSecretName(name)) return null
+  const scheme = SCHEME.exec(value)![0]
+  return { scheme, secret: value.slice(scheme.length) }
+}
 
 /** Senhas escritas no passo. */
-const secretValues = (step: Step): string[] => {
+export const secretValues = (step: Step): string[] => {
   if (step.action === 'preencher') return step.secret ? [step.value] : []
+  if (step.action === 'requisicao') return Object.entries(step.headers ?? {}).flatMap(([name, value]) => secretHeader(name, value)?.secret ?? [])
   return step.action === 'usar' ? (step.secret ?? []).map((name) => step.values[name] ?? '') : []
 }
 
 /** Colunas digitadas em campos de senha, ou com nome de senha: uma requisição não diz que o valor é secreto. */
 export const secretColumns = ({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>): string[] =>
-  (examples?.columns ?? []).filter((name) => SECRET_NAME.test(name) || steps.some((step) => secretValues(step).some((value) => value.includes(`<${name}>`))))
+  (examples?.columns ?? []).filter((name) => isSecretName(name) || steps.some((step) => secretValues(step).some((value) => value.includes(`<${name}>`))))
 
 /** Senhas não acompanham um teste que sai do computador. `data` são os nomes de dados dos ambientes. */
 export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(test: T, data: string[] = []): T {
@@ -145,6 +169,13 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
     // O nome do dado pode sair; o valor, não.
     steps: test.steps.map((step) => {
       if (step.action === 'preencher') return step.secret && !names.includes(step.value) ? { ...step, value: '' } : step
+      if (step.action === 'requisicao' && step.headers) {
+        const clean = (value: string, name: string) => {
+          const found = secretHeader(name, value)
+          return found && !names.includes(found.secret) ? found.scheme : value
+        }
+        return { ...step, headers: mapValues(step.headers, clean) }
+      }
       if (step.action !== 'usar' || !step.secret?.length) return step
       const values = Object.entries(step.values).map(([name, value]) => [name, step.secret!.includes(name) && !names.includes(value) ? '' : value])
       return { ...step, values: Object.fromEntries(values) }
@@ -217,9 +248,13 @@ export function nameValues<T extends Step>(steps: T[], values: { name: string; v
       case 'requisicao':
         return {
           ...step,
+          ...(step.headers && { headers: mapValues(step.headers, inside) }),
           ...(step.body === undefined ? {} : { body: inside(step.body) }),
           ...(step.contains === undefined ? {} : { contains: inside(step.contains) }),
+          ...(step.fields && { fields: mapFields(step.fields, inside) }),
         }
+      case 'simular':
+        return step.body === undefined ? step : { ...step, body: inside(step.body) }
       case 'usar':
         return { ...step, values: Object.fromEntries(Object.entries(step.values).map(([name, value]) => [name, names.get(value) ?? inside(value)])) }
       default:

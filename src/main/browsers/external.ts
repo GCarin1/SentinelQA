@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Video } from 'playwright-core'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
 import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
+import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import type { Draft, NetworkDetail, Rect, Viewport } from '../../shared/types'
 import type { Login } from './login'
-import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
+import { hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido'>
 
@@ -86,6 +87,9 @@ export class ExternalBrowser implements BrowserPort {
   private pending = new Set<Request>()
   private errors: string[] = []
   private nextId = 1
+  private rules: Simulation[] = []
+  /** Chamadas à espera de uma demora simulada. A página pode mostrar o carregamento, e o teste segue. */
+  private delayed = new Set<Request>()
   private userAgent = ''
   private page!: Page
   /** Chamado quando a última janela fecha, pelo usuário ou por falha do navegador. */
@@ -143,6 +147,8 @@ export class ExternalBrowser implements BrowserPort {
     const old = this.context
     // A sessão nova assume antes de a antiga fechar: a janela não fica sem página.
     this.context = await this.newContext()
+    this.rules = []
+    this.delayed.clear()
     await this.start()
     await old.close()
     this.entries.clear()
@@ -163,6 +169,30 @@ export class ExternalBrowser implements BrowserPort {
     return this.page.video()
   }
 
+  async simulate(rules: Simulation[]): Promise<void> {
+    const { context } = this
+    if (!rules.length && this.rules.length) await context.unrouteAll({ behavior: 'ignoreErrors' })
+    // O filtro vê cada chamada na hora em que ela sai, então a lista pode mudar sem registrar de novo.
+    if (rules.length && !this.rules.length) await context.route('**/*', (route) => void this.answer(route).catch(() => {}))
+    this.rules = rules
+  }
+
+  private async answer(route: Route): Promise<void> {
+    const request = route.request()
+    const rule = isData(request.resourceType()) ? ruleFor(this.rules, request.method(), request.url()) : undefined
+    if (!rule) return route.fallback()
+    const entry = this.entries.get(request)
+    if (entry) entry.simulated = true
+    if (rule.effect === 'sem-conexao') return route.abort('internetdisconnected')
+    if (rule.effect === 'lenta') {
+      this.delayed.add(request)
+      await new Promise((resolve) => setTimeout(resolve, (rule.seconds ?? 0) * 1000))
+      this.delayed.delete(request)
+      return route.fallback()
+    }
+    return route.fulfill({ status: rule.status!, headers: simulatedHeaders(rule.body, request.headers()['origin']), body: rule.body ?? '' })
+  }
+
   private attach(page: Page): void {
     if (this.page === page) return
     this.page = page
@@ -178,7 +208,7 @@ export class ExternalBrowser implements BrowserPort {
     page.on('requestfinished', (request) => void this.onFinished(request))
     page.on('requestfailed', (request) => {
       const entry = this.entries.get(request)
-      if (entry) entry.error = request.failure()?.errorText ?? 'Falhou'
+      if (entry) entry.error = `${entry.simulated ? `${SIMULATED}: ` : ''}${request.failure()?.errorText ?? 'Falhou'}`
       this.finish(request)
     })
   }
@@ -218,7 +248,7 @@ export class ExternalBrowser implements BrowserPort {
       const response = await request.response()
       if (response) {
         entry.status = response.status()
-        entry.statusText = response.statusText()
+        entry.statusText = entry.simulated ? SIMULATED : response.statusText()
         entry.responseHeaders = response.headers()
         const type = entry.responseHeaders['content-type'] ?? ''
         if ((isData(entry.type) || hasFailed(entry)) && !/^(image|font|audio|video)\//.test(type)) {
@@ -247,7 +277,7 @@ export class ExternalBrowser implements BrowserPort {
   get busy(): boolean {
     return [...this.pending].some(
       (request) =>
-        isData(request.resourceType()) || (request.isNavigationRequest() && request.frame() === this.page.mainFrame()),
+        (isData(request.resourceType()) && !this.delayed.has(request)) || (request.isNavigationRequest() && request.frame() === this.page.mainFrame()),
     )
   }
 
@@ -279,14 +309,16 @@ export class ExternalBrowser implements BrowserPort {
     return this.page.keyboard.press(key)
   }
 
-  async fetch(url: string, method: string, body: string | undefined, signal: AbortSignal) {
+  async fetch(request: ApiRequest, signal: AbortSignal) {
+    const { url, method, body } = request
     const response = await this.context.request.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
       method,
       signal,
       timeout: 30_000,
-      ...(body ? { data: body, headers: { 'Content-Type': 'application/json' } } : {}),
+      headers: headersOf(request),
+      ...(body ? { data: body } : {}),
     })
-    return { status: response.status(), body: (await response.text()).slice(0, MAX_BODY) }
+    return { status: response.status(), body: (await response.text()).slice(0, MAX_RESPONSE) }
   }
 
   detail(requestId: number): NetworkDetail | null {
@@ -321,6 +353,11 @@ export class ExternalBrowser implements BrowserPort {
         { name: 'pagina.png', label: 'Página no momento do relato', dataUrl: `data:image/png;base64,${shot.toString('base64')}` },
       ],
     }
+  }
+
+  stillShot(ignore: string[]): Promise<Buffer> {
+    const mask = ignore.map((selector) => this.page.locator(selector))
+    return this.page.screenshot({ type: 'png', scale: 'css', animations: 'disabled', caret: 'hide', style: STILL, mask, maskColor: '#808080', timeout: 10_000 })
   }
 
   screenshot(): Promise<Buffer> {

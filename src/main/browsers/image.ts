@@ -1,3 +1,4 @@
+import { compareImages, type Bitmap } from '../../shared/visual'
 import { nativeImage, type NativeImage } from 'electron'
 import type { Rect } from '../../shared/types'
 
@@ -25,4 +26,17 @@ export function outline(image: NativeImage, area: Rect, viewportWidth: number): 
     }
   }
   return nativeImage.createFromBitmap(pixels, { width, height })
+}
+
+/** Compara duas capturas em PNG. Null quando os tamanhos são diferentes. */
+export function compareShots(before: Buffer, after: Buffer): { ratio: number; difference: Buffer } | null {
+  const read = (data: Buffer): Bitmap => {
+    const picture = nativeImage.createFromBuffer(data)
+    return { ...picture.getSize(), data: picture.toBitmap() }
+  }
+  const old = read(before)
+  const now = read(after)
+  if (old.width !== now.width || old.height !== now.height) return null
+  const { ratio, diff } = compareImages(old, now)
+  return { ratio, difference: nativeImage.createFromBitmap(Buffer.from(diff), { width: now.width, height: now.height }).toPNG() }
 }

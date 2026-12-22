@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -24,15 +24,23 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando o usuário clica em um elemento no modo de inspeção, o sistema deve exibir o seletor e as dimensões do elemento.
 - Quando o usuário pede para usar o login do navegador embutido, o sistema deve abrir o navegador externo com os cookies dele e o armazenamento local da página aberta.
 - Quando o usuário recolhe ou redimensiona o painel de rede e console, o sistema deve ajustar o site ao espaço livre e lembrar a escolha.
+- Quando o usuário filtra as requisições por tipo, endereço, método, status, domínio ou duração, o sistema deve exibir só as que atendem a todos os filtros e quantas são do total.
+- Quando o usuário filtra o console por tipo ou texto, o sistema deve exibir só as mensagens que atendem ao filtro.
+- Quando o usuário abre uma requisição, o sistema deve exibir os cabeçalhos enviados e recebidos, o corpo e a resposta, com o JSON formatado.
+- Quando o usuário copia uma requisição como cURL ou exporta a lista em HAR, o sistema deve aplicar o mascaramento quando ele está ligado.
+- Quando o usuário simula a resposta de uma API, o sistema deve entregar à página a resposta, a demora ou a falha escolhida e marcar a chamada como simulada.
+- Quando o usuário verifica a acessibilidade da página, o sistema deve listar os problemas por gravidade e permitir abrir um bug a partir de um elemento.
 
 ### State-driven
 
 - Enquanto nenhum site estiver aberto, o sistema deve exibir a tela inicial com um campo de endereço no lugar do site.
+- Enquanto houver uma simulação ligada, o sistema deve exibi-la acima do site com a opção de voltar às respostas reais.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve levar o login a outro navegador sem o pedido do usuário, nem gravá-lo em arquivo ou enviá-lo à IA.
 - O sistema não deve exibir um aviso atrás do site aberto.
+- O sistema não deve criar um teste a partir de uma resposta simulada.
 
 ## Acceptance criteria
 
@@ -43,6 +51,12 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 5. [verified] Sem site aberto, a camada do site fica oculta e a tela inicial abre o endereço informado — verified by `test/e2e-ui.test.ts`
 6. [verified] Com o painel aberto, redimensionado ou recolhido, a posição do site coincide com a área reservada a ele — verified by `test/e2e-ui.test.ts`
 7. [verified] O aviso no Navegador aparece abaixo do site, com o painel aberto ou recolhido — verified by `test/e2e-ui.test.ts`
+8. [verified] Os filtros de requisições combinam e lembram a última escolha — verified by `test/e2e-api.test.ts`
+9. [verified] O cURL e o HAR saem sem senhas, tokens e dados pessoais com o mascaramento ligado — verified by `test/e2e-api.test.ts`
+10. [verified] Erro 500, lista vazia e volta às respostas reais aparecem na página — verified by `test/e2e-api.test.ts`
+11. [verified] Uma chamada simulada para outro servidor chega à página — verified by `test/e2e-api.test.ts`
+12. [verified] O console filtra por tipo e por texto sem diferenciar acentos — verified by `test/e2e-api.test.ts`
+13. [verified] Um problema de acessibilidade vira bug com o elemento, a captura e o que corrigir — verified by `test/e2e-quality.test.ts`
 
 ## Maturity
 

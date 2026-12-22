@@ -3,6 +3,7 @@ import {
   Bot,
   Bug as BugIcon,
   ChartColumn,
+  ClipboardCheck,
   Download,
   Globe,
   ListChecks,
@@ -19,6 +20,7 @@ import { BrowserPage } from './BrowserPage'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
 import { BugsPage } from './BugsPage'
+import { CoveragePage } from './CoveragePage'
 import { IdePage } from './IdePage'
 import { KnowledgePage } from './KnowledgePage'
 import { ObservabilityPage } from './ObservabilityPage'
@@ -27,7 +29,7 @@ import { TestsPage } from './TestsPage'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
-export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'conhecimento' | 'ide' | 'configuracoes'
+export type Page = 'navegador' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'ide' | 'configuracoes'
 
 const GROUPS = [
   {
@@ -39,7 +41,13 @@ const GROUPS = [
       { id: 'bugs', label: 'Bugs', Icon: BugIcon },
     ],
   },
-  { title: 'Acompanhar', pages: [{ id: 'observabilidade', label: 'Observabilidade', Icon: ChartColumn }] },
+  {
+    title: 'Acompanhar',
+    pages: [
+      { id: 'observabilidade', label: 'Observabilidade', Icon: ChartColumn },
+      { id: 'cobertura', label: 'Cobertura', Icon: ClipboardCheck },
+    ],
+  },
   {
     title: 'Preparar',
     pages: [
@@ -246,6 +254,19 @@ export function App() {
             openTest={(id) => {
               setOpenTest(id)
               setPage('testes')
+            }}
+          />
+        )}
+        {page === 'cobertura' && (
+          <CoveragePage
+            notify={setNotice}
+            openTest={(id) => {
+              setOpenTest(id)
+              setPage('testes')
+            }}
+            goToKnowledge={() => {
+              setShowDoubts(false)
+              setPage('conhecimento')
             }}
           />
         )}

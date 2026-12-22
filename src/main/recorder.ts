@@ -1,4 +1,5 @@
 import { addRecorded, checkFrom, WARNINGS, type Picked, type Recorded, type Recording } from '../shared/recording'
+import type { Simulation } from '../shared/simulate'
 import { gherkinLines, isCheck, type Step, type TestCase } from '../shared/steps'
 import type { Viewport } from '../shared/types'
 
@@ -6,6 +7,8 @@ import type { Viewport } from '../shared/types'
 export interface RecordableBrowser {
   readonly url: string
   readonly viewport: Viewport
+  /** Respostas simuladas agora: o teste gravado precisa delas para repetir o que a pessoa viu. */
+  readonly simulations?: Simulation[]
   startCapture(onEvent: (event: Recorded) => void): Promise<void>
   stopCapture(): Promise<void>
   pickElement(onPick: (picked: Picked) => void): Promise<void>
@@ -14,6 +17,8 @@ export interface RecordableBrowser {
 /** Transforma o uso do navegador embutido em um teste, sem IA. */
 export class Recorder {
   private steps: Step[] = []
+  /** Passos que a gravação já traz ao começar. */
+  private base = 1
   private warning: string | null = null
   private release: (() => void) | null = null
 
@@ -35,7 +40,8 @@ export class Recorder {
     const { url } = this.browser
     if (!url) throw new Error('Abra o sistema testado antes de gravar.')
     this.release = this.hold()
-    this.steps = [{ action: 'abrir', url }]
+    this.steps = [...(this.browser.simulations ?? []).map((rule): Step => ({ action: 'simular', ...rule })), { action: 'abrir', url }]
+    this.base = this.steps.length
     this.warning = null
     try {
       await this.browser.startCapture((event) => this.onEvent(event))
@@ -61,13 +67,13 @@ export class Recorder {
   /** O primeiro passo fica: sem o endereço o teste não teria de onde partir. */
   undo(): void {
     this.required()
-    if (this.steps.length > 1) this.update(this.steps.slice(0, -1))
+    if (this.steps.length > this.base) this.update(this.steps.slice(0, -1))
   }
 
   async finish(feature: string, name: string): Promise<TestCase> {
     this.required()
     if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
-    if (this.steps.length < 2) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
+    if (this.steps.length <= this.base) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
     const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.steps, viewport: this.browser.viewport })
     await this.discard()
     return test

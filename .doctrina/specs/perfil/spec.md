@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -25,6 +25,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando o usuário importa um arquivo de perfil, o sistema deve restaurar o perfil e os testes.
 - Quando o usuário importa um perfil, o sistema deve somar o que é novo e manter o que já existe.
 - Quando o usuário exporta e importa o perfil, o sistema deve levar os métodos e as dúvidas, sem trocar um método deste computador por outro de mesmo nome.
+- Quando o usuário exporta o perfil, o sistema deve incluir etiquetas, regras conferidas e passos de simulação, sem as imagens aprovadas.
 
 ### Unwanted-behavior (must-not)
 
@@ -41,6 +42,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 5. [verified] Um arquivo danificado ou alterado é recusado por inteiro, com o motivo — verified by `test/profile.test.ts`
 6. [verified] Um método importado com nome já usado entra com outro nome, e os testes importados apontam para ele — verified by `test/profile.test.ts`
 7. [verified] O arquivo de perfil não leva nem traz endereços de servidores de IA — verified by `test/profile.test.ts`
+8. [verified] Etiquetas, regras conferidas e passos novos voltam iguais ao importar, e valores inválidos são recusados — verified by `test/profile.test.ts`
 
 ## Maturity
 

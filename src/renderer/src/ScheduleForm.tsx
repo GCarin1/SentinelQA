@@ -14,11 +14,12 @@ const DAYS = [
 interface Props {
   schedule: Schedule
   features: string[]
+  tags: string[]
   embedded: boolean
   save: (schedule: Schedule) => void
 }
 
-export function ScheduleForm({ schedule, features, embedded, save }: Props) {
+export function ScheduleForm({ schedule, features, tags, embedded, save }: Props) {
   const { enabled, time, days, feature } = schedule
   const next = nextRun(schedule, new Date())
   const summary = !enabled
@@ -56,8 +57,10 @@ export function ScheduleForm({ schedule, features, embedded, save }: Props) {
         Testes agendados
         <select value={feature} onChange={({ target }) => save({ ...schedule, feature: target.value })}>
           <option value="">Todos</option>
-          {[...new Set([...features, ...(feature ? [feature] : [])])].map((name) => (
-            <option key={name}>{name}</option>
+          {[...new Set([...tags.map((tag) => `@${tag}`), ...features, ...(feature ? [feature] : [])])].map((name) => (
+            <option key={name} value={name}>
+              {name.startsWith('@') ? `Etiqueta ${name.slice(1)}` : name}
+            </option>
           ))}
         </select>
       </label>

@@ -1,4 +1,7 @@
 import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
+import { checkField } from '../shared/response'
+import { secretHeader } from '../shared/data'
+import type { Simulation } from '../shared/simulate'
 import type { BrowserPort } from './browsers/port'
 import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT } from './driver-scripts'
 
@@ -31,6 +34,8 @@ interface Located {
   type: string
 }
 
+export type ScreenStep = Extract<LeafStep, { action: 'ver-tela' }>
+
 export class Cancelled extends Error {
   constructor() {
     super('Execução interrompida.')
@@ -39,7 +44,19 @@ export class Cancelled extends Error {
 
 /** Motor único de automação: agente, ponte MCP e reexecução de testes passam por aqui. */
 export class Driver {
-  constructor(private browser: BrowserPort) {}
+  private simulations: Simulation[] = []
+
+  constructor(
+    private browser: BrowserPort,
+    /** Confere a tela com a imagem aprovada, ou lança a diferença. Só existe na execução de um teste salvo. */
+    private compareScreen: ((step: ScreenStep, shoot: () => Promise<Buffer>) => Promise<void>) | null = null,
+  ) {}
+
+  /** Volta às respostas reais. */
+  async stopSimulating(): Promise<void> {
+    this.simulations = []
+    await this.browser.simulate([])
+  }
 
   async snapshot(): Promise<PageSnapshot> {
     await this.settle()
@@ -112,15 +129,35 @@ export class Driver {
         )
         return
       case 'requisicao': {
-        const response = await this.browser.fetch(step.url, step.method, step.body, signal)
+        const blank = Object.entries(step.headers ?? {}).find(([name, value]) => secretHeader(name, value)?.secret === '')
+        if (blank) throw new Error(`Falta o valor do cabeçalho ${blank[0]}. Preencha em Editar passos.`)
+        const response = await this.browser.fetch(step, signal)
         if (response.status !== step.status) {
           throw new Error(`A requisição retornou ${response.status}, e o esperado era ${step.status}.`)
         }
         if (step.contains && !response.body.includes(step.contains)) {
           throw new Error(`A resposta não contém "${step.contains}".`)
         }
+        for (const field of step.fields ?? []) {
+          const problem = checkField(response.body, field)
+          if (problem) throw new Error(problem)
+        }
         return
       }
+      case 'simular': {
+        const { action: _action, ...rule } = step
+        this.simulations = [...this.simulations, rule]
+        await this.browser.simulate(this.simulations)
+        return
+      }
+      case 'parar-simulacao':
+        await this.stopSimulating()
+        return
+      case 'ver-tela':
+        if (!this.compareScreen) throw new Error('A comparação com a tela aprovada só acontece na execução de um teste salvo.')
+        await this.settle()
+        await this.compareScreen(step, () => this.browser.stillShot(step.ignore ?? []))
+        return
     }
     await this.settle()
   }

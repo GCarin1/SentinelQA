@@ -1,7 +1,23 @@
+import type { Simulation } from '../../shared/simulate'
 import type { Draft, NetworkDetail, Viewport } from '../../shared/types'
 
 export const MAX_ENTRIES = 500
 export const MAX_BODY = 64 * 1024
+/** A resposta de um passo de API é lida quase inteira: um JSON cortado não teria como ser conferido. */
+export const MAX_RESPONSE = 5 * 1024 * 1024
+
+export interface ApiRequest {
+  url: string
+  method: string
+  headers?: Record<string, string>
+  body?: string
+}
+
+/** Cabeçalhos de um passo de API. Sem tipo declarado, o corpo é JSON. */
+export const headersOf = ({ headers = {}, body }: ApiRequest): Record<string, string> => ({
+  ...(body && !Object.keys(headers).some((name) => /^content-type$/i.test(name)) ? { 'Content-Type': 'application/json' } : {}),
+  ...headers,
+})
 
 /** O que o motor de automação precisa de um navegador, seja ele embutido ou externo. */
 export interface BrowserPort {
@@ -17,12 +33,16 @@ export interface BrowserPort {
   click(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>
   pressKey(key: string): Promise<void>
-  fetch(url: string, method: string, body: string | undefined, signal: AbortSignal): Promise<{ status: number; body: string }>
+  fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }>
   detail(requestId: number): NetworkDetail | null
   failures(): NetworkDetail[]
   consoleErrors(): string[]
   /** Evidência do estado atual, para bugs relatados pela IA. */
   draft(title: string, requestId?: number): Promise<Draft>
+  /** Troca as respostas simuladas. Uma lista vazia volta às respostas reais. */
+  simulate(rules: Simulation[]): Promise<void>
+  /** Página em PNG, no tamanho do viewport e com as animações paradas. O que casa com `ignore` sai coberto. */
+  stillShot(ignore: string[]): Promise<Buffer>
   /** Página como está agora, em JPEG. */
   screenshot(): Promise<Buffer>
   /** Recomeça com a sessão do início. Ausente no embutido, onde a sessão é a da pessoa. */
@@ -46,6 +66,9 @@ export function normalizeUrl(input: string): string {
 
 export const isData = (type: string) => /^(xhr|fetch)$/i.test(type)
 export const hasFailed = (entry: NetworkDetail) => entry.error !== null || (entry.status ?? 0) >= 400
+
+/** CSS que para a página para uma comparação de telas e cobre o que muda sempre. */
+export const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }'
 
 export function hostsOf(pageUrl: string, network: NetworkDetail[]): Set<string> {
   const urls = [pageUrl, ...network.filter((entry) => isData(entry.type)).map((entry) => entry.url)]

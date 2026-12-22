@@ -1,5 +1,7 @@
 import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
+import type { AccessibilityIssue } from './accessibility'
+import type { Cover } from './coverage'
 import type { Examples } from './data'
 import type { Doubt } from './doubts'
 import type { Environment } from './environments'
@@ -8,10 +10,13 @@ import type { IdeClientId, IdeClientStatus, IdeTask } from './ide'
 import type { KnowledgeDoc } from './knowledge'
 import type { Method } from './methods'
 import type { History } from './metrics'
+import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
 import type { Recording } from './recording'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
+import type { Simulation } from './simulate'
 import type { LeafStep, Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
+import type { ScreenChange } from './visual'
 
 export interface Viewport {
   width: number
@@ -28,6 +33,8 @@ export interface NetworkEntry {
   error: string | null
   startedAt: string
   durationMs: number | null
+  /** A resposta veio de uma simulação, e não do sistema testado. */
+  simulated?: boolean
 }
 
 export interface NetworkDetail extends NetworkEntry {
@@ -162,6 +169,8 @@ export interface Settings {
   /** Painel de rede e console. */
   logsOpen: boolean
   logsHeight: number
+  networkFilter: NetworkFilter
+  consoleFilter: ConsoleFilter
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -185,6 +194,8 @@ export const DEFAULT_SETTINGS: Settings = {
   compactSidebar: false,
   logsOpen: true,
   logsHeight: 230,
+  networkFilter: { ...NO_FILTER, api: true },
+  consoleFilter: '',
 }
 
 export interface PageState {
@@ -318,6 +329,18 @@ export interface Api {
   discardRecording(): Promise<void>
   requestDetail(id: number): Promise<NetworkDetail | null>
   reportRequest(id: number): Promise<Draft>
+  /** Copia a requisição como comando cURL, com ou sem os dados sigilosos conforme a opção de mascaramento. */
+  copyCurl(id: number): Promise<void>
+  /** Salva em HAR as requisições escolhidas, ou devolve null se a pessoa desistiu. */
+  exportHar(ids: number[]): Promise<string | null>
+  /** Cria um teste que repete a requisição. */
+  testFromRequest(id: number): Promise<TestCase>
+  /** Troca as respostas simuladas na aba Navegador. */
+  setSimulations(rules: Simulation[]): Promise<void>
+  checkAccessibility(): Promise<AccessibilityIssue[]>
+  /** Destaca na página um elemento apontado pela verificação. */
+  highlight(selector: string): Promise<void>
+  reportAccessibility(issue: AccessibilityIssue, node: number): Promise<Draft>
   discardDraft(id: string): Promise<void>
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
@@ -372,6 +395,13 @@ export interface Api {
   /** Interrompe a execução em grupo. */
   stopTests(): Promise<void>
   updateSteps(id: number, steps: Step[], examples: Examples | null): Promise<TestCase>
+  setTags(ids: number[], tags: string[]): Promise<TestCase[]>
+  /** Diz que regras dos documentos o teste confere. */
+  setCovers(id: number, covers: Cover[]): Promise<TestCase>
+  /** Telas que não bateram com a imagem aprovada na última execução. */
+  screenChanges(id: number): Promise<ScreenChange[]>
+  /** A tela atual passa a ser a aprovada. */
+  approveScreen(id: number, key: string): Promise<ScreenChange[]>
   duplicateTest(id: number): Promise<TestCase>
   renameTest(id: number, feature: string, name: string): Promise<TestCase>
   setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
@@ -419,6 +449,8 @@ export interface Events {
   page: PageState
   network: NetworkEntry[]
   console: ConsoleEntry[]
+  /** Respostas simuladas na aba Navegador. */
+  simulations: Simulation[]
   draft: Draft
   agents: AgentState[]
   /** Imagem atual do navegador de um agente. */

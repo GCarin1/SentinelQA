@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, CircleDot, Globe, MousePointerClick, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Globe, MousePointerClick, RotateCw, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
 import type { Draft, Settings, Viewport } from '../../shared/types'
@@ -30,6 +31,7 @@ interface Props {
 
 export function BrowserPage({ visible, automated, recording, onRecorded, side, cover, settings, save, draft, setDraft, notify }: Props) {
   const page = useEvent('page')
+  const simulations = useEvent('simulations', [])
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
   const [custom, setCustom] = useState(false)
@@ -39,6 +41,14 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
   const [lastUrl] = useState(settings.lastUrl)
 
   const act = (work: Promise<unknown>) => work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+
+  const locked = automated || recording !== null
+  const setSimulations = (rules: Simulation[]) =>
+    act(
+      sentinel.setSimulations(rules).then(() => {
+        if (rules.length > simulations.length) notify({ kind: 'ok', text: 'Simulação ligada. Repita a ação na página ou recarregue.' })
+      }),
+    )
 
   useEffect(() => {
     if (page?.url) setAddress(page.url)
@@ -179,6 +189,35 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
             <span className="label">{page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}</span>
           </button>
         </form>
+        {simulations.length > 0 && (
+          <div className="simulations" role="group" aria-label="Simulações ligadas">
+            <FlaskConical size={15} aria-hidden />
+            <ul>
+              {simulations.map((rule, index) => (
+                <li key={index}>
+                  <span title={describeSimulation(rule, (text) => text)}>
+                    {describeSimulation({ ...rule, url: shortPath(rule.url), body: undefined }, (text) => text).replace(/^simulo /, '')}
+                  </span>
+                  {!locked && (
+                    <button
+                      className="icon"
+                      aria-label={`Encerrar a simulação de ${shortPath(rule.url)}`}
+                      title="Encerrar"
+                      onClick={() => void setSimulations(simulations.filter((item) => item !== rule))}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!locked && (
+              <button className="link" onClick={() => void setSimulations([])}>
+                Voltar às respostas reais
+              </button>
+            )}
+          </div>
+        )}
         <div className="stage" ref={stage}>
           {!page?.url &&
             (side ? (
@@ -211,8 +250,15 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
         <LogsPanel
           settings={settings}
           save={save}
+          url={page?.url ?? ''}
           canReport={draft === null}
-          onReport={(id) => act(sentinel.reportRequest(id).then(setDraft))}
+          locked={locked}
+          simulations={simulations}
+          setSimulations={setSimulations}
+          onDraft={setDraft}
+          onTest={(id) => void act(sentinel.testFromRequest(id).then(onRecorded))}
+          notify={notify}
+          act={act}
         />
       </div>
       {side}
@@ -238,6 +284,8 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
     </div>
   )
 }
+
+const shortPath = (url: string) => (URL.canParse(url) ? new URL(url).pathname : url)
 
 function StartForm({ lastUrl, open }: { lastUrl: string; open: (url: string) => void }) {
   const [url, setUrl] = useState('')

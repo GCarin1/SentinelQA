@@ -69,7 +69,7 @@ it('executa o mesmo teste em outro ambiente e mostra a tela da falha', async () 
   await vi.waitFor(async () => expect(await shot.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(300))
   // O teste salvo continua com o endereço original, e falhar só em produção não é instabilidade.
   await ui.getByText(`Dado que abro "${staging.origin}/login"`).waitFor()
-  expect(await ui.getByText('instável').count()).toBe(0)
+  expect(await ui.locator('.bug-list, .detail-head').getByText('instável').count()).toBe(0)
   await sentinel.uiShot('falha-com-tela')
   await button('Relatório').click()
   await ui.getByText('Relatório salvo em').waitFor()

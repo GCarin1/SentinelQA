@@ -19,6 +19,7 @@ beforeAll(async () => {
   writeFileSync(join(sentinel.home, '.cursor', 'mcp.json'), '{"mcpServers":{"outro":{"command":"x"}}}')
   const store = new Store(join(sentinel.dir, 'dados'))
   store.addMethod({ name: 'Conferir saudação', params: ['perfil'], steps: [{ action: 'ver-texto', value: 'Bem-vinda, <perfil>' }, { action: 'nao-ver-texto', value: 'Erro' }] })
+  store.saveKnowledge({ id: null, title: 'Acesso', content: '- Conta bloqueada mostra um aviso' })
   store.close()
   await sentinel.launch()
   ui = sentinel.ui
@@ -94,6 +95,27 @@ it('o agente da IDE lê um método salvo e o usa em um passo', async () => {
   expect(await save()).toContain('Teste 2 já cobre este cenário.')
   await ide.tool('navegador_encerrar')
   expect(await ide.tool('executar_teste', { id: 2 })).toContain('passou')
+}, 20_000)
+
+it('o agente da IDE simula a API, confere campos do JSON e liga o teste à regra', async () => {
+  const page = await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Conta bloqueada' })
+  const after = await ide.tool('navegador_agir', {
+    acoes: [
+      { acao: 'simular', url: '/api/login', metodo: 'POST', efeito: 'resposta', status: 403, corpo: '{"mensagem":"Conta bloqueada"}' },
+      { acao: 'clicar', ref: refOf(page, 'Entrar') },
+      { acao: 'ver-texto', valor: 'Conta bloqueada' },
+      { acao: 'parar-simulacao' },
+      { acao: 'requisicao', metodo: 'POST', url: `${system.origin}/api/login`, corpo: '{"perfil":"Cliente"}', status: 200, cabecalhos: { 'X-Origem': 'ide' }, campos: { mensagem: 'Bem-vinda, Cliente' } },
+    ],
+  })
+  expect(after).toContain('Feito: vejo o texto "Conta bloqueada"')
+  expect(after).not.toContain('Falhou')
+  const saved = await ide.tool('salvar_teste', { funcionalidade: 'Acesso', cenario: 'Conta bloqueada', regras: ['Conta bloqueada mostra um aviso'] })
+  expect(saved).toContain('Teste 3 salvo.')
+  await ide.tool('navegador_encerrar')
+  expect(await ide.tool('executar_teste', { id: 3 })).toContain('passou')
+  await go('Cobertura')
+  await ui.getByText('1 de 1 regras têm teste.').waitFor()
 }, 20_000)
 
 it('o bug enviado para a IDE volta com o texto escrito por ela', async () => {

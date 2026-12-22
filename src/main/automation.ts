@@ -1,14 +1,18 @@
+import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
 import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
+import { addCovers, matchRules } from '../shared/coverage'
 import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, identity, openMethods, reuseMethods, type Method } from '../shared/methods'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
+import { percentText } from '../shared/visual'
+import { BROWSER_LABEL } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
 import type { AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
@@ -17,8 +21,9 @@ import { buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, pa
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
-import { Cancelled, Driver, type PageSnapshot } from './driver'
-import type { Store } from './store'
+import { compareShots } from './browsers/image'
+import { Cancelled, Driver, type PageSnapshot, type ScreenStep } from './driver'
+import type { PendingScreen, Store } from './store'
 
 /** Explorar percorre vários cenários. */
 const MAX_TURNS = { teste: 25, explorar: 40, tarefa: 25 }
@@ -73,7 +78,7 @@ export interface IdeAgent {
   act(actions: unknown[]): Promise<string>
   /** Devolve o número do bug, ou null quando ele já tinha sido relatado. */
   report(bug: BugText, requestId: number | null): Promise<number | null>
-  save(named: { feature: string; name: string }): TestCase
+  save(named: AgentScenario): TestCase
   /** Fecha o navegador e espera ele ficar livre. */
   finish(): Promise<void>
 }
@@ -103,6 +108,11 @@ export class Automation {
 
   stopAll(): void {
     for (const { controller } of [...this.sessions, ...this.tests.values()]) controller.abort(new Cancelled())
+  }
+
+  /** Um teste, um agente ou uma gravação está com o navegador embutido. */
+  get embeddedInUse(): boolean {
+    return this.embeddedBusy
   }
 
   /** Reserva o navegador embutido, que atende um trabalho por vez, e devolve como liberar. */
@@ -253,11 +263,12 @@ export class Automation {
       const { environments, environment } = this.store.settings()
       const started = Date.now()
       let video: string | null = null
+      const screens: PendingScreen[] = []
       const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
       for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
-          const { failedStep, message } = await new Driver(port).runAll(steps, controller.signal, (step) => {
+          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens)).runAll(steps, controller.signal, (step) => {
             Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
             this.emitProgress()
           })
@@ -308,8 +319,34 @@ export class Automation {
           .slice(0, failedStep === null ? undefined : failedStep + 1)
           .map((step, index) => ({ text: redact(describeStep(step), test, data), ok: index !== failedStep })),
       })
-      return this.store.updateTest(id, { lastRun: run }, first?.image, video)
+      const updated = this.store.updateTest(id, { lastRun: run }, first?.image, video)
+      for (const screen of screens) this.store.saveScreen(id, screen)
+      return updated
     })
+  }
+
+  /** Cada navegador, tamanho e linha de exemplo tem a própria imagem: as letras mudam de um para outro. */
+  private screenCheck(id: number, { browser, viewport }: Target, example: number, pending: PendingScreen[]) {
+    return async ({ name, tolerance }: ScreenStep, shoot: () => Promise<Buffer>): Promise<void> => {
+      const label = `${name}, ${BROWSER_LABEL[browser]}, ${viewport.width} x ${viewport.height}${example ? `, exemplo ${example}` : ''}`
+      const key = createHash('sha256').update(label).digest('hex').slice(0, 24)
+      const approved = this.store.approvedScreen(id, key)
+      let current = await shoot()
+      if (!approved) {
+        pending.push({ key, label, current, difference: null })
+        throw new Error(`A tela "${name}" ainda não tem uma imagem aprovada neste navegador e tamanho. Confira a imagem do teste e aprove.`)
+      }
+      let result = compareShots(approved, current)
+      // Uma imagem ou fonte que chega depois não é uma mudança.
+      for (let retry = 0; retry < 3 && (!result || result.ratio * 100 > tolerance); retry++) {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        current = await shoot()
+        result = compareShots(approved, current)
+      }
+      if (result && result.ratio * 100 <= tolerance) return
+      pending.push({ key, label, current, difference: result?.difference ?? null })
+      throw new Error(result ? `A tela "${name}" mudou ${percentText(result.ratio)}, e o aceito é ${percentText(tolerance / 100)}.` : `A tela "${name}" está com um tamanho diferente do aprovado.`)
+    }
   }
 
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
@@ -318,7 +355,8 @@ export class Automation {
       const { signal } = controller
       const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
       const { failedStep, page } = await this.withBrowser(target, controller, async (port) => {
-        const driver = new Driver(port)
+        // Aqui só interessa chegar ao elemento que falhou.
+        const driver = new Driver(port, async () => {})
         const result = await driver.runAll(steps, signal)
         if (signal.aborted) throw new Error(abortMessage(signal))
         return { ...result, page: await driver.snapshot() }
@@ -614,9 +652,10 @@ export class Automation {
   }
 
   /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
-  private async nextScenario({ port, history }: Context, allowed: Set<string>): Promise<void> {
+  private async nextScenario({ port, driver, history }: Context, allowed: Set<string>): Promise<void> {
     // As APIs que a página já usou continuam liberadas depois que a sessão recomeça.
     port.hosts.forEach((host) => allowed.add(host))
+    await driver.stopSimulating()
     await port.reset?.()
     history.push(
       port.reset
@@ -646,7 +685,8 @@ export class Automation {
         label = describeStep(step)
         this.update(session, entry, { text: label })
         const leaves = expandStep(step, methods)
-        if (context.start > 0 && steps.length === context.start && leaves[0]?.action !== 'abrir') {
+        const opened = steps.slice(context.start).some(({ action }) => action !== 'simular')
+        if (context.start > 0 && !opened && leaves[0]?.action !== 'abrir' && step.action !== 'simular') {
           throw new Error('Cada cenário começa abrindo a página, para rodar sozinho depois.')
         }
         for (const [part, leaf] of leaves.entries()) {
@@ -684,7 +724,9 @@ export class Automation {
     const { goal, viewport, mode } = session.state
     const before = this.store.methods()
     const opens = (step: Step) => expandStep(step, before)[0]?.action === 'abrir'
-    const first = steps.findIndex((step, index) => index >= context.start && opens(step))
+    let first = steps.findIndex((step, index) => index >= context.start && opens(step))
+    // Uma simulação feita antes de abrir faz parte do cenário.
+    while (first > context.start && steps[first - 1]!.action === 'simular') first--
     // Sem um endereço inicial o teste dependeria da página em que o usuário estava.
     const path = first < 0 ? [] : steps.slice(first)
     const leaves = expandSteps(path, before).steps
@@ -707,7 +749,9 @@ export class Automation {
     }
     // Na IDE, quem coordena é outro programa, e o caminho segue sendo um só.
     if (mode !== 'tarefa') context.start = steps.length
-    const keep = (test: TestCase, text: string): TestCase => {
+    const covers = matchRules(this.store.knowledge(), named?.rules ?? [])
+    const keep = (saved: TestCase, text: string): TestCase => {
+      const test = covers.length ? this.store.updateTest(saved.id, { covers: addCovers(saved.covers ?? [], covers) }) : saved
       this.patch(session, { testIds: [...new Set([...session.state.testIds, test.id])] })
       this.add(session, 'mensagem', text)
       context.history.push(text)

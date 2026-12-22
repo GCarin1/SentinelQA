@@ -4,7 +4,7 @@ Aplicativo para Windows que reúne o dia a dia do analista de QA: navegar no sis
 
 O projeto está em fase de teste. Hoje ele oferece:
 
-- **Navegador embutido** com viewport ajustável, lista de requisições e console.
+- **Navegador embutido** com viewport ajustável, requisições e console com filtros, simulação de respostas da API e verificação de acessibilidade.
 - **Relato de interface:** clique em um elemento e o bug nasce com seletor, dimensões, estilos e capturas de tela.
 - **Relato de API:** escolha uma requisição e o bug nasce com método, URL, status, cabeçalhos, corpo e resposta.
 - **A IA que você já tem:** assinatura Claude ou Cursor, agente da IDE, chave de API ou modelo local.
@@ -17,6 +17,8 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
 - **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word, PDFs e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
+- **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
+- **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.
@@ -88,10 +90,22 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 
 Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são gravados, e o aplicativo avisa quando isso acontece. Menus que só aparecem ao passar o mouse podem falhar na execução. A senha digitada fica guardada no computador, sem criptografia, e não aparece no Gherkin nem vai nas exportações.
 
+## Testar APIs e a página
+
+No painel abaixo do site, na aba **Navegador**:
+
+- **Rede** começa mostrando só as chamadas de API. Filtre por endereço, método, status, domínio ou duração; o filtro volta na próxima vez que você abrir o aplicativo. Clique em uma chamada para ver cabeçalhos, corpo e resposta em JSON formatado.
+- **Criar teste** transforma a chamada em um teste de API, com os cabeçalhos dela. Em **Editar passos**, confira campos da resposta, como `pedido.itens[0].nome`. Credenciais da chamada ficam no computador e não aparecem no Gherkin nem nas exportações.
+- **Copiar cURL** e **Exportar requisições** (arquivo HAR, que o navegador e o Postman abrem) seguem a opção de mascaramento: ligada, senhas, tokens e dados pessoais saem trocados por um marcador; desligada, saem como estão.
+- **Simular** troca a resposta que a página recebe: erro 500, vazia, demora de 5 segundos ou sem conexão. Uma faixa acima do site mostra o que está simulado, e **Voltar às respostas reais** encerra. O mesmo existe como passo de teste, e o agente usa nos cenários negativos. A simulação vale para chamadas da página, não para o passo de requisição à API.
+- **Console** tem busca e filtro por tipo de mensagem.
+- **Acessibilidade** confere a página com o [axe-core](https://github.com/dequelabs/axe-core) e explica cada problema, que pode virar bug. A verificação automática encontra só parte dos problemas: navegação por teclado e leitor de tela ainda pedem teste manual.
+
 ## Editar, agendar e compartilhar
 
 - **Editar passos** muda valores, ordem e verificações de um teste salvo, e acrescenta passos que não dependem de um elemento. Para trocar o elemento de um passo, grave de novo ou use a correção com IA.
-- **Agendamento** executa todos os testes, ou os de uma funcionalidade, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
+- **Etiquetas** agrupam testes de funcionalidades diferentes, como `fumaça` e `regressão`. Use **Mais > Etiquetas** e filtre a lista por etiqueta ou por resultado.
+- **Agendamento** executa todos os testes, ou os de uma funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
 - **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.
 
 ## Ambientes, falhas e histórico
@@ -100,6 +114,8 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 - **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`. Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho. O agente cria a tabela quando você pede o mesmo caminho com dados diferentes, como "valide todos os perfis": ele percorre a primeira linha, e as outras são conferidas quando você executa o teste.
 - **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
 - **Vídeo da falha:** em **Testes**, abra **Como executar** e marque **Guardar o vídeo das falhas**. Vale para navegadores externos, e na primeira vez o aplicativo baixa o gravador (cerca de 2 MB). O vídeo da última falha de cada teste fica no computador, some quando o teste passa ou muda, e não vai no relatório, no perfil nem no bug: use **Salvar vídeo** para anexar onde quiser. Ele mostra tudo o que apareceu na tela, sem mascaramento.
+- **Tela aprovada:** em **Editar passos**, acrescente **Comparar a tela com a aprovada**. Na primeira execução, confira a imagem e clique em **Aprovar a tela atual**. Depois, o teste falha se a tela mudar além do aceito e mostra as duas imagens com a diferença marcada. Informe os elementos que sempre mudam, como datas, para ficarem de fora. Cada navegador e viewport tem a própria imagem, e elas não vão no perfil.
+- **Cobertura:** a página **Cobertura** lista as regras tiradas dos documentos em **Conhecimento** e os testes que conferem cada uma. O agente liga os testes que cria, e você liga os outros. Se a regra mudar no documento, ela volta a aparecer sem teste.
 - **Falha que é bug:** um teste que falhou oferece **Relatar bug**. O relato abre com a tela, os passos até a falha, a mensagem, o navegador e o ambiente, sem as senhas do teste. Nada vira bug sozinho: você revisa e decide se salva.
 - **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
 

@@ -8,6 +8,8 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { describeBatch, MAX_PARALLEL, type BatchProgress } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
+import { plain } from '../../shared/network'
+import { tagsOf } from '../../shared/tags'
 import { isUnstable, type PastRun } from '../../shared/history'
 import { MethodsPage } from './MethodsPage'
 import { ReportPanel } from './ReportPanel'
@@ -32,6 +34,21 @@ export interface Props {
   openBug: (id: number) => void
 }
 
+const RESULTS = {
+  '': 'Resultado',
+  passou: 'Passou',
+  falhou: 'Falhou',
+  instavel: 'Instável',
+  'nao-executado': 'Não executado',
+} as const
+type Result = keyof typeof RESULTS
+
+function hasResult({ lastRun }: TestCase, past: PastRun[], result: Result): boolean {
+  if (result === 'instavel') return isUnstable(past)
+  if (result === 'nao-executado') return !lastRun
+  return !result || lastRun?.ok === (result === 'passou')
+}
+
 export function testStatus({ lastRun }: TestCase, running: boolean): { label: string; tone: Tone } {
   if (running) return { label: 'Executando', tone: 'andamento' }
   if (!lastRun) return { label: 'Não executado', tone: 'neutro' }
@@ -47,6 +64,8 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const [draft, setDraft] = useState<Draft | null>(null)
   const [feature, setFeature] = useState('')
   const [search, setSearch] = useState('')
+  const [result, setResult] = useState<Result>('')
+  const [tag, setTag] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
     Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs(), sentinel.listMethods()])
@@ -63,6 +82,13 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
   useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft])
 
+  /** Um teste que a pessoa pediu para ver não pode ficar escondido por um filtro. */
+  const showAll = () => {
+    setSearch('')
+    setFeature('')
+    setResult('')
+    setTag('')
+  }
   if (!tests) return <Skeleton />
   const views = methods.length > 0 && (
     <Views
@@ -84,8 +110,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
         reload={load}
         openTest={(id) => {
           setShowMethods(false)
-          setSearch('')
-          setFeature('')
+          showAll()
           select(id)
         }}
       />
@@ -108,13 +133,14 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const features = [...new Set(tests.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
   // A funcionalidade escolhida pode ter sido renomeada ou excluída.
   const chosen = features.includes(feature) ? feature : ''
-  const plain = (text: string) =>
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
+  const tags = tagsOf(tests)
+  const chosenTag = tags.includes(tag) ? tag : ''
   const listed = tests.filter(
-    (item) => (!chosen || item.feature === chosen) && plain(`${item.name} ${item.feature} ${item.id}`).includes(plain(search.trim())),
+    (item) =>
+      (!chosen || item.feature === chosen) &&
+      (!chosenTag || item.tags?.includes(chosenTag)) &&
+      hasResult(item, history[item.id] ?? [], result) &&
+      plain(`${item.name} ${item.feature} ${item.id}`).includes(plain(search.trim())),
   )
   const broken = listed.filter(({ lastRun }) => lastRun && !lastRun.ok)
   const groups = [...new Set(listed.map((item) => item.feature))].map((name) => ({
@@ -172,6 +198,23 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
               ))}
             </select>
           )}
+          <div className="row">
+            <select aria-label="Resultado" value={result} onChange={({ target }) => setResult(target.value as Result)}>
+              {Object.entries(RESULTS).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {tags.length > 0 && (
+              <select aria-label="Etiqueta" value={chosenTag} onChange={({ target }) => setTag(target.value)}>
+                <option value="">Etiqueta</option>
+                {tags.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            )}
+          </div>
           {batch && (
             <div className="batch">
               <div className="row">
@@ -249,6 +292,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
             <ScheduleForm
               schedule={settings.schedule}
               features={features}
+              tags={tags}
               embedded={settings.testBrowser === 'embutido'}
               save={(schedule) => void save({ schedule })}
             />
@@ -292,7 +336,10 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
         </ul>
       </div>
       {!test ? (
-        <p className="empty">Nenhum teste corresponde à busca.</p>
+        <div className="empty">
+          <p>Nenhum teste com estes filtros.</p>
+          <button onClick={showAll}>Mostrar todos</button>
+        </div>
       ) : (
         <TestDetail
           key={test.id}
@@ -309,7 +356,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
           openBug={openBug}
           replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
           open={async (id) => {
-            setSearch('')
+            showAll()
             await load()
             select(id)
           }}

@@ -3,7 +3,10 @@ import { useRef, useState } from 'react'
 import { ExamplesEditor } from './ExamplesEditor'
 import { secretColumns, type Examples } from '../../shared/data'
 import { callMethod, type Method } from '../../shared/methods'
-import { describeStep, KEYS, METHODS, STATES, type ElementState, type Step } from '../../shared/steps'
+import { secretHeader } from '../../shared/data'
+import { MAX_SECONDS, type Effect } from '../../shared/simulate'
+import { DEFAULT_TOLERANCE } from '../../shared/visual'
+import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step } from '../../shared/steps'
 
 /** Passos que não dependem de escolher um elemento na página. */
 const NEW_STEPS: { label: string; step: Step }[] = [
@@ -11,6 +14,9 @@ const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Verificar que um texto não aparece', step: { action: 'nao-ver-texto', value: '' } },
   { label: 'Verificar o endereço', step: { action: 'ver-url', value: '' } },
   { label: 'Fazer uma requisição à API', step: { action: 'requisicao', method: 'GET', url: '', status: 200 } },
+  { label: 'Simular a resposta de uma API', step: { action: 'simular', method: '', url: '', effect: 'resposta', status: 500 } },
+  { label: 'Voltar às respostas reais', step: { action: 'parar-simulacao' } },
+  { label: 'Comparar a tela com a aprovada', step: { action: 'ver-tela', name: '', tolerance: DEFAULT_TOLERANCE } },
   { label: 'Pressionar uma tecla', step: { action: 'tecla', value: 'Enter' } },
   { label: 'Abrir outro endereço', step: { action: 'abrir', url: '' } },
   { label: 'Voltar à página anterior', step: { action: 'voltar' } },
@@ -40,11 +46,7 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
     ...NEW_STEPS,
     ...methods.map(({ name, params: names, steps: inner }) => ({
       label: `Usar o método ${name}`,
-      step: callMethod(
-        [{ name, params: names, steps: inner }],
-        name,
-        Object.fromEntries(names.map((param) => [param, ''])),
-      ) as Step,
+      step: callMethod([{ name, params: names, steps: inner }], name, Object.fromEntries(names.map((param) => [param, '']))) as Step,
     })),
   ]
   const nextKey = useRef(steps.length)
@@ -60,7 +62,10 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
       aria-label="Editar passos"
       onSubmit={(event) => {
         event.preventDefault()
-        save(items.map(({ step }) => step), table)
+        save(
+          items.map(({ step }) => step),
+          table,
+        )
       }}
     >
       <ol>
@@ -69,13 +74,30 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
             <span className="number">{index + 1}</span>
             <StepFields step={step} change={(next) => change(index, next)} />
             <div className="row">
-              <button type="button" className="icon" aria-label={`Subir passo ${index + 1}`} disabled={index === 0} onClick={() => swap(index, index - 1)}>
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Subir passo ${index + 1}`}
+                disabled={index === 0}
+                onClick={() => swap(index, index - 1)}
+              >
                 <ArrowUp size={14} />
               </button>
-              <button type="button" className="icon" aria-label={`Descer passo ${index + 1}`} disabled={index === items.length - 1} onClick={() => swap(index, index + 1)}>
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Descer passo ${index + 1}`}
+                disabled={index === items.length - 1}
+                onClick={() => swap(index, index + 1)}
+              >
                 <ArrowDown size={14} />
               </button>
-              <button type="button" className="icon" aria-label={`Tirar passo ${index + 1}`} onClick={() => setItems(items.filter((item) => item.key !== key))}>
+              <button
+                type="button"
+                className="icon"
+                aria-label={`Tirar passo ${index + 1}`}
+                onClick={() => setItems(items.filter((item) => item.key !== key))}
+              >
                 <X size={14} />
               </button>
             </div>
@@ -101,31 +123,37 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
         </p>
       ) : (
         <>
-      <h3>Exemplos</h3>
+          <h3>Exemplos</h3>
+          <p className="hint">
+            Escreva o nome da coluna entre {'< >'} no valor de um passo, como {'<usuário>'}. O teste roda uma vez por linha. Células
+            copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho.
+            {data.length > 0 && ` Dados dos ambientes que também pode usar: ${data.map((name) => `<${name}>`).join(', ')}.`}
+          </p>
+          {table ? (
+            <>
+              <ExamplesEditor
+                examples={table}
+                hidden={secretColumns({ steps: items.map(({ step }) => step), examples: table })}
+                change={setTable}
+              />
+              <div>
+                <button type="button" onClick={() => setTable(null)}>
+                  Tirar exemplos
+                </button>
+              </div>
+            </>
+          ) : (
+            <div>
+              <button type="button" onClick={() => setTable({ columns: [''], rows: [['']] })}>
+                Usar exemplos
+              </button>
+            </div>
+          )}
+        </>
+      )}
       <p className="hint">
-        Escreva o nome da coluna entre {'< >'} no valor de um passo, como {'<usuário>'}. O teste roda uma vez por linha.
-        Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho.
-        {data.length > 0 && ` Dados dos ambientes que também pode usar: ${data.map((name) => `<${name}>`).join(', ')}.`}
+        {params ? 'Salvar apaga o último resultado desses testes.' : 'Salvar apaga o último resultado, porque ele era do teste anterior.'}
       </p>
-      {table ? (
-        <>
-          <ExamplesEditor examples={table} hidden={secretColumns({ steps: items.map(({ step }) => step), examples: table })} change={setTable} />
-          <div>
-            <button type="button" onClick={() => setTable(null)}>
-              Tirar exemplos
-            </button>
-          </div>
-        </>
-      ) : (
-        <div>
-          <button type="button" onClick={() => setTable({ columns: [''], rows: [['']] })}>
-            Usar exemplos
-          </button>
-        </div>
-      )}
-        </>
-      )}
-      <p className="hint">{params ? 'Salvar apaga o último resultado desses testes.' : 'Salvar apaga o último resultado, porque ele era do teste anterior.'}</p>
       <div className="row wrap">
         <button className="primary">Salvar passos</button>
         <button type="button" onClick={cancel}>
@@ -178,31 +206,35 @@ function StepFields({ step, change }: { step: Step; change: (step: Step) => void
         </label>
       )
     case 'requisicao':
+      return <RequestFields step={step} change={change} />
+    case 'simular':
+      return <SimulationFields step={step} change={change} />
+    case 'ver-tela':
       return (
-        <div className="request-step">
+        <div className="screen-step">
           <label>
-            Método
-            <select value={step.method} onChange={({ target }) => change({ ...step, method: target.value })}>
-              {METHODS.map((method) => (
-                <option key={method}>{method}</option>
-              ))}
-            </select>
+            Nome da tela
+            <input placeholder="Início" value={step.name} onChange={({ target }) => change({ ...step, name: target.value })} />
           </label>
           <label>
-            Endereço da requisição
-            <input placeholder="/api/pedidos" value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
+            Diferença aceita (%)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              value={step.tolerance}
+              onChange={({ target }) => change({ ...step, tolerance: Number(target.value) })}
+            />
           </label>
           <label>
-            Status
-            <input type="number" min={100} max={599} value={step.status || ''} onChange={({ target }) => change({ ...step, status: Number(target.value) })} />
-          </label>
-          <label>
-            Corpo em JSON, se houver
-            <input value={step.body ?? ''} onChange={({ target }) => change({ ...step, body: target.value })} />
-          </label>
-          <label>
-            A resposta contém, se quiser conferir
-            <input value={step.contains ?? ''} onChange={({ target }) => change({ ...step, contains: target.value })} />
+            Partes que mudam sempre, como data e hora (um seletor CSS por linha)
+            <textarea
+              rows={2}
+              placeholder=".relogio"
+              value={(step.ignore ?? []).join('\n')}
+              onChange={({ target }) => change({ ...step, ignore: target.value.split('\n') })}
+            />
           </label>
         </div>
       )
@@ -236,4 +268,175 @@ function StepFields({ step, change }: { step: Step; change: (step: Step) => void
     default:
       return <span>{describeStep(step)}</span>
   }
+}
+
+type RequestStep = Extract<LeafStep, { action: 'requisicao' }>
+
+function RequestFields({ step, change }: { step: RequestStep; change: (step: Step) => void }) {
+  // Uma lista, e não o mapa do passo: enquanto se escreve, dois nomes podem ficar iguais.
+  const [headers, setHeaders] = useState(() => Object.entries(step.headers ?? {}))
+  const update = (next: [string, string][]) => {
+    setHeaders(next)
+    change({ ...step, headers: Object.fromEntries(next.filter(([name, value]) => name || value)) })
+  }
+  const fields = step.fields ?? []
+  return (
+    <div className="request-step">
+      <label>
+        Método
+        <select value={step.method} onChange={({ target }) => change({ ...step, method: target.value })}>
+          {METHODS.map((method) => (
+            <option key={method}>{method}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Endereço da requisição
+        <input placeholder="/api/pedidos" value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
+      </label>
+      <label>
+        Status
+        <input
+          type="number"
+          min={100}
+          max={599}
+          value={step.status || ''}
+          onChange={({ target }) => change({ ...step, status: Number(target.value) })}
+        />
+      </label>
+      <label>
+        Corpo em JSON, se houver
+        <input value={step.body ?? ''} onChange={({ target }) => change({ ...step, body: target.value })} />
+      </label>
+      <label>
+        A resposta contém, se quiser conferir
+        <input value={step.contains ?? ''} onChange={({ target }) => change({ ...step, contains: target.value })} />
+      </label>
+      <Pairs
+        title="Cabeçalhos"
+        item="cabeçalho"
+        labels={['Nome do cabeçalho', 'Valor do cabeçalho']}
+        hints={['Authorization', '']}
+        rows={headers}
+        hidden={([name, value]) => Boolean(secretHeader(name, value)) && !/^<[^<>]*>?$/.test(secretHeader(name, value)!.secret)}
+        change={update}
+      />
+      <Pairs
+        title="Campos do JSON da resposta"
+        item="campo"
+        labels={['Campo', 'Valor esperado']}
+        hints={['pedido.itens[0].nome', '']}
+        rows={fields.map(({ path, value }) => [path, value])}
+        change={(next) => change({ ...step, fields: next.map(([path, value]) => ({ path, value })) })}
+      />
+    </div>
+  )
+}
+
+interface PairsProps {
+  title: string
+  item: string
+  labels: [string, string]
+  hints: [string, string]
+  rows: [string, string][]
+  /** O valor é uma credencial. */
+  hidden?: (row: [string, string]) => boolean
+  change: (rows: [string, string][]) => void
+}
+
+function Pairs({ title, item, labels, hints, rows, hidden, change }: PairsProps) {
+  return (
+    <fieldset className="pairs">
+      <legend>{title}</legend>
+      {rows.map((row, index) => (
+        <div key={index} className="row">
+          {([0, 1] as const).map((side) => (
+            <input
+              key={side}
+              aria-label={`${labels[side]} ${index + 1}`}
+              placeholder={hints[side] || labels[side]}
+              type={side === 1 && hidden?.(row) ? 'password' : 'text'}
+              value={row[side]}
+              onChange={({ target }) => change(rows.with(index, side ? [row[0], target.value] : [target.value, row[1]]))}
+            />
+          ))}
+          <button
+            type="button"
+            className="icon"
+            aria-label={`Tirar ${item} ${index + 1}`}
+            onClick={() => change(rows.filter((_, at) => at !== index))}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="link" onClick={() => change([...rows, ['', '']])}>
+        Acrescentar {item}
+      </button>
+    </fieldset>
+  )
+}
+
+function SimulationFields({ step, change }: { step: Extract<LeafStep, { action: 'simular' }>; change: (step: Step) => void }) {
+  return (
+    <div className="request-step">
+      <label>
+        Método
+        <select value={step.method} onChange={({ target }) => change({ ...step, method: target.value })}>
+          <option value="">Todos</option>
+          {METHODS.map((method) => (
+            <option key={method}>{method}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        O endereço da API contém
+        <input placeholder="/api/pedidos" value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
+      </label>
+      <label>
+        A página recebe
+        <select
+          value={step.effect}
+          onChange={({ target }) => {
+            const effect = target.value as Effect
+            change({ ...step, effect, status: step.status ?? 500, seconds: step.seconds ?? 5 })
+          }}
+        >
+          <option value="resposta">Resposta</option>
+          <option value="lenta">Demora</option>
+          <option value="sem-conexao">Sem conexão</option>
+        </select>
+      </label>
+      {step.effect === 'resposta' && (
+        <div className="simulated-answer">
+          <label>
+            Status
+            <input
+              type="number"
+              min={200}
+              max={599}
+              value={step.status || ''}
+              onChange={({ target }) => change({ ...step, status: Number(target.value) })}
+            />
+          </label>
+          <label>
+            Corpo da resposta, se houver
+            <input value={step.body ?? ''} onChange={({ target }) => change({ ...step, body: target.value })} />
+          </label>
+        </div>
+      )}
+      {step.effect === 'lenta' && (
+        <label>
+          Segundos
+          <input
+            type="number"
+            min={1}
+            max={MAX_SECONDS}
+            value={step.seconds || ''}
+            onChange={({ target }) => change({ ...step, seconds: Number(target.value) })}
+          />
+        </label>
+      )}
+    </div>
+  )
 }

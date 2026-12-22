@@ -2,6 +2,9 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
 import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
+import { pathParts } from '../shared/response'
+import { checkSimulation, EFFECTS } from '../shared/simulate'
+import { parseTags } from '../shared/tags'
 import type { DoubtText } from '../shared/doubts'
 import { checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
@@ -12,8 +15,8 @@ import { DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } 
 import { fileBase } from './exporter'
 import type { Store } from './store'
 
-/** A 2 traz métodos, que versões anteriores não sabem executar. */
-const FORMAT = 2
+/** A 2 trouxe métodos, e a 3, simulações e comparação de telas: versões anteriores não sabem executar. */
+const FORMAT = 3
 const MAX_SIZE = 500 * 1024 * 1024
 const DATA = 'perfil.json'
 const PNG = [0x89, 0x50, 0x4e, 0x47]
@@ -24,6 +27,7 @@ const README = `Perfil do SentinelQA
 - bugs: cada bug em Markdown, com as capturas de tela.
 - perfil.json: os dados que o SentinelQA lê ao importar este arquivo.
 
+As imagens aprovadas da comparação de telas ficam no computador em que foram aprovadas.
 Chaves de API, tokens, senhas de teste e endereços de servidores de IA não acompanham o perfil.
 `
 
@@ -59,7 +63,7 @@ export function exportProfile(store: Store): Uint8Array {
         data: (item.data ?? []).map((datum) => (datum.secret ? { ...datum, value: '' } : datum)),
       })),
     },
-    testes: tests.map(({ feature, name, steps, examples, viewport, createdAt }) => ({ feature, name, steps, examples, viewport, createdAt })),
+    testes: tests.map(({ feature, name, steps, examples, tags, covers, viewport, createdAt }) => ({ feature, name, steps, examples, tags, covers, viewport, createdAt })),
     metodos: methods,
     duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
@@ -248,6 +252,11 @@ const viewport = object({ width: number, height: number })
 const target = object({ label: string, selectors: array(string) })
 const webUrl = matching(/^https?:\/\//i)
 
+const fieldPath: Check<string> = (value, where) => {
+  if (!pathParts(string(value, where))) throw damaged(where)
+  return value as string
+}
+
 const leafStep: Check<LeafStep> = (value, where) => {
   const source = record(value, where)
   const action = source['action']
@@ -281,7 +290,21 @@ const leafStep: Check<LeafStep> = (value, where) => {
         status: number(source['status'], where),
         ...(source['body'] === undefined ? {} : { body: text('body') }),
         ...(source['contains'] === undefined ? {} : { contains: text('contains') }),
+        ...(source['headers'] === undefined ? {} : { headers: map(source['headers'], where) }),
+        ...(source['fields'] === undefined ? {} : { fields: array(object({ path: fieldPath, value: string }))(source['fields'], where) }),
       }
+    case 'simular': {
+      const optional = <T>(key: string, check: Check<T>) => (source[key] === undefined ? {} : { [key]: check(source[key], where) })
+      try {
+        return { action, ...checkSimulation({ method: text('method'), url: text('url'), effect: oneOf(EFFECTS)(source['effect'], where), ...optional('status', number), ...optional('body', string), ...optional('seconds', number) }) }
+      } catch {
+        throw damaged(where)
+      }
+    }
+    case 'parar-simulacao':
+      return { action }
+    case 'ver-tela':
+      return { action, name: text('name'), tolerance: number(source['tolerance'], where), ...(source['ignore'] === undefined ? {} : { ignore: array(string)(source['ignore'], where) }) }
     default:
       throw damaged(where)
   }
@@ -345,10 +368,14 @@ const bug = object({
 })
 
 const table = object({ columns: array(string), rows: array(array(string)) })
-const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'viewport' | 'createdAt'>> => (value, where) => {
-  const test = object({ feature: string, name: string, steps: steps(methods), viewport: nullable(viewport), createdAt: date })(value, where)
-  // Ausente em perfis de versões anteriores.
-  const examples = record(value, where)['examples']
+const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'tags' | 'covers' | 'viewport' | 'createdAt'>> => (value, where) => {
+  // Ausentes em perfis de versões anteriores.
+  const { examples, tags = [], covers = [] } = record(value, where)
+  const test = {
+    ...object({ feature: string, name: string, steps: steps(methods), viewport: nullable(viewport), createdAt: date })(value, where),
+    tags: parseTags(array(string)(tags, where).join(' ')),
+    covers: array(object({ doc: string, rule: string }))(covers, where),
+  }
   if (examples === undefined || examples === null) return { ...test, examples: null }
   const parsed = table(examples, where)
   try {

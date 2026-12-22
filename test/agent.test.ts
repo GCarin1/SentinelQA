@@ -45,6 +45,10 @@ it('lê plano, dúvidas, cenário negativo e métodos', () => {
   })
 })
 
+it('as regras citadas viram texto, e o que não for texto é ignorado', () => {
+  expect(turn({ teste: { funcionalidade: 'F', cenario: 'C', regras: ['Só gerente aprova', '', null] } }).test).toEqual({ feature: 'F', name: 'C', rules: ['Só gerente aprova'] })
+})
+
 it('partes malformadas são ignoradas sem perder o resto', () => {
   for (const junk of [null, 'x', 3, {}, [null], [{}], ['a'], [{ titulo: 'só um lado', diz: 'x' }], [{ nome: 'M', do_passo: 'a', ao_passo: 2 }]]) {
     const read = turn({ mensagem: 'ok', plano: junk, duvidas: junk, bugs: null, teste: { funcionalidade: 'F', cenario: 'C', metodos: junk } })

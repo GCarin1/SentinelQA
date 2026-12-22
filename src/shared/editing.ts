@@ -1,4 +1,7 @@
+import { secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
+import { pathParts } from './response'
+import { checkSimulation } from './simulate'
 import type { LeafStep, Step } from './steps'
 
 const filled = (value: string | undefined): string | undefined => (value?.trim() ? value : undefined)
@@ -15,8 +18,10 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
     }
   })
   const { steps: all } = expandSteps(called, methods)
-  if (all[0]?.action !== 'abrir') throw new Error('O primeiro passo precisa abrir um endereço.')
-  if (all.length < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o endereço.')
+  // Uma simulação pode vir antes, para valer já no carregamento da página.
+  const first = all.findIndex(({ action }) => action !== 'simular')
+  if (all[first]?.action !== 'abrir') throw new Error('O primeiro passo precisa abrir um endereço.')
+  if (all.length - first < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o endereço.')
   return called
 }
 
@@ -40,9 +45,36 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       const url = step.url.trim()
       if (!url || !URL.canParse(url, 'http://base.exemplo')) throw fail('informe o endereço da requisição.')
       if (!Number.isInteger(step.status) || step.status < 100 || step.status > 599) throw fail('o status esperado vai de 100 a 599.')
-      const { body, contains, ...rest } = step
+      const { body, contains, headers: written = {}, fields: listed = [], ...rest } = step
+      const headers = Object.fromEntries(Object.entries(written).map(([name, value]) => [name.trim(), value.trim()]))
+      for (const [name, value] of Object.entries(headers)) {
+        if (!/^[\w!#$%&'*+.^`|~-]+$/.test(name)) throw fail(`o cabeçalho ${name || 'sem nome'} não é válido.`)
+        if (/[\r\n]/.test(value) || !(secretHeader(name, value)?.secret ?? value)) throw fail(`informe o valor do cabeçalho ${name}, em uma linha.`)
+      }
+      const fields = listed.map(({ path, value }) => ({ path: path.trim(), value }))
+      for (const { path } of fields) if (!pathParts(path)) throw fail(`o campo ${path || 'sem nome'} não é um caminho válido. Escreva como pedido.itens[0].nome.`)
       const kept = { body: filled(body), contains: filled(contains) }
-      return { ...rest, url, ...(kept.body ? { body: kept.body } : {}), ...(kept.contains ? { contains: kept.contains } : {}) }
+      return {
+        ...rest,
+        url,
+        ...(Object.keys(headers).length ? { headers } : {}),
+        ...(kept.body ? { body: kept.body } : {}),
+        ...(kept.contains ? { contains: kept.contains } : {}),
+        ...(fields.length ? { fields } : {}),
+      }
+    }
+    case 'simular':
+      try {
+        return { action: 'simular', ...checkSimulation(step) }
+      } catch (error) {
+        throw fail((error as Error).message)
+      }
+    case 'ver-tela': {
+      const name = step.name.trim()
+      const ignore = (step.ignore ?? []).map((selector) => selector.trim()).filter(Boolean)
+      if (!name) throw fail('dê um nome à tela.')
+      if (!(step.tolerance >= 0 && step.tolerance <= 100)) throw fail('a diferença aceita vai de 0 a 100%.')
+      return { action: 'ver-tela', name, tolerance: step.tolerance, ...(ignore.length ? { ignore } : {}) }
     }
     default:
       return step

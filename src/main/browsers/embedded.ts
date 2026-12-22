@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { nativeImage, session, WebContentsView, type BaseWindow, type NativeImage } from 'electron'
 import type {
   ConsoleEntry,
@@ -12,18 +14,33 @@ import type {
   Rect,
   Viewport,
 } from '../../shared/types'
+import { toIssues, issueText, type AccessibilityIssue, type RawIssue } from '../../shared/accessibility'
+import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import type { Picked, Recorded } from '../../shared/recording'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { outline } from './image'
-import { hasFailed, hostsOf, isData, MAX_BODY, MAX_ENTRIES, normalizeUrl, type BrowserPort } from './port'
+import { hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const RECORDER_WORLD = 'sentinel-gravacao'
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
 
-type Emit = <K extends 'page' | 'network' | 'console' | 'draft'>(event: K, payload: Events[K]) => void
+const HIGHLIGHT = {
+  showInfo: true,
+  contentColor: { r: 110, g: 143, b: 179, a: 0.4 },
+  paddingColor: { r: 125, g: 158, b: 128, a: 0.4 },
+  borderColor: { r: 201, g: 168, b: 106, a: 0.5 },
+  marginColor: { r: 190, g: 130, b: 100, a: 0.4 },
+}
+
+/** O verificador tem 1,5 MB, então só é lido quando a pessoa pede. */
+const fromHere = createRequire(__filename)
+let loadedAxe: { source: string; locale: string } | null = null
+const axe = () => (loadedAxe ??= { source: readFileSync(fromHere.resolve('axe-core/axe.min.js'), 'utf8'), locale: readFileSync(fromHere.resolve('axe-core/locales/pt_BR.json'), 'utf8') })
+
+type Emit = <K extends 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
 
 /* Recortes do protocolo DevTools usados aqui. */
 interface CdpRequest {
@@ -47,11 +64,18 @@ export class SiteBrowser implements BrowserPort {
   private inspecting = false
   private loadError: string | null = null
   private network: NetworkDetail[] = []
-  private active = new Map<string, NetworkDetail & { startedMono: number; mime: string }>()
+  private active = new Map<string, NetworkDetail & { requestId: string; startedMono: number; mime: string }>()
   private logs: ConsoleEntry[] = []
   private nextId = 1
   private flushTimer: NodeJS.Timeout | null = null
   private metricsKey = ''
+  /** Na captura para comparar telas, a página fica no tamanho real. */
+  private still = false
+  private rules: Simulation[] = []
+  /** Chamadas à espera de uma demora simulada, pelo número da rede. */
+  private delayed = new Set<string>()
+  /** Resposta simulada que a rede ainda não anunciou. */
+  private simulated = new Set<string>()
   private automations = 0
   /** Sem site aberto, a interface mostra a tela inicial no lugar da camada nativa. */
   private blank = true
@@ -186,6 +210,7 @@ export class SiteBrowser implements BrowserPort {
 
   private applyMetrics(scale: number): void {
     const { viewport } = this
+    if (this.still) return
     const key = this.custom ? `${viewport.width}x${viewport.height}@${scale}` : 'livre'
     if (key === this.metricsKey) return
     this.metricsKey = key
@@ -200,6 +225,9 @@ export class SiteBrowser implements BrowserPort {
   /** Mantém a página ativa durante o trabalho, mesmo que a tela mostre outra coisa. */
   async automate<T>(viewport: Viewport | null, work: () => Promise<T>): Promise<T> {
     const previous = this.custom
+    const { rules } = this
+    // O que a pessoa simulou na aba Navegador não muda o resultado de um teste.
+    await this.simulate([])
     this.automations++
     this.custom = viewport
     this.layout()
@@ -209,6 +237,7 @@ export class SiteBrowser implements BrowserPort {
       this.automations--
       this.custom = previous
       this.layout()
+      await this.simulate(rules).catch(() => {})
     }
   }
 
@@ -219,7 +248,7 @@ export class SiteBrowser implements BrowserPort {
 
   get busy(): boolean {
     if (this.view.webContents.isLoadingMainFrame()) return true
-    return [...this.active.values()].some((entry) => isData(entry.type))
+    return [...this.active.values()].some((entry) => isData(entry.type) && !this.delayed.has(entry.requestId))
   }
 
   get hosts(): Set<string> {
@@ -253,6 +282,113 @@ export class SiteBrowser implements BrowserPort {
     await this.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
   }
 
+  // ---- Simulação ----
+
+  get simulations(): Simulation[] {
+    return this.rules
+  }
+
+  async simulate(rules: Simulation[]): Promise<void> {
+    const on = rules.length > 0
+    if (on !== this.rules.length > 0) {
+      const patterns = ['XHR', 'Fetch'].map((resourceType) => ({ urlPattern: '*', resourceType, requestStage: 'Request' }))
+      await (on ? this.send('Fetch.enable', { patterns }) : this.send('Fetch.disable'))
+    }
+    this.rules = rules
+    this.emit('simulations', rules)
+  }
+
+  private async onPaused({ requestId, networkId, request }: { requestId: string; networkId?: string; request: CdpRequest }): Promise<void> {
+    const header = (name: string) => Object.entries(request.headers).find(([key]) => key.toLowerCase() === name)?.[1]
+    const origin = header('origin')
+    // Antes de uma chamada a outro servidor, o navegador pergunta se pode. A resposta simulada também libera.
+    const asked = request.method === 'OPTIONS' ? header('access-control-request-method') : undefined
+    const rule = ruleFor(this.rules, asked ?? request.method, request.url)
+    const next = () => this.send('Fetch.continueRequest', { requestId })
+    if (!rule) return void (await next())
+    const id = networkId ?? ''
+    if (!asked) this.mark(id)
+    if (rule.effect === 'sem-conexao') return void (await this.send('Fetch.failRequest', { requestId, errorReason: 'InternetDisconnected' }))
+    if (rule.effect === 'lenta') {
+      if (asked) return void (await next())
+      this.delayed.add(id)
+      await new Promise((resolve) => setTimeout(resolve, (rule.seconds ?? 0) * 1000))
+      this.delayed.delete(id)
+      return void (await next())
+    }
+    const allow = { 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': header('access-control-request-headers') ?? '*' }
+    const headers = { ...simulatedHeaders(rule.body, origin), ...(asked ? { ...allow, 'Access-Control-Allow-Methods': asked } : {}) }
+    await this.send('Fetch.fulfillRequest', {
+      requestId,
+      responseCode: asked ? 204 : rule.status,
+      responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
+      ...(rule.body && !asked ? { body: Buffer.from(rule.body).toString('base64') } : {}),
+    })
+  }
+
+  /** A rede e a simulação avisam em qualquer ordem. */
+  private mark(id: string): void {
+    const entry = this.active.get(id)
+    if (entry) entry.simulated = true
+    else this.simulated.add(id)
+  }
+
+  // ---- Acessibilidade ----
+
+  /** Roda separado do site, que não enxerga a verificação nem a atrapalha. */
+  async checkAccessibility(): Promise<AccessibilityIssue[]> {
+    if (!this.url) throw new Error('Abra uma página antes de verificar a acessibilidade.')
+    const { frameTree } = (await this.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } }
+    const { executionContextId: contextId } = (await this.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'sentinel-acessibilidade' })) as { executionContextId: number }
+    const run = async (expression: string) => {
+      const { result, exceptionDetails } = (await this.send('Runtime.evaluate', { expression, contextId, awaitPromise: true, returnByValue: true })) as { result: { value: unknown }; exceptionDetails?: { exception?: { description?: string }; text: string } }
+      if (exceptionDetails) throw new Error(`A verificação não terminou: ${exceptionDetails.exception?.description?.split('\n')[0] ?? exceptionDetails.text}`)
+      return result.value
+    }
+    const { source, locale } = axe()
+    await run(`${source};void 0`)
+    // Só o quadro principal: a verificação não entra em iframes.
+    return toIssues((await run(`axe.configure({ locale: ${locale} }), axe.run(document, { iframes: false, resultTypes: ['violations'] }).then(({ violations }) => JSON.parse(JSON.stringify(violations)))`)) as RawIssue[])
+  }
+
+  async highlight(selector: string): Promise<void> {
+    const found = await this.evaluate<boolean>(
+      `(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.scrollIntoView({ block: 'center' }); return !!el })()`,
+    )
+    if (!found) throw new Error('Este elemento não está mais na página. Verifique de novo.')
+    const { root } = (await this.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } }
+    const { nodeId } = (await this.send('DOM.querySelector', { nodeId: root.nodeId, selector })) as { nodeId: number }
+    await this.send('Overlay.highlightNode', { nodeId, highlightConfig: HIGHLIGHT })
+    setTimeout(() => void this.send('Overlay.hideHighlight').catch(() => {}), 2500)
+  }
+
+  async reportAccessibility(issue: AccessibilityIssue, index: number): Promise<Draft> {
+    const node = issue.nodes[index]
+    if (!node) throw new Error('Este elemento não está mais na lista. Verifique de novo.')
+    const { result } = (await this.send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(node.selector)})` })) as { result: { objectId?: string } }
+    if (!result.objectId) throw new Error('Este elemento não está mais na página. Verifique de novo.')
+    return { ...(await this.draftFromElement(result.objectId)), title: issue.title, description: issueText(issue, node) }
+  }
+
+  async stillShot(ignore: string[]): Promise<Buffer> {
+    const { viewport } = this
+    // Uma folha adotada não passa pela política de conteúdo do site, que pode recusar um estilo escrito na página.
+    const covered = ignore.map((selector) => `${selector} { background: #808080 !important; } ${selector}, ${selector} * { color: transparent !important; } ${selector} * { visibility: hidden !important; }`)
+    await this.evaluate(`(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync(${JSON.stringify([STILL, ...covered].join('\n'))}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; window.__sentinelTela = sheet; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))) })()`)
+    this.still = true
+    try {
+      await this.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false, scale: 1 })
+      await this.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
+      const { data } = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data: string }
+      return Buffer.from(data, 'base64')
+    } finally {
+      this.still = false
+      this.metricsKey = ''
+      this.layout()
+      await this.evaluate('(() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.__sentinelTela); delete window.__sentinelTela })()').catch(() => {})
+    }
+  }
+
   async screenshot(): Promise<Buffer> {
     return (await this.capture()).toJPEG(80)
   }
@@ -273,14 +409,16 @@ export class SiteBrowser implements BrowserPort {
   }
 
   /** Requisição direta com os cookies da sessão do site testado. */
-  async fetch(url: string, method: string, body: string | undefined, signal: AbortSignal): Promise<{ status: number; body: string }> {
+  async fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }> {
+    const { url, method, body } = request
     const response = await session.fromPartition('persist:site').fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
       method,
       credentials: 'include',
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-      ...(body ? { body, headers: { 'Content-Type': 'application/json' } } : {}),
+      headers: headersOf(request),
+      ...(body ? { body } : {}),
     })
-    return { status: response.status, body: (await response.text()).slice(0, MAX_BODY) }
+    return { status: response.status, body: (await response.text()).slice(0, MAX_RESPONSE) }
   }
 
   failures(): NetworkDetail[] {
@@ -345,13 +483,7 @@ export class SiteBrowser implements BrowserPort {
     this.onPick = null
     await this.send('Overlay.setInspectMode', {
       mode: on ? 'searchForNode' : 'none',
-      highlightConfig: {
-        showInfo: true,
-        contentColor: { r: 110, g: 143, b: 179, a: 0.4 },
-        paddingColor: { r: 125, g: 158, b: 128, a: 0.4 },
-        borderColor: { r: 201, g: 168, b: 106, a: 0.5 },
-        marginColor: { r: 190, g: 130, b: 100, a: 0.4 },
-      },
+      highlightConfig: HIGHLIGHT,
     })
     this.emitPage()
   }
@@ -371,8 +503,12 @@ export class SiteBrowser implements BrowserPort {
       else onPick(result.value)
       return
     }
+    this.emit('draft', await this.draftFromElement(object.objectId))
+  }
+
+  private async draftFromElement(objectId: string): Promise<Draft> {
     const { result } = (await this.send('Runtime.callFunctionOn', {
-      objectId: object.objectId,
+      objectId,
       functionDeclaration: DESCRIBE_ELEMENT,
       returnByValue: true,
     })) as { result: { value?: ElementInfo } }
@@ -384,12 +520,12 @@ export class SiteBrowser implements BrowserPort {
     ]
     const crop = cropTo(shot, element.box, this.viewport.width)
     if (crop) images.push(image('elemento.png', 'Elemento', crop))
-    this.emit('draft', {
+    return {
       id: randomUUID(),
       title: `Problema em ${element.text.split('\n')[0]?.slice(0, 50) || element.selector}`,
       evidence: { ...this.evidence(), element },
       images,
-    })
+    }
   }
 
   async draftFromRequest(id: number): Promise<Draft> {
@@ -454,6 +590,10 @@ export class SiteBrowser implements BrowserPort {
           this.log('error', `Falha ao capturar o elemento: ${error.message}`, 'SentinelQA'),
         )
         return
+      case 'Fetch.requestPaused':
+        // A página pode ter saído antes da resposta simulada.
+        this.onPaused(params).catch(() => {})
+        return
       case 'Network.requestWillBeSent':
         return this.onRequest(params)
       case 'Network.responseReceived':
@@ -464,7 +604,7 @@ export class SiteBrowser implements BrowserPort {
       case 'Network.loadingFailed': {
         const entry = this.active.get(params.requestId)
         if (!entry) return
-        entry.error = params.blockedReason ? `Bloqueada: ${params.blockedReason}` : params.errorText
+        entry.error = params.blockedReason ? `Bloqueada: ${params.blockedReason}` : entry.simulated ? `${SIMULATED}: ${params.errorText}` : params.errorText
         this.finish(params.requestId, params.timestamp)
         return
       }
@@ -516,6 +656,8 @@ export class SiteBrowser implements BrowserPort {
       requestBody: request.postData?.slice(0, MAX_BODY) ?? null,
       responseHeaders: {},
       responseBody: null,
+      ...(this.simulated.delete(params.requestId) ? { simulated: true } : {}),
+      requestId: params.requestId,
       startedMono: params.timestamp,
       mime: '',
     }
@@ -529,7 +671,7 @@ export class SiteBrowser implements BrowserPort {
     const entry = this.active.get(requestId)
     if (!entry) return
     entry.status = response.status
-    entry.statusText = response.statusText
+    entry.statusText = entry.simulated ? SIMULATED : response.statusText
     entry.responseHeaders = response.headers
     entry.mime = response.mimeType
     this.scheduleFlush()
@@ -578,8 +720,8 @@ export class SiteBrowser implements BrowserPort {
     this.emit(
       'network',
       this.network.map(
-        ({ id, method, url, type, status, statusText, error, startedAt, durationMs }): NetworkEntry => ({
-          id, method, url, type, status, statusText, error, startedAt, durationMs,
+        ({ id, method, url, type, status, statusText, error, startedAt, durationMs, simulated }): NetworkEntry => ({
+          id, method, url, type, status, statusText, error, startedAt, durationMs, ...(simulated ? { simulated } : {}),
         }),
       ),
     )

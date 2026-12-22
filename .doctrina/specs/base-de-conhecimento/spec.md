@@ -5,7 +5,7 @@
 **Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.7.0
 
 ## Purpose
 
@@ -25,6 +25,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 - Quando o usuário importa um documento do Word, o sistema deve guardar títulos, textos, listas e tabelas, sem as imagens.
 - Quando o usuário importa um PDF, o sistema deve guardar o texto das páginas, sem as imagens.
 - Quando o usuário responde a uma dúvida, o sistema deve fornecer a resposta ao agente nos pedidos seguintes, junto com as especificações.
+- Quando o usuário abre a cobertura, o sistema deve listar as regras de cada documento com os testes ligados e o resultado deles.
+- Quando uma regra ligada a um teste muda ou some do documento, o sistema deve avisar que a ligação se perdeu.
 
 ### Unwanted-behavior (must-not)
 
@@ -42,6 +44,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 8. [verified] Um PDF importado aparece como especificação — verified by `test/e2e-examples.test.ts`
 9. [verified] A base cobre as técnicas de caixa-preta, a exploração, os níveis de teste e a automação sem redundância — verified by `test/agent.test.ts`
 10. [verified] Uma dúvida mostra documento e tela, e a resposta do usuário chega ao agente seguinte — verified by `test/e2e-qa.test.ts`
+11. [verified] As regras saem de itens de lista, cenários, operações de API e frases de obrigação — verified by `test/coverage.test.ts`
+12. [verified] Ligar um teste a uma regra muda o estado dela e o total coberto — verified by `test/e2e-quality.test.ts`
 
 ## Maturity
 

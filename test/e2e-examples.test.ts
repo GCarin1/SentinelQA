@@ -109,7 +109,7 @@ it('duplica, busca sem acento e repete só as falhas', async () => {
   await button('Executar todos').click()
   await ui.getByText('O teste passou.').waitFor({ timeout: 15_000 })
   await ui.getByLabel('Buscar testes').fill('nada disso')
-  await ui.getByText('Nenhum teste corresponde à busca.').waitFor()
+  await ui.getByText('Nenhum teste com estes filtros.').waitFor()
   await ui.getByLabel('Buscar testes').fill('')
   system.received = []
   await button('Repetir a falha').click()

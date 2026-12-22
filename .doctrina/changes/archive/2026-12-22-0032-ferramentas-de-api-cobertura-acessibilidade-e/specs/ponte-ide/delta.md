@@ -1,7 +1,7 @@
-# Spec Delta — capability: testes
+# Spec Delta — capability: ponte-ide
 
 **Operation:** MODIFIED
-**Target spec on apply:** `.doctrina/specs/testes/spec.md`
+**Target spec on apply:** `.doctrina/specs/ponte-ide/spec.md`
 
 <!--
 For ADDED: include the full new spec body below. On apply, the body is
@@ -42,3 +42,9 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando o agente da IDE simula uma API ou informa as regras conferidas, o sistema deve tratar o pedido como o do agente do aplicativo.
+append-criterion [verified] O agente da IDE simula uma API, confere campos do JSON e salva um teste ligado à regra do documento — verified by `test/e2e-ide.test.ts`
+bump-version minor
+```

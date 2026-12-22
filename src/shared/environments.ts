@@ -67,6 +67,8 @@ export function inEnvironment<T extends Step>(steps: T[], environments: Environm
 
   return steps.map((step) => {
     if (step.action === 'abrir' || step.action === 'requisicao') return { ...step, url: url(step.url) }
+    // Um trecho sem servidor, como /api/pedidos, serve em qualquer ambiente.
+    if (step.action === 'simular') return { ...step, url: fragment(step.url) }
     if (step.action === 'ver-url') return { ...step, value: fragment(step.value) }
     return step
   })

@@ -15,7 +15,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -76,7 +76,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -94,7 +94,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -121,7 +121,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -135,7 +135,7 @@
         "id": "ponte-ide",
         "path": ".doctrina/specs/ponte-ide/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais",
         "realizes": [
@@ -151,7 +151,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.14.0",
+        "version": "0.15.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -238,6 +238,22 @@
         "status": "accepted",
         "date": "2026-12-22",
         "summary": "Um método é uma sequência de passos com nome e parâmetros, guardada em tabela própria."
+      },
+      {
+        "id": "0010",
+        "path": ".doctrina/decisions/0010-simulacao-de-api-dentro-do-navegador-sem-proxy.md",
+        "title": "Simulação de API dentro do navegador, sem proxy",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "A simulação usa a interceptação do navegador: o domínio Fetch do CDP no embutido e as rotas do Playwright nos externos."
+      },
+      {
+        "id": "0011",
+        "path": ".doctrina/decisions/0011-verificador-axe-core-embarcado-para-acessibilidade.md",
+        "title": "Verificador axe-core embarcado para acessibilidade",
+        "status": "accepted",
+        "date": "2026-12-22",
+        "summary": "O aplicativo leva o axe-core como dependência, com a tradução dele para o português, e o executa em um contexto isolado da página."
       }
     ],
     "changes": [
@@ -256,14 +272,6 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
-      },
-      {
-        "id": "0032-ferramentas-de-api-cobertura-acessibilidade-e",
-        "title": "Ferramentas de API, cobertura, acessibilidade e comparação visual",
-        "path": ".doctrina/changes/0032-ferramentas-de-api-cobertura-acessibilidade-e",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product (signals: criar)"
       },
       {
         "id": "0033-status-do-bug-e-reteste",
@@ -716,6 +724,40 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0032-ferramentas-de-api-cobertura-acessibilidade-e",
+        "title": "Ferramentas de API, cobertura, acessibilidade e comparação visual",
+        "path": ".doctrina/changes/archive/2026-12-22-0032-ferramentas-de-api-cobertura-acessibilidade-e",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (signals: criar)"
       }
     ],
     "skills": [],

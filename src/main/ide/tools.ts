@@ -113,7 +113,11 @@ ${bugToMarkdown(bug, store.settings().mask)}
     },
     salvar_teste(args) {
       const before = store.tests().map(({ id }) => id)
-      const test = running().save({ feature: string(args, 'funcionalidade'), name: string(args, 'cenario') })
+      const test = running().save({
+        feature: string(args, 'funcionalidade'),
+        name: string(args, 'cenario'),
+        ...(Array.isArray(args['regras']) ? { rules: args['regras'].map(String) } : {}),
+      })
       const outcome = before.includes(test.id) ? 'já cobre este cenário' : 'salvo'
       return `Teste ${test.id} ${outcome}.\n\n${clean(toGherkin(withoutSecrets(test, dataNames(store.settings().environments))))}`
     },

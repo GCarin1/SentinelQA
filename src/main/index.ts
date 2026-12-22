@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
-import { SEVERITIES, type Api, type BugText, type Draft, type Events, type Settings } from '../shared/types'
+import { SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -19,10 +19,13 @@ import { createIdeSession } from './ide/tools'
 import { docxToText } from './docx'
 import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
-import { normalizeUrl } from './browsers/port'
+import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
 import { openMethods, reuseMethods } from '../shared/methods'
 import { testReport } from '../shared/report'
+import { maskRequest, requestToTest, toCurl, toHar } from '../shared/network'
+import { checkSimulation } from '../shared/simulate'
+import { inGroup, parseTags } from '../shared/tags'
 import { bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
@@ -105,7 +108,7 @@ async function createWindow(): Promise<void> {
     return { connector: connectors[connector], model: models[connector] }
   }
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot))
-  const testsOf = (feature: string) => store.tests().filter((test) => !feature || test.feature === feature)
+  const testsOf = (feature: string) => store.tests().filter((test) => inGroup(test, feature))
   const scheduler = new Scheduler(async ({ feature }) => {
     const report = (ok: boolean, text: string) => {
       emit('scheduled', { ok, text: `Execução agendada: ${text}` })
@@ -199,6 +202,13 @@ async function createWindow(): Promise<void> {
     return canceled ? null : (filePaths[0] ?? null)
   }
 
+  /** Requisição como ela pode sair do aplicativo. */
+  const visibleRequest = (id: number): NetworkDetail => {
+    const request = browser.detail(id)
+    if (!request) throw new Error('Esta requisição não está mais na lista.')
+    return store.settings().mask ? maskRequest(request) : request
+  }
+
   const api: Api = {
     async navigate(url) {
       recorder.opened(normalizeUrl(url))
@@ -222,6 +232,47 @@ async function createWindow(): Promise<void> {
     requestDetail: async (id) => browser.detail(id),
     async reportRequest(id) {
       const draft = await browser.draftFromRequest(id)
+      drafts.set(draft.id, draft)
+      return draft
+    },
+    async copyCurl(id) {
+      clipboard.writeText(toCurl(visibleRequest(id)))
+    },
+    async exportHar(ids) {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Exportar requisições',
+        defaultPath: join(app.getPath('documents'), `requisicoes-${new Date().toLocaleDateString('sv')}.har`),
+        filters: [{ name: 'Registro HTTP', extensions: ['har'] }],
+      })
+      if (canceled || !filePath) return null
+      writeFileSync(filePath, toHar(ids.filter((id) => browser.detail(id)).map(visibleRequest), app.getVersion()))
+      shell.showItemInFolder(filePath)
+      return filePath
+    },
+    async testFromRequest(id) {
+      const request = browser.detail(id)
+      if (!request) throw new Error('Esta requisição não está mais na lista.')
+      const test = requestToTest(request, MAX_BODY)
+      // Os parâmetros da página podem trazer dados da sessão.
+      const { origin, pathname } = new URL(browser.url || request.url)
+      return store.addTest({ ...test, steps: [{ action: 'abrir', url: origin + (browser.url ? pathname : '/') }, ...test.steps] })
+    },
+    async setSimulations(rules) {
+      if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
+      await browser.simulate(
+        rules.map((rule) => {
+          try {
+            return checkSimulation(rule)
+          } catch (error) {
+            throw new Error(`Simulação: ${(error as Error).message}`)
+          }
+        }),
+      )
+    },
+    checkAccessibility: () => browser.checkAccessibility(),
+    highlight: (selector) => browser.highlight(selector),
+    async reportAccessibility(issue, node) {
+      const draft = await browser.reportAccessibility(issue, node)
       drafts.set(draft.id, draft)
       return draft
     },
@@ -363,6 +414,17 @@ async function createWindow(): Promise<void> {
     },
     runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
     updateSteps: async (id, steps, examples) => automation.updateSteps(id, steps, examples),
+    async setTags(ids, tags) {
+      const checked = parseTags(tags.join(' '))
+      for (const id of ids) store.updateTest(id, { tags: checked })
+      return store.tests()
+    },
+    setCovers: async (id, covers) => store.updateTest(id, { covers: covers.map(({ doc, rule }) => ({ doc: String(doc), rule: String(rule) })) }),
+    screenChanges: async (id) => store.screenChanges(id),
+    async approveScreen(id, key) {
+      store.approveScreen(id, key)
+      return store.screenChanges(id)
+    },
     async duplicateTest(id) {
       const test = store.test(id)
       return store.addTest({ ...test, name: `${test.name} (cópia)` })
@@ -527,6 +589,7 @@ async function createWindow(): Promise<void> {
     emit('update', updater.state)
     emit('agents', automation.agents)
     emit('recording', recorder.state)
+    emit('simulations', browser.simulations)
     emitTasks()
     emit('ideOnline', ideOnline)
   })

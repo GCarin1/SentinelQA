@@ -1,9 +1,12 @@
 import type { Examples } from '../../shared/data'
 import { maskText } from '../../shared/mask'
 import { firstJson, inBlock } from './organize'
+import { checkLeaf } from '../../shared/editing'
+import { asText } from '../../shared/response'
+import type { Effect } from '../../shared/simulate'
 import type { DoubtText } from '../../shared/doubts'
 import { callMethod, findMethod, savedSecrets, signature, type Method } from '../../shared/methods'
-import { describeStep, KEYS, METHODS, STATES, type ElementState, type Step, type Target, type TestCase } from '../../shared/steps'
+import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step, type Target, type TestCase } from '../../shared/steps'
 import { SEVERITIES, type AgentMode, type NetworkEntry, type Severity } from '../../shared/types'
 import type { PageElement, PageSnapshot } from '../driver'
 
@@ -34,6 +37,8 @@ export interface AgentScenario {
   examples?: Examples
   /** Confere que o sistema recusa algo. */
   negative?: boolean
+  /** Regras dos documentos que o cenário confere, como estão escritas. */
+  rules?: string[]
   methods?: MethodProposal[]
 }
 
@@ -66,7 +71,7 @@ const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
   "acoes": [ até 6 ações, executadas em ordem; a sequência para na primeira que falhar ],
   "bugs": [ {"titulo": "...", "descricao": "markdown com passos, resultado atual e esperado", "severidade": "baixa|media|alta|critica", "requisicao": número da requisição relacionada ou null} ],
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
-  "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
+  "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "regras": ["regra do documento que o cenário confere, copiada como está escrita"], "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
   "concluido": true quando não houver mais cenários a fazer
 }
 
@@ -84,13 +89,16 @@ Ações disponíveis ("ref" é o número do elemento na lista atual):
 {"acao":"ver-elemento","ref":3}
 {"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
 {"acao":"ver-url","valor":"trecho do endereço"}
-{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null"}
+{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
+{"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
+{"acao":"parar-simulacao"}
 {"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça)
 
 Cenários:
 - Cada cenário começa com "abrir", ou com um método que abre a página, e precisa rodar sozinho. Se exige login, o login faz parte dele.
 - Ao terminar um, preencha "teste". Ele é salvo na hora, e o próximo começa do zero.
 - Não crie um teste igual a um de <testes_existentes>.
+- "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda a ação "requisicao", e a falha simulada não é um defeito da API: só a reação errada da tela é.
 
 Métodos:
 - Antes de repetir passos, veja <metodos_existentes> e use "usar-metodo".
@@ -200,7 +208,7 @@ ${page.text}`
 export function describeFailures(failures: NetworkEntry[], consoleErrors: string[]): string {
   return (
     [
-      ...failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${entry.url} -> ${entry.status ?? entry.error}`),
+      ...failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${entry.url} -> ${entry.status ?? entry.error}${entry.simulated ? ' (simulada por você)' : ''}`),
       ...consoleErrors.map((text) => `Console: ${text}`),
     ].join('\n') || 'Nenhuma.'
   )
@@ -252,8 +260,17 @@ function parseMethods(raw: unknown): MethodProposal[] {
     .filter(({ name, from, to }) => name && Number.isInteger(from) && Number.isInteger(to))
 }
 
-const textMap = (raw: unknown): Record<string, string> =>
-  raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, text(value)])) : {}
+const plainMap = (raw: unknown): Record<string, unknown> => (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {})
+const textMap = (raw: unknown): Record<string, string> => Object.fromEntries(Object.entries(plainMap(raw)).map(([key, value]) => [key, text(value)]))
+
+/** As mesmas regras de quem edita à mão, sem o número do passo, que aqui ainda não existe. */
+function checked(step: LeafStep): LeafStep {
+  try {
+    return checkLeaf(step, 0)
+  } catch (error) {
+    throw new Error((error as Error).message.replace(/^Passo 1: /, 'A ação não vale: '))
+  }
+}
 
 /** Uma tabela malformada não invalida a resposta: o teste percorrido continua valendo sem ela. */
 function parseExamples(raw: unknown): Examples | undefined {
@@ -299,6 +316,7 @@ export function parseTurn(answer: string): AgentTurn {
           name: text(test['cenario']).trim(),
           ...(examples && { examples }),
           ...(test['negativo'] === true && { negative: true }),
+          ...(Array.isArray(test['regras']) && { rules: test['regras'].map(text).filter(Boolean) }),
           ...(methods.length && { methods }),
         }
       : null,
@@ -357,8 +375,21 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       const rawBody = value['corpo']
       const body = rawBody && typeof rawBody === 'object' ? JSON.stringify(rawBody) : text(rawBody)
       const contains = text(value['contem'])
-      return { action, method, url: needed('url'), status, ...(body ? { body } : {}), ...(contains ? { contains } : {}) }
+      const headers = textMap(value['cabecalhos'])
+      const fields = Object.entries(plainMap(value['campos'])).map(([path, expected]) => ({ path, value: asText(expected) }))
+      return checked({
+        action, method, url: needed('url'), status,
+        ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body } : {}), ...(contains ? { contains } : {}), ...(fields.length ? { fields } : {}),
+      })
     }
+    case 'simular': {
+      const rawBody = value['corpo']
+      const body = rawBody && typeof rawBody === 'object' ? JSON.stringify(rawBody) : text(rawBody)
+      const effect = needed('efeito') as Effect
+      return checked({ action, method: text(value['metodo']), url: needed('url'), effect, status: Number(value['status']), seconds: Number(value['segundos']), ...(body ? { body } : {}) })
+    }
+    case 'parar-simulacao':
+      return { action }
     default:
       throw new Error(`Ação desconhecida: ${text(action) || 'sem nome'}.`)
   }

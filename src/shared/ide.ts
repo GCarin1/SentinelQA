@@ -1,4 +1,5 @@
 import { BROWSER_LABEL } from './browsers'
+import { EFFECTS } from './simulate'
 import { KEYS, METHODS, STATES } from './steps'
 
 export type IdeClientId = 'cursor' | 'copilot' | 'vscode' | 'claude'
@@ -83,17 +84,21 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-estado', 'ver-url', 'requisicao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-estado', 'ver-url', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
             ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento e ver-estado'),
             valor: text(`Texto a preencher, opção, trecho esperado, tecla (${KEYS.join(', ')}) ou estado (${STATES.join(', ')})`),
-            url: text('Endereço, em abrir e requisicao'),
-            metodo: text(`${METHODS.join(', ')}, em requisicao, ou o nome do método, em usar-metodo`),
+            url: text('Endereço, em abrir e requisicao, ou trecho do endereço da API, em simular'),
+            metodo: text(`${METHODS.join(', ')}, em requisicao e simular, ou o nome do método, em usar-metodo`),
             valores: { type: 'object', additionalProperties: { type: 'string' }, description: 'Valor de cada parâmetro, em usar-metodo' },
-            corpo: text('Corpo JSON da requisição, em texto'),
-            status: integer('Status esperado da requisição'),
+            corpo: text('Corpo JSON da requisição ou da resposta simulada, em texto'),
+            status: integer('Status esperado da requisição ou da resposta simulada'),
             contem: text('Trecho esperado na resposta da requisição'),
+            cabecalhos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Cabeçalhos da requisição' },
+            campos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Campos do JSON da resposta e o valor esperado, como {"pedido.itens[0].nome": "Caneta"}, em requisicao' },
+            efeito: { type: 'string', enum: [...EFFECTS], description: 'Em simular, o que a página recebe das APIs que ela chama, até parar-simulacao' },
+            segundos: integer('Demora, em simular com efeito lenta'),
           },
           required: ['acao'],
         },
@@ -104,7 +109,7 @@ export const IDE_TOOLS = [
   tool(
     'salvar_teste',
     'Salva o caminho percorrido como teste em Gherkin, reexecutável sem IA. Exige pelo menos uma verificação.',
-    { funcionalidade: text('Funcionalidade'), cenario: text('Nome do cenário') },
+    { funcionalidade: text('Funcionalidade'), cenario: text('Nome do cenário'), regras: { type: 'array', items: { type: 'string' }, description: 'Regras das especificações que o teste confere, copiadas como estão escritas' } },
     ['funcionalidade', 'cenario'],
   ),
   tool('navegador_encerrar', 'Fecha o navegador controlado.'),

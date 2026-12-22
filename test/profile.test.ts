@@ -82,13 +82,38 @@ it('leva os testes em formatos abertos e nenhuma credencial', () => {
   for (const secret of [...SECRETS, 'senha-do-teste', 'token=abc']) expect(everything).not.toContain(secret)
 })
 
+it('leva etiquetas, regras conferidas e os passos de API, simulação e tela', () => {
+  const extra: Step[] = [
+    { action: 'simular', method: 'GET', url: '/api', effect: 'resposta', status: 500 },
+    { action: 'abrir', url: 'https://app.test' },
+    { action: 'requisicao', method: 'GET', url: '/api', status: 200, headers: { 'X-Loja': '7', Authorization: 'Bearer segredo-do-cabecalho' }, fields: [{ path: 'a[0].b', value: '1' }] },
+    { action: 'parar-simulacao' },
+    { action: 'ver-tela', name: 'Início', tolerance: 0.5, ignore: ['.hora'] },
+  ]
+  source.addTest({ feature: 'API', name: 'Completo', steps: extra, viewport: null, tags: ['fumaça'], covers: [{ doc: 'Regras', rule: 'Só gerente aprova.' }] })
+  const file = exportProfile(source)
+  expect(strFromU8(unzipSync(file)['perfil.json']!)).not.toContain('segredo-do-cabecalho')
+  importProfile(fresh, file)
+  const saved = fresh.tests().find(({ name }) => name === 'Completo')!
+  expect(saved).toMatchObject({ tags: ['fumaça'], covers: [{ doc: 'Regras', rule: 'Só gerente aprova.' }] })
+  expect(saved.steps.filter(({ action }) => action !== 'requisicao')).toEqual(extra.filter(({ action }) => action !== 'requisicao'))
+  expect(saved.steps[2]).toMatchObject({ headers: { 'X-Loja': '7' }, fields: [{ path: 'a[0].b', value: '1' }] })
+  // Repetir a importação não duplica, e um arquivo antigo não tem estes campos.
+  expect(importProfile(fresh, file).summary.tests).toBe(0)
+  importProfile(fresh, edited((data) => data.testes.forEach((item: any) => ((item.name += ' antigo'), delete item.tags, delete item.covers))))
+  expect(fresh.tests().filter(({ name }) => name.endsWith('antigo')).map(({ tags }) => tags)).toEqual([[], []])
+})
+
 it('um arquivo danificado ou alterado não grava nada', () => {
   const broken: [Uint8Array, string][] = [
     [strToU8('não é zip'), 'não é um perfil'],
     [zipSync({ 'outro.txt': strToU8('x') }), 'não é um perfil'],
-    [edited((data) => (data.formato = 3)), 'versão mais nova'],
+    [edited((data) => (data.formato = 4)), 'versão mais nova'],
     [edited((data) => (data.testes[0].steps[0].url = 'file:///C:/Windows')), 'teste 1'],
     [edited((data) => (data.testes[0].steps[1].action = 'apagar')), 'teste 1'],
+    [edited((data) => (data.testes[0].steps[1] = { action: 'simular', method: '', url: '/a', effect: 'resposta', status: 302 })), 'teste 1'],
+    [edited((data) => (data.testes[0].steps[2].fields = [{ path: 'a b', value: '' }])), 'teste 1'],
+    [edited((data) => (data.testes[0].covers = [{ doc: 1 }])), 'teste 1'],
     [edited((data) => (data.testes[0].steps[1] = { action: 'usar', method: 'Sumiu', values: {} })), 'teste 1'],
     [edited((data) => (data.metodos = [{ name: 'M', params: [], steps: [{ action: 'usar', method: 'M', values: {} }] }])), 'método 1'],
     [edited((data) => (data.bugs[0].images[0].name = '../../fora.png')), 'bug 1'],

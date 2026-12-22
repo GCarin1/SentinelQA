@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { IdeTask } from '../shared/ide'
+import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
 import type { Method } from '../shared/methods'
@@ -9,6 +10,7 @@ import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import type { BugLink } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugText, type Draft, type Run, type Settings } from '../shared/types'
+import type { ScreenChange } from '../shared/visual'
 
 interface BugRow {
   id: number
@@ -27,9 +29,19 @@ interface TestRow {
   name: string
   steps: string
   examples: string
+  tags: string
+  covers: string
   viewport: string
   last_run: string
   created_at: string
+}
+
+/** Tela que não bateu com a aprovada, ou que ainda não tem uma. */
+export interface PendingScreen {
+  key: string
+  label: string
+  current: Buffer
+  difference: Buffer | null
 }
 
 export class Store {
@@ -56,6 +68,8 @@ export class Store {
         name TEXT NOT NULL,
         steps TEXT NOT NULL,
         examples TEXT NOT NULL DEFAULT 'null',
+        tags TEXT NOT NULL DEFAULT '[]',
+        covers TEXT NOT NULL DEFAULT '[]',
         viewport TEXT NOT NULL,
         last_run TEXT NOT NULL DEFAULT 'null',
         created_at TEXT NOT NULL
@@ -103,6 +117,12 @@ export class Store {
     // Banco criado antes das tabelas de exemplos.
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = 'examples'").get()) {
       this.db.exec("ALTER TABLE tests ADD COLUMN examples TEXT NOT NULL DEFAULT 'null'")
+    }
+    // Banco criado antes das etiquetas e da matriz de cobertura.
+    for (const column of ['tags', 'covers']) {
+      if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = ?").get(column)) {
+        this.db.exec(`ALTER TABLE tests ADD COLUMN ${column} TEXT NOT NULL DEFAULT '[]'`)
+      }
     }
     // O aplicativo fechou com a IDE no meio de uma tarefa: ela volta para a fila.
     this.db.exec("UPDATE ide_tasks SET state = 'fila' WHERE state = 'andamento'")
@@ -221,14 +241,16 @@ export class Store {
 
   // ---- Testes ----
 
-  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
     const { lastInsertRowid } = this.db
-      .prepare('INSERT INTO tests (feature, name, steps, examples, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .prepare('INSERT INTO tests (feature, name, steps, examples, tags, covers, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         test.feature,
         test.name,
         JSON.stringify(test.steps),
         JSON.stringify(test.examples ?? null),
+        JSON.stringify(test.tags ?? []),
+        JSON.stringify(test.covers ?? []),
         JSON.stringify(test.viewport),
         JSON.stringify(lastRun),
         createdAt,
@@ -247,11 +269,11 @@ export class Store {
   }
 
   /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. */
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     this.db
-      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, last_run = ? WHERE id = ?')
-      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.lastRun), id)
+      .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, tags = ?, covers = ?, last_run = ? WHERE id = ?')
+      .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.tags ?? []), JSON.stringify(next.covers ?? []), JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
       this.clearFailure(id)
       if (failure || video) mkdirSync(join(this.dir, 'falhas'), { recursive: true })
@@ -274,10 +296,61 @@ export class Store {
   deleteTest(id: number): void {
     this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
     this.clearFailure(id)
+    rmSync(this.screenDir(id), { recursive: true, force: true })
   }
 
   private clearFailure(id: number): void {
     for (const file of [this.failureFile(id), this.videoFile(id)]) rmSync(file, { force: true })
+    for (const { key } of this.pendingScreens(id)) this.clearScreen(id, key)
+  }
+
+  // ---- Telas aprovadas ----
+  // Cada tela tem a imagem aprovada e, quando a última execução não bateu, a atual, a diferença e o nome para mostrar.
+
+  approvedScreen(id: number, key: string): Buffer | null {
+    const file = this.screenFile(id, key, 'aprovada.png')
+    return existsSync(file) ? readFileSync(file) : null
+  }
+
+  saveScreen(id: number, { key, label, current, difference }: PendingScreen): void {
+    mkdirSync(this.screenDir(id), { recursive: true })
+    writeFileSync(this.screenFile(id, key, 'atual.png'), current)
+    if (difference) writeFileSync(this.screenFile(id, key, 'diferenca.png'), difference)
+    writeFileSync(this.screenFile(id, key, 'nome.txt'), label)
+  }
+
+  screenChanges(id: number): ScreenChange[] {
+    const image = (key: string, kind: string) => {
+      const file = this.screenFile(id, key, kind)
+      return existsSync(file) ? `data:image/png;base64,${readFileSync(file).toString('base64')}` : null
+    }
+    return this.pendingScreens(id).map(({ key, label }) => ({ key, label, approved: image(key, 'aprovada.png'), current: image(key, 'atual.png')!, difference: image(key, 'diferenca.png') }))
+  }
+
+  approveScreen(id: number, key: string): void {
+    if (!this.pendingScreens(id).some((item) => item.key === key)) throw new Error('Esta tela não está mais à espera de aprovação. Execute o teste de novo.')
+    renameSync(this.screenFile(id, key, 'atual.png'), this.screenFile(id, key, 'aprovada.png'))
+    this.clearScreen(id, key)
+  }
+
+  private pendingScreens(id: number): { key: string; label: string }[] {
+    if (!existsSync(this.screenDir(id))) return []
+    return readdirSync(this.screenDir(id))
+      .filter((name) => name.endsWith('.nome.txt'))
+      .map((name) => ({ key: name.replace(/\.nome\.txt$/, ''), label: readFileSync(join(this.screenDir(id), name), 'utf8') }))
+      .filter(({ key }) => existsSync(this.screenFile(id, key, 'atual.png')))
+  }
+
+  private clearScreen(id: number, key: string): void {
+    for (const kind of ['atual.png', 'diferenca.png', 'nome.txt']) rmSync(this.screenFile(id, key, kind), { force: true })
+  }
+
+  private screenDir(id: number): string {
+    return join(this.dir, 'telas', String(Number(id)))
+  }
+
+  private screenFile(id: number, key: string, kind: string): string {
+    return join(this.screenDir(id), `${key}.${kind}`)
   }
 
   /** Tela no momento da última falha, em JPEG. */
@@ -434,6 +507,8 @@ function toTest(row: TestRow): TestCase {
     name: row.name,
     steps: JSON.parse(row.steps),
     examples: JSON.parse(row.examples),
+    tags: JSON.parse(row.tags),
+    covers: JSON.parse(row.covers),
     viewport: JSON.parse(row.viewport),
     lastRun: JSON.parse(row.last_run),
     createdAt: row.created_at,
