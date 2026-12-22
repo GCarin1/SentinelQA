@@ -75,7 +75,7 @@ export const IDE_TOOLS = [
     { id: integer('Número do pedido'), resposta: text('A resposta, exatamente no formato que o pedido exige') },
     ['id', 'resposta'],
   ),
-  tool('consultar_especificacoes', 'Lê as especificações do sistema testado, os métodos já criados e as práticas de teste. Consulte antes de criar testes.', {
+  tool('consultar_especificacoes', 'Lê as especificações do sistema testado, os métodos já criados, os passos dos testes salvos ligados ao assunto e as práticas de teste. Consulte antes de criar testes e reaproveite o que já existe, em vez de refazer.', {
     assunto: text('Assunto do teste, para priorizar os trechos quando houver muitos'),
   }),
   tool(
@@ -106,7 +106,7 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'requisicao', 'simular', 'parar-simulacao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
             ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento, ver-valor e ver-estado'),
@@ -114,6 +114,9 @@ export const IDE_TOOLS = [
             url: text('Endereço, em abrir e requisicao, ou trecho do endereço da API, em simular'),
             metodo: text(`${METHODS.join(', ')}, em requisicao e simular, ou o nome do método, em usar-metodo`),
             valores: { type: 'object', additionalProperties: { type: 'string' }, description: 'Valor de cada parâmetro, em usar-metodo' },
+            teste: integer('Número do teste salvo a repetir, em usar-passos. A senha guardada nele é usada sem aparecer'),
+            do_passo: integer('Primeiro passo a repetir, em usar-passos. Padrão: 1'),
+            ao_passo: integer('Último passo a repetir, em usar-passos. Padrão: o último'),
             corpo: text('Corpo JSON da requisição ou da resposta simulada, em texto'),
             status: integer('Status esperado da requisição ou da resposta simulada'),
             contem: text('Trecho esperado na resposta da requisição'),

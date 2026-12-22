@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.7.0
+**Version:** 0.8.0
 
 ## Purpose
 
@@ -36,6 +36,9 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o usuário pede para concluir, o sistema deve encerrar o agente com o que já foi salvo, sem tratá-lo como erro.
 - Quando um agente termina, o sistema deve exibir o motivo e quantos testes, bugs e dúvidas ele deixou.
 - Quando um agente termina com bugs relatados, o sistema deve oferecer a abertura da lista só com os bugs daquela execução.
+- Quando o usuário faz um pedido ao agente, o sistema deve mostrar à IA os passos dos testes salvos ligados ao pedido, sem as senhas, e permitir que ela repita um trecho deles.
+- Quando um teste salvo já cobre o pedido, o agente deve apontar esse teste em vez de refazer o cenário.
+- Quando o agente deixa um campo de senha em branco, o sistema deve usar a senha de um teste salvo do mesmo endereço que preencheu os mesmos dados antes dela.
 
 ### State-driven
 
@@ -49,6 +52,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O sistema não deve perder o caminho percorrido quando a tabela proposta não combina com os passos; deve salvar o teste sem ela e dizer o motivo.
 - O sistema não deve salvar um teste igual a outro já salvo; deve indicar o existente.
 - O sistema não deve registrar de novo uma dúvida que já está aberta.
+- O sistema não deve enviar à IA a senha guardada em um teste nem usar a senha de um usuário para outro.
+- O agente não deve encerrar para pedir uma senha que um teste salvo já tem sem antes receber a indicação desse teste.
 
 ## Acceptance criteria
 
@@ -68,6 +73,10 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 14. [verified] Dois agentes usam conexões diferentes, escolhidas ao iniciar — verified by `test/e2e-agent-control.test.ts`
 15. [verified] Uma exploração mostra o andamento, conclui quando o usuário pede e resume o que deixou — verified by `test/e2e-agent-control.test.ts`
 16. [verified] Ver os bugs, no fim de um agente, abre a lista filtrada pela execução — verified by `test/e2e-bugs.test.ts`
+17. [verified] Com um login gravado, um pedido que traz só o documento repete o login salvo, cria o cenário novo e o teste passa, sem a senha chegar à IA — verified by `test/e2e-reuse.test.ts`
+18. [verified] Um pedido que um teste salvo já cobre aponta esse teste e não cria outro — verified by `test/e2e-reuse.test.ts`
+19. [verified] A senha salva só vale para os mesmos dados e o mesmo endereço, e um teste de recusa não a fornece — verified by `test/reuse.test.ts`
+20. [verified] Um CPF, um valor ou uma data no pedido não são lidos como endereço — verified by `test/reuse.test.ts`
 
 ## Maturity
 

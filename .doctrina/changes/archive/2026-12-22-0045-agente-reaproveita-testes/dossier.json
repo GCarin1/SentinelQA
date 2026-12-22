@@ -1,0 +1,81 @@
+{
+  "change": "0045-agente-reaproveita-testes",
+  "title": "Agente reaproveita testes",
+  "lane": "product",
+  "why": "O agente reaproveita os testes salvos: repete o caminho e o login de um teste, com a senha guardada, e aponta o teste que já cobre o pedido em vez de refazer",
+  "requirements": [
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário faz um pedido ao agente, o sistema deve mostrar à IA os passos dos testes salvos ligados ao pedido, sem as senhas, e permitir que ela repita um trecho deles."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando um teste salvo já cobre o pedido, o agente deve apontar esse teste em vez de refazer o cenário."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente deixa um campo de senha em branco, o sistema deve usar a senha de um teste salvo do mesmo endereço que preencheu os mesmos dados antes dela."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve enviar à IA a senha guardada em um teste nem usar a senha de um usuário para outro."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O agente não deve encerrar para pedir uma senha que um teste salvo já tem sem antes receber a indicação desse teste."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "modo-agente",
+      "criterion": "Com um login gravado, um pedido que traz só o documento repete o login salvo, cria o cenário novo e o teste passa, sem a senha chegar à IA",
+      "proof": "test/e2e-reuse.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Um pedido que um teste salvo já cobre aponta esse teste e não cria outro",
+      "proof": "test/e2e-reuse.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "A senha salva só vale para os mesmos dados e o mesmo endereço, e um teste de recusa não a fornece",
+      "proof": "test/reuse.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Um CPF, um valor ou uma data no pedido não são lidos como endereço",
+      "proof": "test/reuse.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Caminhos salvos, senha, repetição de pedido e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/reuse.test.ts test/agent.test.ts test/e2e-reuse.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

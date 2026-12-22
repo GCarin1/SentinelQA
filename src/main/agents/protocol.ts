@@ -1,5 +1,5 @@
 import type { Examples } from '../../shared/data'
-import { maskText } from '../../shared/mask'
+import { MASK, maskText } from '../../shared/mask'
 import { firstJson, inBlock } from './organize'
 import { checkLeaf } from '../../shared/editing'
 import { asText } from '../../shared/response'
@@ -55,6 +55,8 @@ export interface AgentTurn {
   done: boolean
   /** Cenário que terminou nesta resposta. */
   test: AgentScenario | null
+  /** Testes salvos que já cobrem o que foi pedido. */
+  covered?: number[]
 }
 
 const MODE: Record<AgentMode, string> = {
@@ -74,6 +76,7 @@ const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
   "bugs": [ {"titulo": "...", "descricao": "markdown com passos, resultado atual e esperado", "severidade": "baixa|media|alta|critica", "requisicao": número da requisição relacionada ou null, "elemento": em um defeito de tela, o "ref" do elemento com defeito na lista atual ou, se ele não está nela, o texto exato que aparece nele; null em um defeito só de API} ],
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
   "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "regras": ["regra do documento que o cenário confere, copiada como está escrita"], "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
+  "ja_existe": números dos testes salvos que já cobrem o pedido, como [12], ou null,
   "concluido": true quando não houver mais cenários a fazer
 }
 
@@ -86,6 +89,7 @@ Ações disponíveis ("ref" é o número do elemento na lista atual):
 {"acao":"selecionar","ref":5,"valor":"texto da opção"}
 {"acao":"tecla","valor":"${KEYS.join('|')}"}
 {"acao":"usar-metodo","metodo":"nome de um método existente","valores":{"parametro":"valor"}}
+{"acao":"usar-passos","teste":12,"do_passo":1,"ao_passo":5} (repete esses passos de um teste salvo, com a senha guardada nele; sem os números, repete todos)
 {"acao":"ver-texto","valor":"texto que deve aparecer"}
 {"acao":"nao-ver-texto","valor":"texto que não pode aparecer"}
 {"acao":"ver-elemento","ref":3}
@@ -101,6 +105,12 @@ Cenários:
 - Cada cenário começa com "abrir", ou com um método que abre a página, e precisa rodar sozinho. Se exige login, o login faz parte dele.
 - Ao terminar um, preencha "teste". Ele é salvo na hora, e o próximo começa do zero.
 - Não crie um teste igual a um de <testes_existentes>.
+
+Reaproveite o que já existe, antes de navegar por conta própria:
+- Leia <testes_relacionados> e <metodos_existentes> primeiro e compare com o pedido.
+- Se um teste salvo já faz o que foi pedido, não refaça: responda com o número dele em "ja_existe", sem ações, e "concluido": true. Se ele cobre só uma parte dos cenários, liste-o em "ja_existe" e faça apenas os que faltam. Só refaça se o usuário pedir para refazer.
+- Se um teste salvo cobre o começo do caminho, como o login, comece com "usar-passos" até o ponto em que o seu cenário fica diferente, e siga dali. Dados iguais aos do pedido estão marcados.
+- As senhas dos testes salvos ficam com o aplicativo e não aparecem para você. Nunca pare para pedir uma senha que um teste já tem. Em um campo de senha sem valor conhecido, deixe "valor" vazio: o aplicativo usa a senha salva para os dados que você preencheu. Só se não houver nenhuma, conclua dizendo qual dado falta.
 - "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda a ação "requisicao", e a falha simulada não é um defeito da API: só a reação errada da tela é.
 
 Métodos:
@@ -128,8 +138,10 @@ export interface PromptInput {
   knowledge: string
   base: string
   methods: Method[]
-  /** Nomes dos testes já salvos. */
+  /** Número e nome dos testes já salvos. */
   tests: string[]
+  /** Passos dos testes salvos mais próximos do pedido, sem as senhas. */
+  related: string[]
   /** Títulos das dúvidas sem resposta. */
   doubts: string[]
   history: string[]
@@ -141,7 +153,7 @@ export interface PromptInput {
 }
 
 /** Os blocos deste pedido que o conteúdo da página também não pode fechar. */
-const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|duvidas_abertas)\b)/gi
+const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|duvidas_abertas)\b)/gi
 
 const describeMethod = (method: Method) => `${signature(method)}: ${method.steps.map((step, index) => `${index + 1}. ${describeStep(step)}`).join('; ')}`
 
@@ -176,6 +188,10 @@ ${clean(input.methods.map(describeMethod).join('\n')) || 'Nenhum.'}
 <testes_existentes>
 ${clean(input.tests.join('\n')) || 'Nenhum.'}
 </testes_existentes>
+
+<testes_relacionados>
+${clean(input.related.join('\n')) || 'Nenhum.'}
+</testes_relacionados>
 
 <duvidas_abertas>
 ${clean(input.doubts.join('\n')) || 'Nenhuma.'}
@@ -294,10 +310,12 @@ export function parseTurn(answer: string): AgentTurn {
   const plan = parsePlan(value['plano'])
   const doubts = parseDoubts(value['duvidas'])
   const methods = parseMethods(test?.['metodos'])
+  const covered = (Array.isArray(value['ja_existe']) ? value['ja_existe'] : [value['ja_existe'] ?? []].flat()).map(Number).filter(Number.isInteger)
   return {
     message: text(value['mensagem']),
     ...(plan.length && { plan }),
     ...(doubts.length && { doubts }),
+    ...(covered.length && { covered }),
     actions,
     done,
     bugs: bugs.flatMap((bug) => {
@@ -362,6 +380,7 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       return { action, target: element().target }
     case 'preencher': {
       const { target, kind } = element()
+      if (kind !== 'input password' && text(value['valor']).includes(MASK)) throw new Error('Esse valor está escondido de você. Use "usar-passos" para repetir o preenchimento de um teste salvo.')
       return { action, target, value: text(value['valor']), ...(kind === 'input password' ? { secret: true } : {}) }
     }
     case 'selecionar':

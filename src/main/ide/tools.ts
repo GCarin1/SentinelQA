@@ -69,7 +69,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       const specs = selectKnowledge(store.knowledge(), String(args['assunto'] ?? ''))
       const answers = answersAsKnowledge(store.doubts())
       const methods = store.methods().map((method) => `- ${signature(method)}: ${method.steps.map(describeStep).join('; ')}`)
-      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\n${answers && `Dúvidas já respondidas pelo usuário:\n${clean(answers)}\n\n`}Métodos existentes, para a ação usar-metodo:\n${clean(methods.join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\n${answers && `Dúvidas já respondidas pelo usuário:\n${clean(answers)}\n\n`}Métodos existentes, para a ação usar-metodo:\n${clean(methods.join('\n')) || 'Nenhum.'}\n\nTestes salvos ligados ao assunto. Se um já faz o que foi pedido, não refaça: indique o número dele. Para repetir um trecho, inclusive um login com a senha guardada, use a ação usar-passos:\n${clean(automation.related(String(args['assunto'] ?? ''), new Set()).join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
     },
     async navegador_iniciar(args) {
       const url = normalizeUrl(string(args, 'url'))

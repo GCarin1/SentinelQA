@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { maskText } from '../shared/mask'
+import { MASK, maskText } from '../shared/mask'
 import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
 import { checkExamples, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
@@ -11,6 +11,7 @@ import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
+import { describePath, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
 import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
@@ -631,7 +632,7 @@ export class Automation {
     let closing = false
     const askedToEnd = 'Você pediu para concluir.'
     /** Cobranças feitas ao agente. Cada uma acontece uma vez só. */
-    const asked = new Set<'negativo' | 'teste'>()
+    const asked = new Set<'negativo' | 'teste' | 'senha'>()
     let negative = false
     let badAnswers = 0
     for (let turn = 0; turn < turns; turn++) {
@@ -646,7 +647,7 @@ export class Automation {
         history.push(`Nova orientação do usuário, que vale mais que o pedido inicial: ${text}`)
         hostsIn(text).forEach((host) => allowed.add(host))
       }
-      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn })
+      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs, allowed), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn })
       let plan: AgentTurn
       try {
         plan = parseTurn((await ask(prompt)).text)
@@ -671,6 +672,17 @@ export class Automation {
       const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       const ending = plan.done && !failed && session.inbox.length === 0
+      const covered = mode === 'tarefa' ? [] : this.pointTo(context, plan.covered ?? [])
+      if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
+      // Parar para pedir uma senha que um teste salvo já tem é retrabalho para a pessoa.
+      if (ending && !closing && !plan.test && !asked.has('senha') && /senha|credencia/i.test(plan.message) && !this.pathSoFar(context).some((step) => hasPassword([step]))) {
+        const ready = relatedPaths(this.paths(), `${goal} ${extra}`, allowed).filter(({ steps }) => hasPassword(steps))
+        if (ready.length) {
+          asked.add('senha')
+          history.push(`Não peça a senha ao usuário: ${ready.map(({ id, name }) => `o teste ${id}, "${name}"`).join(' e ')} já a tem. Repita o login com "usar-passos" e continue o pedido.`)
+          continue
+        }
+      }
       if (mode === 'tarefa') {
         if (ending) return 'O agente fez o que foi pedido.'
         continue
@@ -709,7 +721,7 @@ export class Automation {
   }
 
   /** O que a IA precisa saber e que não depende da página. */
-  private known(goal: string, docs: number[]) {
+  private known(goal: string, docs: number[], hosts = new Set<string>()) {
     const { mask } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
@@ -719,10 +731,42 @@ export class Automation {
       base: TESTING_KNOWLEDGE,
       knowledge: [answers && `# Dúvidas já respondidas pelo usuário\n${answers}`, selectKnowledge(chosen.length ? chosen : all, goal)].filter(Boolean).join('\n\n'),
       methods: (mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods()).slice(-60),
-      tests: this.store.tests().slice(0, 80).map(({ feature, name }) => `${feature}: ${name}`),
+      tests: this.store.tests().slice(0, 80).map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
+      related: this.related(goal, hosts),
       doubts: doubts.filter(({ answer }) => answer === null).map(({ title }) => title),
       mask,
     }
+  }
+
+  /** Caminhos dos testes salvos, nos endereços do ambiente escolhido, como na execução deles. */
+  private paths(): SavedPath[] {
+    const { environments, environment } = this.store.settings()
+    const known = environments.some(({ name }) => name === environment) ? environment : ''
+    return savedPaths(this.store.tests(), this.store.methods()).map((path) => ({ ...path, steps: inEnvironment(path.steps, environments, known) }))
+  }
+
+  /** O que já existe perto do pedido, para a IA partir dali. As senhas ficam de fora. */
+  related(goal: string, hosts: Set<string>): string[] {
+    return relatedPaths(this.paths(), goal, hosts).map((path) => describePath(path, goal))
+  }
+
+  /** O que o cenário atual já fez, com os métodos abertos. */
+  private pathSoFar({ steps, start }: Context): LeafStep[] {
+    const leaves = expandSteps(steps.slice(start), this.store.methods()).steps
+    return leaves.slice(Math.max(0, leaves.findIndex(({ action }) => action === 'abrir')))
+  }
+
+  /** Liga ao agente os testes que já cobrem o pedido. Devolve os que existem. */
+  private pointTo({ session, history }: Context, ids: number[]): TestCase[] {
+    const found = this.store.tests().filter(({ id }) => ids.includes(id))
+    for (const { id, name } of found) {
+      const text = `O teste ${id}, "${name}", já cobre este pedido. Ele não foi refeito.`
+      if (history.includes(text)) continue
+      this.patch(session, { testIds: [...new Set([...session.state.testIds, id])] })
+      this.add(session, 'mensagem', text)
+      history.push(text)
+    }
+    return found
   }
 
   /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
@@ -743,19 +787,19 @@ export class Automation {
     const { session, port, driver, signal, steps, actions, history } = context
     const methods = this.store.methods()
     let { elements } = page
-    for (const raw of raws) {
-      if ((raw as { acao?: unknown } | null)?.acao === 'novo-cenario') {
-        context.start = steps.length
-        await this.nextScenario(context, allowed)
-        elements = []
-        continue
-      }
+    /** Um passo de um teste salvo pode usar um dado do ambiente, que só entra na hora de executar. */
+    const ready = (leaf: LeafStep): LeafStep => {
+      const { environments, environment } = this.store.settings()
+      return resolveSteps({ steps: [leaf] }, environments, environment)[0]![0]!
+    }
+    /** Executa um passo e o grava no caminho. Devolve false quando ele falhou. */
+    const run = async (make: () => { step: Step; saved?: boolean }): Promise<boolean> => {
       let label = 'Ação inválida'
       const entry = this.add(session, 'acao', label, 'andamento')
       /** Passos simples já executados desta ação. */
       const done: LeafStep[] = []
       try {
-        const step = toStep(raw, elements, methods, this.store.tests())
+        const { step, saved } = make()
         label = describeStep(step)
         this.update(session, entry, { text: label })
         const leaves = expandStep(step, methods)
@@ -764,9 +808,10 @@ export class Automation {
           throw new Error('Cada cenário começa abrindo a página, para rodar sozinho depois.')
         }
         for (const [part, leaf] of leaves.entries()) {
-          checkHost(leaf, port, allowed)
+          const actual = saved ? ready(leaf) : leaf
+          checkHost(actual, port, allowed)
           try {
-            await driver.perform(leaf, signal)
+            await driver.perform(actual, signal)
           } catch (error) {
             if (step.action !== 'usar' || signal.aborted) throw error
             throw new Error(`No passo ${part + 1} do método, ${describeStep(leaf)}: ${(error as Error).message}`)
@@ -778,6 +823,7 @@ export class Automation {
         history.push(`Feito: ${label} [passo ${steps.length}]`)
         this.update(session, entry, { outcome: 'ok' })
         this.showPreview(session, port)
+        return true
       } catch (error) {
         const detail = signal.aborted ? abortMessage(signal) : (error as Error).message
         this.update(session, entry, { outcome: 'falhou', detail })
@@ -786,10 +832,57 @@ export class Automation {
         steps.push(...done)
         actions.push({ text: label, ok: false })
         history.push(`Falhou: ${label}. ${detail}${done.length ? ` Os ${done.length} primeiros passos do método foram feitos.` : ''}`)
-        return true
+        return false
       }
     }
+    for (const raw of raws) {
+      const action = (raw as { acao?: unknown } | null)?.acao
+      if (action === 'novo-cenario') {
+        context.start = steps.length
+        await this.nextScenario(context, allowed)
+        elements = []
+        continue
+      }
+      if (action === 'usar-passos') {
+        const { teste, do_passo: from, ao_passo: to } = raw as Record<string, unknown>
+        const number = (value: unknown) => (value === undefined || value === null ? null : Number(value))
+        let picked: ReturnType<typeof pickPath>
+        try {
+          picked = pickPath(this.paths(), Number(teste ?? NaN), number(from), number(to))
+        } catch (error) {
+          await run(() => { throw error })
+          return true
+        }
+        // Sem nenhum endereço no pedido, vale o do teste que a própria pessoa salvou.
+        const host = openedHost(picked.steps)
+        if (host && !allowed.size) allowed.add(host)
+        const note = `Repito ${picked.steps.length === 1 ? '1 passo' : `${picked.steps.length} passos`} do teste ${picked.path.id}, "${picked.path.name}".`
+        this.add(session, 'mensagem', note)
+        history.push(note)
+        for (const step of picked.steps) if (!(await run(() => ({ step, saved: true })))) return true
+        // A lista de elementos era da página de antes.
+        elements = []
+        continue
+      }
+      const ok = await run(() => {
+        const step = toStep(raw, elements, methods, this.store.tests())
+        if (step.action !== 'preencher' || !step.secret || !(isBlankPassword(step.value))) return { step }
+        return { step: { ...step, value: savedPassword(this.paths(), step.target, this.pathSoFar(context), URL.canParse(port.url) ? new URL(port.url).host : '') }, saved: true }
+      })
+      if (!ok) return true
+    }
+    this.hintReuse(context)
     return false
+  }
+
+  /** Avisa uma vez que o caminho feito passo a passo já está em um teste salvo. */
+  private hintReuse(context: Context): void {
+    const done = this.pathSoFar(context)
+    const path = samePathSoFar(this.paths(), done)
+    if (!path) return
+    const start = `O que você fez até aqui é igual ao começo do teste ${path.id}`
+    if (context.history.some((line) => line.startsWith(start) || line.includes(`do teste ${path.id}, "`))) return
+    context.history.push(`${start}, "${path.name}". Se o seu cenário segue o mesmo caminho, use "usar-passos" com "do_passo": ${done.length + 1}. Se ele é o mesmo cenário, não refaça: responda com "ja_existe".`)
   }
 
   /** Salva o cenário atual e começa outro. Um cenário igual a um teste salvo só aponta para ele. */
@@ -974,6 +1067,9 @@ export class Automation {
   }
 }
 
+/** Um campo de senha que a IA deixou em branco, ou em que escreveu o que lê no lugar dela. */
+const isBlankPassword = (value: string): boolean => !value.trim() || value.includes(MASK) || /^(<senha>|(a )?senha (de teste|salva|guardada))$/i.test(value.trim())
+
 /** Endereço sem parâmetros, que podem trazer dados da sessão. Vazio quando não há site aberto. */
 function pageOnly(url: string): string {
   if (!/^https?:/i.test(url)) return ''
@@ -981,10 +1077,12 @@ function pageOnly(url: string): string {
   return origin + pathname
 }
 
-function hostsIn(text: string): string[] {
+/** Endereços escritos no texto. Um CPF, um valor ou uma data têm pontos, mas não são servidores. */
+export function hostsIn(text: string): string[] {
   // Um arquivo citado no pedido, como regras.pdf, não é um servidor.
   return [...text.matchAll(/(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?/gi)].flatMap(([url]) => {
     const full = /^https?:/i.test(url) ? url : `http://${url}`
+    if (full !== url && !/^localhost|[a-z][\w-]*(?::\d+)?$|^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/i.test(url)) return []
     return URL.canParse(full) && !/^[^/:]+\.(?:pdf|docx?|md|txt|ya?ml|json|csv|xlsx?|feature|png|jpe?g)$/i.test(url) ? [new URL(full).host] : []
   })
 }

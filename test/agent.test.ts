@@ -12,7 +12,7 @@ const turn = (value: object) => parseTurn(JSON.stringify({ concluido: true, ...v
 const methods = [{ name: 'Entrar', params: ['usuario'], steps: [{ action: 'abrir' as const, url: 'https://a.com' }, { action: 'ver-texto' as const, value: '<usuario>' }] }]
 const prompt = (patch: object) =>
   buildAgentPrompt({
-    mode: 'explorar', goal: 'Explore o login', context: '', site: null, knowledge: '', base: TESTING_KNOWLEDGE, methods: [], tests: [], doubts: [],
+    mode: 'explorar', goal: 'Explore o login', context: '', site: null, knowledge: '', base: TESTING_KNOWLEDGE, methods: [], tests: [], related: [], doubts: [],
     history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 9, mask: true, ...patch,
   })
 

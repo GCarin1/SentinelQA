@@ -76,7 +76,7 @@ O SentinelQA usa o programa oficial que você já tem no computador e não lê o
 
 1. Em **Configurações > Inteligência artificial**, clique em **Conectar** no Cursor, no VS Code ou no Claude Code. Os outros servidores MCP que você já usa continuam lá.
 2. Reinicie a IDE e deixe o SentinelQA aberto.
-3. Na lista **IA** de um bug, de um agente ou de um teste, escolha a IDE. O chat dela abre com o texto pronto, e você confirma lá. O agente da IDE fica à escuta e responde aos pedidos seguintes sem nova confirmação, até passar 5 minutos sem pedido.
+3. Na lista **IA** de um bug, de um agente ou de um teste, escolha a IDE. O chat dela abre com o texto pronto, e você confirma lá. O agente da IDE fica à escuta e responde aos pedidos seguintes sem nova confirmação, até passar 5 minutos sem pedido. **Interromper** um agente ou **Cancelar** um pedido no SentinelQA também encerra essa escuta. Se a IDE ainda estiver escrevendo uma resposta, ela para ao terminar; para parar antes, use o botão do próprio chat.
 
 O modelo é o que você escolheu no chat da IDE, e cada resposta conta no uso da sua conta nela. Uma faixa no alto do SentinelQA mostra o pedido em espera, abre a IDE de novo ou cancela. Ligue **Usar só a IDE** para tirar as outras conexões das listas e não abrir nenhum programa de terminal.
 
@@ -166,6 +166,7 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 
 - **Contexto e documentos:** explique o que ajuda a testar e marque os documentos de referência (Word, PDF, Markdown, texto ou OpenAPI). É opcional.
 - **Cenários:** o agente mostra um plano e salva um teste para cada cenário. Em **Explorar**, ele inclui ao menos um negativo, como deixar um campo obrigatório vazio e conferir a recusa. Nos navegadores externos, cada cenário começa em sessão limpa.
+- **Reaproveitamento:** antes de navegar, o agente lê os passos dos testes salvos ligados ao pedido. Se um deles já faz o que você pediu, ele aponta esse teste e não refaz. Se um deles cobre só o começo, como o login, ele repete esses passos com a senha guardada e segue dali. Para quem está entrando com o mesmo usuário ou documento de um teste salvo, não é preciso informar a senha de novo. A IA nunca recebe a senha, só a informação de que ela existe.
 - **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.
 - **Métodos:** entrar no sistema ou conferir uma mensagem vira um método com parâmetros, em **Testes > Métodos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do método corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os métodos ficam em `metodos.ts`, e as senhas nunca ficam neles.
 - Um cenário igual a um teste já salvo não cria outro.
