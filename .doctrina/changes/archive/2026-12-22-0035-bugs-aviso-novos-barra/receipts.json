@@ -1,0 +1,53 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Origem, visto e exclusão em grupo no banco, com bugs antigos como vistos",
+      "kind": "run",
+      "command": "npx vitest run test/bug-groups.test.ts test/profile.test.ts test/report.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 11392,
+      "fingerprint": "7916319e0bfc9a956b97005d51c7890a72a5ee5c4f2b6daab2e4d91b562d2960",
+      "at": "2026-12-22T15:17:55.289Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Número na barra lateral, grupos, seleção, salvar só com mudança e escolha da IA",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-bugs.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 6136,
+      "fingerprint": "7916319e0bfc9a956b97005d51c7890a72a5ee5c4f2b6daab2e4d91b562d2960",
+      "at": "2026-12-22T15:18:07.086Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Menu do botão direito, imagem só do elemento, APIs acionadas e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-element-menu.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 18654,
+      "fingerprint": "7916319e0bfc9a956b97005d51c7890a72a5ee5c4f2b6daab2e4d91b562d2960",
+      "at": "2026-12-22T15:18:13.635Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "abdc84f9bca91697f1b564cfdb4ae1463ac53ce09ce5206b6db4c9533113dbf9",
+    "at": "2026-12-22T14:54:44.088Z"
+  },
+  "findings": {
+    "file": "988033ba62a9ca88b6134a23f62ed8f183a95207eb2d7d5547c398852548378e",
+    "confirmed": 0,
+    "at": "2026-12-22T15:18:49.357Z"
+  }
+}

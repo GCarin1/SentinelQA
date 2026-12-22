@@ -1,0 +1,142 @@
+{
+  "change": "0035-bugs-aviso-novos-barra",
+  "title": "Organização dos bugs e menu do elemento",
+  "lane": "product",
+  "why": "Bugs: aviso de novos na barra lateral, seleção e exclusão em grupo, separação por execução, salvar só quando algo mudou, IA escolhida ao organizar e menu do botão direito no elemento com captura só dele e a API que ele aciona",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema deve mostrar os bugs em grupos por execução, página, severidade ou data."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando um bug novo é salvo, o sistema deve mostrar na barra lateral a quantidade de bugs ainda não vistos."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário abre a página Bugs, o sistema deve considerar vistos os bugs novos."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário exclui os bugs selecionados, o sistema deve informar a quantidade e apagar todos depois de uma confirmação."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário clica com o botão direito em um elemento, o sistema deve abrir um menu com relatar bug, capturar APIs, copiar seletor, copiar imagem e testar com o agente."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário relata um bug pelo menu do elemento, o sistema deve guardar só a imagem do elemento, o seletor, o tamanho, a posição e as APIs capturadas dele."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário pede para capturar as APIs de um elemento, o sistema deve listar as chamadas de API iniciadas até 3 segundos depois do clique do usuário nele."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Enquanto o texto do bug é igual ao salvo, o sistema deve manter desativado o botão de salvar alterações."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve clicar no elemento sozinho para descobrir as APIs que ele aciona."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Bugs salvos por uma versão anterior aparecem como vistos, e a origem acompanha o perfil",
+      "proof": "test/bug-groups.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O número de bugs novos aparece na barra lateral e some depois que a página Bugs é aberta",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Os bugs de uma execução de agente ficam no mesmo grupo",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Excluir os bugs selecionados apaga só eles e as imagens deles",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Salvar alterações só fica ativo depois de uma mudança",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O texto do bug é organizado pela IA escolhida na tela",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O bug relatado pelo menu tem uma única imagem, com o tamanho do elemento, e as APIs que o clique acionou",
+      "proof": "test/e2e-element-menu.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Sem o clique do usuário, a captura de APIs não aciona o elemento",
+      "proof": "test/e2e-element-menu.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Origem, visto e exclusão em grupo no banco, com bugs antigos como vistos",
+      "kind": "run",
+      "command": "npx vitest run test/bug-groups.test.ts test/profile.test.ts test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Número na barra lateral, grupos, seleção, salvar só com mudança e escolha da IA",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-bugs.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Menu do botão direito, imagem só do elemento, APIs acionadas e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-element-menu.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/**",
+      "src/main/**",
+      "src/preload/index.ts",
+      "test/**",
+      "src/renderer/src/**",
+      "src/main/index.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T14:54:44.088Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

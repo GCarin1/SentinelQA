@@ -26,7 +26,7 @@
         "id": "captura-de-bugs",
         "path": ".doctrina/specs/captura-de-bugs/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -261,14 +261,6 @@
         "id": "0001-release-e-atualizacao",
         "title": "Release e atualização",
         "path": ".doctrina/changes/0001-release-e-atualizacao",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0035-bugs-aviso-novos-barra",
-        "title": "Organização dos bugs e menu do elemento",
-        "path": ".doctrina/changes/0035-bugs-aviso-novos-barra",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -804,6 +796,20 @@
           },
           {
             "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0035-bugs-aviso-novos-barra",
+        "title": "Organização dos bugs e menu do elemento",
+        "path": ".doctrina/changes/archive/2026-12-22-0035-bugs-aviso-novos-barra",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "captura-de-bugs",
             "operation": "MODIFIED"
           }
         ],

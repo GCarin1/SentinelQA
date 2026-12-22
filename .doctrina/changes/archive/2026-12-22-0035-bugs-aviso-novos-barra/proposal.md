@@ -1,6 +1,7 @@
 # Change 0035-bugs-aviso-novos-barra — Organização dos bugs e menu do elemento
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -53,9 +54,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/captura-de-bugs/delta.md=78fc8b7b,6ca4a9ee,8435ba4b,45a85b58,8cddc4f9,f0eefbbd,7f694c9d,508b9623,e7d1e717,c4388660,4a505f53,736dca87,e50cf58c,b2b185c3,e89cad6c,c765609f,24dc637c,d90b5a5b -->
