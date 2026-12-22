@@ -89,6 +89,8 @@ export interface Evidence {
   element: ElementInfo | null
   request: NetworkDetail | null
   consoleErrors: string[]
+  /** Chamadas que o clique no elemento acionou, quando a pessoa pediu a captura. */
+  apis?: NetworkDetail[]
   /** Só em relatos criados a partir de um teste. */
   test?: TestEvidence
 }
@@ -126,9 +128,19 @@ export const BUG_STATUSES = ['aberto', 'corrigido', 'validado'] as const
 export type BugStatus = (typeof BUG_STATUSES)[number]
 export const BUG_STATUS_LABEL: Record<BugStatus, string> = { aberto: 'Aberto', corrigido: 'Corrigido', validado: 'Validado' }
 
+export interface BugOrigin {
+  /** Identifica a execução, para reunir os bugs dela. */
+  run: string
+  name: string
+}
+
 export interface Bug extends BugText {
   id: number
   status: BugStatus
+  /** Execução de agente que encontrou o bug, ou null. */
+  origin: BugOrigin | null
+  /** Salvo depois da última visita à página Bugs. */
+  unseen: boolean
   evidence: Evidence
   images: BugImage[]
   /** Itens criados em outras ferramentas, do mais antigo ao mais novo. */
@@ -357,7 +369,8 @@ export interface Repair {
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface Api {
-  navigate(url: string): Promise<void>
+  /** Devolve false quando a página não carregou. O motivo chega no evento `page`. */
+  navigate(url: string): Promise<boolean>
   goBack(): Promise<void>
   goForward(): Promise<void>
   reload(): Promise<void>
@@ -387,12 +400,21 @@ export interface Api {
   highlight(selector: string): Promise<void>
   reportAccessibility(issue: AccessibilityIssue, node: number): Promise<Draft>
   discardDraft(id: string): Promise<void>
+  /** Há um relato aberto, e o menu do elemento não pode trocá-lo por outro. */
+  setReporting(on: boolean): Promise<void>
+  /** Tira uma chamada da captura. */
+  dropApiCall(id: number): Promise<void>
+  /** Relato do elemento com as chamadas que ficaram na captura. */
+  reportApiCapture(): Promise<Draft>
+  endApiCapture(): Promise<void>
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
+  /** Lista os bugs para a página Bugs. Os novos passam a contar como vistos. */
+  visitBugs(): Promise<Bug[]>
   updateBug(id: number, text: BugText): Promise<Bug>
   /** Só a pessoa muda o status: um reteste apenas sugere. */
   setBugStatus(id: number, status: BugStatus): Promise<Bug>
-  deleteBug(id: number): Promise<void>
+  deleteBugs(ids: number[]): Promise<void>
   bugImage(id: number, name: string): Promise<string>
   /** Troca a captura pela versão marcada. A anterior não fica guardada. */
   replaceBugImage(id: number, name: string, dataUrl: string, covers: Mark[]): Promise<void>
@@ -414,8 +436,9 @@ export interface Api {
   exportProfile(): Promise<string | null>
   /** Devolve o que entrou, ou null se a pessoa desistiu. */
   importProfile(): Promise<{ tests: number; knowledge: number; bugs: number } | null>
-  askDraft(draftId: string, note: string): Promise<BugText>
-  askBug(id: number, note: string): Promise<BugText>
+  /** Sem `ai`, usa a conexão de Configurações. */
+  askDraft(draftId: string, note: string, ai?: AiChoice): Promise<BugText>
+  askBug(id: number, note: string, ai?: AiChoice): Promise<BugText>
   browsers(): Promise<BrowserInfo[]>
   downloadBrowser(id: BrowserId): Promise<BrowserInfo[]>
   displays(): Promise<DisplayInfo[]>
@@ -503,6 +526,14 @@ export interface Api {
   update(): Promise<void>
 }
 
+export interface ApiCapture {
+  /** Nome do elemento, como a pessoa o vê. */
+  element: string
+  /** Espera o clique da pessoa, escuta as chamadas ou já terminou. */
+  phase: 'espera' | 'escuta' | 'pronto'
+  calls: NetworkEntry[]
+}
+
 export interface Events {
   page: PageState
   network: NetworkEntry[]
@@ -526,6 +557,14 @@ export interface Events {
   ideOnline: string[]
   /** Bug alterado fora da interface. */
   bugChanged: number
+  /** Quantos bugs a pessoa ainda não viu. */
+  unseenBugs: number
+  /** Captura das chamadas de um elemento, ou null. */
+  apiCapture: ApiCapture | null
+  /** Resultado de uma ação do menu do elemento. */
+  notice: { ok: boolean; text: string }
+  /** Pedido para o agente, a partir de um elemento. */
+  agentGoal: string
   update: UpdateState
 }
 

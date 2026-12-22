@@ -21,6 +21,8 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
 - **Marcar e cobrir a captura:** desenhe caixas e setas no print do bug e cubra dados sensíveis. A cobertura troca os pixels, e a imagem original não fica guardada.
 - **Status e reteste:** cada bug fica aberto, corrigido ou validado. **Retestar** executa o teste ligado ao bug e sugere o status pelo resultado; você confirma. Sem teste ligado, abre a página em que o bug foi relatado.
+- **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor ou a imagem, leve o elemento para o agente ou descubra quais APIs ele aciona. Você clica, e o aplicativo lista as chamadas iniciadas até 3 segundos depois. Uma chamada periódica da página pode aparecer junto, e você a tira da lista. O menu não abre em sites que têm um menu próprio no botão direito, e a captura de APIs não alcança elementos dentro de um quadro (iframe).
+- **Lista de bugs organizada:** a barra lateral mostra quantos são novos, a lista agrupa por execução, página, severidade ou data, e você exclui vários de uma vez.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e executa as tarefas que você põe na fila.

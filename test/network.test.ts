@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { matchesFilter, matchesLog, NO_FILTER, requestToTest, toCurl, toHar, maskRequest, type NetworkFilter } from '../src/shared/network'
+import { matchesFilter, matchesLog, NO_FILTER, requestToTest, toCurl, toHar, type NetworkFilter } from '../src/shared/network'
+import { maskRequest } from '../src/shared/mask'
 import { checkSteps } from '../src/shared/editing'
 import { toGherkin, toPlaywright, type TestCase } from '../src/shared/steps'
 import type { NetworkDetail } from '../src/shared/types'

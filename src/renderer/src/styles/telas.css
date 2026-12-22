@@ -456,3 +456,15 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .detail-head label.inline { display: flex; align-items: center; gap: 8px; }
 .suggestion { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); animation: rise var(--base) var(--ease); }
 .suggestion p { margin: 0; }
+
+/* ---- Bugs novos, grupos e APIs do elemento ---- */
+.nav .count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.compact .nav .count { position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 4px; font-size: 11px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.grouping { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.grouping select { flex: 1; min-width: 0; }
+.bug-list .new { color: var(--accent); font-weight: 600; }
+.api-calls { display: grid; margin: 0; padding: 0; list-style: none; }
+.api-calls li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.api-calls li > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.api-calls .url { overflow-wrap: anywhere; }

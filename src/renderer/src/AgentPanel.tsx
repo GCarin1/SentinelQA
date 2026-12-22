@@ -51,6 +51,9 @@ export function agentStatus({ running, concluding, entries }: AgentState): { lab
 }
 
 interface Props {
+  /** Pedido trazido de um elemento do site. */
+  goal: { text: string } | null
+  goalTaken: () => void
   agents: AgentState[]
   agent: AgentState | null
   select: (id: number) => void
@@ -60,10 +63,11 @@ interface Props {
   openDoubts: () => void
 }
 
-export function AgentPanel({ agents, agent, select, settings, notify, openTest, openDoubts }: Props) {
+export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, notify, openTest, openDoubts }: Props) {
   const [creating, setCreating] = useState(false)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
+  useEffect(() => void (goal && setCreating(true)), [goal])
 
   return (
     <aside className="report agent">
@@ -123,6 +127,8 @@ export function AgentPanel({ agents, agent, select, settings, notify, openTest, 
       )}
       {showForm ? (
         <NewAgent
+          request={goal}
+          taken={goalTaken}
           settings={settings}
           notify={notify}
           cancel={agent ? () => setCreating(false) : null}
@@ -139,12 +145,20 @@ export function AgentPanel({ agents, agent, select, settings, notify, openTest, 
 }
 
 interface NewAgentProps extends Pick<Props, 'settings' | 'notify'> {
+  request: Props['goal']
+  taken: () => void
   cancel: (() => void) | null
   started: (id: number) => void
 }
 
-function NewAgent({ settings, notify, cancel, started }: NewAgentProps) {
+function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgentProps) {
   const [goal, setGoal] = useState('')
+  useEffect(() => {
+    if (!request) return
+    // O que a pessoa já escreveu continua.
+    setGoal((text) => (text.trim() ? `${text.trim()}\n${request.text}` : request.text))
+    taken()
+  }, [request])
   const [context, setContext] = useState('')
   const [docs, setDocs] = useState<KnowledgeDoc[]>([])
   const [chosen, setChosen] = useState<number[]>([])

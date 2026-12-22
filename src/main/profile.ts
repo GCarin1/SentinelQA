@@ -88,7 +88,7 @@ const maskDoubt = <T extends DoubtText>(doubt: T): T => ({
 })
 
 function maskBug(bug: Bug): Bug {
-  return { ...bug, title: maskText(bug.title), description: maskText(bug.description), evidence: maskEvidence(bug.evidence) }
+  return { ...bug, origin: bug.origin && { ...bug.origin, name: maskText(bug.origin.name) }, title: maskText(bug.title), description: maskText(bug.description), evidence: maskEvidence(bug.evidence) }
 }
 
 export interface ImportSummary {
@@ -157,7 +157,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       const bugs = new Set(store.bugs().map(({ createdAt }) => createdAt))
       for (const bug of profile.bugs) {
         if (bugs.has(bug.createdAt)) continue
-        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, bug.createdAt)
+        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, { createdAt: bug.createdAt, origin: bug.origin, unseen: false })
         added.push(id)
         for (const link of bug.links) store.addLink(id, link)
         store.setBugStatus(id, bug.status)
@@ -165,7 +165,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       }
     })
   } catch (error) {
-    for (const id of added) store.deleteBug(id)
+    for (const id of added) store.deleteBugs([id])
     throw error
   }
   // O arquivo não traz senhas: as que já estão neste computador continuam.
@@ -340,6 +340,10 @@ const steps =
       }
     })(value, where)
 
+const request = object({
+  id: number, method: string, url: string, type: string, status: nullable(number), statusText: string, error: nullable(string),
+  startedAt: string, durationMs: nullable(number), requestHeaders: map, requestBody: nullable(string), responseHeaders: map, responseBody: nullable(string),
+})
 const baseEvidence = object({
   pageUrl: string,
   pageTitle: string,
@@ -349,19 +353,14 @@ const baseEvidence = object({
   element: nullable(
     object({ selector: string, tag: string, text: string, html: string, box: object({ x: number, y: number, width: number, height: number }), styles: map }),
   ),
-  request: nullable(
-    object({
-      id: number, method: string, url: string, type: string, status: nullable(number), statusText: string, error: nullable(string),
-      startedAt: string, durationMs: nullable(number), requestHeaders: map, requestBody: nullable(string), responseHeaders: map, responseBody: nullable(string),
-    }),
-  ),
+  request: nullable(request),
   consoleErrors: array(string),
 })
 const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string) })
 const evidence: Check<Evidence> = (value, where) => {
-  const test = record(value, where)['test']
+  const { test, apis } = record(value, where)
   // O teste importado recebe outro número, então o relato não aponta para ele.
-  return { ...baseEvidence(value, where), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }) }
+  return { ...baseEvidence(value, where), ...(apis === undefined ? {} : { apis: array(request)(apis, where) }), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }) }
 }
 
 const bug = object({
@@ -371,6 +370,8 @@ const bug = object({
   severity: oneOf(SEVERITIES),
   // Ausente em perfis de versões anteriores.
   status: (value, where) => (value === undefined ? 'aberto' : oneOf(BUG_STATUSES)(value, where)),
+  // Ausente em perfis de versões anteriores.
+  origin: (value, where) => (value === undefined ? null : nullable(object({ run: string, name: string }))(value, where)),
   evidence,
   images: array(object({ name: matching(/^[\w-]+\.png$/), label: string })),
   links: array(object({ target: oneOf(['jira', 'businessmap']), label: string, url: webUrl, createdAt: date })),

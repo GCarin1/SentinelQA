@@ -14,7 +14,7 @@ let origin = ''
 /** O sistema testado, antes e depois da correção. */
 let fixed = false
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const listed = () => ui.locator('.bug-list li span').allInnerTexts()
+const listed = () => ui.locator('.bug-list li:not(.folder) span').allInnerTexts()
 const open = (title: string) => ui.locator('.bug-list button', { hasText: title }).click()
 const statusOf = (id: number) => {
   const store = new Store(data)
@@ -35,10 +35,11 @@ beforeAll(async () => {
   store.addTest({ feature: 'Pagamento', name: 'Paga com cartão', viewport: null, steps: [{ action: 'abrir', url: `${origin}/pagar` }, { action: 'ver-texto', value: 'Pago' }] })
   const page = { ...evidence, request: null, consoleErrors: [], pageUrl: `${origin}/pagina-do-bug` }
   const test = { id: 1, name: 'Paga com cartão', feature: 'Pagamento', steps: [], message: 'Falhou', environment: '', example: null }
-  store.addBug({ evidence: { ...page, test }, images: [] }, { title: 'Pagamento falha', description: '', severity: 'alta' })
-  store.addBug({ evidence: page, images: [] }, { title: 'Botão torto', description: '', severity: 'baixa' })
-  store.addBug({ evidence: page, images: [] }, { title: 'Já conferido', description: '', severity: 'baixa' })
+  store.addBug({ evidence: { ...page, test }, images: [] }, { title: 'Pagamento falha', description: '', severity: 'alta' }, { unseen: false })
+  store.addBug({ evidence: page, images: [] }, { title: 'Botão torto', description: '', severity: 'baixa' }, { unseen: false })
+  store.addBug({ evidence: page, images: [] }, { title: 'Já conferido', description: '', severity: 'baixa' }, { unseen: false })
   store.setBugStatus(3, 'validado')
+  store.addBug({ evidence: { ...page, pageUrl: 'http://127.0.0.1:1/x' }, images: [] }, { title: 'Fora do ar', description: '', severity: 'baixa' }, { unseen: false })
   store.close()
   await sentinel.launch()
   ui = sentinel.ui
@@ -51,16 +52,16 @@ afterAll(async () => {
 }, 20_000)
 
 it('abre nos bugs não validados e filtra por status', async () => {
-  await expect.poll(listed).toEqual(['Botão torto', 'Pagamento falha'])
+  await expect.poll(listed).toEqual(['Fora do ar', 'Botão torto', 'Pagamento falha'])
   const filter = ui.getByLabel('Filtrar por status')
   await filter.selectOption('')
-  await expect.poll(listed).toEqual(['Já conferido', 'Botão torto', 'Pagamento falha'])
+  await expect.poll(listed).toEqual(['Fora do ar', 'Já conferido', 'Botão torto', 'Pagamento falha'])
   await filter.selectOption('validado')
   await expect.poll(listed).toEqual(['Já conferido'])
   await filter.selectOption('corrigido')
   await ui.getByText('Nenhum bug corresponde ao filtro.').waitFor()
   await button('Mostrar todos').click()
-  await expect.poll(listed).toHaveLength(3)
+  await expect.poll(listed).toHaveLength(4)
   await filter.selectOption('pendentes')
 })
 
@@ -96,8 +97,33 @@ it('um reteste que passa sugere validado e só grava depois da confirmação', a
   // O bug aberto não some da frente de quem acabou de mudar o status.
   await ui.getByRole('heading', { name: 'Pagamento falha' }).waitFor()
   await open('Botão torto')
-  await expect.poll(listed).toEqual(['Botão torto'])
+  await expect.poll(listed).toEqual(['Fora do ar', 'Botão torto'])
 }, 60_000)
+
+it('um resultado mais novo do teste tira a sugestão antiga', async () => {
+  await ui.getByLabel('Filtrar por status').selectOption('')
+  await open('Pagamento falha')
+  await button('Retestar').click()
+  const result = ui.getByRole('group', { name: 'Resultado do reteste' })
+  await result.getByText('O teste passou').waitFor({ timeout: 20_000 })
+  await button('Testes').click()
+  fixed = false
+  await button('Executar').click()
+  await ui.locator('.detail-head .badge', { hasText: 'Falhou' }).waitFor({ timeout: 20_000 })
+  await button('Bugs').click()
+  await open('Pagamento falha')
+  await ui.getByLabel('Status do bug').waitFor()
+  expect(await result.count()).toBe(0)
+  await ui.getByLabel('Filtrar por status').selectOption('pendentes')
+}, 60_000)
+
+it('avisa quando a página do bug não abre', async () => {
+  await open('Fora do ar')
+  await button('Retestar').click()
+  await ui.getByText('A página do bug não abriu.', { exact: false }).waitFor()
+  await button('Bugs').click()
+  await open('Botão torto')
+})
 
 it('sem teste ligado, retestar abre a página do bug', async () => {
   await button('Retestar').click()

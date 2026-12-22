@@ -5,7 +5,7 @@ import type { Api, Bridge } from '../shared/types'
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
   'startRecording', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
-  'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'updateBug', 'setBugStatus', 'deleteBug', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
+  'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'visitBugs', 'updateBug', 'setBugStatus', 'deleteBugs', 'setReporting', 'dropApiCall', 'reportApiCapture', 'endApiCapture', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'concludeAgent', 'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'failureVideo', 'saveVideo', 'hasVideoRecorder', 'downloadVideoRecorder', 'reportTest', 'runTest', 'runTests', 'updateSteps', 'setTags', 'moveTests', 'setSession', 'setCovers', 'screenChanges', 'approveScreen', 'duplicateTest', 'exportReport', 'stopTest', 'stopTests', 'renameTest', 'setTestSecret', 'deleteTest', 'deleteTests',

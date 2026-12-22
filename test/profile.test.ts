@@ -69,7 +69,7 @@ it('distingue bugs criados no mesmo milissegundo', () => {
     vi.useRealTimers()
   }
   const file = exportProfile(source)
-  source.deleteBug(3)
+  source.deleteBugs([3])
   expect(importProfile(source, file).summary.bugs).toBe(1)
   expect(source.bugs().map(({ title }) => title)).toContain('Segundo')
 })

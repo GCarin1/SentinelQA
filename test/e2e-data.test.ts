@@ -166,7 +166,7 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await go('Bugs')
   await sentinel.more('Excluir')
   await go('Excluir bug')
-  await vi.waitFor(async () => expect(await ui.locator('.bug-list button').count()).toBe(3))
+  await vi.waitFor(async () => expect(await ui.locator('.bug-list li:not(.folder) button').count()).toBe(3))
   await go('Configurações')
   await go('Exportação de bugs')
   // A conta muda depois da exportação: ao restaurar a antiga, o token atual não pode ir junto.
@@ -183,6 +183,6 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await jira.getByLabel('Token de API').waitFor()
   expect(await jira.getByLabel('E-mail da conta').inputValue()).toBe('ana@empresa.com')
   await go('Bugs')
-  await vi.waitFor(async () => expect(await ui.locator('.bug-list button').count()).toBe(4))
+  await vi.waitFor(async () => expect(await ui.locator('.bug-list li:not(.folder) button').count()).toBe(4))
   expect(sentinel.errors).toEqual([])
 })

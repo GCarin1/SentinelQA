@@ -106,3 +106,7 @@ function split(content: string): string[] {
   }
   return out
 }
+
+/** Pedido inicial para testar um elemento. O endereço fica de fora: ele pode ter dados sigilosos, e o agente já parte da página aberta. */
+export const elementGoal = (name: string, selector: string): string =>
+  `Na página aberta, teste o elemento "${name}" (seletor ${selector}). Verifique o que ele faz no caminho principal e em situações negativas.`

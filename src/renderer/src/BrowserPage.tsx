@@ -3,9 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
-import type { Draft, Settings, Viewport } from '../../shared/types'
+import type { ApiCapture, Draft, Settings, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent } from './bridge'
+import { ApiCapturePanel } from './ApiCapturePanel'
 import { LogsPanel } from './LogsPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
@@ -26,10 +27,24 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
+  apiCapture: ApiCapture | null
   notify: (notice: Notice | null) => void
 }
 
-export function BrowserPage({ visible, automated, recording, onRecorded, side, cover, settings, save, draft, setDraft, notify }: Props) {
+export function BrowserPage({
+  visible,
+  automated,
+  recording,
+  onRecorded,
+  side,
+  cover,
+  settings,
+  save,
+  draft,
+  setDraft,
+  apiCapture,
+  notify,
+}: Props) {
   const page = useEvent('page')
   const simulations = useEvent('simulations', [])
   const [address, setAddress] = useState(settings.lastUrl)
@@ -267,6 +282,7 @@ export function BrowserPage({ visible, automated, recording, onRecorded, side, c
       {recording && !draft && !side && (
         <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} />
       )}
+      {apiCapture && !draft && !side && !recording && <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} />}
       {draft && !side && (
         <ReportPanel
           key={draft.id}

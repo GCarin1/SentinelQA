@@ -3,7 +3,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
@@ -23,12 +23,14 @@ import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
 import { openMethods, reuseMethods } from '../shared/methods'
 import { testReport } from '../shared/report'
-import { maskRequest, requestToTest, toCurl, toHar } from '../shared/network'
+import { requestToTest, toCurl, toHar } from '../shared/network'
+import { maskRequest } from '../shared/mask'
 import { checkSimulation } from '../shared/simulate'
 import { SESSION_LABEL } from '../shared/session'
 import { inGroup, parseFolder, parseTags } from '../shared/tags'
 import { paint, type Mark } from '../shared/marks'
 import { markedPng, pngUrl } from './png'
+import { elementGoal } from '../shared/knowledge'
 import { FAILURE_IMAGE, bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
@@ -105,7 +107,42 @@ async function createWindow(): Promise<void> {
     if (!window.isDestroyed()) window.webContents.send(`event:${event}`, payload)
   }
 
+  store.onUnseen = (count) => emit('unseenBugs', count)
   const browser = new SiteBrowser(window, emit, store.settings().viewport)
+  /** Há um relato aberto na interface. */
+  let reporting = false
+  browser.onElementMenu = (target) => {
+    const act = (work: () => Promise<string | void>) => () =>
+      void work().then(
+        (text) => text && emit('notice', { ok: true, text }),
+        (error: Error) => emit('notice', { ok: false, text: error.message }),
+      )
+    const { name, info } = target
+    Menu.buildFromTemplate([
+      { label: `${info.tag}: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}`.replaceAll('&', '&&'), enabled: false },
+      { type: 'separator' },
+      { label: 'Relatar bug deste elemento', enabled: !reporting, click: act(async () => emit('draft', await browser.reportElement(target))) },
+      { label: 'Capturar APIs que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target)) },
+      { type: 'separator' },
+      {
+        label: 'Copiar seletor',
+        click: act(async () => {
+          await clipboard.writeText(info.selector)
+          return 'Seletor copiado.'
+        }),
+      },
+      {
+        label: 'Copiar imagem do elemento',
+        click: act(async () => {
+          const png = new Uint8Array((await browser.elementImage(target)).toPNG())
+          await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })])
+          return 'Imagem do elemento copiada.'
+        }),
+      },
+      { type: 'separator' },
+      { label: 'Testar com o agente', click: () => emit('agentGoal', elementGoal(name, info.selector)) },
+    ]).popup({ window })
+  }
   const selected = (choice?: AiChoice) => {
     const { connector: usual, models } = store.settings()
     const { connector, model } = choice ?? { connector: usual, model: models[usual] }
@@ -184,8 +221,8 @@ async function createWindow(): Promise<void> {
       return nativeImage.createFromBitmap(data, size).toJPEG(80)
     })
   }
-  const ask = async (note: string, evidence: Draft['evidence']): Promise<BugText> => {
-    const { connector, model } = selected()
+  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
+    const { connector, model } = selected(ai)
     const started = Date.now()
     const record = (message: string | null, costUsd: number | null) =>
       store.addRun({
@@ -238,6 +275,7 @@ async function createWindow(): Promise<void> {
     async navigate(url) {
       recorder.opened(normalizeUrl(url))
       store.saveSettings({ lastUrl: await browser.navigate(url) })
+      return !browser.failedToOpen
     },
     goBack: async () => browser.goBack(),
     goForward: async () => browser.goForward(),
@@ -302,18 +340,28 @@ async function createWindow(): Promise<void> {
       return draft
     },
     discardDraft: async (id) => void drafts.delete(id),
+    setReporting: async (on) => void (reporting = on),
+    dropApiCall: async (id) => browser.dropCall(id),
+    async reportApiCapture() {
+      const draft = browser.reportCapture()
+      drafts.set(draft.id, draft)
+      browser.endCapture()
+      return draft
+    },
+    endApiCapture: async () => browser.endCapture(),
     async saveBug(draftId, text) {
       const bug = store.addBug(draftById(draftId), checkText(text))
       drafts.delete(draftId)
       return bug
     },
     listBugs: async () => store.bugs(),
+    visitBugs: async () => store.visitBugs(),
     updateBug: async (id, text) => store.updateBug(id, checkText(text)),
     async setBugStatus(id, status) {
       if (!BUG_STATUSES.includes(status)) throw new Error('Este status não existe.')
       return store.setBugStatus(id, status)
     },
-    deleteBug: async (id) => store.deleteBug(id),
+    deleteBugs: async (ids) => store.deleteBugs(ids),
     bugImage: async (id, name) => `data:image/png;base64,${store.image(id, name).toString('base64')}`,
     async replaceBugImage(id, name, dataUrl, covers) {
       markedPng(dataUrl, store.image(id, name))
@@ -401,8 +449,8 @@ async function createWindow(): Promise<void> {
       browser.setViewport(applySettings(settings).viewport)
       return summary
     },
-    askDraft: (draftId, note) => ask(note, draftById(draftId).evidence),
-    askBug: (id, note) => ask(note, store.bug(id).evidence),
+    askDraft: (draftId, note, ai) => ask(note, draftById(draftId).evidence, ai),
+    askBug: (id, note, ai) => ask(note, store.bug(id).evidence, ai),
     browsers: async () => listBrowsers(),
     async downloadBrowser(id) {
       if (id !== 'firefox' && id !== 'webkit') throw new Error('Instale este navegador pelo site do fabricante.')
@@ -649,6 +697,7 @@ async function createWindow(): Promise<void> {
     emit('agents', automation.agents)
     emit('recording', recorder.state)
     emit('simulations', browser.simulations)
+    emit('unseenBugs', store.unseenBugs())
     emitTasks()
     emit('ideOnline', ideOnline)
   })

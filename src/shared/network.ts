@@ -1,5 +1,5 @@
 import { isSecretName, type Examples } from './data'
-import { maskBody, maskHeaders, maskText } from './mask'
+import { maskBody } from './mask'
 import { METHODS, type LeafStep, type TestCase } from './steps'
 import type { ConsoleEntry, NetworkDetail, NetworkEntry } from './types'
 
@@ -57,17 +57,6 @@ export type ConsoleFilter = '' | ConsoleEntry['level']
 
 export const matchesLog = ({ level, text, source }: ConsoleEntry, filter: ConsoleFilter, search: string): boolean =>
   (!filter || level === filter) && plain(`${text} ${source}`).includes(plain(search.trim()))
-
-/** Requisição sem senhas, tokens e dados pessoais. */
-export const maskRequest = (request: NetworkDetail): NetworkDetail => ({
-  ...request,
-  url: maskText(request.url),
-  error: request.error && maskText(request.error),
-  requestHeaders: maskHeaders(request.requestHeaders),
-  requestBody: maskBody(request.requestBody),
-  responseHeaders: maskHeaders(request.responseHeaders),
-  responseBody: maskBody(request.responseBody),
-})
 
 /** Comando para o terminal, que o Postman e o Insomnia também importam. */
 export function toCurl({ method, url, requestHeaders, requestBody }: NetworkDetail): string {

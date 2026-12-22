@@ -59,10 +59,10 @@ export function StepEditor({ steps, examples, data, methods = [], params, save, 
   const current = items.map(({ step }) => step)
   const dirty = JSON.stringify([current, table]) !== JSON.stringify([steps, examples])
   useEffect(() => {
-    setUnsaved(dirty)
+    setUnsaved(dirty ? 'os passos' : null)
     onDraft?.(dirty ? { steps: current, examples: table } : null)
   }, [items, table])
-  useEffect(() => () => setUnsaved(false), [])
+  useEffect(() => () => setUnsaved(null), [])
   const change = (index: number, step: Step) => setItems(items.with(index, { ...items[index]!, step }))
   const swap = (a: number, b: number) => setItems(items.with(a, items[b]!).with(b, items[a]!))
 

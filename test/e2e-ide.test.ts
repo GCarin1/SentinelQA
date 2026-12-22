@@ -132,7 +132,7 @@ it('o bug enviado para a IDE volta com o texto escrito por ela', async () => {
 
 it('interromper no aplicativo tira o navegador da IDE', async () => {
   await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Outro teste' })
-  await ui.getByRole('button', { name: /^Agente/ }).click()
+  await ui.locator('.sidebar button', { hasText: 'Agente' }).click()
   await ui.getByRole('button', { name: 'Interromper agente' }).click()
   await vi.waitFor(() => expect(ide.tool('navegador_ler')).rejects.toThrow('interrompida'))
   // A tela embutida ficou livre para um novo pedido.
@@ -170,7 +170,7 @@ it('a chave de API vai cifrada para o cofre e o modelo local responde', async ()
   for (const file of files) expect(readFileSync(join(sentinel.dir, 'dados', file), 'latin1')).not.toContain('sk-segredo-123')
 
   await go('Bugs')
-  await go('Organizar com OpenAI ou compatível')
+  await go('Organizar com IA')
   await vi.waitFor(async () => expect(await ui.getByLabel('Título').inputValue()).toBe('Título do modelo'))
   expect(system.authorization).toBe('Bearer sk-segredo-123')
   expect(system.model).toBe('modelo-teste')
@@ -190,6 +190,8 @@ it('a conexão com a Anthropic funciona pela rede do aplicativo', async () => {
 
 it('trocar de servidor apaga a chave do servidor anterior', async () => {
   await go('Configurações')
+  // O texto escrito pela IA no teste anterior não foi salvo.
+  await go('Sair sem salvar')
   const openai = ui.getByRole('group', { name: 'OpenAI ou compatível' })
   await openai.getByText('Chave guardada no cofre').waitFor()
   await openai.getByLabel('Endereço do servidor').fill('https://outro.invalid/v1')

@@ -1,26 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { CONNECTOR_NAME } from '../../shared/connectors'
-import { SEVERITIES, SEVERITY_LABEL, type BugText, type Evidence, type Settings } from '../../shared/types'
+import { SEVERITIES, SEVERITY_LABEL, type AiChoice, type BugText, type Evidence, type Settings } from '../../shared/types'
+import { AiSelect, aiName, usualAi } from './AiSelect'
 import { messageOf } from './bridge'
+import { setUnsaved } from './unsaved'
 
 interface Props {
   initial: BugText
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
-  ask: (note: string) => Promise<BugText>
+  ask: (note: string, ai: AiChoice) => Promise<BugText>
   submit: (text: BugText) => Promise<unknown>
   submitLabel: string
   /** Rótulo da ação que pede o texto à IA e já salva. */
   createLabel?: string
+  /** Para um bug já salvo: só salva o que mudou, e sair com mudança pergunta antes. */
+  onEditing?: (on: boolean) => void
 }
 
-export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel }: Props) {
+export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel, onEditing }: Props) {
   const [text, setText] = useState(initial)
   const [previous, setPrevious] = useState<BugText | null>(null)
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const ai = CONNECTOR_NAME[settings.connector]
+  const [ai, setAi] = useState<AiChoice>(usualAi(settings))
+  const changed = (['title', 'description', 'severity'] as const).some((key) => text[key] !== initial[key])
+  useEffect(() => {
+    if (!onEditing) return
+    setUnsaved(changed ? 'o bug' : null)
+    onEditing(changed)
+  }, [changed])
+  useEffect(() => () => void (onEditing && setUnsaved(null)), [])
 
   const during = async (kind: 'ia' | 'salvar', work: () => Promise<unknown>) => {
     setBusy(kind)
@@ -34,7 +44,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
     }
   }
   const organize = async () => {
-    const answer = await ask([text.title, text.description].filter(Boolean).join('\n\n'))
+    const answer = await ask([text.title, text.description].filter(Boolean).join('\n\n'), ai)
     setPrevious(text)
     setText(answer)
     return answer
@@ -55,10 +65,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
         </label>
         <label>
           Severidade
-          <select
-            value={text.severity}
-            onChange={({ target }) => setText({ ...text, severity: target.value as BugText['severity'] })}
-          >
+          <select value={text.severity} onChange={({ target }) => setText({ ...text, severity: target.value as BugText['severity'] })}>
             {SEVERITIES.map((severity) => (
               <option key={severity} value={severity}>
                 {SEVERITY_LABEL[severity]}
@@ -75,9 +82,11 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
             onChange={({ target }) => setText({ ...text, description: target.value })}
           />
         </label>
+        <AiSelect label="IA" value={ai} onChange={setAi} />
         <div className="row wrap">
           <button type="button" onClick={() => during('ia', organize)}>
-            <Sparkles size={14} className={busy === 'ia' ? 'pulse' : undefined} aria-hidden /> {busy === 'ia' ? `Aguardando ${ai}` : `Organizar com ${ai}`}
+            <Sparkles size={14} className={busy === 'ia' ? 'pulse' : undefined} aria-hidden />{' '}
+            {busy === 'ia' ? `Aguardando ${aiName(ai)}` : 'Organizar com IA'}
           </button>
           {createLabel && (
             <button type="button" onClick={() => during('ia', async () => submit(await organize()))}>
@@ -101,16 +110,16 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
           <input type="checkbox" checked={settings.mask} onChange={({ target }) => void save({ mask: target.checked })} />
           Mascarar dados sensíveis ao enviar à IA e ao exportar
         </label>
-        {!settings.mask && (
-          <p className="warning-text">Senhas, tokens e dados pessoais capturados sairão sem mascaramento.</p>
-        )}
+        {!settings.mask && <p className="warning-text">Senhas, tokens e dados pessoais capturados sairão sem mascaramento.</p>}
         {error && (
           <p className="error-text" role="alert">
             {error}
           </p>
         )}
         <div className="row wrap submit">
-          <button className="primary">{submitLabel}</button>
+          <button className="primary" disabled={onEditing !== undefined && !changed}>
+            {submitLabel}
+          </button>
         </div>
       </fieldset>
     </form>
@@ -118,7 +127,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
 }
 
 export function EvidenceFacts({ evidence }: { evidence: Evidence }) {
-  const { element, request, viewport, test } = evidence
+  const { element, request, viewport, test, apis = [] } = evidence
   const facts: [string, string][] = [
     ['Página', evidence.pageUrl],
     ['Viewport', `${viewport.width} x ${viewport.height}`],
@@ -150,11 +159,22 @@ export function EvidenceFacts({ evidence }: { evidence: Evidence }) {
       ['Resposta', request.responseBody ?? 'Sem corpo'],
     )
   }
+  for (const api of apis) {
+    facts.push([
+      'API acionada',
+      [
+        `${api.method} ${api.url}`,
+        api.status === null ? (api.error ?? 'Sem resposta') : `${api.status} ${api.statusText}`.trim(),
+        ...(api.requestBody ? [`Enviado: ${api.requestBody}`] : []),
+        ...(api.responseBody ? [`Resposta: ${api.responseBody}`] : []),
+      ].join('\n'),
+    ])
+  }
   if (evidence.consoleErrors.length) facts.push(['Console', evidence.consoleErrors.join('\n')])
   return (
     <dl className="facts">
-      {facts.map(([label, value]) => (
-        <div key={label}>
+      {facts.map(([label, value], index) => (
+        <div key={index}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>

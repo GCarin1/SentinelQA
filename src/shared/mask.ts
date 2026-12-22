@@ -1,5 +1,5 @@
 import { isCnpj, isCpf } from './documents'
-import type { Evidence } from './types'
+import type { Evidence, NetworkDetail } from './types'
 
 export const MASK = '[mascarado]'
 
@@ -84,8 +84,19 @@ function decodeURIComponentSafe(text: string): string {
   }
 }
 
+/** Requisição sem senhas, tokens e dados pessoais. */
+export const maskRequest = (request: NetworkDetail): NetworkDetail => ({
+  ...request,
+  url: maskText(request.url),
+  error: request.error && maskText(request.error),
+  requestHeaders: maskHeaders(request.requestHeaders),
+  requestBody: maskBody(request.requestBody),
+  responseHeaders: maskHeaders(request.responseHeaders),
+  responseBody: maskBody(request.responseBody),
+})
+
 export function maskEvidence(evidence: Evidence): Evidence {
-  const { element, request } = evidence
+  const { element, request, apis } = evidence
   return {
     ...evidence,
     pageUrl: maskText(evidence.pageUrl),
@@ -103,14 +114,7 @@ export function maskEvidence(evidence: Evidence): Evidence {
       },
     }),
     element: element && { ...element, selector: maskText(element.selector), text: maskText(element.text), html: maskText(element.html) },
-    request: request && {
-      ...request,
-      url: maskText(request.url),
-      error: request.error && maskText(request.error),
-      requestHeaders: maskHeaders(request.requestHeaders),
-      requestBody: maskBody(request.requestBody),
-      responseHeaders: maskHeaders(request.responseHeaders),
-      responseBody: maskBody(request.responseBody),
-    },
+    request: request && maskRequest(request),
+    ...(apis && { apis: apis.map(maskRequest) }),
   }
 }

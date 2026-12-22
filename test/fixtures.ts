@@ -35,6 +35,8 @@ export const bug: Bug = {
   description: 'Erro para ana@empresa.com',
   severity: 'alta',
   status: 'aberto',
+  origin: null,
+  unseen: false,
   evidence,
   images: [{ name: 'pagina.png', label: 'Página' }],
   links: [],

@@ -75,6 +75,9 @@ export function App() {
   const [openTest, setOpenTest] = useState<number | null>(null)
   const [showDoubts, setShowDoubts] = useState(false)
   const [retest, setRetest] = useState<Retest | null>(null)
+  const unseenBugs = useEvent('unseenBugs', 0)
+  const apiCapture = useEvent('apiCapture', null)
+  const [agentGoal, setAgentGoal] = useState<{ text: string } | null>(null)
   const update = useEvent('update')
   /** Versão que a pessoa deixou para depois, até fechar o aplicativo. */
   const [postponed, setPostponed] = useState<string | null>(null)
@@ -114,13 +117,26 @@ export function App() {
 
   useEffect(() => {
     void reload().finally(() => setReady(true))
+    // O site também aparece na página Agente, onde o painel do lado é outro.
+    const toBrowser = () => setPage((now) => (now === 'agente' ? 'navegador' : now))
     const stops = [
-      sentinel.on('draft', setDraft),
+      sentinel.on('draft', (next) => {
+        setDraft(next)
+        toBrowser()
+      }),
+      sentinel.on('apiCapture', (capture) => capture?.phase === 'espera' && toBrowser()),
+      sentinel.on('agentGoal', (text) => {
+        setAgentGoal({ text })
+        setPage('agente')
+      }),
+      sentinel.on('notice', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
       sentinel.on('scheduled', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
       sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
     ]
     return () => stops.forEach((stop) => stop())
   }, [])
+
+  useEffect(() => void sentinel.setReporting(draft !== null), [draft !== null])
 
   useEffect(() => {
     if (notice?.kind !== 'ok') return
@@ -172,10 +188,17 @@ export function App() {
                 className="nav"
                 title={compact ? label : undefined}
                 aria-current={page === id ? 'page' : undefined}
+                aria-describedby={id === 'bugs' ? 'bugs-novos' : undefined}
                 onClick={() => void canLeave().then((yes) => yes && setPage(id))}
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
+                {id === 'bugs' && unseenBugs > 0 && page !== 'bugs' && (
+                  <small id="bugs-novos" className="count" aria-hidden title={unseenBugs === 1 ? '1 bug novo' : `${unseenBugs} bugs novos`}>
+                    {unseenBugs}
+                    <span className="sr-only">{unseenBugs === 1 ? ' novo' : ' novos'}</span>
+                  </small>
+                )}
                 {id === 'agente' && running.length > 0 && (
                   <small className="running">
                     {running.length} ativo{running.length > 1 && 's'}
@@ -224,6 +247,8 @@ export function App() {
           side={
             page === 'agente' ? (
               <AgentPanel
+                goal={agentGoal}
+                goalTaken={() => setAgentGoal(null)}
                 agents={agents}
                 agent={agent}
                 select={setChosenAgent}
@@ -244,6 +269,7 @@ export function App() {
           save={save}
           draft={draft}
           setDraft={setDraft}
+          apiCapture={apiCapture}
           notify={setNotice}
         />
         {page === 'testes' && (
@@ -282,7 +308,10 @@ export function App() {
             openPage={(url, text) => {
               setPage('navegador')
               void sentinel.navigate(url).then(
-                () => setNotice({ kind: 'ok', text }),
+                (opened) =>
+                  setNotice(
+                    opened ? { kind: 'ok', text } : { kind: 'erro', text: 'A página do bug não abriu. O motivo está abaixo do site.' },
+                  ),
                 (error) => setNotice({ kind: 'erro', text: messageOf(error) }),
               )
             }}

@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { nativeImage, session, WebContentsView, type BaseWindow, type NativeImage } from 'electron'
+import { isApi } from '../../shared/network'
 import type {
+  ApiCapture,
   ConsoleEntry,
   Draft,
   ElementInfo,
@@ -20,6 +22,7 @@ import type { Picked, Recorded } from '../../shared/recording'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
+import { CLICK_BINDING, CLICK_WORLD, ELEMENT_FRAME, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
 import { outline } from './image'
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
@@ -40,7 +43,7 @@ const fromHere = createRequire(__filename)
 let loadedAxe: { source: string; locale: string } | null = null
 const axe = () => (loadedAxe ??= { source: readFileSync(fromHere.resolve('axe-core/axe.min.js'), 'utf8'), locale: readFileSync(fromHere.resolve('axe-core/locales/pt_BR.json'), 'utf8') })
 
-type Emit = <K extends 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'apiCapture' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
 
 /* Recortes do protocolo DevTools usados aqui. */
 interface CdpRequest {
@@ -55,6 +58,32 @@ interface CdpResponse {
   statusText: string
   headers: Record<string, string>
   mimeType: string
+}
+
+/** Elemento sob o cursor no clique com o botão direito. */
+export interface TargetElement {
+  objectId: string
+  name: string
+  info: ElementInfo
+  /** Está em um quadro dentro da página. */
+  framed: boolean
+}
+
+const SCROLL = '({ x: scrollX, y: scrollY })'
+/** Tempo em que as chamadas depois do clique são atribuídas ao elemento. */
+const CAPTURE_WINDOW = 3000
+
+interface Capture {
+  name: string
+  selector: string
+  draft: Draft
+  phase: ApiCapture['phase']
+  /** Intervalo em que as chamadas contam, em ms. Vazio até o clique. */
+  from: number
+  until: number
+  calls: NetworkDetail[]
+  dropped: Set<number>
+  timer?: NodeJS.Timeout
 }
 
 export class SiteBrowser implements BrowserPort {
@@ -82,6 +111,9 @@ export class SiteBrowser implements BrowserPort {
   private blank = true
   private recording: { scriptId: string; onEvent: (event: Recorded) => void } | null = null
   /** Espera um clique para verificar, em vez de relatar um bug. */
+  private capturing: Capture | null = null
+  /** Abre o menu de ações do elemento. */
+  onElementMenu: (target: TargetElement) => void = () => {}
   private onPick: ((picked: Picked) => void) | null = null
 
   constructor(
@@ -117,11 +149,19 @@ export class SiteBrowser implements BrowserPort {
     wc.on('will-navigate', (event) => {
       if (!/^(https?:|about:blank)/i.test(event.url)) event.preventDefault()
     })
+    wc.on('context-menu', (_event, { x, y }) => {
+      if (!current() || !this.canOpenMenu) return
+      this.elementAt(x, y).then(
+        (target) => this.canOpenMenu && this.onElementMenu(target),
+        (error: Error) => this.log('error', `O menu do elemento não abriu: ${error.message}`, 'SentinelQA'),
+      )
+    })
     for (const event of ['did-start-loading', 'did-stop-loading', 'did-navigate-in-page', 'page-title-updated'] as const) {
       wc.on(event as 'did-stop-loading', () => current() && this.emitPage())
     }
     wc.on('did-navigate', (_event, url) => {
       if (!current()) return
+      if (this.capturing?.phase === 'espera') this.endCapture()
       this.loadError = null
       this.blank = url === 'about:blank'
       this.layout()
@@ -160,6 +200,11 @@ export class SiteBrowser implements BrowserPort {
       // A falha chega à interface por did-fail-load.
     }
     return url
+  }
+
+  /** A última página pedida não carregou. */
+  get failedToOpen(): boolean {
+    return this.loadError !== null
   }
 
   goBack(): void {
@@ -236,6 +281,7 @@ export class SiteBrowser implements BrowserPort {
   async automate<T>(viewport: Viewport | null, work: () => Promise<T>): Promise<T> {
     const previous = this.custom
     const { rules } = this
+    this.stopWaiting()
     // O que a pessoa simulou na aba Navegador não muda o resultado de um teste.
     await this.simulate([])
     this.automations++
@@ -484,6 +530,7 @@ export class SiteBrowser implements BrowserPort {
   // ---- Gravação ----
 
   async startCapture(onEvent: (event: Recorded) => void): Promise<void> {
+    this.endCapture()
     await this.setInspecting(false)
     await this.send('Runtime.addBinding', { name: BINDING, executionContextName: RECORDER_WORLD })
     const { identifier } = (await this.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -510,6 +557,7 @@ export class SiteBrowser implements BrowserPort {
   // ---- Inspeção e evidências ----
 
   async setInspecting(on: boolean): Promise<void> {
+    if (on) this.stopWaiting()
     this.inspecting = on
     this.onPick = null
     await this.send('Overlay.setInspectMode', {
@@ -557,6 +605,144 @@ export class SiteBrowser implements BrowserPort {
       evidence: { ...this.evidence(), element },
       images,
     }
+  }
+
+  // ---- Menu do elemento ----
+
+  /** O menu espera a vez: gravação, teste, agente e escolha de elemento usam o clique para outra coisa. */
+  private get canOpenMenu(): boolean {
+    return !this.blank && this.automations === 0 && !this.recording && !this.inspecting
+  }
+
+  private async callOn<T>(objectId: string, functionDeclaration: string): Promise<T> {
+    const { result } = (await this.send('Runtime.callFunctionOn', { objectId, functionDeclaration, returnByValue: true })) as { result: { value?: T } }
+    if (result.value === undefined) throw new Error('Não foi possível ler o elemento.')
+    return result.value
+  }
+
+  /** O cursor chega em pontos da janela, onde a página pode estar reduzida. O protocolo conta desde o começo do documento. */
+  private async elementAt(x: number, y: number): Promise<TargetElement> {
+    const { scale } = this
+    const scroll = await this.evaluate<{ x: number; y: number }>(SCROLL)
+    const at = { x: Math.round(x / scale + scroll.x), y: Math.round(y / scale + scroll.y), ignorePointerEventsNone: true }
+    const { backendNodeId } = (await this.send('DOM.getNodeForLocation', at)) as { backendNodeId: number }
+    const { object } = (await this.send('DOM.resolveNode', { backendNodeId })) as { object: { objectId: string } }
+    const { result } = (await this.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: TARGET_ELEMENT })) as { result: { objectId?: string } }
+    if (!result.objectId) throw new Error('Não foi possível ler o elemento.')
+    const info = await this.callOn<ElementInfo>(result.objectId, DESCRIBE_ELEMENT)
+    const frame = await this.callOn<{ name: string; framed: boolean; x: number; y: number }>(result.objectId, ELEMENT_FRAME)
+    return {
+      objectId: result.objectId,
+      name: frame.name || info.selector,
+      framed: frame.framed,
+      info: { ...info, box: { ...info.box, x: info.box.x + frame.x, y: info.box.y + frame.y } },
+    }
+  }
+
+  /** Só o elemento, mesmo quando uma parte dele está fora da área visível. */
+  async elementImage({ info: { box } }: TargetElement): Promise<NativeImage> {
+    if (box.width < 1 || box.height < 1) throw new Error('Este elemento não ocupa espaço na tela.')
+    const { viewport } = this
+    const visible = box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height
+    if (visible) {
+      const crop = cropTo(await this.capture(), box, viewport.width)
+      if (crop) return crop
+    }
+    const scroll = await this.evaluate<{ x: number; y: number }>(SCROLL)
+    const clip = { x: box.x + scroll.x, y: box.y + scroll.y, width: Math.min(box.width, 8000), height: Math.min(box.height, 8000), scale: 1 }
+    const { data } = (await this.send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true })) as { data: string }
+    return nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+  }
+
+  /** Relato com a imagem só do elemento. As chamadas entram quando já foram capturadas para ele. */
+  async reportElement(target: TargetElement): Promise<Draft> {
+    const { info, name } = target
+    const known = this.capturing?.phase === 'pronto' && this.capturing.selector === info.selector && this.capturing.draft.evidence.pageUrl === this.view.webContents.getURL() ? this.capturing.calls : []
+    return this.withCalls(
+      {
+        id: randomUUID(),
+        title: `Problema em ${name.slice(0, 50)}`,
+        evidence: { ...this.evidence(), consoleErrors: [], element: { ...info, text: '', html: '', styles: {} } },
+        images: [image('elemento.png', 'Elemento', await this.elementImage(target))],
+      },
+      known,
+    )
+  }
+
+  private withCalls(draft: Draft, calls: NetworkDetail[]): Draft {
+    if (!calls.length) return draft
+    return { ...draft, evidence: { ...draft.evidence, apis: calls.map(plainDetail) } }
+  }
+
+  /** Espera a pessoa clicar no elemento e junta as chamadas de API que vierem. O aplicativo nunca clica. */
+  async captureApis(target: TargetElement): Promise<void> {
+    if (target.framed) throw new Error('A captura de APIs não alcança elementos dentro de um quadro da página.')
+    this.endCapture()
+    const draft = await this.reportElement(target)
+    const { frameTree } = (await this.send('Page.getFrameTree')) as { frameTree: { frame: { id: string } } }
+    const { executionContextId } = (await this.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: CLICK_WORLD })) as { executionContextId: number }
+    await this.send('Runtime.addBinding', { name: CLICK_BINDING, executionContextName: CLICK_WORLD })
+    const { node } = (await this.send('DOM.describeNode', { objectId: target.objectId })) as { node: { backendNodeId: number } }
+    const { object } = (await this.send('DOM.resolveNode', { backendNodeId: node.backendNodeId, executionContextId })) as { object: { objectId: string } }
+    this.capturing = { name: target.name, selector: target.info.selector, draft, phase: 'espera', from: 0, until: 0, calls: [], dropped: new Set() }
+    await this.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: WAIT_CLICK, arguments: [{ value: target.info.selector }] })
+    this.emitCapture()
+  }
+
+  private onTargetClick({ from, at }: { from: number; at: number }): void {
+    const { capturing } = this
+    if (capturing?.phase !== 'espera') return
+    Object.assign(capturing, { phase: 'escuta', from, until: at + CAPTURE_WINDOW })
+    this.collectCalls()
+    capturing.timer = setTimeout(() => {
+      this.collectCalls()
+      capturing.phase = 'pronto'
+      this.emitCapture()
+    }, at + CAPTURE_WINDOW + 200 - Date.now())
+  }
+
+  private collectCalls(): void {
+    const { capturing } = this
+    if (!capturing) return
+    if (capturing.phase === 'escuta') {
+      const known = new Set(capturing.calls.map(({ id }) => id))
+      capturing.calls.push(
+        ...this.network.filter((entry) => {
+          const began = Date.parse(entry.startedAt)
+          return isApi(entry) && began >= capturing.from && began <= capturing.until && !known.has(entry.id) && !capturing.dropped.has(entry.id)
+        }),
+      )
+    }
+    this.emitCapture()
+  }
+
+  private emitCapture(): void {
+    const { capturing } = this
+    this.emit('apiCapture', capturing && { element: capturing.name, phase: capturing.phase, calls: capturing.calls.map(toEntry) })
+  }
+
+  dropCall(id: number): void {
+    if (!this.capturing) return
+    this.capturing.dropped.add(id)
+    this.capturing.calls = this.capturing.calls.filter((call) => call.id !== id)
+    this.emitCapture()
+  }
+
+  reportCapture(): Draft {
+    if (this.capturing?.phase !== 'pronto') throw new Error('Esta captura não existe mais. Comece de novo.')
+    return this.withCalls({ ...this.capturing.draft, id: randomUUID(), evidence: { ...this.capturing.draft.evidence, apis: undefined } }, this.capturing.calls)
+  }
+
+  endCapture(): void {
+    if (!this.capturing) return
+    clearTimeout(this.capturing.timer)
+    this.capturing = null
+    this.emitCapture()
+  }
+
+  /** O que já foi capturado continua na tela. */
+  private stopWaiting(): void {
+    if (this.capturing?.phase !== 'pronto') this.endCapture()
   }
 
   async draftFromRequest(id: number): Promise<Draft> {
@@ -614,6 +800,7 @@ export class SiteBrowser implements BrowserPort {
         if (!params.result) this.recording?.onEvent({ type: 'aviso', reason: 'dialogo' })
         return
       case 'Runtime.bindingCalled':
+        if (params.name === CLICK_BINDING) this.onTargetClick(JSON.parse(params.payload) as { from: number; at: number })
         if (params.name === BINDING) this.recording?.onEvent(JSON.parse(params.payload) as Recorded)
         return
       case 'Overlay.inspectNodeRequested':
@@ -749,13 +936,10 @@ export class SiteBrowser implements BrowserPort {
   private flush(): void {
     if (this.flushTimer) clearTimeout(this.flushTimer)
     this.flushTimer = null
+    if (this.capturing && this.capturing.phase !== 'espera') this.collectCalls()
     this.emit(
       'network',
-      this.network.map(
-        ({ id, method, url, type, status, statusText, error, startedAt, durationMs, simulated, interrupted }): NetworkEntry => ({
-          id, method, url, type, status, statusText, error, startedAt, durationMs, ...(simulated ? { simulated } : {}), ...(interrupted ? { interrupted } : {}),
-        }),
-      ),
+      this.network.map(toEntry),
     )
     this.emit('console', this.logs)
   }
@@ -781,6 +965,17 @@ export class SiteBrowser implements BrowserPort {
   private send(method: string, params?: object): Promise<unknown> {
     return this.view.webContents.debugger.sendCommand(method, params)
   }
+}
+
+/** O que a lista mostra, sem cabeçalhos nem corpos. */
+const toEntry = ({ id, method, url, type, status, statusText, error, startedAt, durationMs, simulated, interrupted }: NetworkDetail): NetworkEntry => ({
+  id, method, url, type, status, statusText, error, startedAt, durationMs, ...(simulated ? { simulated } : {}), ...(interrupted ? { interrupted } : {}),
+})
+
+/** Sem os campos internos da escuta da rede. */
+const plainDetail = (entry: NetworkDetail): NetworkDetail => {
+  const { requestHeaders, requestBody, responseHeaders, responseBody } = entry
+  return { ...toEntry(entry), requestHeaders, requestBody, responseHeaders, responseBody }
 }
 
 function image(name: string, label: string, content: NativeImage) {

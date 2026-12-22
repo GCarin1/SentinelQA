@@ -51,7 +51,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
         initial={{ title: draft.title, description: draft.description ?? '', severity: 'media' }}
         settings={settings}
         save={save}
-        ask={(note) => sentinel.askDraft(draft.id, note)}
+        ask={(note, ai) => sentinel.askDraft(draft.id, note, ai)}
         submit={(text) => sentinel.saveBug(draft.id, text).then(onSaved)}
         submitLabel="Salvar bug"
         createLabel="Criar com IA"

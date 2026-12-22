@@ -50,6 +50,7 @@ export function AiSelect({ label, value, onChange }: Props) {
       <label>
         {label}
         <select
+          aria-label={label}
           value={key(value.connector, value.model)}
           onChange={({ target }) => {
             const [connector, ...model] = target.value.split(' ')

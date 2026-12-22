@@ -24,6 +24,8 @@ interface BugRow {
   images: string
   links: string
   status: Bug['status']
+  origin: string
+  unseen: number
   created_at: string
 }
 
@@ -52,6 +54,8 @@ export interface PendingScreen {
 
 export class Store {
   private db: DatabaseSync
+  /** Avisa quando muda a quantidade de bugs ainda não vistos. */
+  onUnseen: (count: number) => void = () => {}
 
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true })
@@ -128,6 +132,11 @@ export class Store {
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'status'").get()) {
       this.db.exec("ALTER TABLE bugs ADD COLUMN status TEXT NOT NULL DEFAULT 'aberto'")
     }
+    // Banco criado antes dos grupos e do aviso de bugs novos: o que já estava salvo conta como visto.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'origin'").get()) {
+      this.db.exec("ALTER TABLE bugs ADD COLUMN origin TEXT NOT NULL DEFAULT 'null'")
+      this.db.exec('ALTER TABLE bugs ADD COLUMN unseen INTEGER NOT NULL DEFAULT 0')
+    }
     // Banco criado antes das tabelas de exemplos.
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('tests') WHERE name = 'examples'").get()) {
       this.db.exec("ALTER TABLE tests ADD COLUMN examples TEXT NOT NULL DEFAULT 'null'")
@@ -192,11 +201,15 @@ export class Store {
     return new Date(time).toISOString()
   }
 
-  addBug(draft: Pick<Draft, 'evidence' | 'images'>, text: BugText, createdAt = this.nextInstant()): Bug {
+  addBug(
+    draft: Pick<Draft, 'evidence' | 'images'>,
+    text: BugText,
+    { createdAt = this.nextInstant(), origin = null, unseen = true }: Partial<Pick<Bug, 'createdAt' | 'origin' | 'unseen'>> = {},
+  ): Bug {
     const images = draft.images.map(({ name, label }) => ({ name, label }))
     const { lastInsertRowid } = this.db
       .prepare(
-        'INSERT INTO bugs (title, description, severity, evidence, images, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO bugs (title, description, severity, evidence, images, origin, unseen, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         text.title,
@@ -204,6 +217,8 @@ export class Store {
         text.severity,
         JSON.stringify(draft.evidence),
         JSON.stringify(images),
+        JSON.stringify(origin),
+        Number(unseen),
         createdAt,
       )
     const id = Number(lastInsertRowid)
@@ -214,9 +229,10 @@ export class Store {
       }
     } catch (error) {
       // Sem as evidências o bug ficaria incompleto sem aviso: desfaz e informa.
-      this.deleteBug(id)
+      this.deleteBugs([id])
       throw error
     }
+    if (unseen) this.onUnseen(this.unseenBugs())
     return this.bug(id)
   }
 
@@ -238,9 +254,36 @@ export class Store {
     return this.bug(id)
   }
 
-  deleteBug(id: number): void {
-    this.db.prepare('DELETE FROM bugs WHERE id = ?').run(id)
-    rmSync(this.imageDir(id), { recursive: true, force: true })
+  /** Apaga só os bugs indicados e as capturas deles. */
+  deleteBugs(ids: number[]): void {
+    const remove = this.db.prepare('DELETE FROM bugs WHERE id = ?')
+    // Dentro de uma importação já existe uma transação aberta.
+    if (ids.length === 1) remove.run(ids[0]!)
+    else this.transaction(() => ids.forEach((id) => remove.run(id)))
+    this.onUnseen(this.unseenBugs())
+    const left = ids.filter((id) => {
+      try {
+        rmSync(this.imageDir(id), { recursive: true, force: true, maxRetries: 3 })
+        return false
+      } catch {
+        return true
+      }
+    })
+    if (left.length) throw new Error(`As capturas destes bugs não puderam ser apagadas do computador: ${left.join(', ')}. Feche os programas que usam a pasta ${this.imageDir(left[0]!)} e apague-a.`)
+  }
+
+  unseenBugs(): number {
+    return (this.db.prepare('SELECT COUNT(*) AS total FROM bugs WHERE unseen = 1').get() as { total: number }).total
+  }
+
+  /** Os bugs como estavam antes da visita, com os novos ainda marcados. */
+  visitBugs(): Bug[] {
+    const bugs = this.bugs()
+    if (bugs.some(({ unseen }) => unseen)) {
+      this.db.exec('UPDATE bugs SET unseen = 0 WHERE unseen = 1')
+      this.onUnseen(0)
+    }
+    return bugs
   }
 
   bug(id: number): Bug {
@@ -548,6 +591,8 @@ function toBug(row: BugRow): Bug {
     images: JSON.parse(row.images),
     links: JSON.parse(row.links),
     status: row.status,
+    origin: JSON.parse(row.origin),
+    unseen: row.unseen === 1,
     createdAt: row.created_at,
   }
 }

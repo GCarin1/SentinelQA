@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,6 +57,8 @@ interface Expanded extends TestCase {
 }
 
 interface Session {
+  /** Identifica esta execução entre as de todos os dias. */
+  run: string
   state: AgentState
   controller: AbortController
   /** Orientações do usuário ainda não entregues à IA. */
@@ -410,6 +412,7 @@ export class Automation {
       throw new Error('O navegador embutido já está em uso. Escolha outro navegador para este agente.')
     }
     const session: Session = {
+      run: randomUUID(),
       controller: new AbortController(),
       inbox: [],
       state: {
@@ -833,7 +836,7 @@ export class Automation {
     if (history.includes(`Defeito relatado: ${text.title}`)) return null
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
-    const bug = this.store.addBug(await port.draft(title, known), { title, description, severity })
+    const bug = this.store.addBug(await port.draft(title, known), { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
     history.push(`Defeito relatado: ${title}`)
     this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)

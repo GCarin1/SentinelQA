@@ -1,5 +1,5 @@
-import { Bug as BugIcon, Flag, Plug, RotateCcw, Search, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Bug as BugIcon, ChevronRight, Flag, Plug, RotateCcw, Search, Square as SquareIcon, SquareCheck, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BUG_STATUSES,
   BUG_STATUS_LABEL,
@@ -10,6 +10,7 @@ import {
   type Settings,
   type Severity,
 } from '../../shared/types'
+import { groupBugs, GROUPINGS, type Grouping } from '../../shared/bug-groups'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import type { TestCase, TestRun } from '../../shared/steps'
@@ -24,6 +25,7 @@ import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { Menu, MenuItem } from './ui/Menu'
 import { Tabs } from './ui/Tabs'
+import { canLeave, hasUnsaved } from './unsaved'
 import { ago } from './ui/time'
 import { Zoom } from './ui/Zoom'
 
@@ -31,6 +33,12 @@ const SEVERITY_TONE: Record<Severity, Tone> = { baixa: 'neutro', media: 'destaqu
 const STATUS_TONE: Record<BugStatus, Tone> = { aberto: 'neutro', corrigido: 'andamento', validado: 'ok' }
 /** O que ainda pede trabalho é o que a página mostra primeiro. */
 const PENDING = 'pendentes'
+
+const GROUPING_KEY = 'bugs-agrupar'
+const savedGrouping = (): Grouping => {
+  const saved = localStorage.getItem(GROUPING_KEY) ?? ''
+  return Object.hasOwn(GROUPINGS, saved) ? (saved as Grouping) : 'execucao'
+}
 
 export interface Retest {
   bugId: number
@@ -87,10 +95,24 @@ export function BugsPage({
   const [status, setStatus] = useState<BugStatus | typeof PENDING | ''>(PENDING)
   /** O bug aberto por outra página, ou que acabou de mudar de status, continua na lista até a pessoa escolher outro. */
   const [kept, setKept] = useState(selected)
+  /** Novos nesta visita: continuam marcados até a pessoa sair da página. */
+  const [fresh, setFresh] = useState<number[]>([])
+  const [grouping, setGrouping] = useState<Grouping>(savedGrouping)
+  const [closed, setClosed] = useState<string[]>([])
+  /** Bugs marcados, ou null fora do modo de seleção. */
+  const [marked, setMarked] = useState<number[] | null>(null)
+  const [editing, setEditing] = useState(false)
   const [tests, setTests] = useState<TestCase[]>([])
   const [sending, setSending] = useState<TrackerId | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
-  const load = () => sentinel.listBugs().then(setBugs).catch(fail)
+  const load = () =>
+    sentinel
+      .visitBugs()
+      .then((list) => {
+        setBugs(list)
+        setFresh((known) => [...new Set([...known, ...list.filter(({ unseen }) => unseen).map(({ id }) => id)])])
+      })
+      .catch(fail)
   const send = async (bug: Bug, target: TrackerId) => {
     const previous = bug.links.findLast((link) => link.target === target)
     if (previous) {
@@ -115,12 +137,24 @@ export function BugsPage({
     }
   }
 
+  /** O bug aberto agora, para os avisos que chegam depois. */
+  const shown = useRef<number | null>(null)
   useEffect(() => {
     void load()
-    void sentinel.listTests().then(setTests, fail)
-    // A IDE reescreveu o bug: o formulário recomeça com o texto novo.
-    return sentinel.on('bugChanged', () => void load().then(() => setRevision((value) => value + 1)))
+    const stops = [
+      // A IDE reescreveu o bug: o formulário recomeça com o texto novo, a não ser que a pessoa esteja editando.
+      sentinel.on('bugChanged', (id) => {
+        const busy = id === shown.current && hasUnsaved()
+        void load().then(() => (busy ? undefined : setRevision((value) => value + (id === shown.current ? 1 : 0))))
+        if (busy) notify({ kind: 'erro', text: `A IDE reescreveu o bug ${id}. Salvar agora troca o texto dela pelo seu.` })
+      }),
+      // Um agente ainda trabalha enquanto a página está aberta.
+      sentinel.on('unseenBugs', (count) => count > 0 && void load()),
+    ]
+    return () => stops.forEach((stop) => stop())
   }, [])
+  // O resultado de um teste pode mudar enquanto a página está aberta.
+  useEffect(() => void sentinel.listTests().then(setTests, fail), [testing, retest?.run])
 
   if (!bugs) return <Skeleton />
   if (bugs.length === 0) {
@@ -128,7 +162,7 @@ export function BugsPage({
       <EmptyState
         Icon={BugIcon}
         title="Nenhum bug salvo"
-        text='No Navegador, use "Relatar elemento" ou escolha uma requisição no painel Rede.'
+        text='No Navegador, clique com o botão direito em um elemento, use "Relatar elemento" ou escolha uma requisição no painel Rede.'
       />
     )
   }
@@ -138,15 +172,40 @@ export function BugsPage({
       (!severity || item.severity === severity) &&
       plain(`${item.title} ${item.id}`).includes(plain(search.trim())),
   )
-  const bug = listed.find(({ id }) => id === selected) ?? listed[0]
-  const remove = async (id: number) => {
-    const yes = await confirmAction({
-      title: `Excluir o bug ${id}?`,
-      text: 'O relato e as capturas dele serão apagados deste computador. Itens já criados em outras ferramentas continuam lá.',
-      action: 'Excluir bug',
-    })
-    if (yes) await sentinel.deleteBug(id).then(load).catch(fail)
+  const groups = groupBugs(listed, grouping)
+  // Durante uma edição, um filtro não troca o bug aberto.
+  const bug = (editing ? bugs : listed).find(({ id }) => id === selected) ?? groups[0]?.bugs[0]
+  shown.current = bug?.id ?? null
+  const open = async (id: number) => {
+    if (id === bug?.id || !(await canLeave())) return
+    setEditing(false)
+    if (id !== kept) setKept(null)
+    select(id)
   }
+  const remove = async (ids: number[]) => {
+    const one = ids.length === 1
+    const yes = await confirmAction({
+      title: one ? `Excluir o bug ${ids[0]}?` : `Excluir os ${ids.length} bugs selecionados?`,
+      text: `${one ? 'O relato e as capturas dele serão apagados' : 'Os relatos e as capturas deles serão apagados'} deste computador. Itens já criados em outras ferramentas continuam lá.`,
+      action: one ? 'Excluir bug' : `Excluir ${ids.length} bugs`,
+    })
+    if (!yes) return
+    if (bug && ids.includes(bug.id)) setEditing(false)
+    await sentinel
+      .deleteBugs(ids)
+      .then(() => {
+        setMarked(null)
+        notify({ kind: 'ok', text: one ? `Bug ${ids[0]} excluído.` : `${ids.length} bugs excluídos.` })
+      })
+      .catch(fail)
+    await load()
+  }
+  const listedIds = listed.map(({ id }) => id)
+  // Um filtro novo tira da seleção o que saiu da lista: nada que a pessoa não vê é apagado.
+  const chosen = marked?.filter((id) => listedIds.includes(id)) ?? null
+  const toggle = (ids: number[]) =>
+    chosen &&
+    setMarked(ids.every((id) => chosen.includes(id)) ? chosen.filter((id) => !ids.includes(id)) : [...new Set([...chosen, ...ids])])
 
   const changeStatus = async (id: number, next: BugStatus) => {
     try {
@@ -162,7 +221,9 @@ export function BugsPage({
   }
   /** O teste pode ter sido excluído, ou o bug pode ter vindo de outro computador. */
   const linked = bug?.evidence.test && tests.find(({ id }) => id === bug.evidence.test!.id)
-  const mine = bug && retest?.bugId === bug.id ? retest : null
+  /** Um resultado mais novo do teste, ou o teste excluído, tira a sugestão da tela. */
+  const current = retest && (!retest.run || (linked && linked.lastRun?.startedAt === retest.run.startedAt))
+  const mine = bug && retest?.bugId === bug.id && current ? retest : null
   const suggestion: BugStatus = mine?.run?.ok ? 'validado' : 'aberto'
 
   const task = ideTasks.find(({ bugId }) => bug && bugId === bug.id)
@@ -189,6 +250,9 @@ export function BugsPage({
             <h2>Bugs</h2>
             <span className="hint">{listed.length === bugs.length ? bugs.length : `${listed.length} de ${bugs.length}`}</span>
             <div className="spacer" />
+            <button className="link" aria-pressed={marked !== null} onClick={() => setMarked(marked ? null : [])}>
+              {marked ? 'Cancelar seleção' : 'Selecionar'}
+            </button>
           </div>
           <label className="search">
             <Search size={14} aria-hidden />
@@ -228,27 +292,79 @@ export function BugsPage({
               </option>
             ))}
           </select>
+          <label className="grouping">
+            Agrupar por
+            <select
+              value={grouping}
+              onChange={({ target }) => {
+                setGrouping(target.value as Grouping)
+                setClosed([])
+                localStorage.setItem(GROUPING_KEY, target.value)
+              }}
+            >
+              {Object.entries(GROUPINGS).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {chosen && (
+            <div className="marking" role="group" aria-label="Bugs selecionados">
+              <div className="row">
+                <span>{chosen.length === 1 ? '1 selecionado' : `${chosen.length} selecionados`}</span>
+                <button className="link" onClick={() => toggle(listedIds)}>
+                  {chosen.length === listed.length ? 'Desmarcar todos' : 'Marcar todos'}
+                </button>
+              </div>
+              <button className="danger" disabled={!chosen.length} onClick={() => void remove(chosen)}>
+                <Trash2 size={14} aria-hidden /> Excluir
+              </button>
+            </div>
+          )}
         </header>
         <ul className="bug-list scroll">
-          {listed.map((item) => (
-            <li key={item.id}>
-              <button
-                aria-current={item.id === bug?.id ? 'true' : undefined}
-                onClick={() => {
-                  if (item.id !== kept) setKept(null)
-                  select(item.id)
-                }}
-              >
-                <i className={`edge ${item.severity}`} aria-hidden />
-                <div>
-                  <span>{item.title}</span>
-                  <small>
-                    {BUG_STATUS_LABEL[item.status]}, {SEVERITY_LABEL[item.severity].toLowerCase()}, nº {item.id}, {ago(item.createdAt)}
-                  </small>
-                </div>
-              </button>
-            </li>
-          ))}
+          {groups.flatMap(({ key, title, bugs: inside }) => {
+            const ids = inside.map(({ id }) => id)
+            const all = chosen !== null && ids.every((id) => chosen.includes(id))
+            return [
+              <li key={`g ${key}`} className="folder">
+                <button
+                  aria-expanded={!closed.includes(key)}
+                  title={title}
+                  onClick={() => setClosed(closed.includes(key) ? closed.filter((item) => item !== key) : [...closed, key])}
+                >
+                  <ChevronRight size={14} aria-hidden />
+                  <span>{title}</span>
+                  <small>{inside.length}</small>
+                </button>
+                {chosen && (
+                  <button className="icon" aria-pressed={all} aria-label={`Selecionar o grupo ${title}`} onClick={() => toggle(ids)}>
+                    {all ? <SquareCheck size={15} aria-hidden /> : <SquareIcon size={15} aria-hidden />}
+                  </button>
+                )}
+              </li>,
+              ...(closed.includes(key) ? [] : inside).map((item) => (
+                <li key={item.id}>
+                  <button
+                    aria-current={!chosen && item.id === bug?.id ? 'true' : undefined}
+                    aria-pressed={chosen ? chosen.includes(item.id) : undefined}
+                    onClick={() => (chosen ? toggle([item.id]) : void open(item.id))}
+                  >
+                    <i className={`edge ${item.severity}`} aria-hidden />
+                    {chosen && (chosen.includes(item.id) ? <SquareCheck size={15} aria-hidden /> : <SquareIcon size={15} aria-hidden />)}
+                    <div>
+                      <span>{item.title}</span>
+                      <small>
+                        {fresh.includes(item.id) && <b className="new">Novo, </b>}
+                        {BUG_STATUS_LABEL[item.status]}, {SEVERITY_LABEL[item.severity].toLowerCase()}, nº {item.id}, {ago(item.createdAt)}
+                      </small>
+                    </div>
+                  </button>
+                </li>
+              )),
+            ]
+          })}
         </ul>
       </div>
       {!bug ? (
@@ -280,7 +396,7 @@ export function BugsPage({
                     {ide ? `Enviar para ${ide}` : 'Enviar para a IDE'}
                   </MenuItem>
                 ))}
-                <MenuItem icon={<Trash2 size={14} aria-hidden />} danger onClick={() => void remove(bug.id)}>
+                <MenuItem icon={<Trash2 size={14} aria-hidden />} danger onClick={() => void remove([bug.id])}>
                   Excluir
                 </MenuItem>
               </Menu>
@@ -316,7 +432,8 @@ export function BugsPage({
                 <button
                   disabled={browserBusy || !/^https?:/i.test(bug.evidence.pageUrl)}
                   title="Abre no Navegador a página em que o bug foi relatado"
-                  onClick={() => {
+                  onClick={async () => {
+                    if (!(await canLeave())) return
                     const { width, height } = bug.evidence.viewport
                     openPage(
                       bug.evidence.pageUrl,
@@ -365,7 +482,7 @@ export function BugsPage({
                   }[task.state]
                 }
                 .{' '}
-                <button className="link" onClick={openIde}>
+                <button className="link" onClick={() => void canLeave().then((yes) => yes && openIde())}>
                   Ver na página IDE
                 </button>
               </p>
@@ -382,7 +499,11 @@ export function BugsPage({
                       initial={bug}
                       settings={settings}
                       save={save}
-                      ask={(note) => sentinel.askBug(bug.id, note)}
+                      ask={(note, ai) => sentinel.askBug(bug.id, note, ai)}
+                      onEditing={(on) => {
+                        setEditing(on)
+                        if (on) select(bug.id)
+                      }}
                       submit={async ({ title, description, severity }) => {
                         await sentinel.updateBug(bug.id, { title, description, severity })
                         await load()

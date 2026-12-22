@@ -1,5 +1,5 @@
 import { maskEvidence, maskText } from './mask'
-import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type Evidence } from './types'
+import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type Evidence, type NetworkDetail } from './types'
 
 /** Cerca maior que qualquer sequência de crases do conteúdo, para o bloco não fechar antes da hora. */
 function fence(content: string, lang = ''): string {
@@ -68,15 +68,11 @@ export function evidenceToMarkdown(e: Evidence): string {
       `- Dimensões: ${box.width} x ${box.height} px`,
       `- Posição na tela: x ${box.x}, y ${box.y}`,
       ...Object.entries(styles).map(([key, value]) => `- ${key}: ${value}`),
-      '',
-      fence(html, 'html'),
+      ...(html ? ['', fence(html, 'html')] : []),
     )
   }
-  if (e.request) {
-    const r = e.request
+  const call = (r: NetworkDetail, level: string) => {
     out.push(
-      '',
-      '## Requisição',
       '',
       `- Método: ${r.method}`,
       `- URL: ${r.url}`,
@@ -84,13 +80,25 @@ export function evidenceToMarkdown(e: Evidence): string {
       `- Duração: ${r.durationMs === null ? 'não medida' : `${r.durationMs} ms`}`,
     )
     if (r.error) out.push(`- Erro: ${line(r.error)}`)
-    out.push('', '### Cabeçalhos da requisição', '', fence(headers(r.requestHeaders)))
-    if (r.requestBody) out.push('', '### Corpo da requisição', '', fence(r.requestBody, langOf(r.requestBody)))
-    out.push('', '### Cabeçalhos da resposta', '', fence(headers(r.responseHeaders)))
-    if (r.responseBody) out.push('', '### Resposta', '', fence(r.responseBody, langOf(r.responseBody)))
+    out.push('', `${level} Cabeçalhos da requisição`, '', fence(headers(r.requestHeaders)))
+    if (r.requestBody) out.push('', `${level} Corpo da requisição`, '', fence(r.requestBody, langOf(r.requestBody)))
+    out.push('', `${level} Cabeçalhos da resposta`, '', fence(headers(r.responseHeaders)))
+    if (r.responseBody) out.push('', `${level} Resposta`, '', fence(r.responseBody, langOf(r.responseBody)))
+  }
+  if (e.request) {
+    out.push('', '## Requisição')
+    call(e.request, '###')
   }
   if (e.consoleErrors.length) {
     out.push('', '## Erros no console', '', fence(e.consoleErrors.join('\n')))
+  }
+  // Por último: no pedido à IA, um corte por tamanho não pode tirar o resto da evidência.
+  if (e.apis?.length) {
+    out.push('', '## APIs acionadas pelo elemento')
+    for (const api of e.apis) {
+      out.push('', `### ${api.method} ${code(line(api.url))}`)
+      call(api, '####')
+    }
   }
   return out.join('\n')
 }
