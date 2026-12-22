@@ -108,7 +108,7 @@ it('um arquivo danificado ou alterado não grava nada', () => {
   const broken: [Uint8Array, string][] = [
     [strToU8('não é zip'), 'não é um perfil'],
     [zipSync({ 'outro.txt': strToU8('x') }), 'não é um perfil'],
-    [edited((data) => (data.formato = 4)), 'versão mais nova'],
+    [edited((data) => (data.formato = 5)), 'versão mais nova'],
     [edited((data) => (data.testes[0].steps[0].url = 'file:///C:/Windows')), 'teste 1'],
     [edited((data) => (data.testes[0].steps[1].action = 'apagar')), 'teste 1'],
     [edited((data) => (data.testes[0].steps[1] = { action: 'simular', method: '', url: '/a', effect: 'resposta', status: 302 })), 'teste 1'],
@@ -202,4 +202,32 @@ it('leva métodos e dúvidas, e um nome já usado por outro método ganha um nú
   expect(fresh.doubts()).toMatchObject([{ title: 'Qual o limite?', answer: 'Vale 20' }])
   importProfile(fresh, file)
   expect([fresh.methods().length, fresh.tests().length, fresh.doubts().length]).toEqual([2, 2, 1])
+})
+
+it('leva e traz as telas, e um perfil antigo entra sem conversão', () => {
+  const element = { id: 'e1', name: 'Senha', kind: 'textbox', selectors: ['rotulo=Senha', '#senha'], status: 'estavel' as const, checkedAt: '2026-12-22T12:00:00.000Z' }
+  const screen = { id: 't1', name: 'Login', url: '/login', elements: [element] }
+  source.saveSiteScreen(screen)
+  source.rewriteSteps({ id: 1, steps: steps.with(1, { ...steps[1]!, target: { label: 'Senha', selectors: element.selectors, element: 'e1' } } as Step), lastRun: null })
+  const file = exportProfile(source)
+  importProfile(fresh, file)
+  expect(fresh.siteScreens()).toEqual([screen])
+  expect(fresh.tests()[0]!.steps[1]).toMatchObject({ target: { label: 'Senha', selectors: element.selectors, element: 'e1' } })
+
+  // A correção feita neste computador vale mais que a do arquivo, e nada se repete.
+  fresh.saveSiteScreen({ ...screen, elements: [{ ...element, selectors: ['rotulo=Sua senha'] }] })
+  fresh.rewriteSteps({ id: 1, steps: fresh.tests()[0]!.steps.with(1, { ...steps[1]!, value: '', target: { label: 'Senha', selectors: ['rotulo=Sua senha'], element: 'e1' } } as Step), lastRun: null })
+  expect(importProfile(fresh, file).summary.tests).toBe(0)
+  expect(fresh.siteScreens()[0]!.elements[0]!.selectors).toEqual(['rotulo=Sua senha'])
+
+  const old = new Store(mkdtempSync(join(tmpdir(), 'perfil-c-')))
+  importProfile(old, edited((data) => {
+    data.formato = 3
+    delete data.telas
+    data.testes[0].steps[1].target = { label: 'Senha', selectors: ['texto=label|Senha', '#senha'] }
+  }))
+  expect(old.siteScreens()).toEqual([])
+  expect(old.tests()[0]!.steps[1]).toMatchObject({ target: { label: 'Senha', selectors: ['texto=label|Senha', '#senha'] } })
+  old.close()
+  expect(() => importProfile(fresh, edited((data) => (data.telas[0].elements[0].selectors = [])))).toThrow('danificado (tela 1)')
 })

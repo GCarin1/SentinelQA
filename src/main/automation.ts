@@ -10,6 +10,7 @@ import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
+import { SiteScreens } from './site-screens'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
 import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
@@ -99,6 +100,9 @@ export class Automation {
   private batch: { queue: number[]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
 
+  /** Telas guardadas, de onde vêm os elementos dos testes. */
+  readonly screens: SiteScreens
+
   constructor(
     private embedded: SiteBrowser,
     private store: Store,
@@ -106,7 +110,9 @@ export class Automation {
     private model: (choice?: AiChoice) => AskModel,
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
-  ) {}
+  ) {
+    this.screens = new SiteScreens(store, () => this.tests.size > 0)
+  }
 
   get agents(): AgentState[] {
     return this.sessions.map(({ state }) => state)
@@ -245,14 +251,14 @@ export class Automation {
 
   updateSteps(id: number, steps: Step[], examples: Examples | null): TestCase {
     if (this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
-    const checked = checkSteps(steps, this.store.methods())
+    const checked = this.screens.relink(checkSteps(steps, this.store.methods()))
     return this.store.updateTest(id, { steps: checked, examples: examples && checkExamples(examples, checked), lastRun: null })
   }
 
   /** Um teste montado passo a passo passa pela mesma conferência de uma edição. */
   addTest(feature: string, name: string, steps: Step[], examples: Examples | null, viewport: Viewport): TestCase {
     if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
-    const checked = checkSteps(steps, this.store.methods())
+    const checked = this.screens.adopt(checkSteps(steps, this.store.methods()))
     return this.store.addTest({ feature: feature.trim(), name: name.trim(), steps: checked, examples: examples && checkExamples(examples, checked), viewport })
   }
 
@@ -390,13 +396,20 @@ export class Automation {
       return {
         stepIndex,
         ...(called.action === 'usar' && part !== undefined ? { method: called.method, part } : {}),
-        target: { label: element.label, selectors: element.selectors },
+        target: { label: element.label, selectors: element.selectors, ...(step.target.element === undefined ? {} : { element: step.target.element }) },
       }
     })
   }
 
   applyRepair(id: number, { stepIndex, method: name, part, target }: Repair): TestCase {
     const { steps } = this.store.test(id)
+    const screen = target.element === undefined ? undefined : this.store.siteScreens().find(({ elements }) => elements.some((element) => element.id === target.element))
+    if (screen) {
+      // O elemento é um só: a correção chega a todos os testes que o usam.
+      const elements = screen.elements.map((element) => (element.id === target.element ? { ...element, selectors: target.selectors, status: null, checkedAt: null } : element))
+      this.screens.save({ ...screen, elements })
+      return this.store.updateTest(id, { lastRun: null })
+    }
     if (name !== undefined) {
       const method = this.store.methods().find((item) => item.name === name)
       const inner = method?.steps[part ?? -1]
@@ -785,7 +798,7 @@ export class Automation {
       throw new Error('Nenhum teste foi salvo: o agente não verificou nenhum resultado.')
     }
     for (const proposal of named?.methods ?? []) this.propose(context, proposal, first)
-    const useful = reuseMethods(path, this.store.methods())
+    const useful = reuseMethods(this.screens.adopt(path), this.store.methods())
     let scenario: Pick<TestCase, 'steps' | 'examples'> = { steps: useful }
     let note = ''
     if (named?.examples) {
@@ -872,7 +885,7 @@ export class Automation {
     const methods = this.store.methods()
     const known = equivalent(steps, methods)
     if (known) return `O método "${known.name}" já cobre estes passos.`
-    const method = createMethod(name, steps, values, methods)
+    const method = createMethod(name, this.screens.adopt(steps), values, methods)
     let changed = 0
     this.store.transaction(() => {
       this.store.addMethod(method)
@@ -892,7 +905,7 @@ export class Automation {
   saveMethod(name: string, next: { name: string; steps: LeafStep[] }): Method[] {
     const { method, tests } = this.methodInUse(name)
     const others = this.store.methods().filter((item) => item.name !== name)
-    const edited = { ...editedMethod(method, next.steps.map(checkLeaf)), name: checkMethodName(next.name, others) }
+    const edited = { ...editedMethod(method, this.screens.relink(next.steps.map(checkLeaf))), name: checkMethodName(next.name, others) }
     const changed = JSON.stringify(edited.steps) !== JSON.stringify(method.steps)
     this.store.transaction(() => {
       this.store.updateMethod(name, edited)

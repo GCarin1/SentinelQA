@@ -5,6 +5,7 @@ import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
 import { pathParts } from '../shared/response'
 import { checkSimulation, EFFECTS } from '../shared/simulate'
 import { withoutDocuments } from '../shared/documents'
+import { checkScreen, ELEMENT_STATUS, freeName, relink, type SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { DoubtText } from '../shared/doubts'
@@ -17,8 +18,8 @@ import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, ty
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
 
-/** A 2 trouxe métodos, e a 3, simulações e comparação de telas: versões anteriores não sabem executar. */
-const FORMAT = 3
+/** A 2 trouxe métodos, a 3, simulações e comparação de telas, e a 4, telas guardadas: versões anteriores não sabem executar. */
+const FORMAT = 4
 const MAX_SIZE = 500 * 1024 * 1024
 const DATA = 'perfil.json'
 const PNG = [0x89, 0x50, 0x4e, 0x47]
@@ -72,6 +73,7 @@ export function exportProfile(store: Store): Uint8Array {
     },
     testes: tests.map(({ feature, name, steps, examples, tags, covers, folder, session, viewport, createdAt }) => ({ feature, name, steps, examples, tags, covers, folder, session, viewport, createdAt })),
     metodos: methods,
+    telas: store.siteScreens(),
     duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
     bugs,
@@ -135,10 +137,13 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   const added: number[] = []
   try {
     store.transaction(() => {
-      const renamed = importMethods(store, profile.methods)
+      importScreens(store, profile.screens)
+      // Uma tela que já existia vale mais que a do arquivo.
+      const screens = store.siteScreens()
+      const renamed = importMethods(store, profile.methods.map((method) => ({ ...method, steps: relink(method.steps, screens) })))
       const tests = new Set(store.tests().map(testKey))
       for (const original of profile.tests) {
-        const test = { ...original, steps: original.steps.map((step) => (step.action === 'usar' ? { ...step, method: renamed.get(step.method)! } : step)) }
+        const test = { ...original, steps: relink(original.steps, screens).map((step) => (step.action === 'usar' ? { ...step, method: renamed.get(step.method)! } : step)) }
         if (tests.has(testKey(test))) continue
         store.addTest(test, null, test.createdAt)
         summary.tests++
@@ -187,6 +192,24 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
 }
 
 /** Junta os métodos aos que já existem e devolve com que nome cada um ficou neste computador. */
+/** O que já existe fica como está, e recebe só os elementos que faltam. */
+function importScreens(store: Store, screens: SiteScreen[]): void {
+  for (const screen of screens) {
+    const saved = store.siteScreens()
+    const known = saved.find(({ id }) => id === screen.id)
+    if (!known) {
+      store.saveSiteScreen({ ...screen, name: freeName(screen.name, saved.map(({ name }) => name)) })
+      continue
+    }
+    const elements = [...known.elements]
+    for (const element of screen.elements) {
+      if (elements.some(({ id }) => id === element.id)) continue
+      elements.push({ ...element, name: freeName(element.name, elements.map(({ name }) => name)) })
+    }
+    store.saveSiteScreen({ ...known, elements })
+  }
+}
+
 function importMethods(store: Store, methods: Method[]): Map<string, string> {
   return new Map(
     methods.map((method) => {
@@ -331,6 +354,15 @@ const method: Check<Method> = (value, where) => {
   }
 }
 
+const siteScreen: Check<SiteScreen> = (value, where) => {
+  const element = object({ id: string, name: string, kind: string, selectors: array(string), status: nullable(oneOf(ELEMENT_STATUS)), checkedAt: nullable(date) })
+  try {
+    return checkScreen(object({ id: string, name: string, url: string, elements: array(element) })(value, where), [])
+  } catch {
+    throw damaged(where)
+  }
+}
+
 const steps =
   (methods: Method[]): Check<Step[]> =>
   (value, where) =>
@@ -417,6 +449,8 @@ function readData(file: Uint8Array | undefined) {
   return {
     settings: readSettings(source['preferencias']),
     methods,
+    // Ausentes em perfis de versões anteriores.
+    screens: array(siteScreen)(source['telas'] ?? [], 'tela'),
     doubts: array(object({ title: string, document: string, expected: string, actual: string, pageUrl: string, answer: nullable(string), createdAt: date }))(source['duvidas'] ?? [], 'dúvida'),
     tests: array(testCase(methods))(source['testes'], 'teste'),
     knowledge: array(object({ title: string, content: string }))(source['especificacoes'], 'especificação'),

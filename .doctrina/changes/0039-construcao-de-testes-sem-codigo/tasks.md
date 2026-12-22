@@ -10,7 +10,7 @@ archives the change and updates the index, so those are not boxes here.
 - [x] Localizadores por papel, rótulo e texto na gravação, na execução e no código
   Files: src/main/**, src/shared/**, src/preload/index.ts, test/**
   Verify: npx vitest run test/locators.test.ts test/data.test.ts test/methods.test.ts
-- [ ] Telas e elementos guardados, usados pelos testes e propostos a partir dos testes salvos
+- [x] Telas e elementos guardados, usados pelos testes e propostos a partir dos testes salvos
   Files: src/main/**, src/shared/**, src/preload/index.ts, test/**
   Verify: npx vitest run test/screens.test.ts test/profile.test.ts
 - [ ] Construtor em blocos, tela de Telas e elementos, fluxos e suítes na interface, e README

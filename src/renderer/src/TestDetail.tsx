@@ -512,8 +512,10 @@ export function TestDetail({
           <p>
             Trocar "{failed.target.label}" por "{repair.target.label}".
           </p>
-          {repair.method && (
-            <p className="hint">O elemento faz parte do método "{repair.method}". A correção vale para todos os testes que o usam.</p>
+          {repair.target.element !== undefined ? (
+            <p className="hint">O elemento está guardado em uma tela. A correção vale para todos os testes e fluxos que o usam.</p>
+          ) : (
+            repair.method && <p className="hint">O elemento faz parte do fluxo "{repair.method}". A correção vale para todos os testes que o usam.</p>
           )}
           <pre>{`Antes:  ${shownLocator(failed.target.selectors[0])}\nDepois: ${shownLocator(repair.target.selectors[0])}`}</pre>
           <div className="row wrap">
@@ -525,7 +527,7 @@ export function TestDetail({
                   .then(async (next) => {
                     replace(next)
                     setRepair(null)
-                    if (repair.method) await reload()
+                    if (repair.method || repair.target.element !== undefined) await reload()
                     notify({ kind: 'ok', text: 'Correção aplicada. Execute o teste para conferir.' })
                   })
                   .catch(fail)

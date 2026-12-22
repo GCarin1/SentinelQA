@@ -5,6 +5,7 @@ import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
 import type { Method } from '../shared/methods'
+import type { SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
 import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
@@ -95,6 +96,13 @@ export class Store {
         name TEXT NOT NULL UNIQUE,
         params TEXT NOT NULL,
         steps TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS site_screens (
+        position INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        elements TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS doubts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -465,6 +473,23 @@ export class Store {
 
   deleteMethod(name: string): void {
     this.db.prepare('DELETE FROM methods WHERE name = ?').run(name)
+  }
+
+  // ---- Telas do sistema testado ----
+
+  siteScreens(): SiteScreen[] {
+    const rows = this.db.prepare('SELECT id, name, url, elements FROM site_screens ORDER BY position').all() as { id: string; name: string; url: string; elements: string }[]
+    return rows.map(({ id, name, url, elements }) => ({ id, name, url, elements: JSON.parse(elements) }))
+  }
+
+  saveSiteScreen({ id, name, url, elements }: SiteScreen): void {
+    this.db
+      .prepare('INSERT INTO site_screens (id, name, url, elements) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, url = excluded.url, elements = excluded.elements')
+      .run(id, name, url, JSON.stringify(elements))
+  }
+
+  deleteSiteScreen(id: string): void {
+    this.db.prepare('DELETE FROM site_screens WHERE id = ?').run(id)
   }
 
   // ---- Dúvidas ----

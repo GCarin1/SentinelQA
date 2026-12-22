@@ -17,6 +17,7 @@ import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
 import type { Recording } from './recording'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
+import type { PageElement, ScreenProposal, SiteScreen } from './screens'
 import type { Simulation } from './simulate'
 import type { LeafStep, Step, Target, TestCase } from './steps'
 import type { BoardPlaces, BugLink, BusinessmapSettings, JiraSettings, TrackerId } from './trackers'
@@ -530,6 +531,20 @@ export interface Api {
   saveMethod(name: string, next: { name: string; steps: LeafStep[] }): Promise<Method[]>
   /** Desfaz o método e devolve os passos a cada teste. */
   dissolveMethod(name: string): Promise<Method[]>
+  listScreens(): Promise<SiteScreen[]>
+  /** Um id vazio cria. Tirar um elemento em uso só passa com a confirmação da pessoa. */
+  saveScreen(screen: SiteScreen, confirmed?: boolean): Promise<SiteScreen[]>
+  deleteScreen(id: string, confirmed?: boolean): Promise<SiteScreen[]>
+  /** Telas que os testes salvos já usam sem apontar para elas. Nada muda. */
+  proposeScreens(): Promise<ScreenProposal[]>
+  /** Cria as telas confirmadas e aponta os testes para elas. */
+  confirmScreens(proposals: ScreenProposal[]): Promise<{ screens: SiteScreen[]; changed: number }>
+  /** Elementos da página aberta no navegador embutido. */
+  pageElements(): Promise<{ url: string; name: string; elements: PageElement[] }>
+  /** Confere no site aberto como cada elemento é achado. */
+  checkScreen(id: string): Promise<SiteScreen[]>
+  /** Destaca o elemento na página aberta. */
+  showElement(selectors: string[]): Promise<void>
   listDoubts(): Promise<Doubt[]>
   /** A resposta vai ao agente nos próximos pedidos. Null reabre a dúvida. */
   answerDoubt(id: number, answer: string | null): Promise<Doubt[]>

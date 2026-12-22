@@ -272,17 +272,22 @@ export const TARGET_HAS = (text: string) => `(() => {
   return clean(shown).includes(clean(${JSON.stringify(text)}))
 })()`
 
+/** O que a página oferece para guardar em uma tela: onde se age e o que se confere. */
+export const PAGE_ELEMENTS = `(() => {
+  ${HELPERS}
+  ${DESCRIBE}
+  const query = 'a[href],button,input:not([type=hidden]),select,textarea,summary,h1,h2,h3,img[alt]:not([alt=""]),[contenteditable=""],[contenteditable=true],[data-testid],' +
+    ['button','link','checkbox','radio','tab','menuitem','switch','combobox','textbox','alert','status'].map((r) => '[role=' + r + ']').join(',')
+  return [...document.querySelectorAll(query)].filter(visible).slice(0, 200).map((el) => {
+    const selectors = selectorsOf(el)
+    return { name: nameOf(el), kind: roleOf(el) || '', selectors, counts: selectors.map((selector) => find(selector).length) }
+  }).filter((el) => el.selectors.length)
+})()`
+
 /** Quantos elementos visíveis cada forma de achar encontra, na ordem delas. */
 export const COUNT_MATCHES = (elements: string[][]) => `(() => {
   ${HELPERS}
   return ${JSON.stringify(elements)}.map((selectors) => selectors.map((selector) => find(selector).length))
-})()`
-
-/** O elemento que o teste usaria, para destacar na página. */
-export const FIND_TARGET = (selectors: string[]) => `(() => {
-  ${HELPERS}
-  const found = ${JSON.stringify(selectors)}.map(find)
-  return found.find((hits) => hits.length === 1)?.[0] || null
 })()`
 
 export const IS_REFUSED = `window.__sentinelTarget.matches(${JSON.stringify(REFUSED)})`

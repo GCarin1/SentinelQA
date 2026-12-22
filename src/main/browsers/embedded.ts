@@ -19,6 +19,7 @@ import type {
 import { toIssues, issueText, type AccessibilityIssue, type RawIssue } from '../../shared/accessibility'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import { type Picked, type Recorded } from '../../shared/recording'
+import { statusFrom, type ElementStatus, type PageElement } from '../../shared/screens'
 import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
 import type { Step } from '../../shared/steps'
 import { BINDING, PICK, RECORDER } from '../recorder-script'
@@ -26,7 +27,7 @@ import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEMENT, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
 import { cropTo, elementImages, image, outline } from './image'
-import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
+import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
@@ -481,6 +482,41 @@ export class SiteBrowser implements BrowserPort {
     const objectId = await this.audited(selector)
     await this.send('Runtime.callFunctionOn', { objectId, functionDeclaration: "function () { this.scrollIntoView({ block: 'center' }) }" })
     await this.send('Overlay.highlightNode', { objectId, highlightConfig: HIGHLIGHT })
+    setTimeout(() => void this.send('Overlay.hideHighlight').catch(() => {}), 2500)
+  }
+
+  /** O que dá para guardar em uma tela, na página aberta. */
+  async pageElements(): Promise<PageElement[]> {
+    this.checkOpen()
+    const found = await this.evaluate<{ name: string; kind: string; selectors: string[]; counts: number[] }[]>(PAGE_ELEMENTS)
+    return found.map(({ counts, ...element }) => ({ ...element, status: statusFrom(element.selectors, counts) }))
+  }
+
+  async checkElements(elements: string[][]): Promise<ElementStatus[]> {
+    this.checkOpen()
+    const counts = await this.evaluate<number[][]>(COUNT_MATCHES(elements))
+    return elements.map((selectors, index) => statusFrom(selectors, counts[index]!))
+  }
+
+  /** Destaca o elemento que o teste usaria, ou diz por que ele não foi encontrado. */
+  async showElement(selectors: string[]): Promise<void> {
+    this.checkOpen()
+    const { state, count } = await this.evaluate<{ state: string; count?: number }>(LOCATE(selectors))
+    if (state === 'ausente') throw new Error('Nada nesta página corresponde ao elemento. Ele pode estar em outra tela, ou o site mudou.')
+    if (state === 'escondido') throw new Error('O elemento existe nesta página, mas está escondido agora.')
+    if (state === 'repetido') throw new Error(`Há ${count} elementos iguais nesta página, e o teste não saberia qual usar.`)
+    await this.highlightNode('window.__sentinelTarget')
+  }
+
+  private checkOpen(): void {
+    if (this.blank) throw new Error('Abra o sistema testado na aba Navegador.')
+    if (this.automations > 0) throw new Error('O navegador embutido está em uso por um teste ou um agente. Espere terminar.')
+  }
+
+  private async highlightNode(expression: string): Promise<void> {
+    const { result } = (await this.send('Runtime.evaluate', { expression })) as { result: { objectId?: string } }
+    if (!result.objectId) return
+    await this.send('Overlay.highlightNode', { objectId: result.objectId, highlightConfig: HIGHLIGHT })
     setTimeout(() => void this.send('Overlay.hideHighlight').catch(() => {}), 2500)
   }
 

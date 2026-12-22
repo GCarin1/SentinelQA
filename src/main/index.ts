@@ -26,6 +26,7 @@ import { summarizeOpenApi } from '../shared/openapi'
 import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
 import { openMethods, reuseMethods } from '../shared/methods'
+import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
 import { requestToTest, toCurl, toHar } from '../shared/network'
 import { maskRequest } from '../shared/mask'
@@ -195,7 +196,7 @@ async function createWindow(): Promise<void> {
   const recorder = new Recorder(
     browser,
     () => automation.holdEmbedded(),
-    (test) => store.addTest({ ...test, steps: reuseMethods(test.steps, store.methods()) }),
+    (test) => store.addTest({ ...test, steps: reuseMethods(automation.screens.adopt(test.steps), store.methods()) }),
     (state) => emit('recording', state),
     () => store.settings().mask,
   )
@@ -625,6 +626,20 @@ async function createWindow(): Promise<void> {
     listMethods: async () => store.methods(),
     saveMethod: async (name, next) => automation.saveMethod(name, next),
     dissolveMethod: async (name) => automation.dissolveMethod(name),
+    listScreens: async () => store.siteScreens(),
+    saveScreen: async (screen, confirmed) => automation.screens.save(screen, confirmed),
+    deleteScreen: async (id, confirmed) => automation.screens.delete(id, confirmed),
+    proposeScreens: async () => proposeScreens(store.tests(), store.methods(), store.siteScreens()),
+    confirmScreens: async (proposals) => automation.screens.confirm(proposals),
+    pageElements: async () => ({ url: screenPath(browser.url), name: screenName(browser.url), elements: await browser.pageElements() }),
+    async checkScreen(id) {
+      const screen = store.siteScreens().find((item) => item.id === id)
+      if (!screen) throw new Error('Esta tela não existe mais.')
+      // Em outra página, tudo apareceria como não achado.
+      if (browser.url && screen.url && screenPath(browser.url) !== screen.url) throw new Error(`O navegador está em ${screenPath(browser.url)}. Abra ${screen.url} para conferir a tela ${screen.name}.`)
+      return automation.screens.checked(id, await browser.checkElements(screen.elements.map(({ selectors }) => selectors)))
+    },
+    showElement: (selectors) => browser.showElement(selectors),
     listDoubts: async () => store.doubts(),
     async answerDoubt(id, answer) {
       store.answerDoubt(id, answer?.trim() || null)
