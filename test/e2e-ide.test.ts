@@ -45,6 +45,8 @@ it('conecta o Cursor e o Claude Code pela interface, sem terminal', async () => 
   expect((await ide.start()).serverInfo.name).toBe('sentinelqa')
   const { result } = await ide.request('tools/list')
   expect(result.tools.length).toBeGreaterThan(10)
+  // O Claude Code trocaria um resultado grande por um arquivo se a ferramenta não pedisse mais espaço.
+  for (const { _meta } of result.tools) expect(_meta['anthropic/maxResultSizeChars']).toBe(500_000)
 })
 
 it('a IDE testa o sistema por conta própria, com as ferramentas do aplicativo', async () => {
@@ -72,7 +74,7 @@ it('a IDE testa o sistema por conta própria, com as ferramentas do aplicativo',
 })
 
 it('o agente da IDE lê um método salvo e o usa em um passo', async () => {
-  expect(await ide.tool('consultar_especificacoes')).toContain('- Conferir saudação (perfil): vejo o texto "Bem-vinda, <perfil>"; não vejo o texto "Erro"')
+  expect(await ide.tool('consultar_especificacoes')).toContain('Conferir saudação (perfil): 1. vejo o texto "Bem-vinda, <perfil>"; 2. não vejo o texto "Erro"')
   const page = await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Acesso do cliente' })
   const after = await ide.tool('navegador_agir', {
     acoes: [

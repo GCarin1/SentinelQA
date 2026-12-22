@@ -46,3 +46,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0047-modelo-e-consumo-na-ide — Modelo e consumo na IDE (specs: ponte-ide MODIFIED)
 - 2026-12-22 — 0048-conhecimento-aprendido-pelo-agente — Conhecimento aprendido pelo agente (specs: base-de-conhecimento MODIFIED)
 - 2026-12-22 — 0049-atualizar-sem-reinicio-forcado — Atualizar sem reinício forçado (specs: distribuicao MODIFIED)
+- 2026-12-22 — 0051-teto-por-pedido-de-ia — Teto por pedido de IA (specs: modo-agente MODIFIED, observabilidade MODIFIED, ponte-ide MODIFIED)

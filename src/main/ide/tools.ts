@@ -1,7 +1,7 @@
-import { parsePlace } from '../agents/protocol'
+import { charsFor } from '../../shared/budget'
+import { fitReferences, parsePlace } from '../agents/protocol'
 import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
-import { TESTING_KNOWLEDGE, selectKnowledge } from '../../shared/knowledge'
-import { answersAsKnowledge } from '../../shared/doubts'
+import { TESTING_KNOWLEDGE } from '../../shared/knowledge'
 import { bugToMarkdown } from '../../shared/markdown'
 import { maskText } from '../../shared/mask'
 import { signature } from '../../shared/methods'
@@ -21,6 +21,16 @@ export interface IdeEvents {
 }
 
 type Args = Record<string, unknown>
+
+const TITLES: Record<string, string> = {
+  especificacoes_do_sistema: 'Especificações do sistema',
+  metodos_existentes: 'Métodos existentes, para a ação usar-metodo',
+  testes_existentes: 'Testes salvos',
+  testes_relacionados:
+    'Testes salvos ligados ao assunto. Se um já faz o que foi pedido, não refaça: indique o número dele. Para repetir um trecho, inclusive um login com a senha guardada, use a ação usar-passos',
+  aprendizados: 'Aprendizados de pedidos anteriores',
+  duvidas_abertas: 'Dúvidas em aberto, que esperam a resposta do usuário',
+}
 
 const string = (args: Args, key: string): string => {
   const value = args[key]
@@ -66,10 +76,11 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       return used ? next : `Esse pedido já tinha sido encerrado, e a resposta foi descartada.\n\n${next}`
     },
     consultar_especificacoes(args) {
-      const specs = selectKnowledge(store.knowledge(), String(args['assunto'] ?? ''))
-      const answers = answersAsKnowledge(store.doubts())
-      const methods = store.methods().map((method) => `- ${signature(method)}: ${method.steps.map(describeStep).join('; ')}`)
-      return `Especificações do sistema:\n${clean(specs) || 'O usuário não cadastrou especificações.'}\n\n${answers && `Dúvidas já respondidas pelo usuário:\n${clean(answers)}\n\n`}Métodos existentes, para a ação usar-metodo:\n${clean(methods.join('\n')) || 'Nenhum.'}\n\nTestes salvos ligados ao assunto. Se um já faz o que foi pedido, não refaça: indique o número dele. Para repetir um trecho, inclusive um login com a senha guardada, use a ação usar-passos:\n${clean(automation.related(String(args['assunto'] ?? ''), new Set()).join('\n')) || 'Nenhum.'}\n\nAprendizados de pedidos anteriores:\n${clean(automation.lessons(String(args['assunto'] ?? ''))) || 'Nenhum.'}\n\nDados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean(automation.environmentData().join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      const known = automation.known(String(args['assunto'] ?? ''), [])
+      const rest = `Dados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean((known.data ?? []).join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      const room = charsFor(store.settings().contextLimits.remote) - rest.length - 1_800
+      const blocks = fitReferences(known, room, known.mask).map(({ tag, text }) => `${TITLES[tag]}:\n${text}`)
+      return [...blocks, rest].join('\n\n')
     },
     registrar_aprendizado: (args) => running().learn({ title: string(args, 'titulo'), content: string(args, 'texto') }),
     async navegador_iniciar(args) {

@@ -13,6 +13,7 @@ import type { ConnectorStatus, Settings, UpdateState } from '../../shared/types'
 import { isTestVersion, type UpdateChannel } from '../../shared/version'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { ContextSettings } from './ContextSettings'
 import { EnvironmentSettings } from './EnvironmentSettings'
 import { checkConnectors } from './AiSelect'
 import { IdeSettings } from './IdeSettings'
@@ -191,6 +192,7 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
                 <div className="cards">{ids.map(card)}</div>
               </div>
             ))}
+            <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>
         )}
         {section === 'ambientes' && <EnvironmentSettings settings={settings} save={save} notify={notify} />}

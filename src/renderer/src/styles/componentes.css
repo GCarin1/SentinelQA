@@ -112,3 +112,31 @@ details[open] > :not(summary) { animation: rise var(--base) var(--ease); }
   position: relative;
   font-variant-numeric: tabular-nums;
 }
+
+/* Limite de tokens por pedido e o tamanho de cada parte. */
+.context-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+.context-limits .row {
+  align-items: end;
+}
+.context-parts {
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 260px) max-content;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+.context-parts dt,
+.context-parts dd {
+  margin: 0;
+}
+.context-parts dt {
+  color: var(--muted);
+}
+.context-parts dd {
+  font-variant-numeric: tabular-nums;
+}

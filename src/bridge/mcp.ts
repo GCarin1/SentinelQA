@@ -94,7 +94,8 @@ async function answer({ id, method, params = {} }: Message): Promise<unknown> {
     case 'ping':
       return {}
     case 'tools/list':
-      return { tools: IDE_TOOLS }
+      // Sem isto, o Claude Code troca um pedido com mais de 50 mil caracteres por um arquivo, que o agente não deve abrir.
+      return { tools: IDE_TOOLS.map((tool) => ({ ...tool, _meta: { 'anthropic/maxResultSizeChars': 500_000 } })) }
     case 'tools/call': {
       const name = String(params['name'])
       if (!IDE_TOOLS.some((tool) => tool.name === name)) throw new RpcError(-32602, `Ferramenta desconhecida: ${name}`)

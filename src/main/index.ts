@@ -5,7 +5,8 @@ import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
-import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Settings } from '../shared/types'
+import { checkLimits } from '../shared/budget'
+import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -248,7 +249,7 @@ async function createWindow(): Promise<void> {
   const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
     const { connector, model } = selected(ai)
     const started = Date.now()
-    const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> = {}) =>
+    const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> & Partial<Pick<Run, 'context'>> = {}) =>
       store.addRun({
         kind: 'texto',
         title: note.split('\n')[0]?.slice(0, 200) || 'Texto de bug',
@@ -260,11 +261,12 @@ async function createWindow(): Promise<void> {
         model: answer.model ?? (model || null),
         costUsd: answer.costUsd ?? null,
         ...(answer.estimatedTokens !== undefined && { estimatedTokens: answer.estimatedTokens }),
+        ...(answer.context && { context: answer.context }),
         browser: null,
         actions: [],
       })
     try {
-      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask)
+      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask, store.settings().contextLimits)
       record(null, answer)
       return text
     } catch (error) {
@@ -770,6 +772,7 @@ async function createWindow(): Promise<void> {
         const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
         patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
       }
+      if (patch.contextLimits) patch = { ...patch, contextLimits: checkLimits(patch.contextLimits) }
       if (patch.ideModels) {
         const before = store.settings().ideModels
         const next = Object.fromEntries(Object.entries(patch.ideModels).map(([client, choice]) => [client, checkIdeModel(choice)]))

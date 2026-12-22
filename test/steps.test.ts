@@ -1,7 +1,8 @@
 import { withoutSecrets } from '../src/shared/data'
 import { describe, expect, it } from 'vitest'
-import { buildAgentPrompt, parseTurn, toStep } from '../src/main/agents/protocol'
-import { selectKnowledge, TESTING_KNOWLEDGE } from '../src/shared/knowledge'
+import { buildAgentPrompt, NO_REFERENCES, parseTurn, toStep } from '../src/main/agents/protocol'
+import { pick } from '../src/shared/budget'
+import { knowledgeItems, TESTING_KNOWLEDGE } from '../src/shared/knowledge'
 import { toGherkin, toPlaywright, type Step } from '../src/shared/steps'
 
 const target = (label: string, ...selectors: string[]) => ({ label, selectors })
@@ -70,9 +71,9 @@ describe('protocolo do agente', () => {
 
 it('sem especificação cadastrada, a IA ainda recebe a base de testes', () => {
   const prompt = buildAgentPrompt({
-    mode: 'teste', goal: 'ana@empresa.com entra', context: '', site: null, methods: [], tests: [], related: [], doubts: [], knowledge: '', base: TESTING_KNOWLEDGE, history: ['Feito: preencho com ana@empresa.com'],
+    mode: 'teste', goal: 'ana@empresa.com entra', context: '', site: null, ...NO_REFERENCES, limit: 15_000, base: TESTING_KNOWLEDGE, history: ['Feito: preencho com ana@empresa.com'],
     page: null, failures: [], consoleErrors: [], turnsLeft: 5, mask: true,
-  })
+  }).text
   expect(prompt).toContain('409 para conflito')
   // O pedido vai como o usuário escreveu; o que veio da execução vai mascarado.
   expect(prompt).toContain('ana@empresa.com entra')
@@ -82,7 +83,7 @@ it('sem especificação cadastrada, a IA ainda recebe a base de testes', () => {
 it('conhecimento grande mantém os trechos ligados ao pedido', () => {
   const filler = Array.from({ length: 60 }, (_, n) => `Parágrafo ${n} sobre logística. ${'texto '.repeat(200)}`).join('\n\n')
   const docs = [{ id: 1, title: 'Regras', content: `${filler}\n\nO desconto do cupom vale uma vez.\n\n${filler}` }]
-  const kept = selectKnowledge(docs, 'validar desconto com cupom', 5000)
+  const kept = pick(knowledgeItems(docs), 'validar desconto com cupom', 5000).text
   expect(kept).toContain('cupom vale uma vez')
   expect(kept.length).toBeLessThan(5100)
 })

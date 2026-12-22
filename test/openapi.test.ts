@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { stringify } from 'yaml'
-import { selectKnowledge } from '../src/shared/knowledge'
+import { pick } from '../src/shared/budget'
+import { knowledgeItems } from '../src/shared/knowledge'
 import { summarizeOpenApi } from '../src/shared/openapi'
 
 const V3 = {
@@ -110,5 +111,5 @@ it('de um contrato grande, a IA recebe a operação do pedido', () => {
   )
   const { title, content } = summarizeOpenApi(JSON.stringify({ ...V3, paths: { ...paths, ...V3.paths } }))!
   expect(content.length).toBeGreaterThan(80_000)
-  expect(selectKnowledge([{ id: 1, title, content }], 'Teste a API que cria pedidos')).toContain('POST /pedidos: Cria um pedido')
+  expect(pick(knowledgeItems([{ id: 1, title, content }]), 'Teste a API que cria pedidos', 12_000).text).toContain('POST /pedidos: Cria um pedido')
 })

@@ -1,3 +1,5 @@
+import type { Item } from './budget'
+
 /** Divergência entre um documento e a tela, que só uma pessoa pode resolver. */
 export interface Doubt {
   id: number
@@ -25,5 +27,7 @@ export const doubtsToMarkdown = (doubts: Doubt[]): string =>
     .join('\n\n')
 
 /** Respostas do usuário, para o agente não perguntar de novo. */
-export const answersAsKnowledge = (doubts: Doubt[]): string =>
-  doubts.filter(({ answer }) => answer).map(({ title, expected, actual, answer }) => `- ${title}. Documento: ${expected} Tela: ${actual} Resposta do usuário: ${answer}`).join('\n')
+export const answerItems = (doubts: Doubt[]): Item[] =>
+  doubts
+    .filter(({ answer }) => answer)
+    .map(({ title, expected, actual, answer }) => ({ head: '# Dúvidas já respondidas pelo usuário', text: `- ${title}. Documento: ${expected} Tela: ${actual} Resposta do usuário: ${answer}`, weight: 3 }))

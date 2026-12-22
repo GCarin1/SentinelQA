@@ -1,3 +1,4 @@
+import type { Item } from './budget'
 import { mapTexts } from './data'
 import { sameElement } from './locators'
 import { expandSteps, sameStep, type Method } from './methods'
@@ -62,6 +63,11 @@ export function relatedPaths(paths: SavedPath[], goal: string, hosts: Set<string
     .map(({ path }) => path)
 }
 
+const pathTitle = ({ id, name, ok }: Pick<SavedPath, 'id' | 'name' | 'ok'>) => `Teste ${id}. ${name} (${ok === null ? 'nunca executado' : ok ? 'passou' : 'falhou'})`
+
+/** O teste inteiro e, quando ele não cabe no pedido, só a existência dele. */
+export const pathItem = (path: SavedPath, goal: string): Item => ({ text: describePath(path, goal), short: `${pathTitle(path)}: ${path.steps.length} passos, com os detalhes fora por falta de espaço` })
+
 /** Texto para a IA. A senha nunca aparece: só que ela existe. */
 export function describePath({ id, name, ok, steps }: SavedPath, goal: string): string {
   const asked = bare(goal)
@@ -69,8 +75,7 @@ export function describePath({ id, name, ok, steps }: SavedPath, goal: string): 
     const same = step.action === 'preencher' && !step.secret && bare(step.value).length > 3 && asked.includes(bare(step.value))
     return `  ${index + 1}. ${describeStep(step)}${same ? ' (o mesmo dado do pedido)' : ''}`
   })
-  const result = ok === null ? 'nunca executado' : ok ? 'passou' : 'falhou'
-  return [`Teste ${id}. ${name} (${result})`, ...lines, ...(steps.length > MAX_STEPS ? [`  ... mais ${steps.length - MAX_STEPS} passos`] : [])].join('\n')
+  return [pathTitle({ id, name, ok }), ...lines, ...(steps.length > MAX_STEPS ? [`  ... mais ${steps.length - MAX_STEPS} passos`] : [])].join('\n')
 }
 
 /** Trecho de um teste salvo que o agente quer repetir. Os números são os dos passos mostrados a ele. */

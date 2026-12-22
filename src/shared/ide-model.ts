@@ -40,9 +40,6 @@ export function modelLabel(client: string, { model, effort, context }: IdeModel)
   return [ideName(client), model, effort && `esforço ${EFFORTS[effort].toLowerCase()}`, context && `contexto ${context}`].filter(Boolean).join(', ')
 }
 
-/** A IDE não informa o consumo. Quatro caracteres por token é a aproximação usual. */
-export const estimateTokens = (text: string): number => Math.ceil(text.length / 4)
-
 export function estimateCost(input: number, output: number, { priceIn, priceOut }: IdeModel): number | null {
   return priceIn === null || priceOut === null ? null : (input * priceIn + output * priceOut) / 1_000_000
 }

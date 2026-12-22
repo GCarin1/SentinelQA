@@ -3,16 +3,17 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MASK, maskText } from '../shared/mask'
-import { TESTING_KNOWLEDGE, selectKnowledge } from '../shared/knowledge'
+import { estimateTokens, limitFor, type ContextUse, type Item } from '../shared/budget'
+import { TESTING_KNOWLEDGE } from '../shared/knowledge'
 import { checkExamples, dataNames, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
 import type { Lesson, LessonText } from '../shared/lessons'
-import { answersAsKnowledge, type DoubtText } from '../shared/doubts'
+import { type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment, type Environment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
-import { describePath, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
+import { pathItem, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
 import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
@@ -24,7 +25,7 @@ import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/sc
 import type { BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import type { Answer, Connector } from './agents/connectors'
-import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
+import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { BrowserPort } from './browsers/port'
@@ -488,6 +489,9 @@ export class Automation {
     const site = hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
     const { connector, model } = this.model(options.ai)
+    const use: ContextUse = { limit: limitFor(this.store.settings().contextLimits, connector.id), calls: 0, largest: 0, parts: {} }
+    // Um pedido que não cabe é recusado aqui, antes de abrir o navegador.
+    buildAgentPrompt({ ...this.known(`${goal} ${context}`, options.docs), goal, mode: options.mode, context, site, history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 1, limit: use.limit })
     const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     let cost: number | null = null
     let tokens: number | undefined
@@ -500,7 +504,7 @@ export class Automation {
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin }
-    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }) }), (work) => this.loop(work, ask, { ...options, site }))
+    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
     return session.state.id
   }
 
@@ -604,7 +608,7 @@ export class Automation {
   private async run(
     session: Session,
     target: Target,
-    source: () => Pick<Run, 'connector' | 'model' | 'costUsd' | 'estimatedTokens'>,
+    source: () => Pick<Run, 'connector' | 'model' | 'costUsd' | 'estimatedTokens' | 'context'>,
     /** Devolve por que terminou, quando há o que dizer. */
     work: (context: Context) => Promise<string | void>,
   ): Promise<void> {
@@ -640,7 +644,7 @@ export class Automation {
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
+  private async loop(context: Context, ask: (prompt: string) => Promise<Answer>, use: ContextUse, { context: extra, docs, site }: Pick<AgentOptions, 'context' | 'docs'> & { site: string | null }): Promise<string> {
     const { session, port, driver, signal, history } = context
     const { goal, mode } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
@@ -652,6 +656,9 @@ export class Automation {
     const asked = new Set<'negativo' | 'teste' | 'senha'>()
     let negative = false
     let badAnswers = 0
+    /** O que está salvo só é relido quando muda: um começo igual pode ser reaproveitado pela IA. */
+    let known = undefined as { key: string; value: ReturnType<Automation['known']> } | undefined
+    const told = new Set<string>()
     for (let turn = 0; turn < turns; turn++) {
       if (signal.aborted) throw new Cancelled()
       if (closing) return askedToEnd
@@ -664,10 +671,21 @@ export class Automation {
         history.push(`Nova orientação do usuário, que vale mais que o pedido inicial: ${text}`)
         hostsIn(text).forEach((host) => allowed.add(host))
       }
-      const prompt = buildAgentPrompt({ ...this.known(`${goal} ${extra}`, docs, allowed), mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn })
+      const key = `${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
+      if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed) }
+      const prompt = buildAgentPrompt({ ...known.value, mode, goal, context: extra, site, history, page, failures: port.failures().slice(-15), consoleErrors: port.consoleErrors(), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
+      const size = estimateTokens(prompt.text)
+      Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
+      for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
+      // Cada tipo de corte é avisado uma vez por execução.
+      const fresh = prompt.left.filter((text) => !told.has(text.replace(/^\d+ /, '').replace(/s\b/g, '')))
+      if (fresh.length) {
+        fresh.forEach((text) => told.add(text.replace(/^\d+ /, '').replace(/s\b/g, '')))
+        this.add(session, 'mensagem', `Para caber em ${use.limit.toLocaleString('pt-BR')} tokens por pedido, ficou de fora: ${fresh.join(', ')}.`)
+      }
       let plan: AgentTurn
       try {
-        plan = parseTurn((await ask(prompt)).text)
+        plan = parseTurn((await ask(prompt.text)).text)
       } catch (error) {
         const reason = (error as Error).message
         if (signal.aborted || !reason.startsWith('resposta') || ++badAnswers > 2) throw error
@@ -738,22 +756,21 @@ export class Automation {
     throw new Error(`O agente não concluiu em ${turns} rodadas.${saved ? ` ${saved === 1 ? 'Um teste foi salvo' : `${saved} testes foram salvos`} até aqui.` : ''} Divida o pedido em partes menores.`)
   }
 
-  /** O que a IA precisa saber e que não depende da página. */
-  private known(goal: string, docs: number[], hosts = new Set<string>()) {
+  /** O que a IA precisa saber e que não depende da página. O montador escolhe o que cabe. */
+  known(goal: string, docs: number[], hosts = new Set<string>()): Omit<PromptInput, 'mode' | 'context' | 'site' | 'history' | 'page' | 'failures' | 'consoleErrors' | 'turnsLeft' | 'limit'> {
     const { mask } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
-    const doubts = this.store.doubts()
-    const answers = answersAsKnowledge(doubts)
     return {
+      goal,
       base: TESTING_KNOWLEDGE,
-      knowledge: [answers && `# Dúvidas já respondidas pelo usuário\n${answers}`, selectKnowledge(chosen.length ? chosen : all, goal)].filter(Boolean).join('\n\n'),
-      methods: (mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods()).slice(-60),
-      tests: this.store.tests().slice(0, 80).map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
+      docs: chosen.length ? chosen : all,
+      doubts: this.store.doubts(),
+      methods: mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods(),
+      tests: this.store.tests().map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
       related: this.related(goal, hosts),
-      lessons: this.lessons(goal),
+      lessons: this.store.lessons.list(),
       data: this.environmentData(),
-      doubts: doubts.filter(({ answer }) => answer === null).map(({ title }) => title),
       mask,
     }
   }
@@ -766,15 +783,8 @@ export class Automation {
   }
 
   /** O que já existe perto do pedido, para a IA partir dali. As senhas ficam de fora. */
-  related(goal: string, hosts: Set<string>): string[] {
-    return relatedPaths(this.paths(), goal, hosts).map((path) => describePath(path, goal))
-  }
-
-  /** Anotações para a IA. As que a pessoa escreveu ou corrigiu vêm marcadas e primeiro. */
-  lessons(goal: string): string {
-    const all = this.store.lessons.list()
-    const docs = (origin: Lesson['origin'], mark: string) => all.filter((item) => item.origin === origin).map(({ title, content }, id) => ({ id, title: `${title} (${mark})`, content }))
-    return [selectKnowledge(docs('pessoa', 'escrito pela pessoa'), goal, 12_000), selectKnowledge(docs('agente', 'anotado por você'), goal, 8_000)].filter(Boolean).join('\n\n')
+  private related(goal: string, hosts: Set<string>): Item[] {
+    return relatedPaths(this.paths(), goal, hosts).map((path) => pathItem(path, goal))
   }
 
   /** Dados que a pessoa cadastrou no ambiente escolhido. O valor de um secreto nunca vai para a IA. */

@@ -55,8 +55,8 @@ it('o texto do chat só chama o agente quando há um modelo escolhido', () => {
 it('estima o consumo pelo texto trocado, e o custo só com os preços', async () => {
   const desk = { state: { online: ['cursor'] }, ask: async () => 'r'.repeat(400) } as unknown as IdeDesk
   const ask = (wanted: IdeModel) => createIdeConnector(desk, async () => [], () => wanted).ask('p'.repeat(4000), 'cursor')
-  expect(await ask(NO_IDE_MODEL)).toMatchObject({ costUsd: null, estimatedTokens: 1100, model: 'Cursor, modelo do chat' })
+  expect(await ask(NO_IDE_MODEL)).toMatchObject({ costUsd: null, estimatedTokens: 1468, model: 'Cursor, modelo do chat' })
   const { costUsd, model } = await ask(choice({ model: 'm', effort: 'high', priceIn: 4, priceOut: 20 }))
-  expect(costUsd).toBeCloseTo(0.006)
+  expect(costUsd).toBeCloseTo(0.008016)
   expect(model).toBe('Cursor, m, esforço alto')
 })

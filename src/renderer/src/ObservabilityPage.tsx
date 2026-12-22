@@ -1,8 +1,9 @@
 import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { BROWSER_LABEL } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
+import type { ContextUse } from '../../shared/budget'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { Badge, StatusIcon } from './ui/Badge'
@@ -356,6 +357,35 @@ function runCost({ costUsd, estimatedTokens }: Run): string {
   return estimatedTokens ? `Cerca de ${money(costUsd)}` : money(costUsd)
 }
 
+/** Quanto cada parte pesou nos pedidos: mostra o que enxugar. */
+function ContextDetail({ use: { calls, largest, limit, parts } }: { use: ContextUse }) {
+  const sorted = Object.entries(parts)
+    .map(([part, total]) => [part, Math.round(total / calls)] as const)
+    .filter(([, size]) => size > 0)
+    .sort((a, b) => b[1] - a[1])
+  const count = (value: number) => value.toLocaleString('pt-BR')
+  return (
+    <>
+      <p>
+        {calls === 1 ? '1 pedido' : `${calls} pedidos`} à IA. O maior teve cerca de {count(largest)} tokens, do limite de {count(limit)}.
+      </p>
+      {sorted.length > 0 && (
+        <dl className="context-parts" aria-label="Média de tokens por parte do pedido">
+          {sorted.map(([part, size]) => (
+            <Fragment key={part}>
+              <dt>{part}</dt>
+              <dd aria-hidden>
+                <progress max={sorted[0]![1]} value={size} />
+              </dd>
+              <dd>{count(size)}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+    </>
+  )
+}
+
 function RunList({ runs }: { runs: Run[] }) {
   const [shown, setShown] = useState(PAGE)
   return (
@@ -379,6 +409,7 @@ function RunList({ runs }: { runs: Run[] }) {
                 'Sem detalhes da conexão'}
             </p>
             {run.message && <p className="error-text">{run.message}</p>}
+            {run.context && <ContextDetail use={run.context} />}
             <ol>
               {run.actions.map((action, index) => (
                 <li key={index} className={action.ok ? undefined : 'error-text'}>

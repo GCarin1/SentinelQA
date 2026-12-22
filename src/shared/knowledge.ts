@@ -1,3 +1,5 @@
+import type { Item } from './budget'
+
 /** Base de práticas de teste que acompanha o aplicativo e vai a cada pedido do agente. Alinhada aos fundamentos do ISTQB. */
 export const TESTING_KNOWLEDGE = `Fundamentos:
 - Testar mostra que há defeitos, não que eles acabaram. Testar tudo é impossível: priorize pelo risco, que é a chance de falhar vezes o impacto.
@@ -67,42 +69,15 @@ export interface KnowledgeDoc {
   content: string
 }
 
-const LIMIT = 40_000
-
-const words = (text: string) =>
-  new Set(
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .match(/[a-z0-9]{4,}/g) ?? [],
-  )
-
-/** Junta as especificações. Quando não cabem, ficam os trechos com mais palavras em comum com o pedido. */
-export function selectKnowledge(docs: KnowledgeDoc[], goal: string, limit = LIMIT): string {
-  const whole = docs.map((doc) => `# ${doc.title}\n${doc.content}`).join('\n\n')
-  if (whole.length <= limit) return whole
-  const wanted = words(goal)
-  const chunks = docs.flatMap((doc) =>
-    split(doc.content).map((text) => ({ text: `# ${doc.title}\n${text}`, score: [...words(text)].filter((word) => wanted.has(word)).length })),
-  )
-  const kept = new Set<(typeof chunks)[number]>()
-  let size = 0
-  for (const chunk of [...chunks].sort((a, b) => b.score - a.score)) {
-    if (size + chunk.text.length > limit) continue
-    kept.add(chunk)
-    size += chunk.text.length + 2
-  }
-  // A ordem original ajuda a leitura.
-  return chunks.filter((chunk) => kept.has(chunk)).map(({ text }) => text).join('\n\n')
-}
+/** Trechos das especificações, para escolher os que cabem no pedido. */
+export const knowledgeItems = (docs: KnowledgeDoc[]): Item[] => docs.flatMap(({ title, content }) => split(content).map((text) => ({ head: `# ${title}`, text })))
 
 function split(content: string): string[] {
   const out: string[] = []
   for (const paragraph of content.split(/\n\s*\n/)) {
     const last = out.at(-1)
-    if (last !== undefined && last.length + paragraph.length < 1500) out[out.length - 1] = `${last}\n\n${paragraph}`
-    else for (let at = 0; at < paragraph.length || at === 0; at += 3000) out.push(paragraph.slice(at, at + 3000))
+    if (last !== undefined && last.length + paragraph.length < 1200) out[out.length - 1] = `${last}\n\n${paragraph}`
+    else for (let at = 0; at < paragraph.length || at === 0; at += 1500) out.push(paragraph.slice(at, at + 1500))
   }
   return out
 }

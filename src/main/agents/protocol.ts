@@ -1,11 +1,13 @@
 import type { Examples } from '../../shared/data'
-import type { LessonText } from '../../shared/lessons'
+import { charsFor, estimateTokens, fullSize, pick, share, type Item } from '../../shared/budget'
+import { knowledgeItems, type KnowledgeDoc } from '../../shared/knowledge'
+import type { Lesson, LessonText } from '../../shared/lessons'
 import { MASK, maskText } from '../../shared/mask'
 import { firstJson, inBlock } from './organize'
 import { checkLeaf } from '../../shared/editing'
 import { asText } from '../../shared/response'
 import type { Effect } from '../../shared/simulate'
-import type { DoubtText } from '../../shared/doubts'
+import { answerItems, type Doubt, type DoubtText } from '../../shared/doubts'
 import { callMethod, findMethod, savedSecrets, signature, type Method } from '../../shared/methods'
 import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step, type Target, type TestCase } from '../../shared/steps'
 import { SEVERITIES, type AgentMode, type NetworkEntry, type Severity } from '../../shared/types'
@@ -143,48 +145,132 @@ Regras:
 - O usuário pode não ser técnico: se o pedido for vago, decida pelo risco e diga em "mensagem" o que escolheu.
 - Escreva em português do Brasil, sem emojis.`
 
-export interface PromptInput {
-  mode: AgentMode
+/** O que o aplicativo já sabe e que não depende da página. */
+export interface References {
   goal: string
+  docs: KnowledgeDoc[]
+  /** Todas as dúvidas: as respondidas orientam, e as abertas não devem se repetir. */
+  doubts: Doubt[]
+  methods: Method[]
+  /** Número e nome dos testes já salvos. */
+  tests: string[]
+  /** Testes salvos mais próximos do pedido, sem as senhas. */
+  related: Item[]
+  lessons: Lesson[]
+}
+export const NO_REFERENCES: Omit<References, 'goal'> = { docs: [], doubts: [], methods: [], tests: [], related: [], lessons: [] }
+
+export interface PromptInput extends References {
+  mode: AgentMode
   /** O que o usuário explicou além do pedido. */
   context: string
   /** Endereço do site aberto, quando o pedido não traz um. */
   site: string | null
-  knowledge: string
   base: string
-  methods: Method[]
-  /** Número e nome dos testes já salvos. */
-  tests: string[]
-  /** Passos dos testes salvos mais próximos do pedido, sem as senhas. */
-  related: string[]
-  /** Anotações de pedidos anteriores e as da pessoa. */
-  lessons?: string
   /** Dados do ambiente escolhido. Os secretos vêm sem o valor. */
   data?: string[]
-  /** Títulos das dúvidas sem resposta. */
-  doubts: string[]
   history: string[]
   page: PageSnapshot | null
   failures: NetworkEntry[]
   consoleErrors: string[]
   turnsLeft: number
   mask: boolean
+  /** Teto do pedido, em tokens. */
+  limit: number
+}
+
+export interface AgentPrompt {
+  text: string
+  /** Tokens de cada parte. */
+  parts: Record<string, number>
+  /** O que não coube, para avisar a pessoa. */
+  left: string[]
 }
 
 /** Os blocos deste pedido que o conteúdo da página também não pode fechar. */
 const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|duvidas_abertas)\b)/gi
 
-const describeMethod = (method: Method) => `${signature(method)}: ${method.steps.map((step, index) => `${index + 1}. ${describeStep(step)}`).join('; ')}`
+type Clean = (text: string) => string
+const cleaner = (mask: boolean): Clean => (text) => inBlock(mask ? maskText(text) : text).replace(OWN_BLOCKS, '&lt;')
 
-export function buildAgentPrompt(input: PromptInput): string {
-  const clean = (text: string) => inBlock(input.mask ? maskText(text) : text).replace(OWN_BLOCKS, '&lt;')
-  return `Você é um analista de QA que opera um navegador para testar um sistema.
+const methodItem = (method: Method): Item => ({ text: `${signature(method)}: ${method.steps.map((step, index) => `${index + 1}. ${describeStep(step)}`).join('; ')}`, short: signature(method) })
+
+const lessonItems = (lessons: Lesson[]): Item[] =>
+  (['pessoa', 'agente'] as const).flatMap((origin) =>
+    lessons
+      .filter((item) => item.origin === origin)
+      .flatMap(({ title, content }) => knowledgeItems([{ id: 0, title: `${title} (${origin === 'pessoa' ? 'escrito pela pessoa' : 'anotado por você'})`, content }]).map((item) => ({ ...item, weight: origin === 'pessoa' ? 2 : 1 }))),
+  )
+
+/** Blocos de referência: nome, peso na divisão do espaço, como avisar o que saiu e o que dizer quando não há nada. */
+const BLOCKS = [
+  { tag: 'especificacoes_do_sistema', part: 'Especificações', weight: 35, left: ['trecho das especificações', 'trechos das especificações'], none: 'O usuário não cadastrou especificações.', items: ({ docs, doubts }: References) => [...answerItems(doubts), ...knowledgeItems(docs)] },
+  { tag: 'metodos_existentes', part: 'Métodos', weight: 17, left: ['método sem os passos', 'métodos sem os passos'], none: 'Nenhum.', items: ({ methods }: References) => methods.map(methodItem) },
+  { tag: 'testes_existentes', part: 'Nomes dos testes', weight: 8, left: ['nome de teste', 'nomes de testes'], none: 'Nenhum.', items: ({ tests }: References) => tests.map((text) => ({ text })) },
+  { tag: 'testes_relacionados', part: 'Testes relacionados', weight: 18, left: ['teste relacionado sem os passos', 'testes relacionados sem os passos'], none: 'Nenhum.', items: ({ related }: References) => related },
+  { tag: 'aprendizados', part: 'Aprendizados', weight: 17, left: ['aprendizado', 'aprendizados'], none: 'Nenhum.', items: ({ lessons }: References) => lessonItems(lessons) },
+  { tag: 'duvidas_abertas', part: 'Dúvidas abertas', weight: 5, left: ['dúvida aberta', 'dúvidas abertas'], none: 'Nenhuma.', items: ({ doubts }: References) => doubts.filter(({ answer }) => answer === null).map(({ title }) => ({ text: title })) },
+]
+
+/** Escolhe, para o espaço dado, o que tem mais a ver com o pedido. Só depende do pedido e do que está salvo: igual entre rodadas, o começo do texto pode ser reaproveitado pela IA. */
+export function fitReferences(input: References, room: number, mask: boolean): { tag: string; part: string; text: string; left: string | null }[] {
+  const clean = cleaner(mask)
+  const all = BLOCKS.map((block) => block.items(input).map((item: Item) => ({ ...item, text: clean(item.text), ...(item.head && { head: clean(item.head) }), ...(item.short && { short: clean(item.short) }) })))
+  const rooms = share(all.map(fullSize), BLOCKS.map(({ weight }) => weight), room)
+  return BLOCKS.map(({ tag, part, left: names, none }, index) => {
+    const { text, left } = pick(all[index]!, input.goal, rooms[index]!)
+    const count = left ? `${left} ${names[left === 1 ? 0 : 1]}` : null
+    return { tag, part, left: count, text: [text || (left ? '' : none), count && `[Por falta de espaço, ficou de fora: ${count}. Foi escolhido o que tem mais a ver com o pedido.]`].filter(Boolean).join('\n') }
+  })
+}
+
+/** Fração do espaço livre reservada ao que muda a cada rodada. Fixa, para o tamanho da página não mexer no começo do pedido. */
+const LIVE_SHARE = 0.45
+/** Abaixo disto, o texto da tela ou o histórico deixam de ser úteis. */
+const LIVE_MIN = 1_500
+/** Menor espaço que ainda permite conduzir a página depois do que a pessoa escreveu. */
+const WORK_MIN = 9_000
+
+const cut = (text: string, size: number) => (text.length > size ? `${text.slice(0, Math.max(0, size))} [cortado]` : text)
+const GUIDANCE = 'Nova orientação do usuário'
+const LASTING = /^(Plano:|Defeito relatado|Dúvida registrada|Anotado|O teste \d)/
+
+/** Orientações da pessoa ficam sempre. Do resto, valem os marcos e as linhas mais recentes. */
+function fitHistory(lines: string[], room: number): { text: string; cut: boolean } {
+  const kept = new Set(lines.flatMap((line, index) => (line.startsWith(GUIDANCE) ? [index] : [])))
+  const short = lines.map((line, index) => (kept.has(index) ? line : cut(line, LIVE_MIN / 2)))
+  let free = room - [...kept].reduce((sum, index) => sum + short[index]!.length + 1, 0)
+  const add = (index: number, floor: number) => {
+    const cost = short[index]!.length + 1
+    if (kept.has(index) || cost > free - floor) return kept.has(index)
+    free -= cost
+    kept.add(index)
+    return true
+  }
+  // Os marcos usam até metade: o que acabou de acontecer decide o próximo passo.
+  const half = free / 2
+  const recent = lines.map((_, index) => index).reverse()
+  for (const index of recent) if (LASTING.test(lines[index]!)) add(index, half)
+  for (const index of recent) if (!add(index, 0)) break
+  const gap = short.findIndex((_, index) => !kept.has(index))
+  const text = short.flatMap((line, index) => [...(index === gap ? ['[Linhas antigas ficaram de fora por falta de espaço. Os números dos passos continuam valendo.]'] : []), ...(kept.has(index) ? [line] : [])]).join('\n')
+  return { text, cut: gap >= 0 }
+}
+
+/** Monta o pedido dentro do teto. As regras, o pedido, os elementos da tela e as orientações da pessoa nunca são cortados. */
+export function buildAgentPrompt(input: PromptInput): AgentPrompt {
+  const clean = cleaner(input.mask)
+  const total = charsFor(input.limit)
+  const rules = `Você é um analista de QA que opera um navegador para testar um sistema.
 
 ${MODE[input.mode]}
 
 ${FORMAT}
 
-<pedido>
+<boas_praticas>
+${input.base}
+</boas_praticas>`
+  const asked = `<pedido>
 ${input.goal}${input.site ? `\nSistema em teste: ${input.site}` : ''}
 </pedido>
 
@@ -192,51 +278,63 @@ ${input.goal}${input.site ? `\nSistema em teste: ${input.site}` : ''}
 ${input.context || 'O usuário não deu mais contexto.'}
 </contexto>
 
-<boas_praticas>
-${input.base}
-</boas_praticas>
-
-<especificacoes_do_sistema>
-${clean(input.knowledge) || 'O usuário não cadastrou especificações.'}
-</especificacoes_do_sistema>
-
-<metodos_existentes>
-${clean(input.methods.map(describeMethod).join('\n')) || 'Nenhum.'}
-</metodos_existentes>
-
-<testes_existentes>
-${clean(input.tests.join('\n')) || 'Nenhum.'}
-</testes_existentes>
-
-<testes_relacionados>
-${clean(input.related.join('\n')) || 'Nenhum.'}
-</testes_relacionados>
-
-<aprendizados>
-${clean(input.lessons ?? '') || 'Nenhum.'}
-</aprendizados>
-
 <dados_do_ambiente>
 ${clean((input.data ?? []).join('\n')) || 'Nenhum.'}
-</dados_do_ambiente>
+</dados_do_ambiente>`
+  // As marcas dos blocos, os avisos de corte e a linha final.
+  const free = total - rules.length - asked.length - 1_800
+  const big = (what: string) => new Error(`${what} no limite de ${input.limit.toLocaleString('pt-BR')} tokens por pedido. Encurte o texto, guarde a parte longa em Conhecimento ou aumente o limite em Configurações.`)
+  if (free < WORK_MIN) throw big('O pedido, o contexto e os dados do ambiente não cabem')
 
-<duvidas_abertas>
-${clean(input.doubts.join('\n')) || 'Nenhuma.'}
-</duvidas_abertas>
+  const { text: pageText = '', ...shape } = input.page ?? {}
+  const elements = clean(describePage(input.page && ({ ...shape, text: '' } as PageSnapshot)))
+  const visible = clean(pageText)
+  const failures = clean(describeFailures(input.failures, input.consoleErrors))
+  const history = input.history.map(clean)
+  const guidance = history.filter((line) => line.startsWith(GUIDANCE)).reduce((sum, line) => sum + line.length + 1, 0)
+  const past = history.reduce((sum, line) => sum + line.length + 1, 0)
+  const needed = elements.length + failures.length + guidance + Math.min(visible.length, LIVE_MIN) + Math.min(past - guidance, LIVE_MIN)
+  if (needed > free) throw big('Os elementos desta tela não cabem')
+  const live = Math.max(Math.floor(free * LIVE_SHARE), needed)
+  const [historyRoom, textRoom] = share([past - guidance, visible.length], [1, 1], live - elements.length - failures.length - guidance) as [number, number]
+
+  const references = fitReferences({ ...input, goal: `${input.goal} ${input.context}` }, free - live, input.mask)
+  const before = fitHistory(history, historyRoom + guidance)
+  const shown = visible.length > textRoom ? `${visible.slice(0, textRoom)}\n[O texto da tela continua, mas não coube aqui. Os elementos acima estão completos.]` : visible
+
+  const text = `${rules}
+
+${asked}
+
+${references.map(({ tag, text: body }) => `<${tag}>\n${body}\n</${tag}>`).join('\n\n')}
 
 <historico>
-${clean(input.history.join('\n')) || 'Nada executado ainda.'}
+${before.text || 'Nada executado ainda.'}
 </historico>
 
 <pagina_atual>
-${clean(describePage(input.page))}
+${elements}${shown}
 </pagina_atual>
 
 <falhas_observadas>
-${clean(describeFailures(input.failures, input.consoleErrors))}
+${failures}
 </falhas_observadas>
 
 Restam ${input.turnsLeft} rodadas. ${input.turnsLeft <= 2 ? 'Conclua agora.' : ''}`
+  return {
+    text,
+    left: [...references.flatMap(({ left }) => left ?? []), ...(shown !== visible ? ['parte do texto da tela'] : []), ...(before.cut ? ['parte antiga do histórico'] : [])],
+    parts: Object.fromEntries(
+      [
+        ['Instruções', rules],
+        ['Pedido e dados', asked],
+        ...references.map(({ part, text: body }) => [part, body]),
+        ['Histórico', before.text],
+        ['Tela', elements + shown],
+        ['Falhas da página', failures],
+      ].map(([part, body]) => [part, estimateTokens(body!)]),
+    ),
+  }
 }
 
 export function describePage(page: PageSnapshot | null): string {
@@ -254,8 +352,8 @@ ${page.text}`
 export function describeFailures(failures: NetworkEntry[], consoleErrors: string[]): string {
   return (
     [
-      ...failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${entry.url} -> ${entry.status ?? entry.error}${entry.simulated ? ' (simulada por você)' : ''}`),
-      ...consoleErrors.map((text) => `Console: ${text}`),
+      ...failures.map((entry) => `Requisição ${entry.id}: ${entry.method} ${cut(entry.url, 300)} -> ${entry.status ?? entry.error}${entry.simulated ? ' (simulada por você)' : ''}`),
+      ...consoleErrors.map((text) => `Console: ${cut(text, 250)}`),
     ].join('\n') || 'Nenhuma.'
   )
 }

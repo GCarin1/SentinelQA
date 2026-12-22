@@ -1,3 +1,4 @@
+import { DEFAULT_LIMITS, type ContextLimits, type ContextUse } from './budget'
 import type { ElementMeasures } from './element-style'
 import type { Mark } from './marks'
 import type { TestSession } from './session'
@@ -182,6 +183,8 @@ export interface Settings {
   ideOnly: boolean
   /** Modelo que cada IDE usa nos pedidos do aplicativo. Ausente é o do chat dela. */
   ideModels: Record<string, IdeModel>
+  /** Teto de tokens de cada pedido de IA. */
+  contextLimits: ContextLimits
   /** Última resposta do Claude Code sobre a conexão: consultar de novo abriria o programa dele. */
   claudeConnected: boolean
   /** Endereço do servidor de cada conexão por API ou modelo local. */
@@ -224,6 +227,7 @@ export const DEFAULT_SETTINGS: Settings = {
   models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '', ide: '' },
   ideOnly: false,
   ideModels: {},
+  contextLimits: DEFAULT_LIMITS,
   claudeConnected: false,
   endpoints: DEFAULT_ENDPOINTS,
   viewport: null,
@@ -383,6 +387,8 @@ export interface Run {
   costUsd: number | null
   /** Tokens calculados pelo tamanho do texto, quando a conexão não informa o consumo. O custo também é estimado. */
   estimatedTokens?: number
+  /** Tamanho do que foi enviado à IA. Ausente em execuções antigas e nas que a IDE conduz. */
+  context?: ContextUse
   browser: BrowserId | null
   /** Só em execuções de teste. */
   testId?: number

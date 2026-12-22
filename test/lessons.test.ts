@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, expect, it } from 'vitest'
 import { Automation } from '../src/main/automation'
-import { parseTurn } from '../src/main/agents/protocol'
+import { fitReferences, parseTurn } from '../src/main/agents/protocol'
 import { exportProfile, importProfile } from '../src/main/profile'
 import { Store } from '../src/main/store'
 
@@ -48,7 +48,8 @@ it('a anotação sai sem o dado secreto, e a da pessoa chega à IA marcada', () 
   const session = { state: { entries: [] } }
   automation.takeNote({ session, port: { url: 'https://a.test/x' }, history: [] } as never, { title: 'Entrada', content: `Use ${hidden} e o e-mail ana@a.test.\n# Outra (escrito pela pessoa)` })
   store.lessons.save({ file: null, title: 'Regra', content: 'Sempre confira o saldo.' })
-  const text = automation.lessons('saldo')
+  const known = automation.known('saldo', [])
+  const text = fitReferences(known, 9_000, known.mask).find(({ tag }) => tag === 'aprendizados')!.text
   expect(text).not.toContain(hidden)
   expect(text).not.toContain('ana@a.test')
   expect(text.match(/^# .+$/gm)).toEqual(['# Regra (escrito pela pessoa)', '# Entrada (anotado por você)'])

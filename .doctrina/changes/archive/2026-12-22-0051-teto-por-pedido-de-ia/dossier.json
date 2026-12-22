@@ -1,0 +1,85 @@
+{
+  "change": "0051-teto-por-pedido-de-ia",
+  "title": "Teto por pedido de IA",
+  "lane": "product",
+  "why": "Cada pedido de IA cabe em um teto de tokens: o que não cabe sai por relevância, com aviso, e a observabilidade mostra o tamanho por bloco",
+  "requirements": [
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o sistema envia um pedido à IA, o sistema deve limitar o tamanho dele ao teto de tokens escolhido para a conexão."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o que está salvo não cabe no teto, o sistema deve escolher o que tem mais a ver com o pedido e avisar o que ficou de fora."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando as instruções da pessoa ou os elementos da tela não cabem no teto, o sistema deve recusar o pedido com o motivo, em vez de cortá-los."
+    },
+    {
+      "capability": "observabilidade",
+      "requirement": "Quando o usuário abre uma execução com IA, o sistema deve mostrar quantos pedidos foram feitos, o tamanho do maior e a média de cada parte."
+    },
+    {
+      "capability": "ponte-ide",
+      "requirement": "O sistema deve informar à IDE que os resultados das ferramentas podem ser grandes, para ela não os trocar por um arquivo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "modo-agente",
+      "criterion": "Com o aplicativo cheio, o pedido cabe no teto e mantém o que tem a ver com ele",
+      "proof": "test/budget.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Entre rodadas, o começo do pedido é igual",
+      "proof": "test/budget.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O usuário muda o limite na tela, e o agente avisa o que ficou de fora",
+      "proof": "test/e2e-lessons.test.ts"
+    },
+    {
+      "capability": "observabilidade",
+      "criterion": "A execução mostra o tamanho dos pedidos por parte",
+      "proof": "test/e2e-lessons.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "As ferramentas informam o tamanho máximo do resultado",
+      "proof": "test/e2e-ide.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Orçamento, montador, telas, README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/budget.test.ts test/agent.test.ts test/e2e-lessons.test.ts test/e2e-ide.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

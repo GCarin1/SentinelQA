@@ -1,5 +1,6 @@
 import { IDE_CLIENTS, IDE_PROMPT, ideName, type IdeClientStatus } from '../../shared/ide'
-import { estimateCost, estimateTokens, modelLabel, NO_IDE_MODEL, type IdeModel } from '../../shared/ide-model'
+import { estimateTokens } from '../../shared/budget'
+import { estimateCost, modelLabel, NO_IDE_MODEL, type IdeModel } from '../../shared/ide-model'
 import type { ModelOption } from '../../shared/types'
 import type { Connector } from '../agents/connectors'
 import type { IdeDesk } from './desk'

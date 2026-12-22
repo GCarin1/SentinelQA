@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.8.0
+**Version:** 0.9.0
 
 ## Purpose
 
@@ -39,6 +39,9 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o usuário faz um pedido ao agente, o sistema deve mostrar à IA os passos dos testes salvos ligados ao pedido, sem as senhas, e permitir que ela repita um trecho deles.
 - Quando um teste salvo já cobre o pedido, o agente deve apontar esse teste em vez de refazer o cenário.
 - Quando o agente deixa um campo de senha em branco, o sistema deve usar a senha de um teste salvo do mesmo endereço que preencheu os mesmos dados antes dela.
+- Quando o sistema envia um pedido à IA, o sistema deve limitar o tamanho dele ao teto de tokens escolhido para a conexão.
+- Quando o que está salvo não cabe no teto, o sistema deve escolher o que tem mais a ver com o pedido e avisar o que ficou de fora.
+- Quando as instruções da pessoa ou os elementos da tela não cabem no teto, o sistema deve recusar o pedido com o motivo, em vez de cortá-los.
 
 ### State-driven
 
@@ -77,6 +80,9 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 18. [verified] Um pedido que um teste salvo já cobre aponta esse teste e não cria outro — verified by `test/e2e-reuse.test.ts`
 19. [verified] A senha salva só vale para os mesmos dados e o mesmo endereço, e um teste de recusa não a fornece — verified by `test/reuse.test.ts`
 20. [verified] Um CPF, um valor ou uma data no pedido não são lidos como endereço — verified by `test/reuse.test.ts`
+21. [verified] Com o aplicativo cheio, o pedido cabe no teto e mantém o que tem a ver com ele — verified by `test/budget.test.ts`
+22. [verified] Entre rodadas, o começo do pedido é igual — verified by `test/budget.test.ts`
+23. [verified] O usuário muda o limite na tela, e o agente avisa o que ficou de fora — verified by `test/e2e-lessons.test.ts`
 
 ## Maturity
 
