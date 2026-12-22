@@ -28,6 +28,7 @@ Relatar um bug a partir de um teste que falhou
 ## What
 
 - Um teste que falhou ganha a ação Relatar bug, que abre o relato já preenchido para revisão antes de salvar.
+- A decisão é sempre do usuário: a falha só oferece a opção, e o teste mostra os bugs já relatados a partir dele.
 
 ## Scope boundaries
 

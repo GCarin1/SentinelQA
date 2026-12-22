@@ -247,7 +247,7 @@ const step: Check<Step> = (value, where) => {
   }
 }
 
-const evidence: Check<Evidence> = object({
+const baseEvidence = object({
   pageUrl: string,
   pageTitle: string,
   viewport,
@@ -264,6 +264,12 @@ const evidence: Check<Evidence> = object({
   ),
   consoleErrors: array(string),
 })
+const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string) })
+const evidence: Check<Evidence> = (value, where) => {
+  const test = record(value, where)['test']
+  // O teste importado recebe outro número, então o relato não aponta para ele.
+  return { ...baseEvidence(value, where), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }) }
+}
 
 const bug = object({
   id: number,

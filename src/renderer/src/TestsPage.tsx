@@ -3,12 +3,13 @@ import { BROWSER_LABEL } from '../../shared/browsers'
 import { dataNames, secretColumns, withoutSecrets } from '../../shared/data'
 import { gherkinLines, scenarioKeyword, toPlaywright, type TestCase } from '../../shared/steps'
 import { CONNECTOR_NAME } from '../../shared/connectors'
-import type { Repair, Settings, TestProgress } from '../../shared/types'
+import type { Bug, Draft, Repair, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { describeBatch } from '../../shared/schedule'
 import { BrowserSelect } from './BrowserSelect'
 import { isUnstable, type PastRun } from '../../shared/history'
+import { ReportPanel } from './ReportPanel'
 import { ScheduleForm } from './ScheduleForm'
 import { StepEditor } from './StepEditor'
 import { TestHistory } from './TestHistory'
@@ -22,6 +23,7 @@ interface Props {
   notify: (notice: Notice | null) => void
   goToAgent: () => void
   goToBrowser: () => void
+  openBug: (id: number) => void
 }
 
 function status(test: TestCase): { label: string; className: string } {
@@ -29,15 +31,18 @@ function status(test: TestCase): { label: string; className: string } {
   return test.lastRun.ok ? { label: 'Passou', className: 'ok' } : { label: 'Falhou', className: 'critica' }
 }
 
-export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser }: Props) {
+export function TestsPage({ selected, select, progress, settings, save, notify, goToAgent, goToBrowser, openBug }: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
+  const [bugs, setBugs] = useState<Bug[]>([])
+  const [draft, setDraft] = useState<Draft | null>(null)
   const [feature, setFeature] = useState('')
   const [search, setSearch] = useState('')
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
-    Promise.all([sentinel.listTests(), sentinel.testHistory()])
-      .then(([list, runs]) => {
+    Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs()])
+      .then(([list, runs, saved]) => {
+        setBugs(saved)
         setTests(list)
         setHistory(runs)
       })
@@ -45,6 +50,8 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
 
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
   useEffect(() => void load(), [progress.length])
+  // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
+  useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft])
 
   if (!tests) return null
   if (tests.length === 0) {
@@ -73,7 +80,7 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
       .catch(fail)
 
   return (
-    <div className="bugs">
+    <div className={draft ? 'bugs reporting' : 'bugs'}>
       <div className="list-pane">
         <div className="row list-tools">
           <span className="hint">
@@ -183,6 +190,10 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
         settings={settings}
         notify={notify}
         reload={load}
+        bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
+        reporting={draft !== null}
+        report={() => sentinel.reportTest(test.id).then(setDraft).catch(fail)}
+        openBug={openBug}
         replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
         open={async (id) => {
           setSearch('')
@@ -191,6 +202,20 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
         }}
       />
       )}
+      {draft && (
+        <ReportPanel
+          key={draft.id}
+          draft={draft}
+          settings={settings}
+          save={save}
+          onSaved={(bug) => {
+            setDraft(null)
+            notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
+            void load()
+          }}
+          onDiscard={() => setDraft(null)}
+        />
+      )}
     </div>
   )
 }
@@ -198,13 +223,19 @@ export function TestsPage({ selected, select, progress, settings, save, notify, 
 interface DetailProps extends Pick<Props, 'progress' | 'settings' | 'notify'> {
   test: TestCase
   history: PastRun[]
+  /** Bugs já relatados a partir deste teste. */
+  bugs: Bug[]
+  /** Há um relato aberto, deste ou de outro teste. */
+  reporting: boolean
+  report: () => Promise<void>
+  openBug: (id: number) => void
   reload: () => Promise<void>
   replace: (test: TestCase) => void
   /** Relê a lista e mostra outro teste. */
   open: (id: number) => Promise<void>
 }
 
-function TestDetail({ test, history, progress, settings, notify, reload, replace, open }: DetailProps) {
+function TestDetail({ test, history, bugs, reporting, report, openBug, progress, settings, notify, reload, replace, open }: DetailProps) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [editingSteps, setEditingSteps] = useState(false)
@@ -385,6 +416,21 @@ function TestDetail({ test, history, progress, settings, notify, reload, replace
       )}
 
       {lastRun && !lastRun.ok && !running && !editingSteps && <FailureImage key={lastRun.startedAt} id={test.id} />}
+      {lastRun && !lastRun.ok && !running && !editingSteps && (
+        <div className="failure-bug">
+          <p className="hint">
+            {bugs.length > 0 ? 'Bugs já relatados a partir deste teste:' : 'Se a falha é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.'}
+            {bugs.map(({ id, title }) => (
+              <button key={id} className="link" title={title} onClick={() => openBug(id)}>
+                Bug {id}
+              </button>
+            ))}
+          </p>
+          <button disabled={busy || reporting} onClick={() => void report()}>
+            {bugs.length > 0 ? 'Relatar outro bug' : 'Relatar bug'}
+          </button>
+        </div>
+      )}
       {failed && 'target' in failed && !running && !repair && !editingSteps && (
         <div className="row wrap">
           <button

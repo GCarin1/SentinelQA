@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, safeStorage, screen, session, shell, Notification } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { SEVERITIES, type Api, type BugText, type Draft, type Events, type Settings } from '../shared/types'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, type Connector } from './agents/connectors'
@@ -20,6 +21,7 @@ import { summarizeOpenApi } from '../shared/openapi'
 import { normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
 import { testReport } from '../shared/report'
+import { bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
@@ -326,6 +328,19 @@ async function createWindow(): Promise<void> {
     async failureImage(id) {
       const image = store.failureImage(id)
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
+    },
+    async reportTest(id) {
+      const { environments, viewport } = store.settings()
+      const report = bugFromFailure(store.test(id), environments, viewport ?? browser.viewport)
+      const image = store.failureImage(id)
+      const draft: Draft = {
+        id: randomUUID(),
+        ...report,
+        // As imagens de um bug são sempre PNG.
+        images: image ? [{ name: 'falha.png', label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : [],
+      }
+      drafts.set(draft.id, draft)
+      return draft
     },
     runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
     updateSteps: async (id, steps, examples) => automation.updateSteps(id, steps, examples),

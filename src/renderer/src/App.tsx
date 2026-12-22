@@ -36,6 +36,7 @@ export function App() {
   const [ready, setReady] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [openBug, setOpenBug] = useState<number | null>(null)
   const [openTest, setOpenTest] = useState<number | null>(null)
   const update = useEvent('update')
   const agents = useEvent('agents', [])
@@ -165,11 +166,15 @@ export function App() {
             notify={setNotice}
             goToAgent={() => setPage('agente')}
             goToBrowser={() => setPage('navegador')}
+            openBug={(id) => {
+              setOpenBug(id)
+              setPage('bugs')
+            }}
           />
         )}
         {page === 'conhecimento' && <KnowledgePage notify={setNotice} />}
         {page === 'ide' && <IdePage tasks={ideTasks} online={ideOnline} notify={setNotice} />}
-        {page === 'bugs' && <BugsPage settings={settings} save={save} notify={setNotice} />}
+        {page === 'bugs' && <BugsPage selected={openBug} select={setOpenBug} settings={settings} save={save} notify={setNotice} />}
         {page === 'observabilidade' && (
           <ObservabilityPage
             activity={running.length + testProgress.length}

@@ -71,6 +71,15 @@ export function maskEvidence(evidence: Evidence): Evidence {
     pageUrl: maskText(evidence.pageUrl),
     pageTitle: maskText(evidence.pageTitle),
     consoleErrors: evidence.consoleErrors.map(maskText),
+    ...(evidence.test && {
+      test: {
+        ...evidence.test,
+        name: maskText(evidence.test.name),
+        steps: evidence.test.steps.map(maskText),
+        message: maskText(evidence.test.message),
+        example: evidence.test.example && maskText(evidence.test.example),
+      },
+    }),
     element: element && { ...element, text: maskText(element.text), html: maskText(element.html) },
     request: request && {
       ...request,

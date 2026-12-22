@@ -48,6 +48,8 @@ export interface TestRun {
   environment?: string
   /** Índices das linhas de exemplo que falharam. */
   failedExamples?: number[]
+  /** Página aberta no momento da falha. Ausente em execuções de versões anteriores. */
+  failedPage?: { url: string; viewport: Viewport }
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`

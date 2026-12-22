@@ -6,14 +6,15 @@ import { messageOf, sentinel } from './bridge'
 import { BugForm } from './BugForm'
 
 interface Props {
+  selected: number | null
+  select: (id: number) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
 }
 
-export function BugsPage({ settings, save, notify }: Props) {
+export function BugsPage({ selected, select, settings, save, notify }: Props) {
   const [bugs, setBugs] = useState<Bug[] | null>(null)
-  const [selected, setSelected] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
   const [sending, setSending] = useState<TrackerId | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -57,7 +58,7 @@ export function BugsPage({ settings, save, notify }: Props) {
       <ul className="bug-list scroll">
         {bugs.map((item) => (
           <li key={item.id}>
-            <button aria-current={item.id === bug.id ? 'true' : undefined} onClick={() => setSelected(item.id)}>
+            <button aria-current={item.id === bug.id ? 'true' : undefined} onClick={() => select(item.id)}>
               <span>{item.title}</span>
               <small>
                 <i className={`dot ${item.severity}`} /> {SEVERITY_LABEL[item.severity]}, bug {item.id},{' '}

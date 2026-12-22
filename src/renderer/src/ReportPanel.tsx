@@ -24,7 +24,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard }: Props
         <img key={name} className="shot" src={dataUrl} alt={label} />
       ))}
       <BugForm
-        initial={{ title: draft.title, description: '', severity: 'media' }}
+        initial={{ title: draft.title, description: draft.description ?? '', severity: 'media' }}
         evidence={draft.evidence}
         settings={settings}
         save={save}

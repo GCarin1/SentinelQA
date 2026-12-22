@@ -193,7 +193,7 @@ export class Automation {
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { environments, environment } = this.store.settings()
       const started = Date.now()
-      const failures: { example: number; failedStep: number; message: string; image: Buffer | null }[] = []
+      const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
       for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         await this.withBrowser(target, controller, async (port) => {
@@ -203,7 +203,7 @@ export class Automation {
           })
           if (failedStep === null || controller.signal.aborted) return
           // Sem a imagem, o resultado continua valendo.
-          failures.push({ example, failedStep, message: message ?? 'Falhou.', image: await port.screenshot().catch(() => null) })
+          failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null) })
         })
         if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
       }
@@ -221,6 +221,7 @@ export class Automation {
         browser: target.browser,
         environment,
         ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
+        ...(first ? { failedPage: { url: redact(first.url, test, data), viewport: target.viewport } } : {}),
       }
       this.store.addRun({
         kind: 'teste',

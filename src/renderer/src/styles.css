@@ -290,3 +290,12 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .health :is(th, td):first-child { width: 42%; white-space: normal; overflow-wrap: anywhere; }
 .health tr:hover { background: none; }
 .health .link { text-align: left; }
+
+.failure-bug { display: grid; gap: 8px; justify-items: start; }
+.failure-bug p { margin: 0; }
+/* Com o relato aberto, os passos e a falha continuam à vista. */
+.bugs.reporting { grid-template-columns: 300px 1fr 360px; }
+@media (max-width: 1300px) {
+  .bugs.reporting { grid-template-columns: 1fr 360px; }
+  .bugs.reporting .list-pane { display: none; }
+}

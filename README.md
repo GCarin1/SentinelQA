@@ -97,6 +97,7 @@ Envio de arquivo, conteúdo de `iframe` e componentes com shadow DOM não são g
 - **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, escolha onde executar. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Em **Dados deste ambiente**, guarde o que muda de um para o outro, como usuário e senha, e use nos passos como `<usuário>` e `<senha>`.
 - **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`. Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho.
 - **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
+- **Falha que é bug:** um teste que falhou oferece **Relatar bug**. O relato abre com a tela, os passos até a falha, a mensagem, o navegador e o ambiente, sem as senhas do teste. Nada vira bug sozinho: você revisa e decide se salva.
 - **Histórico:** cada teste mostra as últimas 10 execuções. O que passa e falha de forma alternada, no mesmo navegador e ambiente, aparece como **instável**.
 
 - **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. **Executar todos** e **Relatório** valem para os testes que estão na lista.

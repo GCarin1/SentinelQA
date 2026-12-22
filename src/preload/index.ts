@@ -8,7 +8,7 @@ const METHODS = [
   'requestDetail', 'reportRequest', 'discardDraft', 'saveBug', 'listBugs', 'updateBug', 'deleteBug', 'bugImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
-  'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'runTest', 'runTests', 'updateSteps', 'duplicateTest', 'exportReport', 'stopTest', 'renameTest', 'setTestSecret', 'deleteTest',
+  'stopAgent', 'removeAgent', 'listTests', 'testHistory', 'failureImage', 'reportTest', 'runTest', 'runTests', 'updateSteps', 'duplicateTest', 'exportReport', 'stopTest', 'renameTest', 'setTestSecret', 'deleteTest',
   'proposeRepair', 'applyRepair', 'exportTest', 'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'addIdeTask',
   'removeIdeTask', 'copyText', 'getSettings', 'setSettings', 'version', 'update',

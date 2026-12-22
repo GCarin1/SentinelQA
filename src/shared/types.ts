@@ -52,6 +52,20 @@ export interface ElementInfo {
   styles: Record<string, string>
 }
 
+/** Falha de um teste salvo que virou relato. */
+export interface TestEvidence {
+  /** Zero quando o relato veio de outro perfil, onde os números dos testes são outros. */
+  id: number
+  name: string
+  feature: string
+  /** Passos em Gherkin, até o que falhou. */
+  steps: string[]
+  message: string
+  environment: string
+  /** Linha da tabela de exemplos que falhou. */
+  example: string | null
+}
+
 export interface Evidence {
   pageUrl: string
   pageTitle: string
@@ -61,6 +75,8 @@ export interface Evidence {
   element: ElementInfo | null
   request: NetworkDetail | null
   consoleErrors: string[]
+  /** Só em relatos criados a partir de um teste. */
+  test?: TestEvidence
 }
 
 export type Severity = 'baixa' | 'media' | 'alta' | 'critica'
@@ -87,6 +103,7 @@ export interface BugImage {
 export interface Draft {
   id: string
   title: string
+  description?: string
   evidence: Evidence
   images: (BugImage & { dataUrl: string })[]
 }
@@ -314,6 +331,8 @@ export interface Api {
   testHistory(): Promise<Record<number, PastRun[]>>
   /** Tela no momento da última falha, em data URL, ou null. */
   failureImage(id: number): Promise<string | null>
+  /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
+  reportTest(id: number): Promise<Draft>
   runTest(id: number): Promise<TestCase>
   /** Executa os testes em grupo, na ordem dada. */
   runTests(ids: number[]): Promise<BatchResult>

@@ -149,3 +149,12 @@ it('leva a tabela de exemplos e os dados dos ambientes sem as senhas, e não apa
   expect(back.settings).toMatchObject({ environments: environments('hml-secreta') })
   expect(() => importProfile(fresh, edited((all) => (all.testes[0].examples = { columns: ['x'], rows: [[1]] })))).toThrow('danificado')
 })
+
+it('leva no perfil o teste que originou o bug, sem apontar para um teste daqui', () => {
+  const from = { id: 5, name: 'Entrar', feature: 'Acesso', steps: ['Dado que abro "https://x.test"'], message: 'Falhou.', environment: '', example: null }
+  const origin = new Store(mkdtempSync(join(tmpdir(), 'sentinel-perfil-')))
+  origin.addBug({ evidence: { ...evidence, test: from }, images: [] }, bug)
+  const other = new Store(mkdtempSync(join(tmpdir(), 'sentinel-perfil-')))
+  importProfile(other, exportProfile(origin))
+  expect(other.bug(1).evidence.test).toEqual({ ...from, id: 0 })
+})

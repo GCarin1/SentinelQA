@@ -121,11 +121,21 @@ export function BugForm({ initial, evidence, settings, save, ask, submit, submit
 }
 
 function EvidenceFacts({ evidence }: { evidence: Evidence }) {
-  const { element, request, viewport } = evidence
+  const { element, request, viewport, test } = evidence
   const facts: [string, string][] = [
     ['Página', evidence.pageUrl],
     ['Viewport', `${viewport.width} x ${viewport.height}`],
   ]
+  if (test) {
+    facts.push(
+      ['Teste', test.name],
+      ['Navegador', evidence.userAgent],
+      ...(test.environment ? [['Ambiente', test.environment] as [string, string]] : []),
+      ...(test.example ? [['Exemplo', test.example] as [string, string]] : []),
+      ['Falha', test.message],
+      ['Passos', test.steps.join('\n')],
+    )
+  }
   if (element) {
     facts.push(
       ['Seletor', element.selector],

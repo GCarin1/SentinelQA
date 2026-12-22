@@ -140,7 +140,13 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
 export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples'>, data: Datum[]): string {
   const hidden = secretColumns(test)
   const cells = (test.examples?.rows ?? []).flatMap((row) => row.filter((_, index) => hidden.includes(test.examples!.columns[index]!)))
-  const secrets = [...cells, ...data.filter(({ secret }) => secret).map(({ value }) => value)]
+  // A senha pode estar escrita no próprio passo. Um nome de dado, como <senha>, não é segredo.
+  const typed = test.steps.flatMap((step) => (step.action === 'preencher' && step.secret && !/<[^<>]+>/.test(step.value) ? [step.value] : []))
+  const secrets = [...cells, ...typed, ...data.filter(({ secret }) => secret).map(({ value }) => value)]
+    // Em um endereço, a senha aparece codificada.
+    .flatMap((value) => [value, encodeURIComponent(value)])
+    // Uma senha que contém outra sai primeiro.
+    .sort((a, b) => b.length - a.length)
   // Trocar um valor de um ou dois caracteres estragaria a mensagem sem proteger nada.
   return secrets.filter((value) => value.length > 2).reduce((text, value) => text.replaceAll(value, 'a senha de teste'), message)
 }

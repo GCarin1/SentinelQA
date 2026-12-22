@@ -32,6 +32,23 @@ export function evidenceToMarkdown(e: Evidence): string {
     `- Navegador: ${e.userAgent}`,
     `- Capturado em: ${e.capturedAt}`,
   ]
+  if (e.test) {
+    const { name, feature, steps, message, environment, example } = e.test
+    out.push(
+      '',
+      '## Teste que falhou',
+      '',
+      `- Cenário: ${name}`,
+      `- Funcionalidade: ${feature}`,
+      ...(environment ? [`- Ambiente: ${environment}`] : []),
+      ...(example ? [`- Exemplo: ${example}`] : []),
+      `- Falha: ${message}`,
+      '',
+      '### Passos até a falha',
+      '',
+      fence(steps.join('\n'), 'gherkin'),
+    )
+  }
   if (e.element) {
     const { box, selector, html, styles } = e.element
     out.push(

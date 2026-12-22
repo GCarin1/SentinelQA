@@ -45,8 +45,11 @@ deleted and the capability is recorded in the change archive only.
 
 ```ops
 bump-version minor
+append-requirement event: Quando um teste falha, o sistema deve oferecer ao usuário a opção de relatar um bug e mostrar os bugs já relatados a partir desse teste.
 append-requirement event: Quando o usuário relata um bug a partir de um teste que falhou, o sistema deve preencher o relato com a tela da falha, os passos até o que falhou, a mensagem, o navegador, o ambiente e a linha de exemplo.
-append-requirement unwanted: O sistema não deve incluir no relato senhas de ambientes ou de tabelas de exemplos; deve mostrar o nome do dado no lugar.
-append-criterion [unverified] Um teste que falhou abre um relato com tela, passos, mensagem, navegador e ambiente preenchidos
-append-criterion [unverified] A senha usada no teste não aparece no relato nem no Markdown exportado
+append-requirement unwanted: O sistema não deve transformar uma falha de teste em bug sem a confirmação do usuário.
+append-requirement unwanted: O sistema não deve incluir no relato senhas de testes, de ambientes ou de tabelas de exemplos.
+append-criterion [verified] Um teste que falhou abre um relato com tela, passos, mensagem, navegador e ambiente preenchidos — verified by `test/e2e-examples.test.ts`
+append-criterion [verified] Descartar o relato não cria bug; só a confirmação salva — verified by `test/e2e-examples.test.ts`
+append-criterion [verified] As senhas usadas no teste não aparecem no relato, no Markdown nem no pedido à IA — verified by `test/test-bug.test.ts`
 ```

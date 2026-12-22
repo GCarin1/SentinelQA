@@ -130,6 +130,40 @@ it('mostra na Observabilidade os testes que mais falham e abre o escolhido', asy
   await ui.getByRole('heading', { name: 'Perfil entra', exact: true }).waitFor()
 })
 
+it('oferece relatar a falha como bug e só salva quando a pessoa confirma', async () => {
+  const saved = () => {
+    const store = new Store(join(sentinel.dir, 'dados'))
+    const bugs = store.bugs()
+    const image = bugs[0] && store.image(bugs[0].id, 'falha.png').subarray(1, 4).toString()
+    store.close()
+    return { bugs, image }
+  }
+  await button('Relatar bug').click()
+  const panel = ui.locator('.report')
+  await panel.getByAltText('Tela no momento da falha').waitFor()
+  await sentinel.uiShot('relato-da-falha')
+  await panel.getByRole('button', { name: 'Descartar relato' }).click()
+  expect(saved().bugs).toEqual([])
+
+  await button('Relatar bug').click()
+  expect(await panel.getByLabel('Título').inputValue()).toBe('Falha no teste Perfil entra')
+  expect(await panel.getByLabel('Descrição').inputValue()).toContain('O texto "Bem-vinda, Outra" não apareceu')
+  await panel.getByRole('button', { name: 'Salvar bug' }).click()
+  await ui.getByText('Bug 1 salvo.').waitFor()
+  const { bugs, image } = saved()
+  expect(image).toBe('PNG')
+  expect(JSON.stringify(bugs)).not.toContain('s3nh4-hml')
+  expect(bugs[0]!.evidence).toMatchObject({
+    pageUrl: `${system.origin}/login`,
+    test: { name: 'Perfil entra', environment: 'Homologação', example: '2 (perfil: Cliente, mensagem: Outra)' },
+  })
+  await button('Relatar outro bug').waitFor()
+  await sentinel.uiShot('falha-ja-relatada')
+  await button('Bug 1').click()
+  await ui.locator('.bug-detail').getByText('Teste', { exact: true }).waitFor()
+  await sentinel.uiShot('bug-da-falha')
+})
+
 it('importa um documento do Word como especificação', async () => {
   const file = join(sentinel.dir, 'Requisitos.docx')
   const xml = '<w:document><w:body><w:p><w:r><w:t>Só gerente aprova.</w:t></w:r></w:p></w:body></w:document>'
