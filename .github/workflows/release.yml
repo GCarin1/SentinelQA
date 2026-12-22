@@ -56,3 +56,11 @@ jobs:
           gh release create "v$VERSION" \
             dist/SentinelQA-Setup-*.exe dist/SentinelQA-Setup-*.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt \
             --title "SentinelQA $VERSION" --notes-file release-notes.md --target "$GITHUB_SHA" "${flags[@]}"
+
+      - name: Instalar pelo terminal a versão publicada
+        if: steps.plan.outputs.version != ''
+        timeout-minutes: 10
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/check-terminal.ps1 ${{ steps.plan.outputs.version }}
