@@ -5,7 +5,7 @@
 **Implementation:** partial — assinatura, API e modelo local; falta teste do Cursor, das APIs e dos modelos locais reais
 **Realizes:** SC2
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Risk:** high
 
 ## Purpose
@@ -26,12 +26,21 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 - Quando o usuário escolhe a conexão por modelo local, o sistema deve conectar ao Ollama ou ao LM Studio.
 - Quando o usuário escolhe a conexão por API, o sistema deve conectar à Anthropic ou a um servidor compatível com a API da OpenAI.
 - Quando o endereço do servidor muda para outro, o sistema deve apagar a chave guardada para o anterior.
+- Quando uma IDE está conectada, o sistema deve oferecê-la no seletor de IA de todas as telas, ao lado das outras conexões.
+- Quando o usuário envia um pedido à IDE, o sistema deve entregá-lo ao agente dela que está à escuta e usar a resposta como a de qualquer outra conexão.
+- Quando nenhum agente da IDE está à escuta, o sistema deve abrir a IDE com o texto que inicia a escuta e manter o pedido em espera até a resposta ou o cancelamento.
+- Quando uma conexão não está pronta, o sistema deve exibi-la desabilitada no seletor com o motivo.
+
+### State-driven
+
+- Enquanto a opção de usar só a IDE está ligada, o sistema deve exibir somente as IDEs no seletor e não deve iniciar programas de terminal de outras conexões.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve ler, armazenar ou transmitir o login ou o token de uma assinatura.
 - O sistema não deve devolver uma chave guardada à interface.
 - O sistema não deve enviar uma chave por conexão sem criptografia para outro computador.
+- O sistema não deve enviar um pedido no chat da IDE sem a confirmação do usuário.
 
 ## Acceptance criteria
 
@@ -44,6 +53,10 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 7. [verified] Sem cofre no sistema, a chave não é gravada — verified by `test/api-connectors.test.ts`
 8. [verified] Trocar de servidor apaga a chave do servidor anterior — verified by `test/e2e-ide.test.ts`
 9. [verified] A chave não volta em mensagens de erro nem segue um redirecionamento para outro servidor — verified by `test/api-connectors.test.ts`
+10. [verified] O texto de um bug é organizado pela IDE escolhida no seletor — verified by `test/e2e-ide.test.ts`
+11. [verified] Um agente do aplicativo conduz o navegador com as decisões da IDE e salva um teste — verified by `test/e2e-ide.test.ts`
+12. [verified] Um pedido à IDE pode ser cancelado, e a resposta atrasada é descartada — verified by `test/ide-connector.test.ts`
+13. [verified] Com a opção de usar só a IDE, nenhum CLI de assinatura é iniciado — verified by `test/e2e-ide.test.ts`
 
 ## Maturity
 

@@ -37,3 +37,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0030-marcar-e-cobrir-a-captura — Marcar e cobrir a captura (specs: captura-de-bugs MODIFIED)
 - 2026-12-22 — 0033-status-do-bug-e-reteste — Status do bug e reteste (specs: captura-de-bugs MODIFIED)
 - 2026-12-22 — 0035-bugs-aviso-novos-barra — Organização dos bugs e menu do elemento (specs: captura-de-bugs MODIFIED)
+- 2026-12-22 — 0036-ide-como-conexao-de-ia — IDE como conexão de IA (specs: conectores-de-agente MODIFIED, ponte-ide MODIFIED)
+- 2026-12-22 — 0037-menu-do-elemento-completo — Menu do elemento completo (specs: captura-de-bugs MODIFIED)
+- 2026-12-22 — 0038-telas-de-bugs-e-testes — Telas de bugs e testes (specs: captura-de-bugs MODIFIED, modo-agente MODIFIED, testes MODIFIED)

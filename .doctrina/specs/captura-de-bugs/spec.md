@@ -6,7 +6,7 @@
 **Realizes:** SC1
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.8.0
 **Risk:** high
 
 ## Purpose
@@ -20,7 +20,7 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema deve armazenar os bugs localmente, com evidências e especificações técnicas.
 - O sistema deve permitir que o usuário ative ou desative o mascaramento de dados sensíveis.
 - O sistema deve mostrar o status de cada bug: aberto, corrigido ou validado.
-- O sistema deve mostrar os bugs em grupos por execução, página, severidade ou data.
+- O sistema deve mostrar os bugs em uma lista com miniatura da captura ou método e status da API e permitir agrupá-los por execução, página, severidade ou data.
 
 ### Event-driven
 
@@ -35,11 +35,18 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário pede para retestar um bug ligado a um teste, o sistema deve executar o teste e sugerir o status pelo resultado.
 - Quando o usuário pede para retestar um bug sem teste ligado, o sistema deve abrir no navegador a página em que ele foi relatado.
 - Quando um bug novo é salvo, o sistema deve mostrar na barra lateral a quantidade de bugs ainda não vistos.
-- Quando o usuário abre a página Bugs, o sistema deve considerar vistos os bugs novos.
+- Quando o usuário abre um bug novo ou marca os novos como vistos, o sistema deve considerá-los vistos.
 - Quando o usuário exclui os bugs selecionados, o sistema deve informar a quantidade e apagar todos depois de uma confirmação.
 - Quando o usuário clica com o botão direito em um elemento, o sistema deve abrir um menu com relatar bug, capturar APIs, copiar seletor, copiar imagem e testar com o agente.
 - Quando o usuário relata um bug pelo menu do elemento, o sistema deve guardar só a imagem do elemento, o seletor, o tamanho, a posição e as APIs capturadas dele.
 - Quando o usuário pede para capturar as APIs de um elemento, o sistema deve listar as chamadas de API iniciadas até 3 segundos depois do clique do usuário nele.
+- Quando o usuário verifica a acessibilidade de um elemento pelo menu, o sistema deve listar só os problemas dele e do que está dentro dele.
+- Quando o usuário pede para simular falha na API de um elemento, o sistema deve oferecer as chamadas capturadas dele e, sem captura, pedir antes o clique do usuário.
+- Quando o usuário cria um teste a partir de um elemento, o sistema deve abrir a edição com os passos de abrir a página, ver o elemento e a ação dele, sem salvar nem executar.
+- Quando o usuário pede as medidas de um elemento, o sistema deve exibir tamanho, posição, espaçamentos, fonte, cores e contraste do texto.
+- Quando o usuário abre um bug da lista, o sistema deve exibir o detalhe para leitura ao lado dela e devolver a largura à lista quando ele é fechado.
+- Quando o usuário seleciona bugs, o sistema deve permitir mudar o status e a severidade, exportar e excluir todos juntos.
+- Quando o agente relata um defeito em um elemento da tela, o sistema deve guardar a página com o elemento contornado e a imagem só dele.
 
 ### State-driven
 
@@ -55,6 +62,7 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema não deve trocar a imagem de um bug salvo sem a confirmação do usuário.
 - O sistema não deve mudar o status de um bug sem a confirmação do usuário.
 - O sistema não deve clicar no elemento sozinho para descobrir as APIs que ele aciona.
+- O sistema não deve mostrar na lista de bugs os parâmetros do endereço da página ou da API.
 
 ## Acceptance criteria
 
@@ -75,13 +83,21 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 15. [verified] Um reteste que passa sugere validado e só grava depois da confirmação — verified by `test/e2e-bug-status.test.ts`
 16. [verified] A lista de bugs filtra por status — verified by `test/e2e-bug-status.test.ts`
 17. [verified] Bugs salvos por uma versão anterior aparecem como vistos, e a origem acompanha o perfil — verified by `test/bug-groups.test.ts`
-18. [verified] O número de bugs novos aparece na barra lateral e some depois que a página Bugs é aberta — verified by `test/e2e-bugs.test.ts`
+18. [verified] O número de bugs novos aparece na barra lateral e diminui quando cada um é aberto — verified by `test/e2e-bugs.test.ts`
 19. [verified] Os bugs de uma execução de agente ficam no mesmo grupo — verified by `test/e2e-bugs.test.ts`
 20. [verified] Excluir os bugs selecionados apaga só eles e as imagens deles — verified by `test/e2e-bugs.test.ts`
 21. [verified] Salvar alterações só fica ativo depois de uma mudança — verified by `test/e2e-bugs.test.ts`
 22. [verified] O texto do bug é organizado pela IA escolhida na tela — verified by `test/e2e-bugs.test.ts`
 23. [verified] O bug relatado pelo menu tem uma única imagem, com o tamanho do elemento, e as APIs que o clique acionou — verified by `test/e2e-element-menu.test.ts`
 24. [verified] Sem o clique do usuário, a captura de APIs não aciona o elemento — verified by `test/e2e-element-menu.test.ts`
+25. [verified] A verificação de acessibilidade de um elemento não traz problemas do resto da página — verified by `test/e2e-element-tools.test.ts`
+26. [verified] A falha escolhida chega à página no clique seguinte do usuário, e as respostas reais voltam quando ele desliga — verified by `test/e2e-element-tools.test.ts`
+27. [verified] O teste criado a partir de um elemento só é salvo depois da confirmação e passa na reexecução — verified by `test/e2e-element-tools.test.ts`
+28. [verified] O contraste calculado confere com os valores de referência da WCAG — verified by `test/element-style.test.ts`
+29. [verified] Um bug de tela relatado pelo agente traz a página e a imagem do elemento, e um de API traz a chamada — verified by `test/e2e-bugs.test.ts`
+30. [verified] A lista mostra a miniatura do bug de tela e o método e status do bug de API, sem os parâmetros do endereço — verified by `test/e2e-bugs.test.ts`
+31. [verified] Mudar o status de vários bugs de uma vez muda só os selecionados — verified by `test/bug-list.test.ts`
+32. [verified] Fechar o detalhe devolve a largura à lista e o foco à linha — verified by `test/e2e-bugs.test.ts`
 
 ## Maturity
 

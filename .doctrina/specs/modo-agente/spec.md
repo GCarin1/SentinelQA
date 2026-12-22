@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.7.0
 
 ## Purpose
 
@@ -35,6 +35,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o usuário inicia um agente, o sistema deve permitir escolher a conexão e o modelo de IA dele e a duração do trabalho.
 - Quando o usuário pede para concluir, o sistema deve encerrar o agente com o que já foi salvo, sem tratá-lo como erro.
 - Quando um agente termina, o sistema deve exibir o motivo e quantos testes, bugs e dúvidas ele deixou.
+- Quando um agente termina com bugs relatados, o sistema deve oferecer a abertura da lista só com os bugs daquela execução.
 
 ### State-driven
 
@@ -66,6 +67,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 13. [verified] O agente simula a lista vazia, salva o teste e ele roda sozinho, ligado à regra do documento — verified by `test/e2e-quality.test.ts`
 14. [verified] Dois agentes usam conexões diferentes, escolhidas ao iniciar — verified by `test/e2e-agent-control.test.ts`
 15. [verified] Uma exploração mostra o andamento, conclui quando o usuário pede e resume o que deixou — verified by `test/e2e-agent-control.test.ts`
+16. [verified] Ver os bugs, no fim de um agente, abre a lista filtrada pela execução — verified by `test/e2e-bugs.test.ts`
 
 ## Maturity
 

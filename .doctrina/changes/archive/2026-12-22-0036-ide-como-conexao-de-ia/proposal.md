@@ -1,6 +1,7 @@
 # Change 0036-ide-como-conexao-de-ia — IDE como conexão de IA
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** runtime (confident; signals: seletor) — opened anyway (--force)
@@ -53,9 +54,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/conectores-de-agente/delta.md=9b2b9ff1,3d3df789,0db2ea77,bbe0a647,ef198be0,8fe420bd,3bfb90f1,59d2a387,c1a38ad1,6093ff13,d90b5a5b specs/ponte-ide/delta.md=23c3786c,0667db75,adf750a8,1885e3ff,d34184f3,569a1477,d9389cd2,dc738952,1a7066a7,d90b5a5b -->

@@ -1,0 +1,116 @@
+{
+  "change": "0036-ide-como-conexao-de-ia",
+  "title": "IDE como conexão de IA",
+  "lane": "runtime",
+  "why": "A IDE conectada vira uma opção no seletor de IA de todas as telas, inclusive no modo agente, com a possibilidade de usar só a IDE, sem CLI de terminal, e a página IDE com a fila de tarefas separada deixa de existir",
+  "requirements": [
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando uma IDE está conectada, o sistema deve oferecê-la no seletor de IA de todas as telas, ao lado das outras conexões."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando o usuário envia um pedido à IDE, o sistema deve entregá-lo ao agente dela que está à escuta e usar a resposta como a de qualquer outra conexão."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando nenhum agente da IDE está à escuta, o sistema deve abrir a IDE com o texto que inicia a escuta e manter o pedido em espera até a resposta ou o cancelamento."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Enquanto a opção de usar só a IDE está ligada, o sistema deve exibir somente as IDEs no seletor e não deve iniciar programas de terminal de outras conexões."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando uma conexão não está pronta, o sistema deve exibi-la desabilitada no seletor com o motivo."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "O sistema não deve enviar um pedido no chat da IDE sem a confirmação do usuário."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "O texto de um bug é organizado pela IDE escolhida no seletor",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Um agente do aplicativo conduz o navegador com as decisões da IDE e salva um teste",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Um pedido à IDE pode ser cancelado, e a resposta atrasada é descartada",
+      "proof": "test/ide-connector.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Com a opção de usar só a IDE, nenhum CLI de assinatura é iniciado",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "Um bug enviado à IDE volta com título e descrição escritos por ela, para revisão",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "O navegador da IDE pode ser interrompido no aplicativo, e o pedido volta à espera quando a IDE fecha",
+      "proof": "test/e2e-ide.test.ts"
+    },
+    {
+      "capability": "ponte-ide",
+      "criterion": "Com duas IDEs conectadas, só a escolhida recebe o pedido",
+      "proof": "test/e2e-agent-control.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Escuta, resposta, espera e cancelamento de pedidos pela ponte, com a IDE como conexão",
+      "kind": "run",
+      "command": "npx vitest run test/ide.test.ts test/ide-connector.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "IDE no seletor de todas as telas, modo agente pela IDE, Usar só a IDE e fim da página IDE",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-ide.test.ts test/e2e-agent-control.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/bridge/**",
+      "src/preload/index.ts",
+      "test/**",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-22T16:57:02.519Z"
+  },
+  "risk": {
+    "high": [
+      "conectores-de-agente"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -1,6 +1,7 @@
 # Change 0038-telas-de-bugs-e-testes — Telas de bugs e testes
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-22
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -71,9 +72,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/captura-de-bugs/delta.md=e569a2e7,42f492ad,cd5f0312,b50ca9fd,2f4e4fec,91de0012,8643b98d,bbfaf981,d2c40804,1c04d0fe,8e9bc540,d90b5a5b specs/modo-agente/delta.md=6b0c13b4,8856ac7d,d90b5a5b specs/testes/delta.md=48b3666e,1ad49d86,5946bcf7,55a53281,74d0a16b,d90b5a5b -->

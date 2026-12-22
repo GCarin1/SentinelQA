@@ -1,0 +1,40 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Acessibilidade do elemento, medidas, estilos e contraste",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-element-tools.test.ts test/element-style.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 14632,
+      "fingerprint": "36ec82bbb340cb467d929ef0ce66092ddb1cfc753a5ba53644a63075db3ea4de",
+      "at": "2026-12-22T17:58:56.306Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Simular falha na API do elemento e criar teste a partir dele, com README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-element-tools.test.ts test/e2e-element-menu.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 19035,
+      "fingerprint": "36ec82bbb340cb467d929ef0ce66092ddb1cfc753a5ba53644a63075db3ea4de",
+      "at": "2026-12-22T17:59:11.298Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "730e2264d76770122fc7d47fb4ce9762279b3b9d2e01652c5649fbff26efe9cc",
+    "at": "2026-12-22T16:57:11.469Z"
+  },
+  "findings": {
+    "file": "1dbc3e6b43a9ade1d0bd0039c0a92ca32cead78fd003945a3fee423d8726306e",
+    "confirmed": 0,
+    "at": "2026-12-22T17:59:41.507Z"
+  }
+}

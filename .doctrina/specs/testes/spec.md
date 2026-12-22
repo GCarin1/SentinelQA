@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.16.0
+**Version:** 0.17.0
 
 ## Purpose
 
@@ -19,6 +19,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema deve armazenar em Gherkin todos os testes criados pela IA.
 - O sistema deve manter o código da automação oculto até que o usuário peça para vê-lo.
 - O sistema deve mostrar as últimas 10 execuções de cada teste, com navegador e ambiente.
+- O sistema deve ordenar os testes de cada pasta com os que falharam primeiro e mostrar em cada linha as últimas execuções e os bugs ligados.
 
 ### Event-driven
 
@@ -59,6 +60,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário sai da edição de passos com alterações não salvas, o sistema deve pedir confirmação.
 - Quando o usuário escolhe ver a execução, o sistema deve mostrar o navegador durante o teste, inclusive o embutido.
 - Quando o usuário move testes para uma pasta, o sistema deve agrupá-los nela e permitir executar a pasta inteira.
+- Quando o usuário abre um teste da lista, o sistema deve exibir o detalhe ao lado dela e devolver a largura à lista quando ele é fechado.
+- Quando o usuário seleciona testes, o sistema deve permitir executar, mover, etiquetar, exportar e excluir todos juntos.
 
 ### Unwanted-behavior (must-not)
 
@@ -126,6 +129,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 46. [verified] Sair da edição sem salvar pede confirmação, e executar durante a edição salva antes — verified by `test/e2e-organize.test.ts`
 47. [verified] Um teste no navegador embutido aparece na tela quando o usuário escolhe ver — verified by `test/e2e-organize.test.ts`
 48. [verified] Testes selecionados mudam de pasta, e a pasta executa só os dela — verified by `test/e2e-organize.test.ts`
+49. [verified] Em cada pasta, os testes que falharam vêm primeiro, com as últimas execuções e os bugs ligados na linha — verified by `test/e2e-tests-list.test.ts`
+50. [verified] Uma etiqueta aplicada em lote chega só aos testes selecionados — verified by `test/e2e-tests-list.test.ts`
 
 ## Maturity
 
