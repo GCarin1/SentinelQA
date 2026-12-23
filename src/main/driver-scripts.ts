@@ -315,7 +315,9 @@ export const LOCATE = (selectors: string[]) => `(() => {
   const { x, y } = center(el)
   window.__sentinelTarget = el
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { state: 'desabilitado' }
-  return { state: isReachable(el, { x, y }) ? 'pronto' : 'encoberto', x, y, tag: el.localName, type: el.type || '' }
+  const reached = isReachable(el, { x, y })
+  const top = reached ? null : topAt(x, y)
+  return { state: reached ? 'pronto' : 'encoberto', ...(top && { by: ((top.closest('[aria-label]') || top).getAttribute('aria-label') || shown(top)).replace(/\\s+/g, ' ').trim().slice(0, 60) }), x, y, tag: el.localName, type: el.type || '' }
 })()`
 
 /** Prepara um campo para receber texto. Campos de data e afins recebem o valor direto. */

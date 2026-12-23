@@ -33,10 +33,11 @@ import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/sc
 import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
-import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
+import { aboutLogin, asksPassword, asksTeam, finish, focusText, isLogin, isLogout, Progress, screenOf, SCREENS, signatureOf, STOP_AFTER, testsLogin, usesPassword, type Entry, type Planned } from './agents/focus'
+import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal, type TeamPart } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
 import type { OpenBrowsers } from './browsers/open'
-import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
+import { ExternalBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
 import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
@@ -48,7 +49,10 @@ import type { PendingScreen, Store } from './store'
 /** Pausa entre os passos de um teste que a pessoa está vendo. */
 const WATCH_PAUSE = 600
 /** Cada navegador externo consome algumas centenas de MB de memória. */
-const MAX_AGENTS = 6
+const MAX_AGENTS = 10
+/** Intervalo entre as imagens de cada agente na tela. */
+const PREVIEW_EVERY = 1_500
+const WORK_NAME: Record<AgentOptions['mode'], string> = { teste: 'Criação de testes', explorar: 'Exploração', tarefa: 'Tarefa' }
 
 type Emit = <K extends 'agents' | 'preview' | 'testProgress' | 'batch'>(event: K, payload: Events[K]) => void
 type AskModel = { connector: Connector; model: string }
@@ -112,6 +116,14 @@ interface Context {
   hidden: Set<number | string>
   /** A tela do aplicativo foi rolada depois do último passo. */
   scrolled: boolean
+  plan: Planned[]
+  /** Login que o agente já fez, para o aplicativo repetir nos próximos cenários. */
+  entry?: Entry | undefined
+  /** Login enviado nesta rodada, ainda sem a confirmação da próxima leitura. */
+  sent?: Entry | undefined
+  /** O cenário atual já está dentro do sistema. */
+  entered: boolean
+  progress: Progress
 }
 
 /** Um navegador nas mãos do agente da IDE. As respostas são texto, prontas para ele ler. */
@@ -132,6 +144,7 @@ const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).m
 /** Coordena agentes e testes. Os navegadores externos rodam em paralelo; o embutido atende um por vez. */
 export class Automation {
   private sessions: Session[] = []
+  private shooting = new Set<number>()
   private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; slot: number }>()
   private embeddedBusy = false
   private batch: { queues: number[][]; running: Set<number>; progress: BatchProgress } | null = null
@@ -677,7 +690,7 @@ export class Automation {
 
   // ---- Agentes ----
 
-  private open({ goal, mode, browser, viewport, app }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport' | 'app'>, { connector, model, turns }: Pick<AgentState, 'connector' | 'model' | 'turns'>): Session {
+  private open({ goal, mode, browser, viewport, app }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport' | 'app'>, title: string, { connector, model, turns }: Pick<AgentState, 'connector' | 'model' | 'turns'>): Session {
     if (this.sessions.filter(({ state }) => state.running).length >= MAX_AGENTS) {
       throw new Error(`O limite é de ${MAX_AGENTS} agentes ao mesmo tempo. Espere um terminar.`)
     }
@@ -697,6 +710,7 @@ export class Automation {
       stopped: false,
       state: {
         id: this.nextId++,
+        title,
         run,
         goal,
         mode,
@@ -726,19 +740,23 @@ export class Automation {
     return session
   }
 
-  startAgent(options: AgentOptions, position: Position | null): number {
+  /** `part` vem de outro agente, que dividiu o pedido. */
+  startAgent(options: AgentOptions, position: Position | null, part?: { site: string | null }): number {
     const { goal, context } = options
     const app = options.app ?? null
+    // Quem cita várias telas sem escolher a deste agente recebe a de notebook, e os outros abrem as demais.
+    if (!options.viewport && !part && !app && asksTeam(goal)) options = { ...options, viewport: SCREENS.notebook }
     if (app && !isPackage(app.package)) throw new Error('Escolha o aplicativo que o agente vai testar.')
     // Quem não escreve o endereço quer testar o que está vendo.
-    const site = app || hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
+    const site = part ? part.site : app || hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
     const { connector, model } = this.model(options.ai)
     this.spending.check(connector)
     const use: ContextUse = { limit: limitFor(this.store.settings().contextLimits, connector.id), calls: 0, largest: 0, parts: {} }
     // Um pedido que não cabe é recusado aqui, antes de abrir o navegador.
     buildAgentPrompt({ ...this.known(`${goal} ${context}`, options.docs, new Set(), app?.package), app: app?.package ?? null, goal, mode: options.mode, context, site, history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 1, limit: use.limit })
-    const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
+    const where = app ? app.package : (hostsIn(`${goal} ${context}`)[0] ?? (site && URL.canParse(site) ? new URL(site).host : ''))
+    const session = this.open(options, `${WORK_NAME[options.mode]}${where && ` em ${where}`}`, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     session.connector = connector
     this.measure(session)
     let tokens: number | undefined
@@ -761,7 +779,7 @@ export class Automation {
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin, profile: options.useProfile === true, app }
-    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: session.state.costUsd, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
+    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: session.state.costUsd, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }, part ? null : options))
     return session.state.id
   }
 
@@ -771,7 +789,7 @@ export class Automation {
     position: Position | null,
     url: string,
   ): Promise<IdeAgent> {
-    const session = this.open({ goal, mode: 'tarefa', browser, viewport }, { connector: 'ide', model: '', turns: null })
+    const session = this.open({ goal, mode: 'tarefa', browser, viewport }, maskText(goal).slice(0, 80), { connector: 'ide', model: '', turns: null })
     const { signal } = session.controller
     const target = { browser, viewport: session.state.viewport, visible: showWindow, position, login: useLogin, profile: useProfile === true }
     return new Promise((resolve, reject) => {
@@ -948,16 +966,16 @@ export class Automation {
     work: (context: Context) => Promise<string | void>,
   ): Promise<void> {
     const { signal } = session.controller
-    const { goal } = session.state
     const started = Date.now()
     const actions: Context['actions'] = []
     const history: string[] = []
     let failure: string | null = null
+    let watching: NodeJS.Timeout | undefined
     session.record = (message) => {
       session.record = undefined
       this.store.addRun({
         kind: 'agente',
-        title: goal.slice(0, 200),
+        title: session.state.title,
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
         ok: message === null,
@@ -969,7 +987,11 @@ export class Automation {
       })
     }
     try {
-      const begin = (port: AgentPort, driver: AgentDriver) => work({ session, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false })
+      const begin = (port: AgentPort, driver: AgentDriver) => {
+        // A imagem segue a tela também enquanto a IA pensa. Com a pessoa digitando, ela para.
+        watching = setInterval(() => !session.state.waiting && this.showPreview(session, port), PREVIEW_EVERY)
+        return work({ session, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false, plan: [], entered: false, progress: new Progress() })
+      }
       const { app } = target
       const reason = await (app
         ? this.withPhone('agente', session.controller, async (android) => {
@@ -987,12 +1009,15 @@ export class Automation {
       failure = signal.aborted ? abortMessage(signal) : (error as Error).message
       this.add(session, 'erro', failure)
     } finally {
+      clearInterval(watching)
       this.patch(session, { running: false })
       session.record?.(failure)
     }
   }
 
-  private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site, browser, showWindow }: Pick<AgentOptions, 'context' | 'docs' | 'browser' | 'showWindow'> & { site: string | null }): Promise<string> {
+  private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site, browser, showWindow }: Pick<AgentOptions, 'context' | 'docs' | 'browser' | 'showWindow'> & { site: string | null },
+    /** Null quando este agente já é parte de um pedido dividido. */
+    whole: AgentOptions | null): Promise<string> {
     const { session, port, driver, signal, history } = context
     const { goal, mode, app = null } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
@@ -1007,6 +1032,12 @@ export class Automation {
     /** O que está salvo só é relido quando muda: um começo igual pode ser reaproveitado pela IA. */
     let known = undefined as { key: string; value: ReturnType<Automation['known']> } | undefined
     const told = new Set<string>()
+    const { progress } = context
+    let guidance: string | null = null
+    let replan = false
+    let titled = false
+    /** O pedido pode ser dividido nas primeiras respostas. Depois, o agente já está no meio do trabalho. */
+    let splitting = whole && !app && asksTeam(goal) ? 2 : 0
     for (let turn = 0; turn < turns; turn++) {
       if (signal.aborted) throw new Cancelled()
       if (closing) return askedToEnd
@@ -1016,13 +1047,19 @@ export class Automation {
       this.patch(session, { turn: turn + 1 })
       const page = await driver.snapshot()
       this.showPreview(session, port)
+      this.confirmLogin(context, page)
       for (const text of session.inbox.splice(0)) {
         history.push(`Nova orientação do usuário, que vale mais que o pedido inicial: ${text}`)
         hostsIn(text).forEach((host) => allowed.add(host))
+        guidance = text
+        replan = true
+        progress.restart()
       }
+      const others = whole ? this.sameRequest(session) : []
+      if (others.length) splitting = 0
       const key = `${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
       if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed, app) }
-      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
+      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit, focus: focusText({ goal, guidance, viewport: app ? null : session.state.viewport, plan: context.plan, entered: context.entered, others, team: splitting > 0, idle: progress.idle }) })
       const size = estimateTokens(prompt.text)
       Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
       for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
@@ -1041,19 +1078,29 @@ export class Automation {
         history.push(`Sua última resposta foi recusada: ${reason}.`)
         continue
       }
+      if (plan.title && !titled) this.patch(session, { title: this.withoutSecrets(context.steps)(maskText(plan.title)) })
+      titled = true
       if (plan.message) {
         this.add(session, 'mensagem', plan.message)
         history.push(`Você: ${plan.message}`)
       }
-      if (plan.plan && !history.some((line) => line.startsWith('Plano:'))) {
+      if (splitting > 0) {
+        splitting = plan.team ? 0 : splitting - 1
+        if (plan.team) this.split(context, plan.team, whole!, site)
+      }
+      if (plan.plan && (!context.plan.length || replan)) {
+        replan = false
+        context.plan = [...context.plan.filter(({ done }) => done), ...plan.plan.map((item) => ({ ...item, done: false }))]
         const lines = plan.plan.map(({ name, technique, negative }, index) => `${index + 1}. ${name}${negative ? ' (negativo)' : ''}${technique && `, ${technique}`}`)
         this.add(session, 'plano', lines.join('\n'))
         history.push(`Plano: ${lines.join('; ')}`)
-        this.patch(session, { planned: lines.length })
+        this.patch(session, { planned: context.plan.length })
       }
       // Antes das ações: o defeito está na página que o agente acabou de ver.
       for (const bug of plan.bugs) await this.reportBug(context, bug, bug.requestId, defectPlace(page.elements, bug.place))
+      const before = context.actions.length
       const failed = await this.act(context, closing ? [] : plan.actions, page, allowed)
+      progress.round([signatureOf(page), ...context.actions.slice(before).filter(({ ok }) => ok).map(({ text }) => text), ...plan.bugs.map(({ title }) => title), ...(plan.test ? [`${session.state.testIds.length} ${plan.test.name}`] : [])])
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       for (const lesson of plan.lessons ?? []) this.takeNote(context, lesson)
       const waits = Boolean(plan.wait) && !failed && !closing
@@ -1075,6 +1122,10 @@ export class Automation {
         turn--
         continue
       }
+      if (progress.idle >= STOP_AFTER && !ending) {
+        const last = context.actions.findLast(({ ok }) => !ok)
+        throw new Error(`O agente parou de avançar: as últimas ${STOP_AFTER} rodadas só repetiram telas e ações.${last ? ` O que mais atrapalhou foi: ${last.text}.` : ''} Os testes salvos até aqui continuam valendo. Diga no próximo pedido como passar desse ponto.`)
+      }
       if (mode === 'tarefa') {
         if (ending) return 'O agente fez o que foi pedido.'
         continue
@@ -1084,6 +1135,10 @@ export class Automation {
         try {
           this.saveSteps(context, plan.test, mode === 'teste' || plan.test !== null)
           negative ||= plan.test?.negative === true
+          finish(context.plan, plan.test?.name ?? '')
+          progress.restart()
+          // Um login recusado de propósito não serve de começo para os outros cenários.
+          if (plan.test?.negative && !context.plan.some(({ done }) => done)) context.entry = undefined
         } catch (error) {
           const reason = (error as Error).message
           const retry = !ending || !asked.has('teste')
@@ -1178,7 +1233,13 @@ export class Automation {
 
   /** Liga ao agente os testes que já cobrem o pedido. Devolve os que existem. */
   private pointTo({ session, history }: Context, ids: number[]): TestCase[] {
-    const found = this.store.tests().filter(({ id }) => ids.includes(id))
+    const listed = this.store.tests().filter(({ id }) => ids.includes(id) && !session.state.testIds.includes(id))
+    // O mesmo caminho em outro tamanho de tela é outro teste.
+    const found = listed.filter(({ viewport }) => session.state.app || !viewport || screenOf(viewport) === screenOf(session.state.viewport))
+    for (const { id, viewport } of listed) {
+      const text = `O teste ${id} foi feito em tela de ${viewport && screenOf(viewport)}, e a sua é de ${screenOf(session.state.viewport)}. Ele não cobre o pedido: repita aqui com "usar-passos".`
+      if (!found.some((test) => test.id === id) && !history.includes(text)) history.push(text)
+    }
     for (const { id, name } of found) {
       const text = `O teste ${id}, "${name}", já cobre este pedido. Ele não foi refeito.`
       if (history.includes(text)) continue
@@ -1193,7 +1254,7 @@ export class Automation {
   /** Para até a pessoa entrar no sistema. A página não é lida enquanto isso: o que ela digita não vai para a IA. */
   private async waitForPerson(context: Context, what: string, visible: boolean): Promise<void> {
     const { session, port, signal, history } = context
-    if (!visible) throw new Error(`O sistema pediu algo que só você pode fazer: ${what} A janela do navegador está oculta. Marque "Mostrar a janela do navegador" nas opções e peça de novo.`)
+    if (!visible) throw new Error(`O sistema pediu algo que só você pode fazer: ${what} A janela do navegador está oculta. Marque "Abrir também a janela do navegador" nas opções e peça de novo.`)
     const seen = (): (number | string)[] => [...port.failures().map(({ id }) => id), ...port.consoleErrors()]
     const before = new Set(seen())
     this.add(session, 'mensagem', `Esperando você: ${what}`)
@@ -1218,7 +1279,10 @@ export class Automation {
     history.push(`A pessoa terminou e mandou continuar. O que ela fez não faz parte dos cenários, e os passos anteriores ainda não salvos foram descartados. Se a tela já mostra o sistema, comece o cenário com "${session.state.app ? 'abrir-app' : 'abrir'}" e não repita o login. Se ela ainda pede o login, use "aguardar" de novo.`)
   }
 
-  private async nextScenario({ session, port, driver, history }: Context, allowed: Set<string>): Promise<void> {
+  private async nextScenario(context: Context, allowed: Set<string>, outside = false): Promise<void> {
+    const { session, port, driver, history } = context
+    context.entered = false
+    context.sent = undefined
     // As APIs que a página já usou continuam liberadas depois que a sessão recomeça.
     port.hosts.forEach((host) => allowed.add(host))
     await driver.stopSimulating()
@@ -1231,11 +1295,104 @@ export class Automation {
       )
       return
     }
+    const next = context.plan.find(({ done }) => !done)
+    if (context.entry && !outside && !testsLogin(session.state.goal) && !(next && aboutLogin(next.name)) && (await this.enterAgain(context, context.entry, allowed))) return
     history.push(
       port.reset
         ? 'Novo cenário, em sessão limpa. Comece abrindo a página.'
         : 'Novo cenário. A sessão do navegador continua a mesma: se o cenário exige outra situação, saia do sistema antes. Comece abrindo a página.',
     )
+  }
+
+  /** A leitura seguinte diz se o login enviado foi aceito. */
+  private confirmLogin(context: Context, page: PageSnapshot): void {
+    const { sent, steps, start, history } = context
+    if (asksPassword(page)) context.entered = false
+    else if (sent) {
+      context.entered = true
+      context.entry ??= { steps: sent.steps, url: sent.steps.length === steps.length - start ? page.url : sent.url }
+      history.push('Você entrou no sistema. O nome que aparece na tela é o desta conta. Siga para o que foi pedido.')
+    }
+    context.sent = undefined
+  }
+
+  /** Repete o login no começo de um cenário, para a IA seguir direto para o pedido. */
+  private async enterAgain(context: Context, entry: Entry, allowed: Set<string>): Promise<boolean> {
+    const { session, port, driver, signal, steps, history } = context
+    const methods = this.store.methods()
+    const line = this.add(session, 'acao', 'entro no sistema para o próximo cenário', 'andamento')
+    const place = (url: string) => url.split(/[?#]/)[0]
+    const from = steps.length + 1
+    try {
+      // Sem sessão limpa, a conta continua aberta: basta voltar para onde o login deixou.
+      if (!port.reset) await driver.perform({ action: 'abrir', url: entry.url }, signal).catch((error) => { if (signal.aborted) throw error })
+      if (port.reset || place(port.url) !== place(entry.url) || asksPassword(await driver.snapshot())) {
+        for (const leaf of entry.steps.flatMap((step) => expandStep(step, methods))) {
+          const actual = this.withData(leaf)
+          checkHost(actual, port, allowed)
+          await driver.perform(actual, signal)
+        }
+        if (asksPassword(await driver.snapshot())) throw new Error('A tela ainda pede a senha.')
+      }
+    } catch (error) {
+      this.update(session, line, { outcome: 'falhou', detail: signal.aborted ? abortMessage(signal) : (error as Error).message })
+      if (signal.aborted) throw error
+      context.entry = undefined
+      history.push(`O login não se repetiu sozinho: ${(error as Error).message}`)
+      return false
+    }
+    steps.push(...entry.steps)
+    context.entered = true
+    this.update(session, line, { outcome: 'ok' })
+    this.showPreview(session, port)
+    history.push(`Novo cenário. O login já foi repetido e é o começo dele (passos ${from} a ${steps.length}). Você está dentro do sistema: siga direto para o pedido.`)
+    return true
+  }
+
+  /** Um passo pode usar um dado do ambiente, que só entra na hora de executar. */
+  private withData(leaf: LeafStep): LeafStep {
+    const { environments, environment, data } = this.store.settings()
+    return resolveSteps({ steps: [leaf] }, environments, environment, data)[0]![0]!
+  }
+
+  /** Telas dos agentes em execução que a pessoa abriu com o mesmo pedido. */
+  private sameRequest({ state }: Session): Viewport[] {
+    const plain = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
+    return this.sessions.flatMap(({ state: other }) => (other.id !== state.id && other.running && plain(other.goal) === plain(state.goal) ? [other.viewport] : []))
+  }
+
+  /** Abre os agentes que a pessoa pediu, cada um com a sua parte e a sua tela. */
+  private split({ session, history }: Context, team: TeamPart[], whole: AgentOptions, site: string | null): void {
+    const { browser } = whole
+    // O embutido e o perfil só atendem um agente por vez.
+    const single = browser === 'embutido' || (whole.useProfile && keepsProfile(browser))
+    const other = single ? listBrowsers().find(({ id, available }) => available && id !== 'embutido' && !isOpenBrowser(id))?.id : browser
+    for (const { screen, goal } of team) {
+      try {
+        if (!other) throw new Error('Não há outro navegador neste computador. Instale o Chrome ou baixe um em Configurações.')
+        const running = this.sessions.filter(({ state }) => state.running).length
+        this.startAgent(
+          {
+            ...whole,
+            goal,
+            context: `${whole.context}\nVocê faz só a parte acima. Outro agente faz o resto. O pedido completo da pessoa, com os dados de acesso: ${whole.goal}`.trim(),
+            browser: other,
+            viewport: SCREENS[screen],
+            useProfile: false,
+            useLogin: whole.useLogin || browser === 'embutido',
+          },
+          this.place(running),
+          { site },
+        )
+        const text = `Outro agente aberto no ${BROWSER_LABEL[other]}, em tela de ${screen}: ${goal}`
+        this.add(session, 'mensagem', text)
+        history.push(`${text}. Não faça essa parte.`)
+      } catch (error) {
+        const text = `Não deu para abrir outro agente em tela de ${screen}. ${(error as Error).message}`
+        this.add(session, 'mensagem', text)
+        history.push(`${text} Faça o que couber na sua tela e diga na conclusão o que ficou de fora.`)
+      }
+    }
   }
 
   /** Executa as ações de uma rodada. Devolve true quando alguma falhou. */
@@ -1244,10 +1401,11 @@ export class Automation {
     const app = session.state.app ?? null
     const { tests, methods } = this.reusable(app)
     let { elements } = page
-    /** Um passo de um teste salvo pode usar um dado do ambiente, que só entra na hora de executar. */
-    const ready = (leaf: LeafStep): LeafStep => {
-      const { environments, environment, data } = this.store.settings()
-      return resolveSteps({ steps: [leaf] }, environments, environment, data)[0]![0]!
+    const screen = signatureOf(page)
+    /** Entrar de novo com a conta aberta não acha a tela de login e tira o agente do pedido. */
+    const inside = (leaves: LeafStep[]) => {
+      const first = leaves.find((leaf) => leaf.action === 'preencher')
+      return context.entered && !asksPassword(page) && !(first?.action === 'preencher' && page.elements.some(({ label }) => label === first.target.label))
     }
     /** Executa um passo e o grava no caminho. Devolve false quando ele falhou. */
     const run = async (make: () => { step: Step; saved?: boolean }): Promise<boolean> => {
@@ -1260,24 +1418,30 @@ export class Automation {
         label = describeStep(step)
         this.update(session, entry, { text: label })
         const leaves = expandStep(step, methods)
+        if (step.action === 'usar' && usesPassword(step, methods) && inside(leaves)) throw new Error('Você já está dentro do sistema com esta conta, e o login já faz parte do cenário. Siga para o que foi pedido.')
+        if (context.progress.hopeless(label, screen)) throw new Error('Isso já falhou duas vezes com a tela igual e não foi repetido. Mude o caminho.')
         const opened = steps.slice(context.start).some(({ action }) => action !== 'simular')
         if (context.start > 0 && !opened && leaves[0]?.action !== (app ? 'abrir-app' : 'abrir') && step.action !== 'simular') {
           throw new Error(`Cada cenário começa abrindo ${app ? 'o aplicativo' : 'a página'}, para rodar sozinho depois.`)
         }
         for (const [part, leaf] of leaves.entries()) {
           if (!saved) checkSecretUse(leaf, allData(this.store.settings()))
-          const actual = ready(leaf)
+          const actual = this.withData(leaf)
           if (app) checkApp(actual, app)
           else checkHost(actual, port, allowed)
           try {
             await driver.perform(actual, signal)
           } catch (error) {
             if (step.action !== 'usar' || signal.aborted) throw error
-            throw new Error(`No passo ${part + 1} do fluxo, ${describeStep(leaf)}: ${(error as Error).message}`)
+            const open = leaf.action === 'preencher' && usesPassword(step, methods) && /não foi encontrado/.test((error as Error).message)
+            throw new Error(`No passo ${part + 1} do fluxo, ${describeStep(leaf)}: ${(error as Error).message}${open ? ' O sistema pode já estar com a conta aberta. Se a tela mostra o sistema, siga dela para o pedido, sem entrar de novo.' : ''}`)
           }
           done.push(leaf)
         }
         steps.push(step)
+        if (isLogout(step)) context.entered = false
+        const path = steps.slice(context.start)
+        if (!app && !context.entered && !context.sent && /^(clicar|tecla)$/.test(leaves.at(-1)!.action) && isLogin(path, methods)) context.sent = { steps: path, url: port.url }
         actions.push({ text: label, ok: true })
         history.push(`Feito: ${label} [passo ${steps.length}]`)
         this.update(session, entry, { outcome: 'ok' })
@@ -1287,6 +1451,7 @@ export class Automation {
         const detail = signal.aborted ? abortMessage(signal) : (error as Error).message
         this.update(session, entry, { outcome: 'falhou', detail })
         if (signal.aborted) throw error
+        context.progress.failed(label, screen)
         // O que um método fez antes de parar aconteceu na página, então faz parte do caminho.
         steps.push(...done)
         actions.push({ text: label, ok: false })
@@ -1298,7 +1463,7 @@ export class Automation {
       const action = (raw as { acao?: unknown } | null)?.acao
       if (action === 'novo-cenario') {
         context.start = steps.length
-        await this.nextScenario(context, allowed)
+        await this.nextScenario(context, allowed, (raw as { sem_login?: unknown }).sem_login === true)
         elements = []
         continue
       }
@@ -1326,6 +1491,16 @@ export class Automation {
           await run(() => { throw error })
           return true
         }
+        // Já dentro do sistema, o login do teste salvo é pulado.
+        const last = picked.steps.findLastIndex((step) => step.action === 'preencher' && step.secret)
+        if (last >= 0 && inside(picked.steps)) {
+          const sent = picked.steps.findIndex(({ action }, index) => index > last && (action === 'clicar' || action === 'tecla'))
+          picked = { ...picked, steps: sent < 0 ? [] : picked.steps.slice(sent + 1) }
+          if (!picked.steps.length) {
+            await run(() => { throw new Error('Você já está dentro do sistema com esta conta, e o login já faz parte do cenário. Siga para o que foi pedido.') })
+            return true
+          }
+        }
         // Sem nenhum endereço no pedido, vale o do teste que a própria pessoa salvou.
         const host = openedHost(picked.steps)
         if (host && !allowed.size) allowed.add(host)
@@ -1344,7 +1519,8 @@ export class Automation {
         context.scrolled = false
       }
       const ok = await run(() => {
-        const step = toStep(raw, elements, methods, tests, app)
+        // Uma senha já usada nesta execução vale como a de um teste salvo.
+        const step = toStep(raw, elements, methods, [...tests, { steps }], app)
         if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, allData(this.store.settings()).map(({ name }) => name))) return { step }
         return { step: { ...step, value: savedPassword(this.paths(app), step.target, this.pathSoFar(context), systemOf(port)) }, saved: true }
       })
@@ -1367,7 +1543,7 @@ export class Automation {
   /** Salva o cenário atual e começa outro. Um cenário igual a um teste salvo só aponta para ele. */
   private saveSteps(context: Context, named: AgentScenario | null, needsCheck: boolean): TestCase {
     const { session, steps } = context
-    const { goal, viewport, mode } = session.state
+    const { title, viewport, mode } = session.state
     const before = this.store.methods()
     const opens = (step: Step) => ['abrir', 'abrir-app'].includes(expandStep(step, before)[0]?.action ?? '')
     let first = steps.findIndex((step, index) => index >= context.start && opens(step))
@@ -1408,7 +1584,7 @@ export class Automation {
     const used = [...new Set(scenario.steps.flatMap((step) => (step.action === 'usar' ? [step.method] : [])))]
     const test = this.store.addTest({
       feature: named?.feature || 'Sem funcionalidade definida',
-      name: named?.name || goal.slice(0, 100),
+      name: named?.name || title.slice(0, 100),
       ...scenario,
       viewport,
     })
@@ -1450,7 +1626,7 @@ export class Automation {
     const { app } = draft.evidence
     // Os passos dizem "a senha de teste", mas a tela e o registro do fechamento podem repetir o que foi digitado.
     if (app) draft.evidence.app = cleanApp({ ...app, steps: gherkinLines(steps.slice(start)) }, this.withoutSecrets(steps))
-    const bug = this.store.addBug(draft, { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
+    const bug = this.store.addBug(draft, { title, description, severity }, { origin: { run: session.run, name: session.state.title } })
     history.push(`Defeito relatado: ${title}`)
     this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)
@@ -1524,13 +1700,17 @@ export class Automation {
     return { method, tests: this.store.tests().filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name)) }
   }
 
-  /** O embutido já aparece ao vivo. Os externos mandam uma imagem a cada mudança. */
+  /** Uma imagem de cada vez: em um sistema lento, os pedidos se acumulariam. */
   private showPreview({ state }: Session, port: AgentPort): void {
-    if (state.browser === 'embutido' || state.app) return
-    port.preview().then(
-      (dataUrl) => this.emit('preview', { agentId: state.id, dataUrl }),
-      () => {}, // A página pode navegar ou fechar durante a captura.
-    )
+    if (this.shooting.has(state.id)) return
+    this.shooting.add(state.id)
+    port
+      .preview()
+      .then(
+        (dataUrl) => this.emit('preview', { agentId: state.id, dataUrl }),
+        () => {}, // A página pode navegar ou fechar durante a captura.
+      )
+      .finally(() => this.shooting.delete(state.id))
   }
 
   private patch(session: Session, patch: Partial<AgentState>): void {
@@ -1559,7 +1739,7 @@ function checkSecretUse(step: LeafStep, data: Datum[]): void {
   if ((step.action === 'preencher' && step.secret) || step.action === 'requisicao') return
   const text = JSON.stringify(step)
   const secret = data.find((item) => item.secret && text.includes(`<${item.name}>`))
-  if (secret) throw new Error(`<${secret.name}> é secreto e só pode ir em um campo de senha.`)
+  if (secret) throw new Error(`<${secret.name}> é secreto e só pode ir em um campo de senha. Nos outros campos, use o valor escrito no pedido.`)
 }
 
 /** Endereço sem parâmetros, que podem trazer dados da sessão. Vazio quando não há site aberto. */

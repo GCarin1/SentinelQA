@@ -71,7 +71,6 @@ it('cada agente usa a conexão e o modelo escolhidos ao iniciar', async () => {
     await ui.getByLabel('IA do agente').selectOption({ label: ai })
     await sentinel.unfold('.agent-options.browser')
     await ui.getByLabel('Navegador do agente').selectOption({ label: browser })
-    if (browser === 'Chrome') await ui.getByLabel('Mostrar a janela do navegador').uncheck()
     await go('Iniciar agente')
     await ui.getByRole('log').waitFor()
   }

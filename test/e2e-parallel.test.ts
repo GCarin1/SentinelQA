@@ -58,8 +58,8 @@ it('coordena três agentes ao mesmo tempo, em navegadores e viewports diferentes
   await start(`Em ${system.origin}/login, valide o gerente e aguarde (desktop)`, 'Chrome', 'Desktop 1440 x 900')
   await start(`Em ${system.origin}/login, valide o gerente e aguarde (embutido)`, 'Embutido', 'Notebook 1366 x 768')
   await expect.poll(() => ui.getByText('3 ativos').count()).toBe(1)
-  await agents().nth(0).getByRole('button').first().click()
-  await expect.poll(() => ui.locator('.agent-grid img').count(), { timeout: 15_000 }).toBe(2)
+  // O segundo agente já traz a visão de todos, com o embutido junto.
+  await expect.poll(() => ui.locator('.agent-grid img').count(), { timeout: 15_000 }).toBe(3)
   await sentinel.uiShot('agentes-em-paralelo')
   await ui.getByRole('button', { name: 'Novo agente' }).click()
   await sentinel.unfold('.agent-options.browser')

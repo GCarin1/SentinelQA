@@ -242,6 +242,8 @@ export interface Settings {
   /** Navegador e janela usados na reexecução dos testes. */
   testBrowser: BrowserId
   testWindow: boolean
+  /** O agente em um navegador externo também abre a janela dele. */
+  agentWindow: boolean
   /** Mostra o navegador embutido durante a execução de um teste. */
   testWatch: boolean
   /** Leva o login do embutido para o navegador externo dos testes. */
@@ -295,6 +297,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastUrl: '',
   testBrowser: 'embutido',
   testWindow: true,
+  agentWindow: false,
   testWatch: false,
   testLogin: false,
   testProfile: false,
@@ -419,6 +422,8 @@ export interface DisplayInfo {
 /** Um agente: um pedido, um navegador e uma tela. */
 export interface AgentState {
   id: number
+  /** O que ele está fazendo, em poucas palavras. O pedido pode ter dados de acesso e não serve de nome. */
+  title: string
   goal: string
   mode: AgentMode
   /** Null quando o agente trabalha em um aplicativo. */

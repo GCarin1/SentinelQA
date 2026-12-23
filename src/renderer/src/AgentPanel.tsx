@@ -66,6 +66,9 @@ interface Props {
   agents: AgentState[]
   agent: AgentState | null
   select: (id: number) => void
+  /** Mostra todos lado a lado, e não só o escolhido. */
+  all: boolean
+  setAll: (all: boolean) => void
   settings: Settings
   /** Relê as preferências depois de mudar um limite. */
   reload: () => Promise<unknown>
@@ -85,6 +88,8 @@ export function AgentPanel({
   agents,
   agent,
   select,
+  all,
+  setAll,
   settings,
   reload,
   openSettings,
@@ -108,6 +113,16 @@ export function AgentPanel({
           </button>
         )}
       </header>
+      {agents.length > 1 && (
+        <div className="segmented" role="group" aria-label="O que mostrar">
+          <button aria-pressed={all} onClick={() => setAll(true)}>
+            Todos lado a lado
+          </button>
+          <button aria-pressed={!all} onClick={() => setAll(false)}>
+            Só um
+          </button>
+        </div>
+      )}
       {agents.length > 0 && (
         <ul className="agent-list">
           {agents.map((item) => {
@@ -119,12 +134,13 @@ export function AgentPanel({
                   aria-current={!showForm && item.id === agent?.id ? 'true' : undefined}
                   onClick={() => {
                     setCreating(false)
+                    setAll(false)
                     select(item.id)
                   }}
                 >
                   <StatusIcon tone={tone} />
                   <div>
-                    <span title={item.goal}>{item.goal}</span>
+                    <span title={item.title}>{item.title}</span>
                     <small>
                       {[
                         label,
@@ -166,10 +182,12 @@ export function AgentPanel({
           android={android}
           aim={aim}
           settings={settings}
+          reload={reload}
           openSettings={openSettings}
           notify={notify}
           cancel={agent ? () => setCreating(false) : null}
           started={(id) => {
+            setAll(agents.some(({ running }) => running))
             select(id)
             setCreating(false)
           }}
@@ -190,7 +208,7 @@ export function AgentPanel({
   )
 }
 
-interface NewAgentProps extends Pick<Props, 'settings' | 'openSettings' | 'notify' | 'android' | 'aim'> {
+interface NewAgentProps extends Pick<Props, 'settings' | 'reload' | 'openSettings' | 'notify' | 'android' | 'aim'> {
   request: Props['goal']
   taken: () => void
   cancel: (() => void) | null
@@ -200,7 +218,7 @@ interface NewAgentProps extends Pick<Props, 'settings' | 'openSettings' | 'notif
 /** Pedido ainda não enviado. Sobrevive à ida até Configurações. */
 const unsent = { goal: '', context: '' }
 
-function NewAgent({ request, taken, android, aim, settings, openSettings, notify, cancel, started }: NewAgentProps) {
+function NewAgent({ request, taken, android, aim, settings, reload, openSettings, notify, cancel, started }: NewAgentProps) {
   const [goal, setGoal] = useState(unsent.goal)
   useEffect(() => {
     if (!request) return
@@ -221,7 +239,7 @@ function NewAgent({ request, taken, android, aim, settings, openSettings, notify
   const [viewport, setViewport] = useState<Viewport | null>(null)
   const [displays, setDisplays] = useState<DisplayInfo[]>([])
   const [displayId, setDisplayId] = useState<number | null>(null)
-  const [showWindow, setShowWindow] = useState(true)
+  const [showWindow, setShowWindow] = useState(settings.agentWindow)
   const [useLogin, setUseLogin] = useState(false)
   const [useProfile, setUseProfile] = useState(false)
   const onProfile = useProfile && keepsProfile(browser)
@@ -462,9 +480,16 @@ function NewAgent({ request, taken, android, aim, settings, openSettings, notify
             ) : (
               <>
                 <label className="check">
-                  <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
-                  Mostrar a janela do navegador
+                  <input type="checkbox" checked={showWindow} onChange={({ target }) => {
+                      setShowWindow(target.checked)
+                      void sentinel.setSettings({ agentWindow: target.checked }).then(reload)
+                    }}
+                  />
+                  Abrir também a janela do navegador
                 </label>
+                {!showWindow && (
+                  <p className="hint">O trabalho aparece aqui no SentinelQA. Marque se você vai precisar entrar no sistema com as próprias mãos.</p>
+                )}
                 {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
                   <label>
                     Monitor
@@ -630,7 +655,7 @@ function Conversation({
 function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: Props['openBugs']; conclude: () => void }) {
   const { running, turn, turns, planned, testIds, bugs, concluding } = agent
   const see = !running && bugs > 0 && (
-    <button onClick={() => openBugs({ id: agent.run, name: agent.goal })}>
+    <button onClick={() => openBugs({ id: agent.run, name: agent.title })}>
       <BugIcon size={13} aria-hidden /> Ver os bugs
     </button>
   )

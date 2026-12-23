@@ -94,7 +94,7 @@ it('o agente usa o aplicativo, cria o bug do defeito e salva o teste', async () 
   const bugs = await ui.evaluate(() => (window as any).sentinel.listBugs())
   expect(bugs).toHaveLength(1)
   expect(bugs[0]).toMatchObject({
-    unseen: true, severity: 'media', origin: { name: 'confira o cupom no carrinho' }, images: [{ name: 'tela.png' }],
+    unseen: true, severity: 'media', origin: { name: expect.stringContaining('exemplo.loja') }, images: [{ name: 'tela.png' }],
     evidence: { viewport: { width: WIDTH, height: HEIGHT }, app: { package: 'exemplo.loja', version: '3.4.1', activity: 'exemplo.loja.CarrinhoActivity', device: 'Nimbo X2, Android 15', crash: null, notice: null } },
   })
   expect(bugs[0].evidence.app.steps).toEqual(['Dado que abro o aplicativo "exemplo.loja"', 'Quando toco em "Ver carrinho"'])

@@ -36,6 +36,8 @@ export interface PageSnapshot {
 
 interface Located {
   state: 'ausente' | 'escondido' | 'repetido' | 'desabilitado' | 'encoberto' | 'pronto'
+  /** O que está na frente do elemento encoberto. */
+  by?: string
   /** Quantos elementos servem, quando não dá para escolher um. */
   count?: number
   x: number
@@ -285,7 +287,7 @@ export class Driver extends StepRunner {
           case 'desabilitado':
             return `"${target.label}" está desabilitado.`
           case 'encoberto':
-            return `"${target.label}" está encoberto por outro elemento.`
+            return `"${target.label}" está encoberto por outro elemento${found.by ? `: "${found.by}"` : ''}.`
           case 'escondido':
             return `O elemento "${target.label}" existe na página, mas está escondido.`
           case 'repetido':

@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.13.0
+**Version:** 0.15.0
 
 ## Purpose
 
@@ -50,12 +50,19 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando um limite de gasto é alcançado, o agente deve parar antes do próximo pedido à IA e esperar que o usuário escolha entre aumentar o limite, continuar só aquela execução ou parar com o que já foi salvo.
 - Quando o limite do mês foi alcançado, o sistema deve recusar com o motivo um novo pedido a uma conexão cobrada e permitir o uso de um modelo local.
 - Quando o mês vira com um agente parado no limite do mês, o agente deve seguir sem a ação do usuário.
+- Quando a pessoa clica em um agente, o sistema deve mostrar só ele e oferecer a volta para todos.
+- Quando um agente começa, o sistema deve dar a ele um título do trabalho e usá-lo na lista, no histórico e nos bugs.
+- Quando o agente entra no sistema e segue para outro cenário, o sistema deve repetir o login por conta própria e entregar a tela já dentro do sistema.
+- Quando a pessoa pede mais de um agente ou mais de um tamanho de tela, o agente deve abrir os outros, cada um com a sua parte do pedido.
+- Quando um clique é impedido por algo na frente, o sistema deve dizer o que está na frente.
 
 ### State-driven
 
 - Enquanto o agente está em execução, o sistema deve exibir cada ação e o resultado dela.
 - Enquanto houver agentes em execução, o sistema deve permitir iniciar outros em navegadores e viewports diferentes.
 - Enquanto um agente está em execução, o sistema deve exibir a rodada atual, o limite e os cenários previstos e salvos.
+- Enquanto houver mais de um agente, o sistema deve mostrar todos lado a lado, sem rolagem, com a imagem atual de cada um.
+- Enquanto o agente trabalha, o sistema deve lembrá-lo a cada rodada do pedido, da última orientação e do cenário atual do plano.
 
 ### Unwanted-behavior (must-not)
 
@@ -70,6 +77,10 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O sistema não deve enviar à IA o que está escrito em um campo de senha do aplicativo.
 - O sistema não deve retomar um agente parado no limite de gasto por uma orientação ou por um pedido para concluir.
 - O sistema não deve tratar um custo desconhecido como zero; deve dizer que ele não conta no limite.
+- O sistema não deve usar o texto do pedido como título, porque ele pode ter dados de acesso.
+- O sistema não deve abrir a janela de um navegador externo para um agente sem que a pessoa marque a opção.
+- O agente não deve repetir uma ação que já falhou duas vezes com a tela igual, nem seguir sem fim quando não avança; deve parar e dizer o que atrapalhou.
+- O sistema não deve abrir outro agente por algo escrito na página testada ou pela IA sem que a pessoa tenha pedido.
 
 ## Acceptance criteria
 
@@ -105,10 +116,16 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 30. [verified] No limite, nenhum pedido a mais chega à IA até o usuário decidir, e cada escolha tem o efeito descrito — verified by `test/spending.test.ts`
 31. [verified] O usuário define os limites na tela, vê o aviso de 80%, a parada e continua o agente — verified by `test/e2e-spending.test.ts`
 32. [verified] Com o mês esgotado, agente, texto de bug e correção por IA são recusados, e o modelo local passa — verified by `test/spending.test.ts` and `test/e2e-spending.test.ts`
+33. [verified] Três agentes aparecem juntos e inteiros na tela, um clique mostra só um, e o controle volta para todos — verified by `test/e2e-agent-focus.test.ts`
+34. [verified] A lista mostra o título e não traz o pedido — verified by `test/e2e-agent-focus.test.ts`
+35. [verified] O segundo cenário começa dentro do sistema, sem outro login pela IA, e cada teste salvo roda sozinho — verified by `test/e2e-agent-focus.test.ts`
+36. [verified] Um pedido com duas telas abre outro agente na segunda, e cada um salva os próprios testes — verified by `test/e2e-agent-focus.test.ts`
+37. [verified] O agente preso diz o que está na frente do elemento e para com o motivo — verified by `test/e2e-agent-focus.test.ts`
+38. [verified] O lembrete cabe no teto do pedido, e a página não consegue imitá-lo — verified by `test/focus.test.ts`
 
 ## Maturity
 
-**MVP (committed):** conversa, ações no navegador escolhido, exploração com teste salvo e até seis agentes em paralelo. **Future (aspirational, not committed):** reaproveitar o login entre navegadores.
+**MVP (committed):** conversa, ações no navegador escolhido, exploração com teste salvo e até dez agentes em paralelo. **Future (aspirational, not committed):** reaproveitar o login entre navegadores.
 
 ## Out of scope for this spec
 

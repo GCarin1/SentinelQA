@@ -131,8 +131,12 @@ export function App() {
   /** O que o agente em preparo vai testar. Null fora do formulário. */
   const [agentTarget, setAgentTarget] = useState<'site' | 'aplicativo' | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
-  const external = agents.filter(({ browser, app }) => browser !== 'embutido' && !app)
   const running = agents.filter((item) => item.running)
+  /** Todos os agentes lado a lado. Liga sozinho quando um segundo começa. */
+  const [allAgents, setAllAgents] = useState(false)
+  const several = running.length > 1
+  useEffect(() => void (several && setAllAgents(true)), [several])
+  const showAll = allAgents && agents.length > 1
   const embeddedInUse =
     running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
 
@@ -419,10 +423,20 @@ export function App() {
             setPage('testes')
           }}
           cover={
-            page === 'agente' && (agentTarget ? agentTarget === 'aplicativo' : agent?.app) ? (
+            page === 'agente' && showAll && agentTarget !== 'aplicativo' ? (
+              <AgentGrid
+                agents={agents.slice(-10)}
+                previews={previews}
+                selected={agent!.id}
+                select={(id) => {
+                  setChosenAgent(id)
+                  setAllAgents(false)
+                }}
+              />
+            ) : page === 'agente' && (agentTarget ? agentTarget === 'aplicativo' : agent?.app) ? (
               <AgentPhone state={android} agent={agentTarget ? null : agent} notify={setNotice} />
             ) : page === 'agente' && agent && agent.browser !== 'embutido' && !agent.app ? (
-              <AgentGrid agents={external} previews={previews} selected={agent.id} select={setChosenAgent} />
+              <AgentGrid agents={[agent]} previews={previews} selected={agent.id} select={setChosenAgent} />
             ) : null
           }
           side={
@@ -437,6 +451,8 @@ export function App() {
                 agents={agents}
                 agent={agent}
                 select={setChosenAgent}
+                all={showAll}
+                setAll={setAllAgents}
                 settings={settings}
                 notify={setNotice}
                 openTest={(id) => {

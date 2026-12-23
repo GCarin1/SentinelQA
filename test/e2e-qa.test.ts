@@ -139,7 +139,6 @@ it('a dúvida mostra o documento e a tela, e a resposta chega ao próximo agente
   await go('Novo agente')
   await ui.getByText('Navegador e tela').click()
   await ui.getByLabel('Navegador do agente').selectOption('chrome')
-  await ui.getByLabel('Mostrar a janela do navegador').uncheck()
   await ask('Confira se o cadastro recusa item sem nome')
   const log = await finished()
   expect(log).toContain('O teste 2, "Recusa item sem nome", já cobre este cenário.')

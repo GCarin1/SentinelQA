@@ -101,7 +101,7 @@ for (const [index, browser] of ['embutido', 'chrome'].entries())
 
 it('com a janela oculta, o agente explica em vez de esperar', async () => {
   await start({ browser: 'chrome', showWindow: false })
-  await ui.locator('.entry.erro').getByText(/A janela do navegador está oculta\. Marque "Mostrar a janela do navegador"/).waitFor({ timeout: 20_000 })
+  await ui.locator('.entry.erro').getByText(/A janela do navegador está oculta\. Marque "Abrir também a janela do navegador"/).waitFor({ timeout: 20_000 })
 }, 40_000)
 
 it('interromper e concluir terminam a espera', async () => {

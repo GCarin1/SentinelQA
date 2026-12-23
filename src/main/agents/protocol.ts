@@ -13,6 +13,7 @@ import { callMethod, findMethod, savedSecrets, signature, type Method } from '..
 import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step, type Target, type TestCase } from '../../shared/steps'
 import { SEVERITIES, type AgentMode, type NetworkEntry, type Severity } from '../../shared/types'
 import type { PageElement, PageSnapshot } from '../driver'
+import { SCREENS, type Screen } from './focus'
 
 export interface AgentBug {
   title: string
@@ -48,9 +49,18 @@ export interface AgentScenario {
   methods?: MethodProposal[]
 }
 
+/** Parte do pedido para outro agente, em outra tela. */
+export interface TeamPart {
+  screen: Screen
+  goal: string
+}
+
 export interface AgentTurn {
   message: string
-  /** Só na primeira resposta. */
+  /** Nome do trabalho, na primeira resposta. */
+  title?: string
+  team?: TeamPart[]
+  /** Na primeira resposta e depois de uma orientação. */
   plan?: PlannedScenario[]
   /** Ações cruas: cada uma só vira passo na hora de executar, contra a lista de elementos lida. */
   actions: unknown[]
@@ -72,7 +82,8 @@ const MODE: Record<AgentMode, string> = {
 Se o pedido cobre mais de um resultado, faça um cenário para cada um. Inclua os negativos que o pedido já traz, como "senha errada".
 Faça só o necessário para cada cenário e termine cada um com verificações do resultado.`,
   explorar: `Faça um teste exploratório em torno do pedido: varie dados, procure falhas e relate cada defeito em "bugs".
-Cubra o caminho principal e ao menos um cenário negativo, escolhidos pelo risco. Cada cenário é gravado e vira um teste reexecutável, então inclua verificações do comportamento correto.`,
+Cubra o caminho principal e ao menos um cenário negativo, escolhidos pelo risco. Cada cenário é gravado e vira um teste reexecutável, então inclua verificações do comportamento correto.
+O cenário negativo também fica na área pedida.`,
   tarefa: 'Execute o pedido. Nada será salvo como teste, então deixe "teste" null.',
 }
 
@@ -108,7 +119,8 @@ const APP_RULES = `- A tela do celular mostra uma parte de cada vez. Se o que vo
 const format = (app: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
 {
   "mensagem": "uma frase sobre o que você viu e vai fazer, sem termos técnicos",
-  "plano": só na primeira resposta, até 8 cenários em ordem de risco: [ {"cenario": "...", "tecnica": "valor limite", "negativo": true} ], depois null,
+  "titulo": só na primeira resposta, o nome do trabalho em até 8 palavras, sem copiar o pedido nem dados de acesso, como "Exploração do carrinho e do cupom",
+  "plano": só na primeira resposta ou logo depois de uma orientação do usuário, até 8 cenários da área pedida, em ordem de risco: [ {"cenario": "...", "tecnica": "valor limite", "negativo": true} ], depois null,
   "acoes": [ até 6 ações, executadas em ordem; a sequência para na primeira que falhar ],
   "bugs": [ {"titulo": "...", "descricao": "markdown com passos, resultado atual e esperado", "severidade": "baixa|media|alta|critica", "requisicao": número da requisição relacionada ou null, "elemento": em um defeito de tela, o "ref" do elemento com defeito na lista atual ou, se ele não está nela, o texto exato que aparece nele; null em um defeito só de API} ],
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
@@ -129,11 +141,17 @@ ${app ? APP_ACTIONS : SITE_ACTIONS}
 {"acao":"ver-elemento","ref":3}
 {"acao":"ver-valor","ref":3,"valor":"R$ 10,00"} (o elemento mostra este texto)
 ${app ? APP_CHECKS : SITE_CHECKS}
-{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça)
+{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça${app ? ')' : ', já dentro do sistema se você entrou antes; com "sem_login": true, começa do lado de fora)'}
+
+Fique no pedido:
+- <foco> traz o pedido e o cenário atual. Toda ação serve a ele. Se ele nomeia uma área, todos os cenários são dela.
+- Entrar no sistema é só o caminho. Não crie cenário de login, de saída ou de acesso sem login, a menos que o pedido seja sobre isso.
+- Ao chegar à área pedida, trabalhe nela até o fim do plano. Não volte ao início nem entre de novo sem motivo.
+- Uma ação que falhou duas vezes na mesma tela não vai funcionar na terceira. Leia o motivo e mude o caminho. Se um elemento está encoberto, feche o que está na frente. Se nada o tira de lá, relate o defeito de tela e siga.
 
 Cenários:
 - Cada cenário começa com "${app ? 'abrir-app' : 'abrir'}", ou com um método que abre ${app ? 'o aplicativo' : 'a página'}, e precisa rodar sozinho. Se exige login, o login faz parte dele.
-- Ao terminar um, preencha "teste". Ele é salvo na hora, e o próximo começa do zero.
+- Ao terminar um, preencha "teste". Ele é salvo na hora, e o próximo começa ${app ? 'do zero' : 'com o mesmo login, que o aplicativo repete por você'}.
 - Não crie um teste igual a um de <testes_existentes>.
 ${app ? APP_RULES : SITE_RULES}
 
@@ -207,6 +225,8 @@ export interface PromptInput extends References {
   mask: boolean
   /** Teto do pedido, em tokens. */
   limit: number
+  /** Lembrete do pedido e do andamento, no fim do texto. */
+  focus?: string
 }
 
 export interface AgentPrompt {
@@ -220,7 +240,7 @@ export interface AgentPrompt {
 }
 
 /** Os blocos deste pedido que o conteúdo da página também não pode fechar. */
-const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|duvidas_abertas)\b)/gi
+const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|duvidas_abertas|foco)\b)/gi
 
 type Clean = (text: string) => string
 const cleaner = (mask: boolean): Clean => (text) => inBlock(mask ? maskText(text) : text).replace(OWN_BLOCKS, '&lt;')
@@ -265,7 +285,7 @@ const WORK_MIN = 9_000
 
 const cut = (text: string, size: number) => (text.length > size ? `${text.slice(0, Math.max(0, size))} [cortado]` : text)
 const GUIDANCE = 'Nova orientação do usuário'
-const LASTING = /^(Plano:|Defeito relatado|Dúvida registrada|Anotado|O teste \d)/
+const LASTING = /^(Plano:|Defeito relatado|Dúvida registrada|Anotado|O teste \d|Teste \d+ salvo|Outro agente aberto)/
 
 /** Orientações da pessoa ficam sempre. Do resto, valem os marcos e as linhas mais recentes. */
 function fitHistory(lines: string[], room: number): { text: string; cut: boolean } {
@@ -314,7 +334,8 @@ ${input.context || 'O usuário não deu mais contexto.'}
 ${clean((input.data ?? []).join('\n')) || 'Nenhum.'}
 </dados_do_ambiente>`
   // As marcas dos blocos, os avisos de corte e a linha final.
-  const free = total - rules.length - asked.length - 1_800
+  const focus = clean(input.focus ?? '')
+  const free = total - rules.length - asked.length - focus.length - 1_800
   const big = (what: string) => new Error(`${what} no limite de ${input.limit.toLocaleString('pt-BR')} tokens por pedido. Encurte o texto, guarde a parte longa em Conhecimento ou aumente o limite em Configurações.`)
   if (free < WORK_MIN) throw big('O pedido, o contexto e os dados do ambiente não cabem')
 
@@ -348,7 +369,7 @@ ${elements}${shown}
 <falhas_observadas>
 ${failures}
 </falhas_observadas>
-
+${focus && `\n<foco>\n${focus}\n</foco>\n`}
 Restam ${input.turnsLeft} rodadas. ${input.turnsLeft <= 2 ? 'Conclua agora.' : ''}`
   return {
     text,
@@ -467,6 +488,10 @@ export function parseTurn(answer: string): AgentTurn {
   const bugs = list(value['bugs'])
   const plan = parsePlan(value['plano'])
   const doubts = parseDoubts(value['duvidas'])
+  const team = list(value['outros_agentes'])
+    .map((item) => ({ screen: text(item['tela']).trim() as Screen, goal: text(item['pedido']).trim() }))
+    .filter(({ screen, goal }) => Object.hasOwn(SCREENS, screen) && goal)
+    .slice(0, 3)
   const methods = parseMethods(test?.['metodos'])
   // Só três por resposta: a pasta é para o que vale a pena lembrar.
   const lessons = list(value['aprendizados'])
@@ -476,7 +501,9 @@ export function parseTurn(answer: string): AgentTurn {
   const covered = (Array.isArray(value['ja_existe']) ? value['ja_existe'] : [value['ja_existe'] ?? []].flat()).map(Number).filter(Number.isInteger)
   return {
     message: text(value['mensagem']),
+    ...(text(value['titulo']).trim() && { title: text(value['titulo']).trim().slice(0, 80) }),
     ...(plan.length && { plan }),
+    ...(team.length && { team }),
     ...(doubts.length && { doubts }),
     ...(covered.length && { covered }),
     ...(lessons.length && { lessons }),

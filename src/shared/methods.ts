@@ -39,7 +39,7 @@ const isName = (value: string) => /^<[^<>]+>$/.test(value)
 export function callMethod(methods: Method[], name: string, values: Record<string, string>): UseStep {
   const { name: method, params, steps } = required(methods, name)
   const missing = params.find((param) => values[param] === undefined)
-  if (missing) throw new Error(`Informe ${missing} para usar o fluxo ${method}.`)
+  if (missing) throw new Error(`Informe ${missing} em "valores" para usar o fluxo ${method}.`)
   const secret = params.filter((param) => steps.some((step) => secretValues(step).includes(`<${param}>`)))
   return {
     action: 'usar',

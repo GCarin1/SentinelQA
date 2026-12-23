@@ -92,7 +92,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.13.0",
+        "version": "0.15.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -423,6 +423,14 @@
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
+      },
+      {
+        "id": "0072-depurar-e-editar-um-teste-ao-vivo",
+        "title": "Depurar e editar um teste ao vivo",
+        "path": ".doctrina/changes/0072-depurar-e-editar-um-teste-ao-vivo",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "runtime (signals: depurar) — opened anyway (--force)"
       }
     ],
     "changes_archive": [
@@ -1443,6 +1451,34 @@
         "specs_affected": [
           {
             "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0070-agente-mantem-o-foco-no-pedido",
+        "title": "Agente mantém o foco no pedido",
+        "path": ".doctrina/changes/archive/2026-12-23-0070-agente-mantem-o-foco-no-pedido",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0071-agentes-lado-a-lado",
+        "title": "Agentes lado a lado",
+        "path": ".doctrina/changes/archive/2026-12-23-0071-agentes-lado-a-lado",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
             "operation": "MODIFIED"
           }
         ],

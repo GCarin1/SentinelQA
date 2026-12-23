@@ -362,8 +362,21 @@ export class SiteBrowser implements BrowserPort {
     if (this.loadError) throw new Error(this.loadError)
   }
 
+  /** Fila do que não pode coincidir: uma captura no meio de um clique faz a página perder o clique. */
+  private turn: Promise<unknown> = Promise.resolve()
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.turn.then(work, work)
+    // Uma página que ainda não foi desenhada não responde à captura. Ela não pode segurar os cliques.
+    this.turn = Promise.race([next.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8_000))])
+    return next
+  }
+
+  click(x: number, y: number): Promise<void> {
+    return this.inTurn(() => this.press(x, y))
+  }
+
   /** O protocolo recebe a posição na tela; a página pode estar reduzida para caber na janela. */
-  async click(x: number, y: number): Promise<void> {
+  private async press(x: number, y: number): Promise<void> {
     const shown = this.area !== null && this.area.width > 0
     const scale = shown ? this.scale : 1
     const mouse = (type: string, extra = {}) =>
@@ -579,6 +592,7 @@ export class SiteBrowser implements BrowserPort {
   }
 
   async preview(): Promise<string> {
+    if (this.blank) throw new Error('Nenhuma página aberta.')
     const shot = await this.capture()
     return `data:image/jpeg;base64,${shot.resize({ width: 640 }).toJPEG(70).toString('base64')}`
   }
@@ -969,9 +983,11 @@ export class SiteBrowser implements BrowserPort {
     }
   }
 
-  private async capture(): Promise<NativeImage> {
-    const { data } = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data: string }
-    return nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+  private capture(): Promise<NativeImage> {
+    return this.inTurn(async () => {
+      const { data } = (await this.send('Page.captureScreenshot', { format: 'png' })) as { data: string }
+      return nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+    })
   }
 
   // ---- Rede e console ----
