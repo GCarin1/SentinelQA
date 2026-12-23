@@ -67,7 +67,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -373,6 +373,14 @@
         "status": "accepted",
         "date": "2026-12-23",
         "summary": "Ligar ao navegador aberto por esse caminho oficial, com o playwright-core que o aplicativo já usa."
+      },
+      {
+        "id": "0019",
+        "path": ".doctrina/decisions/0019-instalador-do-apple-silicon-gerado-no-mac-com-intel.md",
+        "title": "Instalador do Apple Silicon gerado no Mac com Intel",
+        "status": "accepted",
+        "date": "2026-12-23",
+        "summary": "Gerar os instaladores de Apple Silicon e de Intel na máquina Mac com Intel."
       }
     ],
     "changes": [
@@ -1349,6 +1357,20 @@
         "specs_affected": [
           {
             "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0065-gerar-instalador-mac-apple",
+        "title": "Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub",
+        "path": ".doctrina/changes/archive/2026-12-23-0065-gerar-instalador-mac-apple",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
             "operation": "MODIFIED"
           }
         ],

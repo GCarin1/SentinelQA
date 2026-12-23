@@ -83,7 +83,7 @@ As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais
 
 ### O que ainda não foi conferido em uso real
 
-A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows e no Mac, cada versão só é publicada depois de instalar e abrir. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
+A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows e no Mac com Intel, cada versão só é publicada depois de instalar e abrir. A do Mac com Apple Silicon é gerada no Intel: a assinatura, o processador e a versão são conferidos, mas ela não é aberta antes de sair. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
 
 ## Aplicativo Android
 

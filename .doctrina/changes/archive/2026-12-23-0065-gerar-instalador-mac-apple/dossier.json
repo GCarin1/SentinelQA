@@ -1,0 +1,56 @@
+{
+  "change": "0065-gerar-instalador-mac-apple",
+  "title": "Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub",
+  "lane": "product",
+  "why": "Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema deve gerar os instaladores do Mac para os dois processadores sem depender de uma máquina com Apple Silicon."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a versão traz um instalador de Apple Silicon que não foi aberto em um Mac com esse processador, as notas devem dizer isso."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "As notas dizem que o instalador de Apple Silicon não foi aberto antes de publicar",
+      "proof": "test/release.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Gerar, conferir e avisar nas notas",
+      "kind": "run",
+      "command": "npx vitest run test/release.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      ".github/workflows/release.yml",
+      "electron-builder.yml",
+      "scripts/check-install.mjs",
+      "scripts/release.mjs",
+      "README.md",
+      "test/release.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -44,11 +44,13 @@ async function open(program) {
   }
 }
 
-/** O que a pessoa recebe no Mac: o aplicativo dentro da imagem, com a assinatura inteira. */
-async function mac() {
-  const image = resolve('dist', `SentinelQA-${version}-mac-${process.arch}.dmg`)
+const tool = (...command) => execFileSync(command[0], command.slice(1), { stdio: 'inherit' })
+const read = (...command) => execFileSync(command[0], command.slice(1), { encoding: 'utf8' }).trim()
+
+/** O que a pessoa recebe no Mac: o aplicativo dentro da imagem, com a assinatura inteira, a versão e o processador certos. */
+function fromImage(arch) {
+  const image = resolve('dist', `SentinelQA-${version}-mac-${arch}.dmg`)
   const folder = mkdtempSync(join(tmpdir(), 'imagem-'))
-  const tool = (...command) => execFileSync(command[0], command.slice(1), { stdio: 'inherit' })
   mkdirSync(join(folder, 'disco'))
   tool('hdiutil', 'attach', image, '-nobrowse', '-readonly', '-mountpoint', join(folder, 'disco'))
   const program = join(folder, 'SentinelQA.app')
@@ -58,8 +60,19 @@ async function mac() {
     tool('hdiutil', 'detach', join(folder, 'disco'), '-force')
   }
   tool('codesign', '--verify', '--deep', '--strict', program)
-  await open(join(program, 'Contents', 'MacOS', 'SentinelQA'))
-  console.log('Copiou da imagem, conferiu a assinatura e abriu.')
+  const executable = join(program, 'Contents', 'MacOS', 'SentinelQA')
+  const built = read('lipo', '-archs', executable)
+  if (built !== (arch === 'x64' ? 'x86_64' : arch)) throw new Error(`O instalador ${arch} traz um programa para ${built}.`)
+  const inside = read('plutil', '-extract', 'CFBundleShortVersionString', 'raw', join(program, 'Contents', 'Info.plist'))
+  if (inside !== version) throw new Error(`O instalador ${arch} traz a versão ${inside}, e não ${version}.`)
+  console.log(`Imagem ${arch}: assinatura, processador e versão conferidos.`)
+  return executable
+}
+
+async function mac() {
+  const programs = Object.fromEntries(['x64', 'arm64'].map((arch) => [arch, fromImage(arch)]))
+  // O de outro processador só pode ser aberto em uma máquina dele.
+  await open(programs[process.arch])
 }
 
 if (packaged) {

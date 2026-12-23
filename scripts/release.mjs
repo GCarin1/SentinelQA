@@ -104,6 +104,8 @@ export function renderNotes({ version, commits, previous, files, date }) {
     '',
     `**Pelo instalador:** baixe \`SentinelQA-${version}-mac-arm64.dmg\` (Apple Silicon, M1 em diante) ou \`SentinelQA-${version}-mac-x64.dmg\` (Intel), abra e arraste o SentinelQA para Aplicativos. Ele ainda não tem a certificação da Apple, então o macOS bloqueia a primeira abertura: vá em **Ajustes do Sistema > Privacidade e Segurança** e escolha **Abrir Mesmo Assim**.`,
     '',
+    'O instalador para Apple Silicon é gerado em um Mac com Intel. Antes de publicar, a assinatura, o processador e a versão dele são conferidos, mas ele não é aberto em um Mac com esse processador.',
+    '',
     '## Conferir o download',
     '',
     'No Windows:',

@@ -5,7 +5,7 @@
 **Implementation:** planned — especificado antes do código
 **Realizes:** SC6
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Purpose
 
@@ -17,6 +17,7 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 
 - O sistema deve publicar instaladores para Windows 10 ou mais recente e para macOS 13 ou mais recente, em Apple Silicon e Intel.
 - O sistema deve incluir em cada release notas detalhadas, instalador e SHA256SUMS.txt.
+- O sistema deve gerar os instaladores do Mac para os dois processadores sem depender de uma máquina com Apple Silicon.
 
 ### Event-driven
 
@@ -33,6 +34,7 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 - Quando as notas não podem ser lidas, o sistema deve informar o motivo e permitir tentar de novo.
 - Quando o usuário executa o comando de instalação no Terminal do Mac, o sistema deve baixar a versão do canal escolhido, conferir o SHA256 e instalar sem administrador.
 - Quando a versão nova é aplicada no Mac, o sistema deve trocar o aplicativo só depois de ele fechar e voltar à versão anterior se a troca falhar.
+- Quando a versão traz um instalador de Apple Silicon que não foi aberto em um Mac com esse processador, as notas devem dizer isso.
 
 ### Unwanted-behavior (must-not)
 
@@ -56,7 +58,8 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 10. [verified] A troca no Mac espera o aplicativo fechar, recusa um download adulterado e desfaz uma troca que falhou — verified by `test/mac-update.test.ts`
 11. [verified] O comando do Terminal escolhe a versão mais nova do canal e recusa um download adulterado — verified by `test/mac.test.ts`
 12. [verified] Cada sistema e processador só recebe uma versão que tem o instalador dele — verified by `test/updates.test.ts`
-13. [unverified] O aplicativo instala e abre em um Mac com Apple Silicon e em um com Intel antes de cada publicação.
+13. [unverified] Antes de cada publicação, o aplicativo instala e abre em um Mac com Intel, e o instalador de Apple Silicon tem a assinatura, o processador e a versão conferidos.
+14. [verified] As notas dizem que o instalador de Apple Silicon não foi aberto antes de publicar — verified by `test/release.test.ts`
 
 ## Maturity
 

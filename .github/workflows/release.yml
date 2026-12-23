@@ -41,7 +41,7 @@ jobs:
       matrix:
         include:
           - { sistema: windows-latest, comando: dist, arquivos: 'dist/SentinelQA-Setup-*.exe*' }
-          - { sistema: macos-15, comando: 'dist:mac', arquivos: 'dist/SentinelQA-*-mac-*' }
+          # Gera também o do Apple Silicon: a fila das máquinas com esse processador não pode segurar a versão.
           - { sistema: macos-15-intel, comando: 'dist:mac', arquivos: 'dist/SentinelQA-*-mac-*' }
     runs-on: ${{ matrix.sistema }}
     env:
@@ -110,6 +110,8 @@ jobs:
         sistema: [windows-latest, macos-15, macos-15-intel]
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 20
+    # A versão já saiu. No Apple Silicon, a conferência só acontece se houver máquina livre.
+    continue-on-error: ${{ matrix.sistema == 'macos-15' }}
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.versao.outputs.version }}

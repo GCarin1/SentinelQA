@@ -1,0 +1,18 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Gerar, conferir e avisar nas notas",
+      "kind": "run",
+      "command": "npx vitest run test/release.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 657,
+      "fingerprint": "97d85672bc1aad0ea79183cee80d5d96361aef4b42fe582d0d2b296281ce3abe",
+      "at": "2026-12-23T15:40:51.328Z",
+      "runs": 1
+    }
+  }
+}
