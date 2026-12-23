@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Baixar, conferir, extrair, retomar e remover o emulador",
+      "kind": "run",
+      "command": "npx vitest run test/emulator.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 920,
+      "fingerprint": "593a613b799937c43cfc164051e2434dff5e1744b895f24f734301a69ea50f39",
+      "at": "2026-12-23T19:01:16.813Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Ligar, usar e desligar na página Aplicativo, com a orientação da virtualização e o README",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-emulator.test.ts test/e2e-android.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 16253,
+      "fingerprint": "593a613b799937c43cfc164051e2434dff5e1744b895f24f734301a69ea50f39",
+      "at": "2026-12-23T19:01:18.124Z",
+      "runs": 1
+    }
+  }
+}

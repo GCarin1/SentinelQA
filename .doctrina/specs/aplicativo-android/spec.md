@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -86,6 +86,11 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - Quando não há aparelho para os testes de aplicativo de um grupo, o sistema deve informar quantos não foram executados, sem contá-los como falha.
 - Quando o celular é desconectado durante o trabalho de um agente, o sistema deve encerrar o agente com o motivo.
 - Quando o aplicativo em uso fecha por um erro enquanto a página está aberta, o sistema deve avisar e oferecer o relato com a última tela dele.
+- Quando a pessoa pede o emulador, o sistema deve baixar a versão oficial do Google, conferi-la antes do uso e continuar um download interrompido de onde parou.
+- Quando a pessoa liga o emulador, o sistema deve esperar o Android dele responder e mostrar a tela como a de um celular.
+- Quando falta a virtualização do Windows, o sistema deve avisar antes de baixar o arquivo maior e mostrar como ligá-la.
+- Quando a pessoa remove o emulador, o sistema deve apagar tudo o que ele ocupa no disco, depois de confirmar.
+- Quando o SentinelQA fecha, o sistema deve desligar o emulador que ele abriu.
 
 ### State-driven
 
@@ -99,6 +104,7 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - O sistema não deve aceitar toques da pessoa na imagem do celular enquanto um teste o usa.
 - O sistema não deve mostrar, nos passos gravados, a senha digitada em um campo de senha.
 - O sistema não deve gravar em disco a última tela do aplicativo antes de a pessoa salvar um bug.
+- O sistema não deve começar o download do emulador sem espaço livre suficiente no disco.
 
 ### Optional
 
@@ -158,6 +164,10 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 18. [verified] A imagem não aceita toques enquanto o agente trabalha e volta a aceitar quando ele espera a pessoa — verified by `test/e2e-android-agent.test.ts`
 19. [verified] A desconexão encerra o agente com o motivo — verified by `test/e2e-android-agent.test.ts`
 20. [verified] O fechamento por erro aparece na página, e o relato aberto por ele traz a última tela e o registro — verified by `test/e2e-app-bug.test.ts`
+21. [verified] O emulador é baixado, conferido, instalado e removido por inteiro, e um arquivo diferente do oficial é descartado — verified by `test/emulator.test.ts`
+22. [verified] Um download interrompido continua de onde parou — verified by `test/emulator.test.ts`
+23. [verified] A falta de virtualização ou de espaço aparece antes do arquivo maior, com a orientação — verified by `test/emulator.test.ts`, `test/e2e-emulator.test.ts`
+24. [verified] O emulador liga, abre a tela sozinho, desliga pelo menu e fecha com o SentinelQA — verified by `test/e2e-emulator.test.ts`
 
 ## Maturity
 

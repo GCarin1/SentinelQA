@@ -15,7 +15,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -381,6 +381,14 @@
         "status": "accepted",
         "date": "2026-12-23",
         "summary": "Gerar os instaladores de Apple Silicon e de Intel na máquina Mac com Intel."
+      },
+      {
+        "id": "0020",
+        "path": ".doctrina/decisions/0020-proxy-local-proprio-para-as-chamadas-do-aplicativo-android.md",
+        "title": "Proxy local próprio para as chamadas do aplicativo Android",
+        "status": "proposed",
+        "date": "2026-12-23",
+        "summary": "O SentinelQA tem um proxy próprio, no processo principal, que escuta só em 127.0.0.1 e recebe o celular por `adb reverse`."
       }
     ],
     "changes": [
@@ -393,17 +401,25 @@
         "lane": "product"
       },
       {
-        "id": "0059-emulador-android-proprio",
-        "title": "Emulador Android próprio",
-        "path": ".doctrina/changes/0059-emulador-android-proprio",
+        "id": "0060-chamadas-de-api-do-aplicativo",
+        "title": "Chamadas de API do aplicativo",
+        "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
       },
       {
-        "id": "0060-chamadas-de-api-do-aplicativo",
-        "title": "Chamadas de API do aplicativo",
-        "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
+        "id": "0068-tags-do-google-analytics-na-web-e-no-aplicativo",
+        "title": "Tags do Google Analytics na web e no aplicativo",
+        "path": ".doctrina/changes/0068-tags-do-google-analytics-na-web-e-no-aplicativo",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
+      },
+      {
+        "id": "0069-acessibilidade-no-aplicativo-android",
+        "title": "Acessibilidade no aplicativo Android",
+        "path": ".doctrina/changes/0069-acessibilidade-no-aplicativo-android",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
@@ -1311,6 +1327,20 @@
           },
           {
             "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0059-emulador-android-proprio",
+        "title": "Emulador Android próprio",
+        "path": ".doctrina/changes/archive/2026-12-23-0059-emulador-android-proprio",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
             "operation": "MODIFIED"
           }
         ],

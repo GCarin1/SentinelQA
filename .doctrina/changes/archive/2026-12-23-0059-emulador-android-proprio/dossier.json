@@ -1,0 +1,100 @@
+{
+  "change": "0059-emulador-android-proprio",
+  "title": "Emulador Android próprio",
+  "lane": "product",
+  "why": "O dono do produto pediu um emulador dentro do aplicativo, para testar um APK sem ter um celular por perto.",
+  "requirements": [
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando a pessoa pede o emulador, o sistema deve baixar a versão oficial do Google, conferi-la antes do uso e continuar um download interrompido de onde parou."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando a pessoa liga o emulador, o sistema deve esperar o Android dele responder e mostrar a tela como a de um celular."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando falta a virtualização do Windows, o sistema deve avisar antes de baixar o arquivo maior e mostrar como ligá-la."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando a pessoa remove o emulador, o sistema deve apagar tudo o que ele ocupa no disco, depois de confirmar."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o SentinelQA fecha, o sistema deve desligar o emulador que ele abriu."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "O sistema não deve começar o download do emulador sem espaço livre suficiente no disco."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O emulador é baixado, conferido, instalado e removido por inteiro, e um arquivo diferente do oficial é descartado",
+      "proof": "test/emulator.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Um download interrompido continua de onde parou",
+      "proof": "test/emulator.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A falta de virtualização ou de espaço aparece antes do arquivo maior, com a orientação",
+      "proof": "test/emulator.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O emulador liga, abre a tela sozinho, desliga pelo menu e fecha com o SentinelQA",
+      "proof": "test/e2e-emulator.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Baixar, conferir, extrair, retomar e remover o emulador",
+      "kind": "run",
+      "command": "npx vitest run test/emulator.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Ligar, usar e desligar na página Aplicativo, com a orientação da virtualização e o README",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-emulator.test.ts test/e2e-android.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/android/package.ts",
+      "src/main/android/emulator.ts",
+      "test/emulator.test.ts",
+      "src/main/android/**",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "src/shared/**",
+      "src/renderer/src/**",
+      "test/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

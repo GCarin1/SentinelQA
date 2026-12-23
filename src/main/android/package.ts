@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { setMaxListeners } from 'node:events'
 import { createReadStream, createWriteStream, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -123,6 +124,8 @@ async function entries(file: FileHandle): Promise<Entry[]> {
 /** Extrai a pasta `root` do pacote, arquivo por arquivo, sem carregar nada inteiro na memória. */
 export async function extractPackage(zip: string, root: string, target: string, onBytes: (written: number, total: number) => void, signal: AbortSignal): Promise<void> {
   const file = await open(zip, 'r')
+  // Cada arquivo extraído escuta o fechamento do pacote, e são centenas.
+  setMaxListeners(0, file as never)
   try {
     const all = (await entries(file)).filter(({ name }) => !name.endsWith('/'))
     const total = all.reduce((sum, { size }) => sum + size, 0)

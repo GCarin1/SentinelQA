@@ -50,17 +50,13 @@ interface Options {
 /** Emulador Android do SentinelQA: baixa, liga sem janela própria, desliga e remove. */
 export class Emulator {
   state: EmulatorState = NO_EMULATOR
-  private readonly options: Options
   private readonly packages: EmulatorPackages | undefined
   private work: AbortController | null = null
   private running: { exited: Promise<void>; done: boolean } | null = null
 
-  /** Sem pasta, o emulador não é oferecido. */
-  constructor(options: Omit<Options, 'folder'> & { folder: string | null }) {
-    this.options = { ...options, folder: options.folder ?? '' }
+  constructor(private options: Options) {
     this.packages = options.packages ?? PACKAGES[process.platform]
-    if (!options.folder) this.state = { ...NO_EMULATOR, step: 'indisponivel' }
-    else if (this.installed) this.state = { ...NO_EMULATOR, step: 'desligado' }
+    if (this.installed) this.state = { ...NO_EMULATOR, step: 'desligado' }
     else if (!this.packages) this.state = { ...NO_EMULATOR, step: 'indisponivel' }
   }
 

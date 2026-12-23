@@ -37,8 +37,7 @@ const LAUNCHER = 'android.intent.category.LAUNCHER'
 interface Options {
   /** Onde a ferramenta baixada fica. */
   folder: string
-  /** Null enquanto o emulador próprio não é oferecido (mudança 0059, em pausa). */
-  emulatorFolder: string | null
+  emulatorFolder: string
   files: () => HelperFiles
   request: Request
   /** Reduz a captura para mostrar na janela. */
@@ -303,7 +302,7 @@ export class Android {
     if (devices.some(({ serial, state }) => serial === EMULATOR && state === 'pronto')) this.emulator.adopt()
     if (JSON.stringify(devices) !== JSON.stringify(this.state.devices)) this.update({ devices })
     const { serial, link } = this.state
-    // O emulador aparece para o adb bem antes de o Android dele responder.
+    // O emulador aparece para o adb bem antes de o Android dele responder. No Mac, o que está nessa porta é da pessoa.
     const usable = (device: AndroidDevice) => device.state === 'pronto' && (device.serial !== EMULATOR || ['ligado', 'indisponivel'].includes(this.emulator.state.step))
     const mine = devices.find((device) => device.serial === serial && usable(device))
     if (serial && (link === 'conectado' || link === 'conectando')) {

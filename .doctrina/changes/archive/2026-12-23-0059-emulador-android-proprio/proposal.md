@@ -1,6 +1,7 @@
 # Change 0059-emulador-android-proprio — Emulador Android próprio
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product
@@ -31,7 +32,7 @@ A página Aplicativo oferece o emulador oficial do Google. O SentinelQA baixa, c
 
 ## Scope boundaries
 
-- Em pausa a pedido do dono do produto: o emulador fica oculto e só aparece com a variável `SENTINELQA_EMULADOR`. Ao retomar, tirar a variável e devolver o texto do README (commit `deb0b33`).
+- Só no Windows. No Mac, a oferta não aparece, e a página continua aceitando um celular ou um emulador já aberto.
 - Um emulador só, com Android 13. Outras versões e vários ao mesmo tempo ficam para depois.
 - Um teste não liga o emulador sozinho.
 - Ver as chamadas de API é a mudança `0060`.
@@ -46,9 +47,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/aplicativo-android/delta.md=34b70721,0eb6d1cc,98f77256,6c9d4aa4,d475d837,0461df32,897a63c5,d0c8a455,270f533e,f609e301,d90b5a5b -->

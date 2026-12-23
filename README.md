@@ -87,13 +87,15 @@ A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No W
 
 ## Aplicativo Android
 
-Disponível na versão de teste. Precisa de um celular com Android 8 ou mais novo ou de um emulador aberto no mesmo computador.
+Disponível na versão de teste. Precisa de um celular com Android 8 ou mais novo, de um emulador aberto no mesmo computador ou, no Windows, do emulador que o próprio SentinelQA baixa.
 
 1. Abra **Aplicativo** e use **Baixar a ferramenta**. É a oficial do Google. Se você tem o Android Studio, o SentinelQA usa a dele.
 2. No celular, ligue a **Depuração USB** nas Opções do desenvolvedor, conecte o cabo e autorize o computador. Na primeira vez, o SentinelQA instala dois aplicativos auxiliares; **Mais > Remover o auxiliar do celular** os desinstala.
 3. Escolha um aplicativo instalado ou use **Instalar arquivo .apk**.
 
 Clique na imagem para tocar, segure para um toque longo e use a roda para rolar. O teclado digita no campo em foco, e Ctrl+V cola. **Inspecionar elemento** para a imagem e mostra os dados do elemento que você escolher.
+
+**Sem um celular?** No Windows, use **Baixar o emulador**, na mesma página. É o oficial do Google, com Android 13: o download tem 2,2 GB, continua de onde parou se cair, e o disco precisa de 15 GB livres. Depois, **Ligar o emulador** abre a tela dele no lugar da de um celular. Ele precisa da **Plataforma do Hipervisor do Windows**, que só um administrador liga; se faltar, o SentinelQA avisa antes do arquivo maior e mostra como ligar. O emulador fecha junto com o SentinelQA. Para desligar antes ou recuperar o espaço, use o menu **Mais**. Ele não tem a loja do Google, e um APK feito só para processador ARM pode não instalar.
 
 **Mapear telas** acompanha a sua navegação, feita no SentinelQA ou no próprio celular. Em **Salvar em uma pasta**, escolha onde quer receber o mapa: cada tela nova entra lá sozinha.
 
