@@ -17,6 +17,12 @@ export interface Accepted {
   until?: string
 }
 
+export type ProblemKind = 'acessibilidade' | 'seguranca'
+export const PROBLEM_KINDS: ProblemKind[] = ['acessibilidade', 'seguranca']
+
+/** Uma verificação gravada antes da análise de segurança é de acessibilidade. */
+export const kindOf = ({ kind }: { kind?: ProblemKind }): ProblemKind => kind ?? 'acessibilidade'
+
 export interface ProblemElement {
   /** Onde está, na página ou na resposta. */
   place: string
@@ -28,7 +34,7 @@ export interface ProblemElement {
 
 /** Um problema que uma verificação encontrou durante um teste. */
 export interface Problem {
-  kind: 'acessibilidade'
+  kind: ProblemKind
   /** Passo do teste, e o passo de dentro quando ele está em um fluxo. */
   step: number
   part?: number
@@ -52,6 +58,9 @@ export interface Problem {
 export const PROBLEM_LEVELS = ['critico', 'serio', 'moderado', 'leve'] as const
 export type ProblemLevel = (typeof PROBLEM_LEVELS)[number]
 export const PROBLEM_LEVEL_LABEL: Record<ProblemLevel, string> = { critico: 'Crítico', serio: 'Sério', moderado: 'Moderado', leve: 'Leve' }
+/** Uma falha é crítica ou alta. Um problema é crítico ou sério. */
+export const levelLabel = (kind: ProblemKind, level: ProblemLevel): string =>
+  kind === 'acessibilidade' ? PROBLEM_LEVEL_LABEL[level] : { critico: 'Crítica', serio: 'Alta', moderado: 'Média', leve: 'Baixa' }[level]
 export const BUG_SEVERITY: Record<ProblemLevel, Severity> = { critico: 'critica', serio: 'alta', moderado: 'media', leve: 'baixa' }
 
 export const reaches = (level: ProblemLevel, minimum: ProblemLevel): boolean => PROBLEM_LEVELS.indexOf(level) <= PROBLEM_LEVELS.indexOf(minimum)
@@ -98,13 +107,14 @@ export function judge(found: Found[], minimum: ProblemLevel, accepted: Accepted[
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** Mensagem do passo que falhou. Null quando nada derruba o teste. */
-export function problemsMessage(problems: Pick<Problem, 'state' | 'title' | 'total'>[], minimum: ProblemLevel): string | null {
+export function problemsMessage(problems: Pick<Problem, 'state' | 'title' | 'total'>[], minimum: ProblemLevel, kind: ProblemKind = 'acessibilidade'): string | null {
   const failing = problems.filter(({ state }) => state === 'falha')
   if (!failing.length) return null
   const total = failing.reduce((sum, item) => sum + item.total, 0)
   const names = failing.slice(0, 3).map(({ title }) => title)
   const rest = failing.length > 3 ? ` e mais ${failing.length - 3}` : ''
-  return `${plural(failing.length, 'problema', 'problemas')} de acessibilidade ${LIMIT[minimum]}, em ${plural(total, 'elemento', 'elementos')}: ${names.join('; ')}${rest}.`
+  const where = kind === 'acessibilidade' ? `de acessibilidade ${LIMIT[minimum]}, em ${plural(total, 'elemento', 'elementos')}` : `de segurança ${SECURITY_LIMIT[minimum]}`
+  return `${plural(failing.length, 'problema', 'problemas')} ${where}: ${names.join('; ')}${rest}.`
 }
 
 /** Se um aceite feito depois da execução já vale para todos os elementos de um problema do resultado. */
@@ -130,8 +140,8 @@ export interface ProblemCount {
 }
 
 /** Problemas da última execução de cada teste. */
-export function countProblems(kind: Problem['kind'], tests: { id: number; name: string; lastRun: { problems?: Problem[]; checked?: unknown[] } | null }[]): ProblemCount {
-  const runs = tests.flatMap(({ id, name, lastRun }) => (lastRun?.checked?.length ? [{ id, name, problems: (lastRun.problems ?? []).filter((problem) => problem.kind === kind) }] : []))
+export function countProblems(kind: Problem['kind'], tests: { id: number; name: string; lastRun: { problems?: Problem[]; checked?: { kind?: ProblemKind }[] } | null }[]): ProblemCount {
+  const runs = tests.flatMap(({ id, name, lastRun }) => (lastRun?.checked?.some((item) => kindOf(item) === kind) ? [{ id, name, problems: (lastRun.problems ?? []).filter((problem) => kindOf(problem) === kind) }] : []))
   const all = runs.flatMap(({ problems }) => problems)
   return {
     tests: runs.length,
@@ -149,11 +159,18 @@ export const LIMIT: Record<ProblemLevel, string> = {
   leve: 'de qualquer gravidade',
 }
 
+export const SECURITY_LIMIT: Record<ProblemLevel, string> = {
+  critico: 'de gravidade crítica',
+  serio: 'de gravidade alta ou pior',
+  moderado: 'de gravidade média ou pior',
+  leve: 'de qualquer gravidade',
+}
+
 /** Junta os problemas de várias linhas de exemplo, sem repetir um elemento. */
 export function mergeProblems(rounds: Problem[][]): Problem[] {
   const all = new Map<string, Problem>()
   for (const problem of rounds.flat()) {
-    const key = JSON.stringify([problem.step, problem.part, problem.rule, problem.state, problem.accepted?.at, problem.accepted?.reason])
+    const key = JSON.stringify([problem.kind, problem.step, problem.part, problem.rule, problem.state, problem.accepted?.at, problem.accepted?.reason])
     const known = all.get(key)
     if (!known) {
       all.set(key, problem)
@@ -189,15 +206,18 @@ export function checkAccepted({ rule, title, elements, marks, reason, by, at, un
   return { rule, title, elements, ...(marks?.length ? { marks } : {}), reason: reason.trim(), by: by.trim(), at, ...(until ? { until } : {}) }
 }
 
-export function problemBugText({ title, why, standard, rule, level, elements, total }: Problem): string {
+/** Texto que veio da página, em uma linha só: ele não pode virar título nem imagem do relato. */
+const line = (text: string) => text.replace(/\s+/g, ' ').replaceAll('`', "'")
+
+export function problemBugText({ kind, title, why, standard, rule, level, elements, total }: Problem): string {
   return [
     '### Resumo',
     why,
     '',
-    `Gravidade: ${PROBLEM_LEVEL_LABEL[level].toLowerCase()}. Regra ${rule}${standard ? `, ${standard}` : ''}.`,
+    `Gravidade: ${levelLabel(kind, level).toLowerCase()}. Regra ${rule}${standard ? `, ${standard}` : ''}.`,
     '',
-    total === 1 ? '### Elemento' : `### Elementos (${total})`,
-    ...elements.slice(0, 10).flatMap(({ place, evidence }) => [`- \`${place.replaceAll('`', "'")}\``, ...(evidence ? [`  \`${evidence.replace(/\s+/g, ' ').replaceAll('`', "'")}\``] : [])]),
+    kind === 'seguranca' ? '### Evidência' : total === 1 ? '### Elemento' : `### Elementos (${total})`,
+    ...elements.slice(0, 10).flatMap(({ place, evidence }) => [`- \`${line(place)}\``, ...(evidence ? [`  \`${line(evidence)}\``] : [])]),
     ...(total > 10 ? [`- e mais ${total - 10}`] : []),
     '',
     '### Como corrigir',

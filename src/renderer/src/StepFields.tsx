@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { WCAG_LEVELS, type WcagLevel } from '../../shared/accessibility'
-import { PROBLEM_LEVEL_LABEL, PROBLEM_LEVELS, type ProblemLevel } from '../../shared/problems'
+import { PROBLEM_LEVEL_LABEL, levelLabel, PROBLEM_LEVELS, type ProblemLevel } from '../../shared/problems'
 import { isSecretName, secretHeader } from '../../shared/data'
 import { targetFrom, usualAction, type SiteScreen } from '../../shared/screens'
 import { MAX_SECONDS, type Effect } from '../../shared/simulate'
+import type { SecurityCheck } from '../../shared/security'
 import { describeStep, KEYS, METHODS, STATES, type AccessibilityCheck, type ElementState, type LeafStep, type Step, type Target } from '../../shared/steps'
 
 const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
@@ -105,6 +106,12 @@ export function StepFields({ step, change }: Props) {
         <div className="screen-step">
           {'target' in step && <span>Acessibilidade de "{step.target.label}"</span>}
           <AccessibilityFields step={step} change={(next) => change({ ...step, ...next })} />
+        </div>
+      )
+    case 'ver-seguranca':
+      return (
+        <div className="screen-step">
+          <SecurityFields step={step} change={(impact) => change({ ...step, impact })} />
         </div>
       )
     case 'ver-estado':
@@ -342,6 +349,27 @@ function AccessibilityFields({
       </label>
       <small className="wide">
         Encontra só parte dos problemas. Teclado e leitor de tela pedem um teste manual.
+        {accepted.length > 0 && ` Aceitos neste passo: ${accepted.length}. Eles ficam no resultado do teste.`}
+      </small>
+    </>
+  )
+}
+
+function SecurityFields({ step: { impact, accepted = [] }, change }: { step: SecurityCheck; change: (impact: ProblemLevel) => void }) {
+  return (
+    <>
+      <label>
+        Falha a partir de
+        <select value={impact} onChange={({ target }) => change(target.value as ProblemLevel)}>
+          {PROBLEM_LEVELS.map((id) => (
+            <option key={id} value={id}>
+              {levelLabel('seguranca', id)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small className="wide">
+        Só lê o que a página já enviou, sem atacar o site. Passar aqui não prova que o site é seguro.
         {accepted.length > 0 && ` Aceitos neste passo: ${accepted.length}. Eles ficam no resultado do teste.`}
       </small>
     </>

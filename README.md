@@ -234,6 +234,18 @@ No construtor de testes, acrescente **Conferir a acessibilidade da página**. O 
 
 Um resultado sem problemas não prova que a página é acessível: navegação por teclado e leitor de tela ainda pedem teste manual. O conteúdo de quadros de outro site também fica de fora.
 
+## Analisar a segurança
+
+Na aba **Navegador**, abra **Segurança** ao lado de Acessibilidade e analise a página aberta. A análise só lê o que a página já carregou: não envia pedidos ao site, não preenche campos e não ataca nada.
+
+- **O que confere:** HTTPS, cabeçalhos de proteção, cookies de sessão, token ou dado pessoal no endereço e no armazenamento do navegador, detalhes internos em mensagens de erro e bibliotecas JavaScript com falha publicada.
+- **Em cada problema** aparecem o risco, a evidência sem os valores, como corrigir e a referência. Dali ele vira bug ou teste. Você confere o bug antes de salvar.
+- **Em um teste,** acrescente **Conferir a segurança da página** e escolha a partir de qual gravidade ele falha. Um problema conhecido pode ser aceito com motivo e validade, como na acessibilidade.
+- **Bibliotecas:** a base é a do projeto Retire.js, vai dentro do aplicativo e muda com as versões dele. A data dela aparece no resultado. Uma biblioteca empacotada sem sinal de versão pode não ser reconhecida.
+- **No projeto Playwright,** a conferência fica em `core/seguranca.ts` e cobre HTTPS, cabeçalhos, cookies e endereço. As bibliotecas são conferidas só pelo aplicativo.
+
+Um resultado sem problemas não prova que o site é seguro, e a análise não substitui um teste de invasão.
+
 ## Editar, agendar e compartilhar
 
 - **Editar passos** abre o teste no construtor, com tudo o que está em [Montar um teste sem código](#montar-um-teste-sem-código).

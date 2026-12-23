@@ -1,5 +1,6 @@
 import type { DefectPlace } from '../driver-scripts'
 import type { Simulation } from '../../shared/simulate'
+import type { SecurityReport } from '../../shared/security'
 import type { Draft, NetworkDetail, Viewport } from '../../shared/types'
 
 export const MAX_ENTRIES = 500
@@ -35,6 +36,8 @@ export interface BrowserPort {
   insertText(text: string): Promise<void>
   pressKey(key: string): Promise<void>
   fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }>
+  /** Problemas de segurança visíveis no que a página já recebeu, sem pedir nada ao site. */
+  checkSecurity(): Promise<SecurityReport>
   detail(requestId: number): NetworkDetail | null
   failures(): NetworkDetail[]
   consoleErrors(): string[]
@@ -78,6 +81,12 @@ export const hasFailed = (entry: NetworkDetail) => entry.error !== null || (entr
 
 /** CSS que para a página para uma comparação de telas e cobre o que muda sempre. */
 export const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }'
+
+/** Tira a chamada mais antiga. A resposta da própria página fica: a análise de segurança lê os cabeçalhos dela. */
+export function dropOldest(network: NetworkDetail[]): void {
+  const page = network.findLastIndex(({ type }) => /^document$/i.test(type))
+  network.splice(page === 0 ? 1 : 0, 1)
+}
 
 export function hostsOf(pageUrl: string, network: NetworkDetail[]): Set<string> {
   const urls = [pageUrl, ...network.filter((entry) => isData(entry.type)).map((entry) => entry.url)]

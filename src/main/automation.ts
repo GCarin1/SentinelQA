@@ -18,12 +18,13 @@ import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
-import { appOf, describeStep, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
+import { findsProblems, appOf, describeStep, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
 import { isPackage } from '../shared/android'
 import { AppDriver } from './android/driver'
 import { agentPhone, type AgentDriver, type AgentPort } from './android/agent'
 import { PhoneUnavailable, type Android } from './android'
-import { checkAccepted, localDay, mergeProblems, sameAccepted, spotsOf, type Accepted, type Problem } from '../shared/problems'
+import { checkAccepted, localDay, mergeProblems, sameAccepted, spotsOf, type Accepted, type Problem, type ProblemKind } from '../shared/problems'
+import { safeUrl } from '../shared/security-rules'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
@@ -395,7 +396,7 @@ export class Automation {
       let video: string | null = null
       const screens: PendingScreen[] = []
       const found: Problem[][] = []
-      const checked = new Map<number, string>()
+      const checked = new Map<number, { kind: ProblemKind; url: string; base?: string }>()
       const app = this.isApp(id)
       let device: string | undefined
       const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
@@ -419,9 +420,9 @@ export class Automation {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         let at = 0
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
-          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens), (problems, url) => {
+          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens), (problems, page) => {
             found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
-            checked.set(at, url)
+            checked.set(at, page)
           }).runAll(steps, controller.signal, async (step) => {
             at = step
             await onStep(example, step)
@@ -463,10 +464,10 @@ export class Automation {
                 elements: problem.elements.map(({ place, evidence, fix, mark }) => ({ place: redact(place, test, data), evidence: redact(evidence, test, data), fix: redact(fix, test, data), ...(mark && { mark }) })),
                 ...(problem.rest && { rest: problem.rest.map((element) => ({ ...element, place: redact(element.place, test, data) })) }),
               })),
-              checked: [...checked].map(([step, url]) => ({ ...test.from[step]!, url: redact(url.replace(/[?#].*$/s, ''), test, data) })),
+              checked: [...checked].map(([step, { url, ...rest }]) => ({ ...rest, ...test.from[step]!, url: redact(url.replace(/[?#].*$/s, ''), test, data) })),
             }
           : {}),
-        ...(first && !app ? { failedPage: { url: redact(first.url, test, data), viewport: target.viewport } } : {}),
+        ...(first && !app ? { failedPage: { url: redact(test.steps[failedStep!]!.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } } : {}),
       }
       this.store.addRun({
         kind: 'teste',
@@ -526,7 +527,7 @@ export class Automation {
   /** Troca os problemas aceitos do passo. O resultado que já existe não muda. */
   private rewriteAccepted(test: TestCase, { step: index, part }: Problem, change: (list: Accepted[]) => Accepted[]): TestCase {
     const next = (step: Step | undefined): LeafStep => {
-      if (step?.action !== 'ver-acessibilidade') throw new Error('O passo mudou depois desta execução. Execute o teste de novo.')
+      if (!findsProblems(step)) throw new Error('O passo mudou depois desta execução. Execute o teste de novo.')
       const { accepted = [], ...rest } = step
       const list = change(accepted)
       return { ...rest, ...(list.length ? { accepted: list } : {}) }

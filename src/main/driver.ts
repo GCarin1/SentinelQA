@@ -3,7 +3,8 @@ import { checkField } from '../shared/response'
 import { secretHeader } from '../shared/data'
 import type { Simulation } from '../shared/simulate'
 import { toFound, type RawIssue } from '../shared/accessibility'
-import { judge, localDay, problemsMessage, type Problem } from '../shared/problems'
+import { judge, localDay, problemsMessage, type Problem, type ProblemKind } from '../shared/problems'
+import { toProblems, type SecurityReport } from '../shared/security'
 import { AUDIT } from './axe'
 import type { BrowserPort } from './browsers/port'
 import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
@@ -96,7 +97,7 @@ export class Driver extends StepRunner {
     /** Confere a tela com a imagem aprovada, ou lança a diferença. Só existe na execução de um teste salvo. */
     private compareScreen: ((step: ScreenStep, shoot: () => Promise<Buffer>) => Promise<void>) | null = null,
     /** Recebe o que cada verificação encontrou, também quando o passo passa. */
-    private onProblems: ((problems: Omit<Problem, 'step' | 'part'>[], url: string) => void) | null = null,
+    private onProblems: ((problems: Omit<Problem, 'step' | 'part'>[], checked: { kind: ProblemKind; url: string; base?: string }) => void) | null = null,
   ) {
     super()
   }
@@ -218,6 +219,21 @@ export class Driver extends StepRunner {
         await this.settle()
         await this.compareScreen(step, () => this.browser.stillShot(step.ignore ?? []))
         return
+      case 'ver-seguranca': {
+        await this.settle()
+        let report: SecurityReport
+        try {
+          report = await this.browser.checkSecurity()
+        } catch (error) {
+          throw new Error(`A análise de segurança não terminou: ${(error as Error).message.split('\n')[0]}`)
+        }
+        if (signal.aborted) throw new Cancelled()
+        const problems = judge(toProblems(report.findings), step.impact, step.accepted ?? [], localDay(new Date()))
+        this.onProblems?.(problems, { kind: 'seguranca', url: report.url, base: report.base })
+        const message = problemsMessage(problems, step.impact, 'seguranca')
+        if (message) throw new Error(message)
+        return
+      }
       case 'ver-acessibilidade': {
         if ('target' in step)
           await this.until(
@@ -234,7 +250,7 @@ export class Driver extends StepRunner {
         }
         if (signal.aborted) throw new Cancelled()
         const problems = judge(toFound(raw), step.impact, step.accepted ?? [], localDay(new Date()))
-        this.onProblems?.(problems, this.browser.url)
+        this.onProblems?.(problems, { kind: 'acessibilidade', url: this.browser.url })
         const message = problemsMessage(problems, step.impact)
         if (message) throw new Error(message)
         return

@@ -5,9 +5,10 @@ import type { Cover } from './coverage'
 import { secretHeader, type Examples } from './data'
 import { locatorCode } from './locators'
 import type { Method } from './methods'
-import { LIMIT, reaches, PROBLEM_LEVELS, type Accepted, type Problem, type ProblemLevel } from './problems'
+import { LIMIT, reaches, PROBLEM_LEVELS, SECURITY_LIMIT, type Accepted, type Problem, type ProblemKind, type ProblemLevel } from './problems'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
+import { SECURITY_IMPORT, securityOptions, usesSecurity, type SecurityCheck } from './security'
 import type { TestSession } from './session'
 import type { Viewport } from './types'
 
@@ -31,6 +32,10 @@ export interface AccessibilityCheck {
   impact: ProblemLevel
   accepted?: Accepted[]
 }
+
+/** Passo cujo resultado é uma lista de problemas, que podem ser aceitos um a um. */
+export const findsProblems = <T extends { action: string }>(step: T | undefined): step is Extract<T, { action: 'ver-acessibilidade' | 'ver-seguranca' }> =>
+  step?.action === 'ver-acessibilidade' || step?.action === 'ver-seguranca'
 
 /** Um passo que o motor executa. */
 export type LeafStep =
@@ -71,6 +76,8 @@ export type LeafStep =
   /** A página, ou só um elemento dela, atende à WCAG. */
   | ({ action: 'ver-acessibilidade' } & AccessibilityCheck)
   | ({ action: 'ver-acessibilidade'; target: Target } & AccessibilityCheck)
+  /** A página não tem problema de segurança visível no que ela já recebeu. */
+  | ({ action: 'ver-seguranca' } & SecurityCheck)
 
 /** Chamada de um método guardado, com os valores deste teste. */
 export interface UseStep {
@@ -146,7 +153,7 @@ export interface TestRun {
   /** O que as verificações do teste encontraram, também quando ele passou. */
   problems?: Problem[]
   /** Endereço em que cada verificação rodou, sem os parâmetros, pelo passo. */
-  checked?: { step: number; part?: number; url: string }[]
+  checked?: { kind: ProblemKind; step: number; part?: number; url: string; /** Dia da base de bibliotecas. */ base?: string }[]
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`
@@ -212,6 +219,8 @@ export function describeStep(step: Step): string {
       return `a tela ${quote(step.name)} está igual à aprovada`
     case 'ver-acessibilidade':
       return `${'target' in step ? quote(step.target.label) : 'a página'} não tem problema de acessibilidade ${LIMIT[step.impact]}, no nível ${step.level} da WCAG`
+    case 'ver-seguranca':
+      return `a página não tem problema de segurança ${SECURITY_LIMIT[step.impact]}`
     case 'usar': {
       const values = Object.entries(step.values).map(([name, value]) => `${name}: ${step.secret?.includes(name) ? 'a senha de teste' : quote(value)}`)
       return `${step.check ? 'confiro' : 'executo'} ${quote(step.method)}${values.length ? ` (${values.join(', ')})` : ''}`
@@ -364,6 +373,8 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       ]
     case 'ver-acessibilidade':
       return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step.target, js) : null)})`]
+    case 'ver-seguranca':
+      return [`await verSeguranca(page, ${securityOptions(step)})`]
     case 'abrir-app':
     case 'tocar':
     case 'segurar':
@@ -457,7 +468,7 @@ export async function verAcessibilidade(page: Page, { etiquetas, gravidades, ele
 export const REFUSED = ':user-invalid, [aria-invalid="true"]'
 
 const RESERVED =
-  /^(?:page|expect|test|verAcessibilidade|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+  /^(?:page|expect|test|verAcessibilidade|verSeguranca|vigiarSeguranca|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
 export function identifiers(texts: string[]): Map<string, string> {
@@ -503,6 +514,7 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
     '// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.',
     `import { ${checks ? 'expect, ' : ''}type Page } from '@playwright/test'`,
     ...(audits ? [ACCESSIBILITY_IMPORT] : []),
+    ...(functions.some((code) => code.includes('await verSeguranca(')) ? [`import { verSeguranca } ${SECURITY_IMPORT}`] : []),
     ...functions,
     '',
   ].join('\n')
@@ -512,15 +524,18 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
 export function toPlaywright(test: Scenario, data: string[] = [], methods: Method[] = []): string {
   const columns = test.examples?.columns ?? []
   const environment = fromEnvironment(data)
+  const watched = usesSecurity(test.steps, methods)
+  const checked = test.steps.some(({ action }) => action === 'ver-seguranca')
   const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
   const names = functionNames(methods)
   const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]
   const tag = test.tags?.length ? `{ tag: ${JSON.stringify(test.tags.map((item) => `@${item}`))} }, ` : ''
-  const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...lines.map((line) => `  ${line}`), '})']
+  const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...(watched ? ['  vigiarSeguranca(page)'] : []), ...lines.map((line) => `  ${line}`), '})']
   return [
     "import { expect, test } from '@playwright/test'",
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
     ...(test.steps.some(({ action }) => action === 'ver-acessibilidade') ? [ACCESSIBILITY_IMPORT] : []),
+    ...(watched ? [`import { ${checked ? 'verSeguranca, ' : ''}vigiarSeguranca } ${SECURITY_IMPORT}`] : []),
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
     ...(test.examples ? rowsAsCode(test.examples, (name) => (/^(CPF|CNPJ)_DE_TESTE/.test(name) ? environment(name) : null)) : []),

@@ -1,0 +1,117 @@
+{
+  "change": "0042-analise-de-seguranca-passiva",
+  "title": "Análise de segurança passiva",
+  "lane": "product",
+  "why": "Análise passiva de segurança da página aberta no navegador e como passo de teste, com cada achado virando bug",
+  "requirements": [],
+  "criteria": [
+    {
+      "capability": "seguranca",
+      "criterion": "Cada regra encontra o problema em uma resposta com defeito e não o aponta em uma correta",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Uma versão vulnerável de biblioteca é apontada com CVE e correção, e a corrigida não",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Nenhum valor de cookie, token ou senha aparece nos achados",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Um endereço local sem HTTPS não é tratado como falha de transporte",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Analisar a página não gera nenhum pedido ao servidor dela",
+      "proof": "test/e2e-security.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Um achado vira bug com evidência mascarada e só depois da confirmação",
+      "proof": "test/e2e-security.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "O passo falha no embutido e no Chrome com o mesmo problema, e passa quando ele é aceito com motivo",
+      "proof": "test/e2e-security-step.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "No projeto exportado, a verificação falha e passa nas mesmas páginas",
+      "proof": "test/e2e-security-step.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Um problema aceito volta a derrubar o teste depois da validade",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Um aceite não vale para outro servidor, outra página nem um problema mais grave",
+      "proof": "test/security-rules.test.ts"
+    },
+    {
+      "capability": "seguranca",
+      "criterion": "Nomes, respostas e scripts feitos para travar a análise terminam em poucos segundos",
+      "proof": "test/security-rules.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Regras de cabeçalhos, cookies, HTTPS, dados expostos e bibliotecas, com evidência mascarada",
+      "kind": "run",
+      "command": "npx vitest run test/security-rules.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Aba Segurança no navegador, com achados que viram bug ou teste",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-security.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 2
+    },
+    {
+      "task": 3,
+      "text": "Passo de segurança no aplicativo, no Chrome e no projeto exportado, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-security-step.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "test/**",
+      "package.json",
+      "package-lock.json",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

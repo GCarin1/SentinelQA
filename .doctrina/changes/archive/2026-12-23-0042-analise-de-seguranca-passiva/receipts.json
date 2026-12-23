@@ -1,0 +1,49 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Regras de cabeçalhos, cookies, HTTPS, dados expostos e bibliotecas, com evidência mascarada",
+      "kind": "run",
+      "command": "npx vitest run test/security-rules.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1313,
+      "fingerprint": "f22c664df2e34ed8782eb8514e86f98ba731e74144fc5caa6dbf9ca61fbff1df",
+      "at": "2026-12-23T13:11:22.376Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Aba Segurança no navegador, com achados que viram bug ou teste",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-security.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 6594,
+      "fingerprint": "f22c664df2e34ed8782eb8514e86f98ba731e74144fc5caa6dbf9ca61fbff1df",
+      "at": "2026-12-23T13:11:28.984Z",
+      "runs": 2
+    },
+    "3": {
+      "task": 3,
+      "text": "Passo de segurança no aplicativo, no Chrome e no projeto exportado, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-security-step.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 73396,
+      "fingerprint": "f22c664df2e34ed8782eb8514e86f98ba731e74144fc5caa6dbf9ca61fbff1df",
+      "at": "2026-12-23T13:12:42.393Z",
+      "runs": 1
+    }
+  },
+  "findings": {
+    "file": "b18620f2910d63d13d59fa4a25ac497ca5b1d9ea6409b4e4f3befde5f25e5bc4",
+    "confirmed": 0,
+    "at": "2026-12-23T13:19:00.229Z"
+  }
+}

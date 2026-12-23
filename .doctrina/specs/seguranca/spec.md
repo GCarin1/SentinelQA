@@ -1,10 +1,3 @@
-# Spec Delta — capability: seguranca
-
-**Operation:** ADDED
-**Target spec on apply:** `.doctrina/specs/seguranca/spec.md`
-
----
-
 <!-- delta body below -->
 
 # Spec — seguranca
@@ -43,6 +36,7 @@ Aponta problemas de segurança visíveis na página que o QA está acessando, se
 - O sistema não deve apresentar como falha um cabeçalho que não se aplica àquele tipo de resposta ou a um endereço local.
 - O sistema não deve enviar para fora o endereço nem o conteúdo da página analisada.
 - O sistema não deve continuar tratando como aceito um problema cuja validade venceu.
+- O sistema não deve deixar o aplicativo parado por causa do conteúdo da página analisada.
 
 ## Acceptance criteria
 
@@ -55,6 +49,8 @@ Aponta problemas de segurança visíveis na página que o QA está acessando, se
 7. [verified] O passo falha no embutido e no Chrome com o mesmo problema, e passa quando ele é aceito com motivo — verified by `test/e2e-security-step.test.ts`
 8. [verified] No projeto exportado, a verificação falha e passa nas mesmas páginas — verified by `test/e2e-security-step.test.ts`
 9. [verified] Um problema aceito volta a derrubar o teste depois da validade — verified by `test/security-rules.test.ts`
+10. [verified] Um aceite não vale para outro servidor, outra página nem um problema mais grave — verified by `test/security-rules.test.ts`
+11. [verified] Nomes, respostas e scripts feitos para travar a análise terminam em poucos segundos — verified by `test/security-rules.test.ts`
 
 ## Maturity
 

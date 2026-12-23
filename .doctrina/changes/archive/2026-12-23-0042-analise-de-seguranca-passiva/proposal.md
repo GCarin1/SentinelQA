@@ -1,6 +1,7 @@
 # Change 0042-analise-de-seguranca-passiva — Análise de segurança passiva
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -35,7 +36,7 @@ Base: a varredura passiva do OWASP ZAP, as recomendações do OWASP Secure Heade
 
 - HTTPS, conteúdo misto e formulário enviado sem HTTPS.
 - Cabeçalhos: HSTS, CSP e suas brechas, proteção contra quadros, `nosniff`, Referrer-Policy e CORS aberto com credenciais.
-- Cookies de sessão sem Secure, HttpOnly ou SameSite.
+- Cookies de sessão sem Secure, sem HttpOnly ou com SameSite=None. A falta de SameSite não é apontada: os navegadores atuais já usam Lax.
 - Token, senha ou dado pessoal no endereço, e token guardado no armazenamento do navegador.
 - Bibliotecas JavaScript com falha publicada, com o CVE e a versão que corrige.
 - Versão do servidor e detalhe interno de erro expostos na resposta.
@@ -60,9 +61,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/seguranca/delta.md=text:13c85a6d -->

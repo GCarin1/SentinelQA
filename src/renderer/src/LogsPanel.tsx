@@ -15,6 +15,8 @@ import {
 import type { Simulation } from '../../shared/simulate'
 import type { Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
+import type { SecurityFinding } from '../../shared/security-rules'
+import { SecurityPanel, type OpenReport } from './SecurityPanel'
 import { AccessibilityPanel, type Checked } from './AccessibilityPanel'
 import { sentinel, useEvent } from './bridge'
 import { pathOf, RequestDetail } from './RequestDetail'
@@ -36,6 +38,7 @@ interface Props {
   setSimulations: (rules: Simulation[]) => Promise<unknown>
   onDraft: (draft: Draft) => void
   onTest: (id: number) => void
+  onSecurityTest: (finding: SecurityFinding) => void
   notify: (notice: Notice | null) => void
   act: (work: Promise<unknown>) => Promise<unknown>
 }
@@ -45,9 +48,9 @@ const MAX = 520
 const fit = (height: number) => Math.min(MAX, Math.max(MIN, Math.round(height)))
 const SLOW = [300, 1000, 3000]
 const LEVELS: Record<ConsoleFilter, string> = { '': 'Todas as mensagens', error: 'Erros', warning: 'Avisos', info: 'Informações' }
-type Tab = 'rede' | 'console' | 'acessibilidade'
+type Tab = 'rede' | 'console' | 'acessibilidade' | 'seguranca'
 
-export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, onDraft, onTest, notify, act }: Props) {
+export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, onDraft, onTest, onSecurityTest, notify, act }: Props) {
   const open = settings.logsOpen
   const [height, setHeight] = useState(fit(settings.logsHeight))
   const drag = useRef<{ y: number; height: number } | null>(null)
@@ -60,6 +63,7 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
   const [logSearch, setLogSearch] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const [checked, setChecked] = useState<Checked | null>(null)
+  const [security, setSecurity] = useState<OpenReport | null>(null)
 
   const hosts = [...new Set(network.map((entry) => hostOf(entry.url)).filter(Boolean))].sort()
   const methods = [
@@ -145,6 +149,9 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
         <button className="tab" aria-pressed={open && tab === 'acessibilidade'} onClick={() => show('acessibilidade')}>
           Acessibilidade {checked && <span className={checked.issues.length ? 'count bad' : 'count'}>{checked.issues.length}</span>}
         </button>
+        <button className="tab" aria-pressed={open && tab === 'seguranca'} onClick={() => show('seguranca')}>
+          Segurança {security && <span className={security.findings.length ? 'count bad' : 'count'}>{security.findings.length}</span>}
+        </button>
         <div className="spacer" />
         {open && tab === 'rede' && (
           <button
@@ -163,7 +170,7 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
             <FileDown size={14} />
           </button>
         )}
-        {open && tab !== 'acessibilidade' && (
+        {open && (tab === 'rede' || tab === 'console') && (
           <button className="icon" aria-label="Limpar registros" title="Limpar registros" onClick={() => void sentinel.clearLogs()}>
             <Trash2 size={14} />
           </button>
@@ -180,6 +187,8 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
       </header>
       {!open ? null : tab === 'acessibilidade' ? (
         <AccessibilityPanel url={url} checked={checked} setChecked={setChecked} canReport={canReport} onDraft={onDraft} act={act} />
+      ) : tab === 'seguranca' ? (
+        <SecurityPanel url={url} report={security} setReport={setSecurity} canReport={canReport} onDraft={onDraft} onTest={onSecurityTest} act={act} />
       ) : tab === 'console' ? (
         <>
           <div className="filters" role="group" aria-label="Filtrar mensagens">

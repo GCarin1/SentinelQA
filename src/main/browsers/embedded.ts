@@ -1,3 +1,5 @@
+import { analyze } from '../security'
+import type { SecurityReport } from '../../shared/security'
 import { randomUUID } from 'node:crypto'
 import { axe } from '../axe'
 import { nativeImage, session, WebContentsView, type BaseWindow, type NativeImage } from 'electron'
@@ -28,7 +30,7 @@ import { DESCRIBE_ELEMENT } from './inspect-element'
 import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEMENT, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
 import { cropTo, elementImages, image, outline } from './image'
 import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const RECORDER_WORLD = 'sentinel-gravacao'
@@ -464,6 +466,22 @@ export class SiteBrowser implements BrowserPort {
     const issues = await this.audit(contextId, 'sentinelAlvo')
     this.auditedFrame = framed ? contextId : null
     this.emit('elementAudit', { element: name, url, issues })
+  }
+
+  // ---- Segurança ----
+
+  async checkSecurity(): Promise<SecurityReport> {
+    if (!this.url) throw new Error('Abra uma página antes de analisar a segurança.')
+    return analyze({
+      evaluate: (expression) => this.evaluate(expression),
+      network: this.network,
+      cookies: async (url) =>
+        (await this.view.webContents.session.cookies.get({ url })).map(({ name, secure = false, httpOnly = false, sameSite }) => ({ name, secure, httpOnly, sameSite })),
+      script: async (entry) => {
+        const { body, base64Encoded } = (await this.send('Network.getResponseBody', { requestId: (entry as { requestId?: string }).requestId })) as { body: string; base64Encoded: boolean }
+        return base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body
+      },
+    })
   }
 
   private async mainFrame(): Promise<string> {
@@ -1075,7 +1093,7 @@ export class SiteBrowser implements BrowserPort {
     }
     this.active.set(params.requestId, entry)
     this.network.push(entry)
-    if (this.network.length > MAX_ENTRIES) this.network.shift()
+    if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
     this.scheduleFlush()
   }
 
@@ -1093,8 +1111,8 @@ export class SiteBrowser implements BrowserPort {
     const entry = this.active.get(requestId)
     if (!entry) return
     this.finish(requestId, timestamp)
-    // O corpo some quando a página navega, então é lido já. Só interessa em APIs e em falhas.
-    const relevant = isData(entry.type) || (entry.status ?? 0) >= 400
+    // O corpo some quando a página navega, então é lido já. Só interessa em APIs, em páginas e em falhas.
+    const relevant = isData(entry.type) || /^document$/i.test(entry.type) || (entry.status ?? 0) >= 400
     if (!relevant || /^(image|font|audio|video)\//.test(entry.mime)) return
     try {
       const { body, base64Encoded } = (await this.send('Network.getResponseBody', { requestId })) as {

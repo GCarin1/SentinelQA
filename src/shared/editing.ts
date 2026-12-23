@@ -99,6 +99,11 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       if (!PROBLEM_LEVELS.includes(step.impact)) throw fail('escolha a gravidade.')
       return { ...rest, ...(accepted.length ? { accepted: accepted.map((item) => checkAccepted(item)) } : {}) }
     }
+    case 'ver-seguranca': {
+      const { accepted = [] } = step
+      if (!PROBLEM_LEVELS.includes(step.impact)) throw fail('escolha a gravidade.')
+      return { action: 'ver-seguranca', impact: step.impact, ...(accepted.length ? { accepted: accepted.map((item) => checkAccepted(item)) } : {}) }
+    }
     default:
       return step
   }

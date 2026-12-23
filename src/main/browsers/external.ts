@@ -1,3 +1,5 @@
+import { analyze } from '../security'
+import type { SecurityReport } from '../../shared/security'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -11,7 +13,7 @@ import { nativeImage } from 'electron'
 import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { elementImages, image } from './image'
 import type { Login } from './login'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido'>
 
@@ -116,6 +118,8 @@ type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>
 export class ExternalBrowser implements BrowserPort {
   private network: NetworkDetail[] = []
   private entries = new Map<Request, NetworkDetail>()
+  /** Scripts da página, para ler o texto só quando alguém pede a análise. */
+  private scripts = new WeakMap<NetworkDetail, Awaited<ReturnType<Page['goto']>> & object>()
   private pending = new Set<Request>()
   private errors: string[] = []
   private nextId = 1
@@ -322,7 +326,7 @@ export class ExternalBrowser implements BrowserPort {
     this.entries.set(request, entry)
     this.pending.add(request)
     this.network.push(entry)
-    if (this.network.length > MAX_ENTRIES) this.network.shift()
+    if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
   }
 
   private async onFinished(request: Request): Promise<void> {
@@ -334,8 +338,9 @@ export class ExternalBrowser implements BrowserPort {
         entry.status = response.status()
         entry.statusText = entry.simulated ? SIMULATED : response.statusText()
         entry.responseHeaders = response.headers()
+        if (entry.type === 'script') this.scripts.set(entry, response)
         const type = entry.responseHeaders['content-type'] ?? ''
-        if ((isData(entry.type) || hasFailed(entry)) && !/^(image|font|audio|video)\//.test(type)) {
+        if ((isData(entry.type) || entry.type === 'document' || hasFailed(entry)) && !/^(image|font|audio|video)\//.test(type)) {
           entry.responseBody = (await response.text()).slice(0, MAX_BODY)
         }
       }
@@ -351,6 +356,15 @@ export class ExternalBrowser implements BrowserPort {
     if (entry) entry.durationMs = Math.max(0, Math.round(request.timing().responseEnd))
     this.entries.delete(request)
     this.pending.delete(request)
+  }
+
+  async checkSecurity(): Promise<SecurityReport> {
+    return analyze({
+      evaluate: (expression) => this.evaluate(expression),
+      network: this.network,
+      cookies: (url) => this.context.cookies(url),
+      script: async (entry) => (await this.scripts.get(entry)?.text()) ?? null,
+    })
   }
 
   get url(): string {

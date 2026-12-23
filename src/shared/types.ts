@@ -22,7 +22,9 @@ import type { Lesson, LessonText } from './lessons'
 import type { Method } from './methods'
 import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
-import type { Accepted } from './problems'
+import type { Accepted, ProblemLevel } from './problems'
+import type { SecurityReport } from './security'
+import type { SecurityFinding } from './security-rules'
 import type { Recording } from './recording'
 import type { Suite } from './suites'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
@@ -664,6 +666,11 @@ export interface Api {
   /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
   reportTest(id: number): Promise<Draft>
   /** Relato de um problema da última execução, pela posição dele no resultado. */
+  /** Análise da página aberta, só com o que ela já recebeu. */
+  checkSecurity(): Promise<SecurityReport>
+  /** Salva um teste que abre a página e confere a segurança a partir da gravidade. */
+  testSecurity(impact: ProblemLevel): Promise<TestCase>
+  reportSecurity(finding: SecurityFinding): Promise<Draft>
   reportProblem(id: number, index: number): Promise<Draft>
   /** O problema deixa de derrubar o teste a partir da próxima execução. */
   acceptProblem(id: number, index: number, why: Pick<Accepted, 'reason' | 'by' | 'until'>): Promise<TestCase>

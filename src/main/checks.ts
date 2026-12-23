@@ -179,6 +179,12 @@ const leafStep: Check<LeafStep> = (value, where) => {
         impact: oneOf(PROBLEM_LEVELS)(source['impact'], where),
         ...(source['accepted'] === undefined ? {} : { accepted: array(accepted)(source['accepted'], where) }),
       }
+    case 'ver-seguranca':
+      return {
+        action,
+        impact: oneOf(PROBLEM_LEVELS)(source['impact'], where),
+        ...(source['accepted'] === undefined ? {} : { accepted: array(accepted)(source['accepted'], where) }),
+      }
     case 'ver-tela':
       return {
         action,

@@ -118,7 +118,7 @@ it('mudar um método vale para todos os testes, e desfazer mantém cada um intei
 it('desfazer um fluxo tira do resultado os problemas, que diriam o passo errado', () => {
   store.addMethod(enter)
   const { id } = store.addTest({ feature: 'F', name: 'Problemas', steps: reuseMethods(good, [enter]), viewport: null })
-  store.updateTest(id, { lastRun: { ...failed, problems: [], checked: [{ step: 1, url: 'http://x/' }] } })
+  store.updateTest(id, { lastRun: { ...failed, problems: [], checked: [{ kind: 'acessibilidade', step: 1, url: 'http://x/' }] } })
   automation.saveMethod(enter.name, { name: 'Outro nome', steps: store.methods()[0]!.steps })
   expect(store.test(id).lastRun).toHaveProperty('checked')
   automation.dissolveMethod('Outro nome')

@@ -108,13 +108,13 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'requisicao', 'simular', 'parar-simulacao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'ver-seguranca', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
             ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento, ver-valor e ver-estado. Opcional em ver-acessibilidade'),
             valor: text(`Texto a preencher, opção, trecho esperado, tecla (${KEYS.join(', ')}) ou estado (${STATES.join(', ')})`),
             nivel: text('A ou AA, em ver-acessibilidade'),
-            gravidade: text('critico, serio, moderado ou leve, em ver-acessibilidade'),
+            gravidade: text('critico, serio, moderado ou leve, em ver-acessibilidade e ver-seguranca'),
             url: text('Endereço, em abrir e requisicao, ou trecho do endereço da API, em simular'),
             metodo: text(`${METHODS.join(', ')}, em requisicao e simular, ou o nome do método, em usar-metodo`),
             valores: { type: 'object', additionalProperties: { type: 'string' }, description: 'Valor de cada parâmetro, em usar-metodo' },

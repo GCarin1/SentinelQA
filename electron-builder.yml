@@ -3,6 +3,7 @@ productName: SentinelQA
 directories:
   output: dist
 files:
+  - src/main/security/LICENSE-retire.txt
   - out/**
   - package.json
 asarUnpack:

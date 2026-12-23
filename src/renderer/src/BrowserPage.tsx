@@ -289,6 +289,7 @@ export function BrowserPage({
           simulations={simulations}
           setSimulations={setSimulations}
           onDraft={setDraft}
+          onSecurityTest={(finding) => void act(sentinel.testSecurity(finding.level).then(onRecorded))}
           onTest={(id) => void act(sentinel.testFromRequest(id).then(onRecorded))}
           notify={notify}
           act={act}

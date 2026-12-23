@@ -5,6 +5,9 @@ import { basename, dirname, extname, join } from 'node:path'
 import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
+import { BUG_SEVERITY, problemBugText } from '../shared/problems'
+import { toProblems } from '../shared/security'
+import { hasSecretPath, safeUrl } from '../shared/security-rules'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
@@ -514,6 +517,40 @@ async function createWindow(): Promise<void> {
           }
         }),
       )
+    },
+    async checkSecurity() {
+      if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
+      return browser.checkSecurity()
+    },
+    async testSecurity(impact) {
+      if (!browser.url) throw new Error('Abra uma página antes de criar o teste.')
+      if (hasSecretPath(browser.url)) throw new Error('O endereço desta página traz um código ou dado pessoal, que ficaria escrito no teste. Crie o teste a partir de outra página.')
+      const { origin, pathname, hostname } = new URL(browser.url)
+      return store.addTest({
+        feature: hostname,
+        name: `Segurança de ${pathname}`,
+        steps: [
+          { action: 'abrir', url: origin + pathname.replace(/;[^/]*/g, '') },
+          { action: 'ver-seguranca', impact },
+        ],
+        viewport: browser.viewport,
+        examples: null,
+        tags: [],
+        covers: [],
+        folder: '',
+      })
+    },
+    async reportSecurity(finding) {
+      const draft = await browser.draft(finding.title)
+      const report: Draft = {
+        ...draft,
+        severity: BUG_SEVERITY[finding.level],
+        // O endereço e o console podem trazer o próprio valor que o achado esconde.
+        evidence: { ...draft.evidence, pageUrl: safeUrl(draft.evidence.pageUrl), consoleErrors: [] },
+        description: problemBugText({ ...toProblems([finding])[0]!, step: 0, state: 'falha', total: finding.elements.length }),
+      }
+      drafts.set(report.id, report)
+      return report
     },
     checkAccessibility: () => browser.checkAccessibility(),
     highlight: (selector) => browser.highlight(selector),

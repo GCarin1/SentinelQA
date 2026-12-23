@@ -38,7 +38,7 @@ it('começa na tela inicial, sem a camada do site por cima', async () => {
   await ui.getByLabel('Site para testar').fill(`${system.origin}/login`)
   await button('Abrir site').click()
   await vi.waitFor(async () => expect((await site()).visible).toBe(true))
-  expect(await ui.getByLabel('Site para testar').count()).toBe(0)
+  await ui.getByLabel('Site para testar').waitFor({ state: 'detached' })
 })
 
 it('o site acompanha o painel recolhido e a altura escolhida', async () => {

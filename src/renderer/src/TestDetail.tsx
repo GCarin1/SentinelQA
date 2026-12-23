@@ -26,7 +26,7 @@ import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/sessi
 import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
-import { describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
+import { findsProblems, describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { codeState, ProjectCode } from './ProjectCode'
@@ -259,7 +259,7 @@ export function TestDetail({
       {lastRun && !lastRun.ok && !running && (
         <section className="failure" aria-label="Falha">
           <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
-          {failed?.action === 'ver-acessibilidade' && lastRun.problems?.some(({ step, part, state }) => state === 'falha' && step === lastRun.failedStep && part === lastRun.failedPart) ? null : onApp ? (
+          {findsProblems(failed) && lastRun.problems?.some(({ step, part, state }) => state === 'falha' && step === lastRun.failedStep && part === lastRun.failedPart) ? null : onApp ? (
             <p className="hint">Relatar bug e propor correção com IA ainda não funcionam em testes de aplicativo.</p>
           ) : (
             <div className="failure-actions">

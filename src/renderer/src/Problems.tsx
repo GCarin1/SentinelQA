@@ -1,14 +1,18 @@
 import { Bug as BugIcon, ChevronRight, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react'
 import { useState } from 'react'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
-import { acceptedNow, localDay, sameAccepted, PROBLEM_LEVEL_LABEL, type Problem, type ProblemElement } from '../../shared/problems'
-import type { AccessibilityCheck, TestCase } from '../../shared/steps'
+import { acceptedNow, localDay, sameAccepted, levelLabel, kindOf, PROBLEM_KINDS, type Problem, type ProblemKind, type ProblemElement } from '../../shared/problems'
+import type { SecurityCheck } from '../../shared/security'
+import { findsProblems, type AccessibilityCheck, type TestCase } from '../../shared/steps'
 import type { Bug } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
+import { baseDate } from './SecurityPanel'
 import { Badge } from './ui/Badge'
 import { confirmAction, Modal } from './ui/Dialog'
 import type { Notice } from './App'
 
+const TITLE: Record<ProblemKind, string> = { acessibilidade: 'Problemas de acessibilidade', seguranca: 'Problemas de segurança' }
+const ACTION = { acessibilidade: 'ver-acessibilidade', seguranca: 'ver-seguranca' } as const
 const elementCount = (total: number) => (total === 1 ? '1 elemento' : `${total} elementos`)
 const day = (date: string) => date.split('-').reverse().join('/')
 const SHOWN = 5
@@ -31,18 +35,24 @@ interface Props {
 type Item = Problem & { index: number }
 
 /** O que as verificações da última execução encontraram, com ou sem falha. */
-export function Problems({ test, methods, bugs, busy, person, report, openBug, replace, reload, notify }: Props) {
+export function Problems(props: Props) {
+  return PROBLEM_KINDS.map((kind) => <KindProblems key={kind} kind={kind} {...props} />)
+}
+
+function KindProblems({ kind,  test, methods, bugs, busy, person, report, openBug, replace, reload, notify }: Props & { kind: ProblemKind }) {
   const [accepting, setAccepting] = useState<Item | null>(null)
   const run = test.lastRun
-  if (!run?.checked?.length) return null
-  const items: Item[] = (run.problems ?? []).map((problem, index) => ({ ...problem, index }))
-  const stepOf = ({ step, part }: Pick<Problem, 'step' | 'part'>): AccessibilityCheck | null => {
+  const pages = run?.checked?.filter((item) => kindOf(item) === kind) ?? []
+  if (!run || !pages.length) return null
+  const items: Item[] = (run.problems ?? []).map((problem, index) => ({ ...problem, index })).filter((item) => kindOf(item) === kind)
+  const stepOf = ({ step, part }: Pick<Problem, 'step' | 'part'>): AccessibilityCheck | SecurityCheck | null => {
     const outer = test.steps[step]
     const leaf = outer?.action === 'usar' ? findMethod(methods, outer.method) && expandStep(outer, methods)[part ?? -1] : outer
-    return leaf?.action === 'ver-acessibilidade' ? leaf : null
+    return findsProblems(leaf ?? undefined) && leaf!.action === ACTION[kind] ? (leaf as AccessibilityCheck | SecurityCheck) : null
   }
-  const checks = run.checked.flatMap((item) => stepOf(item) ?? [])
-  const limits = [...new Set(checks.map(({ impact }) => PROBLEM_LEVEL_LABEL[impact]))]
+  const checks = pages.flatMap((item) => stepOf(item) ?? [])
+  const limits = [...new Set(checks.map(({ impact }) => levelLabel(kind, impact)))]
+  const levels = [...new Set(checks.flatMap((check) => ('level' in check ? check.level : [])))]
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const after = async (next: TestCase, inFlow: boolean, text: string) => {
     replace(next)
@@ -79,18 +89,27 @@ export function Problems({ test, methods, bugs, busy, person, report, openBug, r
   const below = items.filter(({ state }) => state === 'abaixo')
   const accepted = items.filter(({ state }) => state === 'aceito')
   return (
-    <section className="problems" aria-label="Problemas de acessibilidade">
+    <section className="problems" aria-label={TITLE[kind]}>
       <header>
-        <h3>Problemas de acessibilidade</h3>
+        <h3>{TITLE[kind]}</h3>
         <p className="hint">
-          Conferido em {[...new Set(run.checked.map(({ url }) => pathOf(url)))].join(' e ')}
-          {checks[0] && `, nível ${[...new Set(checks.map(({ level }) => level))].join(' e ')} da WCAG`}, no estado em que o teste deixou a
-          página. A verificação automática encontra só parte dos problemas. Percorra também pelo teclado e com leitor de tela.
+          Conferido em {[...new Set(pages.map(({ url }) => pathOf(url)))].join(' e ')}
+          {kind === 'acessibilidade' ? (
+            <>
+              {levels.length > 0 && `, nível ${levels.join(' e ')} da WCAG`}, no estado em que o teste deixou a página. A verificação automática
+              encontra só parte dos problemas. Percorra também pelo teclado e com leitor de tela.
+            </>
+          ) : (
+            <>
+              , só lendo o que a página já enviou, sem atacar o site. Corrigir tudo aqui não prova que o site é seguro. Valores de cookies, senhas e
+              tokens aparecem ocultos.{pages[0]?.base && ` Base de bibliotecas de ${baseDate(pages[0].base)}.`}
+            </>
+          )}
         </p>
       </header>
       {items.length === 0 && (
         <p className="pgroup none">
-          <CircleCheck size={15} className="ok-text" aria-hidden /> Nenhum problema encontrado. Isso não prova que a página é acessível.
+          <CircleCheck size={15} className="ok-text" aria-hidden /> Nenhum problema encontrado. Isso não prova que {kind === 'acessibilidade' ? 'a página é acessível' : 'o site é seguro'}.
         </p>
       )}
       {failing.length > 0 && (
@@ -122,13 +141,14 @@ export function Problems({ test, methods, bugs, busy, person, report, openBug, r
           </summary>
           {accepted.map((item) => (
             <div key={item.index} className="pb flat">
-              <LevelBadge level={item.level} />
+              <LevelBadge kind={item.kind} level={item.level} />
               <div>
                 <strong>{item.title}</strong>
                 <p>"{item.accepted?.reason}"</p>
                 <small>
                   Aceito por {item.accepted?.by} em {day(item.accepted?.at ?? '')}
-                  {item.accepted?.until && `, vale até ${day(item.accepted.until)}`}, {elementCount(item.total)}
+                  {item.accepted?.until && `, vale até ${day(item.accepted.until)}`}
+                  {kind === 'acessibilidade' && `, ${elementCount(item.total)}`}
                 </small>
               </div>
               {stepOf(item)?.accepted?.some((known) => sameAccepted(known, item.accepted)) ? (
@@ -165,9 +185,9 @@ function pathOf(url: string): string {
   return parsed && /^https?:$/.test(parsed.protocol) ? parsed.pathname : url
 }
 
-const LevelBadge = ({ level }: Pick<Problem, 'level'>) => (
+const LevelBadge = ({ kind, level }: Pick<Problem, 'kind' | 'level'>) => (
   <Badge tone={level === 'critico' || level === 'serio' ? 'erro' : 'aviso'} icon={level === 'critico' || level === 'serio' ? X : TriangleAlert}>
-    {PROBLEM_LEVEL_LABEL[level]}
+    {levelLabel(kind, level)}
   </Badge>
 )
 
@@ -198,8 +218,8 @@ function ProblemItem({
   return (
     <details className="pb" open={open}>
       <summary>
-        <ChevronRight size={14} aria-hidden /> <LevelBadge level={item.level} /> <span>{item.title}</span>{' '}
-        <small>{elementCount(item.total)}</small>
+        <ChevronRight size={14} aria-hidden /> <LevelBadge kind={item.kind} level={item.level} /> <span>{item.title}</span>{' '}
+        {item.kind === 'acessibilidade' && <small>{elementCount(item.total)}</small>}
       </summary>
       <div className="body">
         <p>{item.why}</p>
@@ -209,12 +229,12 @@ function ProblemItem({
           </p>
         )}
         <div>
-          <span className="lbl">{item.total === 1 ? 'Elemento' : 'Elementos'}</span>
+          <span className="lbl">{item.kind === 'seguranca' ? 'Evidência' : item.total === 1 ? 'Elemento' : 'Elementos'}</span>
           <ul className="ev">
             {elements.map((element: ProblemElement, index) => (
               <li key={index}>
                 <code>{element.evidence}</code>
-                <small>{element.place}</small>
+                {item.kind === 'acessibilidade' && <small>{element.place}</small>}
               </li>
             ))}
           </ul>
@@ -234,8 +254,7 @@ function ProblemItem({
           </div>
         )}
         <small>
-          Regra {item.rule}
-          {item.standard && `, ${item.standard}`}
+          {item.kind === 'seguranca' ? `Referência: ${item.standard}` : `Regra ${item.rule}${item.standard && `, ${item.standard}`}`}
         </small>
         <div className="row wrap">
           {bugs.map(({ id, title }) => (
@@ -286,11 +305,11 @@ function AcceptDialog({
         }}
       >
         <p className="row title">
-          <LevelBadge level={item.level} /> <strong>{item.title}</strong> <small>{elementCount(item.total)}</small>
+          <LevelBadge kind={item.kind} level={item.level} /> <strong>{item.title}</strong> {item.kind === 'acessibilidade' && <small>{elementCount(item.total)}</small>}
         </p>
         <p className="hint">
-          O problema continua no resultado, mas deixa de derrubar {inFlow ? 'os testes que usam este fluxo' : 'este teste'}. Se aparecer em um
-          elemento novo, o teste volta a falhar.
+          O problema continua no resultado, mas deixa de derrubar {inFlow ? 'os testes que usam este fluxo' : 'este teste'}. Se aparecer em um{' '}
+          {item.kind === 'seguranca' ? 'lugar' : 'elemento'} novo, o teste volta a falhar.
         </p>
         <label>
           Motivo (obrigatório)

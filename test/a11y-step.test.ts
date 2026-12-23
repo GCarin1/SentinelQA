@@ -189,7 +189,7 @@ describe('o que derruba o teste', () => {
   })
 
   it('a contagem olha só os testes que passaram por uma verificação', () => {
-    const run = (problems: Problem[]) => ({ problems, checked: [{ step: 1 }] })
+    const run = (problems: Problem[]) => ({ problems, checked: [{ kind: 'acessibilidade' as const, step: 1 }] })
     const count = countProblems('acessibilidade', [
       { id: 1, name: 'Falha', lastRun: run([problem(), problem({ rule: 'x', level: 'serio', state: 'abaixo' })]) },
       { id: 2, name: 'Só aceito', lastRun: run([problem({ state: 'aceito' })]) },
