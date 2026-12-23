@@ -231,3 +231,14 @@ it('leva e traz as telas, e um perfil antigo entra sem conversão', () => {
   old.close()
   expect(() => importProfile(fresh, edited((data) => (data.telas[0].elements[0].selectors = [])))).toThrow('danificado (tela 1)')
 })
+
+it('as suítes vão no perfil e não substituem as que já existem no destino', () => {
+  const smoke = { id: 'a', name: 'Fumaça diária', goal: 'fumaca' as const, tags: ['fumaça'] }
+  const mine = { id: 'b', name: 'Entrega', goal: 'regressao' as const, tags: ['regressão'] }
+  source.saveSettings({ suites: [smoke, { ...mine, id: 'c', tags: ['outra'] }] })
+  const target = new Store(mkdtempSync(join(tmpdir(), 'sentinel-suites-')))
+  target.saveSettings({ suites: [mine] })
+  importProfile(target, exportProfile(source))
+  expect(target.settings().suites).toEqual([mine, smoke])
+  target.close()
+})

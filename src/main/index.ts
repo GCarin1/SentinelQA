@@ -47,6 +47,7 @@ import { markedPng, pngUrl } from './png'
 import { elementGoal } from '../shared/knowledge'
 import { FAILURE_IMAGE, bugFromFailure } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
+import { checkSuites, isSuiteGroup, suiteOf, testsOfSuite } from '../shared/suites'
 import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
@@ -235,7 +236,12 @@ async function createWindow(): Promise<void> {
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, android)
   automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
-  const testsOf = (feature: string) => store.tests().filter((test) => inGroup(test, feature))
+  const testsOf = (group: string) => {
+    if (!isSuiteGroup(group)) return store.tests().filter((test) => inGroup(test, group))
+    const suite = suiteOf(group, store.settings().suites)
+    if (!suite) throw new Error('A suíte agendada não existe mais. Escolha outra em Testes > Como executar.')
+    return testsOfSuite(suite, store.tests())
+  }
   const scheduler = new Scheduler(async ({ feature }) => {
     const report = (ok: boolean, text: string) => {
       emit('scheduled', { ok, text: `Execução agendada: ${text}` })
@@ -885,6 +891,7 @@ async function createWindow(): Promise<void> {
         const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
         patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
       }
+      if (patch.suites) patch = { ...patch, suites: checkSuites(patch.suites) }
       if (patch.contextLimits) patch = { ...patch, contextLimits: checkLimits(patch.contextLimits) }
       if (patch.ideModels) {
         const before = store.settings().ideModels

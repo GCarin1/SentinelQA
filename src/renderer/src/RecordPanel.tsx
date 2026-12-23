@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Recording } from '../../shared/recording'
-import type { TestCase } from '../../shared/steps'
+import type { Step, TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { GherkinLine } from './ui/Gherkin'
@@ -11,9 +11,11 @@ interface Props {
   picking: boolean
   notify: (notice: Notice | null) => void
   onSaved: (test: TestCase) => void
+  /** Leva o que foi gravado ao teste aberto no construtor. */
+  onTaken?: (steps: Step[]) => void
 }
 
-export function RecordPanel({ recording: { lines, hasCheck, warning, where }, picking, notify, onSaved }: Props) {
+export function RecordPanel({ recording: { lines, hasCheck, count, insert, warning, where }, picking, notify, onSaved, onTaken }: Props) {
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
@@ -28,9 +30,9 @@ export function RecordPanel({ recording: { lines, hasCheck, warning, where }, pi
   return (
     <aside className="report record" aria-label="Gravação">
       <header className="row">
-        <h2>Gravando teste</h2>
+        <h2>{insert ? 'Gravando no teste' : 'Gravando teste'}</h2>
         {!leaving && (
-          <button className="danger" onClick={() => (lines.length < 2 ? act(sentinel.discardRecording()) : setLeaving(true))}>
+          <button className="danger" onClick={() => (count < 1 ? act(sentinel.discardRecording()) : setLeaving(true))}>
             Descartar
           </button>
         )}
@@ -71,30 +73,39 @@ export function RecordPanel({ recording: { lines, hasCheck, warning, where }, pi
         >
           {picking ? 'Clique no resultado' : 'Verificar elemento'}
         </button>
-        <button disabled={lines.length < 2} onClick={() => act(sentinel.undoRecording())}>
+        <button disabled={count < 1} onClick={() => act(sentinel.undoRecording())}>
           <Undo2 size={14} /> Desfazer
         </button>
       </div>
-      <form
-        className="ask"
-        onSubmit={(event) => {
-          event.preventDefault()
-          act(sentinel.finishRecording(feature, name).then(onSaved))
-        }}
-      >
-        <label>
-          Funcionalidade
-          <input value={feature} onChange={({ target }) => setFeature(target.value)} />
-        </label>
-        <label>
-          Cenário
-          <input value={name} onChange={({ target }) => setName(target.value)} />
-        </label>
-        {!hasCheck && <p className="hint">Falta uma verificação. Sem ela, o teste só confirma que o caminho abre.</p>}
-        <button className="primary" disabled={lines.length < 2 || !feature.trim() || !name.trim()}>
-          Salvar teste
-        </button>
-      </form>
+      {insert ? (
+        <div className="ask">
+          <p className="hint">Os passos entram no teste que você está montando, depois do passo aberto.</p>
+          <button className="primary" disabled={count < 1} onClick={() => act(sentinel.takeRecording().then(onTaken))}>
+            Usar no teste
+          </button>
+        </div>
+      ) : (
+        <form
+          className="ask"
+          onSubmit={(event) => {
+            event.preventDefault()
+            act(sentinel.finishRecording(feature, name).then(onSaved))
+          }}
+        >
+          <label>
+            Funcionalidade
+            <input value={feature} onChange={({ target }) => setFeature(target.value)} />
+          </label>
+          <label>
+            Cenário
+            <input value={name} onChange={({ target }) => setName(target.value)} />
+          </label>
+          {!hasCheck && <p className="hint">Falta uma verificação. Sem ela, o teste só confirma que o caminho abre.</p>}
+          <button className="primary" disabled={count < 1 || !feature.trim() || !name.trim()}>
+            Salvar teste
+          </button>
+        </form>
+      )}
     </aside>
   )
 }

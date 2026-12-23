@@ -4,13 +4,12 @@ import { canLeave, setUnsaved } from './unsaved'
 import { ExamplesEditor } from './ExamplesEditor'
 import { secretColumns, type Examples } from '../../shared/data'
 import { callMethod, type Method } from '../../shared/methods'
-import { secretHeader } from '../../shared/data'
-import { MAX_SECONDS, type Effect } from '../../shared/simulate'
 import { DEFAULT_TOLERANCE } from '../../shared/visual'
-import { describeStep, isAppStep, KEYS, METHODS, STATES, type ElementState, worksInApp, type LeafStep, type Step } from '../../shared/steps'
+import { isAppStep, worksInApp, type Step } from '../../shared/steps'
+import { StepFields } from './StepFields'
 
 /** Passos que não dependem de escolher um elemento na página. */
-const NEW_STEPS: { label: string; step: Step }[] = [
+export const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Verificar que um texto aparece', step: { action: 'ver-texto', value: '' } },
   { label: 'Verificar que um texto não aparece', step: { action: 'nao-ver-texto', value: '' } },
   { label: 'Verificar o endereço', step: { action: 'ver-url', value: '' } },
@@ -25,16 +24,10 @@ const NEW_STEPS: { label: string; step: Step }[] = [
 ]
 
 /** O que faz sentido em um aplicativo. */
-const APP_STEPS: { label: string; step: Step }[] = [
+export const APP_STEPS: { label: string; step: Step }[] = [
   ...NEW_STEPS.filter(({ step }) => worksInApp(step)),
   { label: 'Voltar para a tela anterior', step: { action: 'voltar-tela' } },
 ]
-
-const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
-  'ver-texto': 'Texto que aparece',
-  'nao-ver-texto': 'Texto que não aparece',
-  'ver-url': 'O endereço contém',
-}
 
 interface Props {
   steps: Step[]
@@ -60,7 +53,7 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
     ...methods
       .filter((method) => method.steps.some(isAppStep) === app)
       .map(({ name, params: names, steps: inner }) => ({
-        label: `Usar o método ${name}`,
+        label: `Usar o fluxo ${name}`,
         step: callMethod([{ name, params: names, steps: inner }], name, Object.fromEntries(names.map((param) => [param, '']))) as Step,
       })),
   ]
@@ -138,7 +131,7 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
       {params ? (
         <p className="hint">
           {params.length > 0 && `O que muda a cada uso aparece como ${params.map((name) => `<${name}>`).join(', ')}. `}
-          Os testes que usam este método passam a fazer os passos novos.
+          Os testes que usam este fluxo passam a fazer os passos novos.
         </p>
       ) : (
         <>
@@ -184,295 +177,11 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
               : 'Preencha a funcionalidade e o cenário para salvar.'
             : dirty
               ? params
-                ? 'Há mudanças não salvas. Salvar apaga o último resultado dos testes que usam o método.'
+                ? 'Há mudanças não salvas. Salvar apaga o último resultado dos testes que usam o fluxo.'
                 : 'Há mudanças não salvas. Salvar apaga o último resultado, que era do teste anterior.'
               : 'Nada mudou ainda.'}
         </span>
       </div>
     </form>
-  )
-}
-
-function StepFields({ step, change }: { step: Step; change: (step: Step) => void }) {
-  switch (step.action) {
-    case 'abrir':
-      return (
-        <label>
-          Abrir o endereço
-          <input value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
-        </label>
-      )
-    case 'abrir-app':
-      return (
-        <label>
-          Abrir o aplicativo
-          <input value={step.app} onChange={({ target }) => change({ ...step, app: target.value })} />
-        </label>
-      )
-    case 'preencher':
-    case 'selecionar':
-      return (
-        <label>
-          {step.action === 'preencher' ? 'Preencher' : 'Selecionar em'} "{step.target.label}"
-          <input
-            type={step.action === 'preencher' && step.secret && !/^<[^<>]*>?$/.test(step.value) ? 'password' : 'text'}
-            value={step.value}
-            onChange={({ target }) => change({ ...step, value: target.value })}
-          />
-        </label>
-      )
-    case 'ver-texto':
-    case 'nao-ver-texto':
-    case 'ver-url':
-      return (
-        <label>
-          {VALUE_LABEL[step.action]}
-          <input value={step.value} onChange={({ target }) => change({ ...step, value: target.value })} />
-        </label>
-      )
-    case 'tecla':
-      return (
-        <label>
-          Pressionar a tecla
-          <select value={step.value} onChange={({ target }) => change({ ...step, value: target.value })}>
-            {KEYS.map((key) => (
-              <option key={key}>{key}</option>
-            ))}
-          </select>
-        </label>
-      )
-    case 'requisicao':
-      return <RequestFields step={step} change={change} />
-    case 'simular':
-      return <SimulationFields step={step} change={change} />
-    case 'ver-tela':
-      return (
-        <div className="screen-step">
-          <label>
-            Nome da tela
-            <input placeholder="Início" value={step.name} onChange={({ target }) => change({ ...step, name: target.value })} />
-          </label>
-          <label>
-            Diferença aceita (%)
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="any"
-              value={step.tolerance}
-              onChange={({ target }) => change({ ...step, tolerance: Number(target.value) })}
-            />
-          </label>
-          <label>
-            Partes que mudam sempre, como data e hora (um seletor CSS por linha)
-            <textarea
-              rows={2}
-              placeholder=".relogio"
-              value={(step.ignore ?? []).join('\n')}
-              onChange={({ target }) => change({ ...step, ignore: target.value.split('\n') })}
-            />
-          </label>
-        </div>
-      )
-    case 'ver-estado':
-      return (
-        <label>
-          "{step.target.label}" está
-          <select value={step.state} onChange={({ target }) => change({ ...step, state: target.value as ElementState })}>
-            {STATES.map((state) => (
-              <option key={state}>{state}</option>
-            ))}
-          </select>
-        </label>
-      )
-    case 'usar':
-      return (
-        <fieldset className="method-step">
-          <legend>{step.method}</legend>
-          {Object.entries(step.values).map(([name, value]) => (
-            <label key={name}>
-              {name}
-              <input
-                type={step.secret?.includes(name) && !/^<[^<>]*>?$/.test(value) ? 'password' : 'text'}
-                value={value}
-                onChange={({ target }) => change({ ...step, values: { ...step.values, [name]: target.value } })}
-              />
-            </label>
-          ))}
-        </fieldset>
-      )
-    default:
-      return <span>{describeStep(step)}</span>
-  }
-}
-
-type RequestStep = Extract<LeafStep, { action: 'requisicao' }>
-
-function RequestFields({ step, change }: { step: RequestStep; change: (step: Step) => void }) {
-  // Uma lista, e não o mapa do passo: enquanto se escreve, dois nomes podem ficar iguais.
-  const [headers, setHeaders] = useState(() => Object.entries(step.headers ?? {}))
-  const update = (next: [string, string][]) => {
-    setHeaders(next)
-    change({ ...step, headers: Object.fromEntries(next.filter(([name, value]) => name || value)) })
-  }
-  const fields = step.fields ?? []
-  return (
-    <div className="request-step">
-      <label>
-        Método
-        <select value={step.method} onChange={({ target }) => change({ ...step, method: target.value })}>
-          {METHODS.map((method) => (
-            <option key={method}>{method}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Endereço da requisição
-        <input placeholder="/api/pedidos" value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
-      </label>
-      <label>
-        Status
-        <input
-          type="number"
-          min={100}
-          max={599}
-          value={step.status || ''}
-          onChange={({ target }) => change({ ...step, status: Number(target.value) })}
-        />
-      </label>
-      <label>
-        Corpo em JSON, se houver
-        <input value={step.body ?? ''} onChange={({ target }) => change({ ...step, body: target.value })} />
-      </label>
-      <label>
-        A resposta contém, se quiser conferir
-        <input value={step.contains ?? ''} onChange={({ target }) => change({ ...step, contains: target.value })} />
-      </label>
-      <Pairs
-        title="Cabeçalhos"
-        item="cabeçalho"
-        labels={['Nome do cabeçalho', 'Valor do cabeçalho']}
-        hints={['Authorization', '']}
-        rows={headers}
-        hidden={([name, value]) => Boolean(secretHeader(name, value)) && !/^<[^<>]*>?$/.test(secretHeader(name, value)!.secret)}
-        change={update}
-      />
-      <Pairs
-        title="Campos do JSON da resposta"
-        item="campo"
-        labels={['Campo', 'Valor esperado']}
-        hints={['pedido.itens[0].nome', '']}
-        rows={fields.map(({ path, value }) => [path, value])}
-        change={(next) => change({ ...step, fields: next.map(([path, value]) => ({ path, value })) })}
-      />
-    </div>
-  )
-}
-
-interface PairsProps {
-  title: string
-  item: string
-  labels: [string, string]
-  hints: [string, string]
-  rows: [string, string][]
-  /** O valor é uma credencial. */
-  hidden?: (row: [string, string]) => boolean
-  change: (rows: [string, string][]) => void
-}
-
-function Pairs({ title, item, labels, hints, rows, hidden, change }: PairsProps) {
-  return (
-    <fieldset className="pairs">
-      <legend>{title}</legend>
-      {rows.map((row, index) => (
-        <div key={index} className="row">
-          {([0, 1] as const).map((side) => (
-            <input
-              key={side}
-              aria-label={`${labels[side]} ${index + 1}`}
-              placeholder={hints[side] || labels[side]}
-              type={side === 1 && hidden?.(row) ? 'password' : 'text'}
-              value={row[side]}
-              onChange={({ target }) => change(rows.with(index, side ? [row[0], target.value] : [target.value, row[1]]))}
-            />
-          ))}
-          <button
-            type="button"
-            className="icon"
-            aria-label={`Tirar ${item} ${index + 1}`}
-            onClick={() => change(rows.filter((_, at) => at !== index))}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      ))}
-      <button type="button" className="link" onClick={() => change([...rows, ['', '']])}>
-        Acrescentar {item}
-      </button>
-    </fieldset>
-  )
-}
-
-function SimulationFields({ step, change }: { step: Extract<LeafStep, { action: 'simular' }>; change: (step: Step) => void }) {
-  return (
-    <div className="request-step">
-      <label>
-        Método
-        <select value={step.method} onChange={({ target }) => change({ ...step, method: target.value })}>
-          <option value="">Todos</option>
-          {METHODS.map((method) => (
-            <option key={method}>{method}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        O endereço da API contém
-        <input placeholder="/api/pedidos" value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
-      </label>
-      <label>
-        A página recebe
-        <select
-          value={step.effect}
-          onChange={({ target }) => {
-            const effect = target.value as Effect
-            change({ ...step, effect, status: step.status ?? 500, seconds: step.seconds ?? 5 })
-          }}
-        >
-          <option value="resposta">Resposta</option>
-          <option value="lenta">Demora</option>
-          <option value="sem-conexao">Sem conexão</option>
-        </select>
-      </label>
-      {step.effect === 'resposta' && (
-        <div className="simulated-answer">
-          <label>
-            Status
-            <input
-              type="number"
-              min={200}
-              max={599}
-              value={step.status || ''}
-              onChange={({ target }) => change({ ...step, status: Number(target.value) })}
-            />
-          </label>
-          <label>
-            Corpo da resposta, se houver
-            <input value={step.body ?? ''} onChange={({ target }) => change({ ...step, body: target.value })} />
-          </label>
-        </div>
-      )}
-      {step.effect === 'lenta' && (
-        <label>
-          Segundos
-          <input
-            type="number"
-            min={1}
-            max={MAX_SECONDS}
-            value={step.seconds || ''}
-            onChange={({ target }) => change({ ...step, seconds: Number(target.value) })}
-          />
-        </label>
-      )}
-    </div>
   )
 }

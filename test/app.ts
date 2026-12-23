@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { _electron, type ElectronApplication, type Page } from 'playwright-core'
+import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core'
 import { onTestFailed, vi } from 'vitest'
 
 const shots = process.env['SHOTS_DIR']
@@ -94,14 +94,29 @@ else {
     await rows.first().click()
   }
 
+  /** Abre no construtor o passo com este texto e devolve onde ele se edita. */
+  async openStep(text: string): Promise<Locator> {
+    const step = this.ui.getByRole('list', { name: 'Passos' }).locator(':scope > li', { hasText: text }).first()
+    const head = step.locator('button[aria-expanded]').first()
+    if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click()
+    return step
+  }
+
+  /** Acrescenta um passo depois do que está aberto no construtor. */
+  async addStep(menu: 'Conferência' | 'Mais' | 'Fluxo', item: string): Promise<void> {
+    await this.ui.getByRole('group', { name: /^Acrescentar/ }).getByRole('button', { name: menu, exact: true }).click()
+    await this.ui.locator(':popover-open').getByRole('menuitem', { name: item, exact: true }).click()
+  }
+
   /** Escolhe uma ação do menu Mais. */
   more(action: string): Promise<void> {
     return this.menu('Mais', action)
   }
 
+  /** O menu que acabou de ser usado ainda está saindo da tela: só o aberto vale. */
   async menu(name: string, action: string): Promise<void> {
     await this.ui.getByRole('button', { name, exact: true }).click()
-    await this.ui.getByRole('menuitem', { name: action, exact: true }).click()
+    await this.ui.locator(':popover-open').getByRole('menuitem', { name: action, exact: true }).click()
   }
 
   /** Numa falha, mostra o que estava na janela. Chamar em beforeEach. */

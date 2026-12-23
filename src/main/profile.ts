@@ -7,6 +7,7 @@ import { checkSimulation, EFFECTS } from '../shared/simulate'
 import { withoutDocuments } from '../shared/documents'
 import { checkScreen, ELEMENT_STATUS, freeName, relink, type SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
+import { checkSuites, SUITE_GOALS } from '../shared/suites'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
@@ -187,7 +188,11 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   // O arquivo não traz senhas: as que já estão neste computador continuam.
   const saved = (environment: string, datum: string) =>
     environments.find(({ name }) => name === environment)?.data?.find(({ name, secret }) => secret && name === datum)?.value ?? ''
-  const { settings } = profile
+  const { suites = [], ...settings } = profile.settings
+  // Uma suíte deste computador vale mais que a do arquivo.
+  const mine = store.settings().suites
+  const newSuites = suites.filter(({ id, name }) => !mine.some((suite) => suite.id === id || suite.name === name))
+  if (newSuites.length) store.saveSettings({ suites: [...mine, ...newSuites] })
   return {
     summary,
     settings: settings.environments
@@ -500,6 +505,7 @@ function readSettings(value: unknown): Partial<Settings> {
     appClear: boolean,
     environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     environment: string,
+    suites: (item, where) => checkSuites(array(object({ id: string, name: string, goal: oneOf(SUITE_GOALS), tags: array(string) }))(item, where)),
     jira: texts(DEFAULT_SETTINGS.jira),
     businessmap: texts(DEFAULT_SETTINGS.businessmap),
   }

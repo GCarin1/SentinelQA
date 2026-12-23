@@ -350,7 +350,7 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       throw new Error('Um teste de aplicativo é exportado só em Gherkin.')
     case 'usar': {
       const method = methods.find(({ name }) => name === step.method)
-      if (!method) throw new Error(`O método ${step.method} não existe mais.`)
+      if (!method) throw new Error(`O fluxo ${step.method} não existe mais.`)
       const ids = identifiers(method.params)
       const values = method.params.map((param) => {
         const value = step.values[param] ?? ''

@@ -3,8 +3,16 @@ import { useId, type KeyboardEvent, type ReactNode } from 'react'
 
 const items = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)')]
 
+interface MenuProps {
+  label: string
+  icon?: ReactNode
+  /** Só o ícone à vista. */
+  compact?: boolean
+  children: ReactNode
+}
+
 /** Ações menos usadas. O popover nativo cuida do Esc, do clique fora e da camada. */
-export function Menu({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
+export function Menu({ label, icon, compact, children }: MenuProps) {
   const id = useId()
   const move = (event: KeyboardEvent<HTMLElement>) => {
     const list = items(event.currentTarget)
@@ -16,8 +24,15 @@ export function Menu({ label, icon, children }: { label: string; icon?: ReactNod
   }
   return (
     <>
-      <button type="button" popoverTarget={id} aria-haspopup="menu">
-        {icon ?? <Ellipsis size={15} aria-hidden />} {label}
+      <button
+        type="button"
+        className={compact ? 'icon' : undefined}
+        aria-label={compact ? label : undefined}
+        title={compact ? label : undefined}
+        popoverTarget={id}
+        aria-haspopup="menu"
+      >
+        {icon ?? <Ellipsis size={15} aria-hidden />} {!compact && label}
       </button>
       <div
         id={id}

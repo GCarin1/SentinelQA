@@ -1,4 +1,4 @@
-import { describeLocator, parseLocator, sameElement } from './locators'
+import { describeLocator, parseLocator, roleName, sameElement } from './locators'
 import type { Method } from './methods'
 import { isAppStep, type LeafStep, type Step, type Target, type TestCase } from './steps'
 
@@ -106,13 +106,26 @@ export function kindOf(selectors: string[], action = ''): string {
   return ({ preencher: 'textbox', selecionar: 'combobox', clicar: 'button' } as Record<string, string>)[action] ?? ''
 }
 
+/** Tipo do elemento como a pessoa o chama. */
+export const kindName = (kind: string): string => {
+  const name = kind ? roleName(kind) : 'texto'
+  return name[0]!.toUpperCase() + name.slice(1)
+}
+
+/** O que os testes costumam fazer com um elemento deste tipo. */
+export function usualAction(kind: string): 'preencher' | 'selecionar' | 'clicar' | 'ver-elemento' {
+  if (/^(textbox|searchbox|spinbutton)$/.test(kind)) return 'preencher'
+  if (/^(combobox|listbox)$/.test(kind)) return 'selecionar'
+  return /^(button|link|checkbox|radio|switch|tab|menuitem)/.test(kind) ? 'clicar' : 'ver-elemento'
+}
+
 /** O que a contagem de cada forma de achar diz sobre o elemento. */
 export function statusFrom(selectors: string[], counts: number[]): ElementStatus {
   if (!counts.some((count) => count > 0)) return 'nao-achado'
   return counts[0] === 1 && !describeLocator(selectors[0]!).fragile ? 'estavel' : 'fragil'
 }
 
-const targetFrom = ({ id, name, selectors }: Pick<ScreenElement, 'id' | 'name' | 'selectors'>): Target => ({ label: name, selectors, element: id })
+export const targetFrom = ({ id, name, selectors }: Pick<ScreenElement, 'id' | 'name' | 'selectors'>): Target => ({ label: name, selectors, element: id })
 
 /** Troca o alvo de cada passo. O passo que não muda continua o mesmo objeto. */
 export function mapTargets<S extends Step>(steps: S[], change: (target: Target, index: number) => Target): S[] {
@@ -281,4 +294,19 @@ export function checkScreen(screen: SiteScreen, others: SiteScreen[]): SiteScree
     return { ...element, name: label }
   })
   return { ...screen, name, url: screen.url.trim() ? screenPath(screen.url.trim()) : '', elements }
+}
+
+/** Junta à tela do endereço os elementos que faltam nela. Cria a tela quando ainda não há uma. */
+export function withElements(screens: SiteScreen[], url: string, name: string, found: PageElement[]): { screen: SiteScreen; names: string[] } {
+  const known = screens.find((screen) => screen.url === url)
+  const screen: SiteScreen = known ?? { id: '', name: freeName(name, screens.map((item) => item.name)), url, elements: [] }
+  const elements = [...screen.elements]
+  const names = found.map((element) => {
+    const saved = elements.find((item) => sameElement(item, element))
+    if (saved) return saved.name
+    const label = freeName(element.name.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Elemento', elements.map((item) => item.name))
+    elements.push({ id: '', name: label, kind: element.kind, selectors: element.selectors, status: element.status, checkedAt: null })
+    return label
+  })
+  return { screen: { ...screen, elements }, names }
 }

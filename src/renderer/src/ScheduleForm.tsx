@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { isSuiteGroup, suiteGroup, type Suite } from '../../shared/suites'
 import { nextRun, type Schedule } from '../../shared/schedule'
 
 const DAYS = [
@@ -15,11 +16,12 @@ interface Props {
   schedule: Schedule
   features: string[]
   tags: string[]
+  suites: Suite[]
   embedded: boolean
   save: (schedule: Schedule) => void
 }
 
-export function ScheduleForm({ schedule, features, tags, embedded, save }: Props) {
+export function ScheduleForm({ schedule, features, tags, suites, embedded, save }: Props) {
   const { enabled, time, days, feature } = schedule
   const next = nextRun(schedule, new Date())
   const summary = !enabled
@@ -57,11 +59,18 @@ export function ScheduleForm({ schedule, features, tags, embedded, save }: Props
         Testes agendados
         <select value={feature} onChange={({ target }) => save({ ...schedule, feature: target.value })}>
           <option value="">Todos</option>
-          {[...new Set([...tags.map((tag) => `@${tag}`), ...features, ...(feature ? [feature] : [])])].map((name) => (
-            <option key={name} value={name}>
-              {name.startsWith('@') ? `Etiqueta ${name.slice(1)}` : name}
+          {suites.map((suite) => (
+            <option key={suite.id} value={suiteGroup(suite)}>
+              Suíte {suite.name}
             </option>
           ))}
+          {[...new Set([...tags.map((tag) => `@${tag}`), ...features, ...(feature && !isSuiteGroup(feature) ? [feature] : [])])].map(
+            (name) => (
+              <option key={name} value={name}>
+                {name.startsWith('@') ? `Etiqueta ${name.slice(1)}` : name}
+              </option>
+            ),
+          )}
         </select>
       </label>
       <p className="hint">

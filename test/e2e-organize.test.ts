@@ -35,11 +35,12 @@ afterAll(async () => {
 it('volta da edição sem salvar, com pergunta só quando algo mudou', async () => {
   await open('Tela de acesso')
   await go('Editar passos')
-  expect(await ui.getByRole('button', { name: 'Salvar passos' }).isDisabled()).toBe(true)
-  await go('Voltar ao teste')
+  expect(await ui.getByRole('button', { name: 'Salvar teste' }).isDisabled()).toBe(true)
+  await go('Voltar aos testes')
   await ui.getByRole('button', { name: 'Editar passos' }).waitFor()
 
   await go('Editar passos')
+  await sentinel.openStep('vejo o texto')
   await ui.getByLabel('Texto que aparece').fill('Senha')
   // O código mostra o que está escrito, e voltar aos passos não perde a edição.
   await go('Ver código')
@@ -48,14 +49,14 @@ it('volta da edição sem salvar, com pergunta só quando algo mudou', async () 
   expect(await ui.getByLabel('Texto que aparece').inputValue()).toBe('Senha')
   sentinel.shot('edicao')
 
-  // Trocar de teste ou de página também pergunta.
-  for (const leave of [() => go('Voltar ao teste'), () => open('Perfil do acesso'), () => go('Bugs')]) {
+  // Trocar de página também pergunta.
+  for (const leave of [() => go('Voltar aos testes'), () => go('Bugs')]) {
     await leave()
-    await dialog().getByText('Sair sem salvar os passos?').waitFor()
+    await dialog().getByText('Sair sem salvar o teste?').waitFor()
     await dialog().getByRole('button', { name: 'Cancelar' }).click()
     expect(await ui.getByLabel('Texto que aparece').inputValue()).toBe('Senha')
   }
-  await go('Voltar ao teste')
+  await go('Voltar aos testes')
   await dialog().getByRole('button', { name: 'Sair sem salvar' }).click()
   await ui.getByRole('button', { name: 'Editar passos' }).waitFor()
   expect((await tests()).find(({ id }) => id === 1)!.steps[1]).toMatchObject({ value: 'E-mail' })
@@ -63,6 +64,7 @@ it('volta da edição sem salvar, com pergunta só quando algo mudou', async () 
 
 it('executar durante a edição salva antes', async () => {
   await go('Editar passos')
+  await sentinel.openStep('vejo o texto')
   await ui.getByLabel('Texto que aparece').fill('Senha')
   await go('Salvar e executar')
   await ui.locator('.detail-head').getByText('Passou', { exact: true }).waitFor()

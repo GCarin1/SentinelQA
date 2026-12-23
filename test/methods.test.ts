@@ -47,7 +47,7 @@ it('guardar um método o aplica aos testes que repetiam os passos, e não cria o
   expect(store.test(broken).steps).toHaveLength(5)
   expect(automation['learn']('Fazer login', login('carla', 'x1-y2-z3'), {})).toContain('já cobre')
   expect(store.methods()).toHaveLength(1)
-  expect(() => automation['learn']('entrar NO sistema', good.slice(3), {})).toThrow('Já existe um método')
+  expect(() => automation['learn']('entrar NO sistema', good.slice(3), {})).toThrow('Já existe um fluxo')
 })
 
 it('abrir os métodos devolve exatamente os passos originais', () => {
@@ -133,7 +133,7 @@ it('a senha já salva para os mesmos dados é reaproveitada, e uma dúvida entre
 
 it('um teste que usa método começa abrindo a página, e um método excluído é recusado', () => {
   expect(checkSteps(reuseMethods(good, [enter]), [enter])).toHaveLength(2)
-  expect(() => checkSteps(reuseMethods(good, [enter]), [])).toThrow('Passo 1: O método Entrar no sistema não existe mais.')
+  expect(() => checkSteps(reuseMethods(good, [enter]), [])).toThrow('Passo 1: O fluxo Entrar no sistema não existe mais.')
 })
 
 it('o código exportado roda e importa os métodos de um arquivo só', async () => {

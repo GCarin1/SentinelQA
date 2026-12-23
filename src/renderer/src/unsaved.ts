@@ -1,7 +1,7 @@
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o bug'
+type Editing = 'os passos' | 'o teste' | 'o bug'
 let dirty: Editing | null = null
 export const setUnsaved = (what: Editing | null): void => void (dirty = what)
 export const hasUnsaved = (): boolean => dirty !== null

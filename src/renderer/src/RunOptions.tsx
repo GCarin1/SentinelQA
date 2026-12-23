@@ -110,6 +110,7 @@ export function RunOptions({ settings, save, features, tags, apps, notify }: Pro
           schedule={settings.schedule}
           features={features}
           tags={tags}
+          suites={settings.suites}
           embedded={settings.testBrowser === 'embutido'}
           save={(schedule) => void save({ schedule })}
         />

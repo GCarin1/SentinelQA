@@ -20,6 +20,7 @@ import type { Method } from './methods'
 import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
 import type { Recording } from './recording'
+import type { Suite } from './suites'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
 import type { PageElement, PickedElement, ScreenProposal, SiteScreen } from './screens'
 import type { Simulation } from './simulate'
@@ -211,6 +212,7 @@ export interface Settings {
   /** Nome do ambiente das execuções. Vazio usa os endereços gravados em cada teste. */
   environment: string
   schedule: Schedule
+  suites: Suite[]
   jira: JiraSettings
   businessmap: BusinessmapSettings
   /** Pasta do cofre do Obsidian. */
@@ -248,6 +250,7 @@ export const DEFAULT_SETTINGS: Settings = {
   environments: [],
   environment: '',
   schedule: DEFAULT_SCHEDULE,
+  suites: [],
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',

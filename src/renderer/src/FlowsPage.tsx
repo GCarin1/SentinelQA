@@ -16,62 +16,63 @@ interface Props {
   methods: Method[]
   tests: TestCase[]
   settings: Settings
-  /** Há testes em execução: os métodos esperam. */
+  /** Há testes em execução: os fluxos esperam. */
   busy: boolean
-  /** Botões que alternam entre testes e métodos. */
+  /** Botões que alternam entre as partes do projeto. */
   views: ReactNode
   notify: (notice: Notice | null) => void
   reload: () => Promise<void>
   openTest: (id: number) => void
 }
 
-export function MethodsPage({ methods, tests, settings, busy, views, notify, reload, openTest }: Props) {
+export function FlowsPage({ methods, tests, settings, busy, views, notify, reload, openTest }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const method = methods.find(({ name }) => name === selected) ?? methods[0]!
   const usersOf = (name: string) => tests.filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name))
   return (
-    <div className="bugs">
-      <div className="list-pane">
-        <header className="list-head">
-          <div className="row">
-            <h2>Métodos</h2>
-            <span className="hint">{methods.length}</span>
-          </div>
+    <div className="register">
+      <header className="register-head">
+        <div className="row">
+          <h2>Testes</h2>
           {views}
-        </header>
-        <ul className="bug-list scroll">
-          {methods.map(({ name, steps }) => (
-            <li key={name}>
-              <button
-                aria-current={name === method.name ? 'true' : undefined}
-                onClick={() => void canLeave().then((yes) => yes && setSelected(name))}
-              >
-                <Blocks size={15} aria-hidden />
-                <div>
-                  <span>{name}</span>
-                  <small>
-                    {steps.length === 1 ? '1 passo' : `${steps.length} passos`}, {usage(usersOf(name).length)}
-                  </small>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="hint pad">Passos que vários testes repetem. O agente cria e reutiliza sozinho.</p>
+        </div>
+      </header>
+      <div className="bugs">
+        <div className="list-pane">
+          <ul className="bug-list scroll">
+            {methods.map(({ name, steps }) => (
+              <li key={name}>
+                <button
+                  aria-current={name === method.name ? 'true' : undefined}
+                  onClick={() => void canLeave().then((yes) => yes && setSelected(name))}
+                >
+                  <Blocks size={15} aria-hidden />
+                  <div>
+                    <span>{name}</span>
+                    <small>
+                      {steps.length === 1 ? '1 passo' : `${steps.length} passos`}, {usage(usersOf(name).length)}
+                    </small>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="hint pad">Passos que vários testes repetem. O agente cria e reutiliza sozinho.</p>
+        </div>
+        <MethodDetail
+          key={method.name}
+          method={method}
+          users={usersOf(method.name)}
+          settings={settings}
+          busy={busy}
+          notify={notify}
+          openTest={openTest}
+          changed={async (name) => {
+            setSelected(name)
+            await reload()
+          }}
+        />
       </div>
-      <MethodDetail
-        key={method.name}
-        method={method}
-        users={usersOf(method.name)}
-        settings={settings}
-        busy={busy}
-        notify={notify}
-        openTest={openTest}
-        changed={async (name) => {
-          setSelected(name)
-          await reload()
-        }}
-      />
     </div>
   )
 }
@@ -107,11 +108,11 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
       .catch(fail)
   const undo = async () => {
     const yes = await confirmAction({
-      title: 'Desfazer este método?',
+      title: 'Desfazer este fluxo?',
       text: users.length
         ? `Os passos voltam para cada teste que usa "${method.name}" (${users.length}). Nenhum teste deixa de funcionar.`
         : `Nenhum teste usa "${method.name}".`,
-      action: 'Desfazer método',
+      action: 'Desfazer fluxo',
     })
     if (yes)
       await sentinel
@@ -136,11 +137,11 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
             className="bug-form"
             onSubmit={(event) => {
               event.preventDefault()
-              save({ name, steps: method.steps }, 'Método renomeado em todos os testes.')
+              save({ name, steps: method.steps }, 'Fluxo renomeado em todos os testes.')
             }}
           >
             <label>
-              Nome do método
+              Nome do fluxo
               <input autoFocus value={name} onChange={({ target }) => setName(target.value)} />
             </label>
             <div className="row wrap">
@@ -184,7 +185,7 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
           app={onApp}
           cancel={() => setEditing(false)}
           save={(steps) =>
-            save({ name: method.name, steps: steps as LeafStep[] }, 'Método salvo. Execute os testes que o usam para conferir.')
+            save({ name: method.name, steps: steps as LeafStep[] }, 'Fluxo salvo. Execute os testes que o usam para conferir.')
           }
         />
       ) : showCode ? (

@@ -11,7 +11,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
 - **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha. Para cada agente, escolha a IA e a duração, acompanhe as rodadas e use **Concluir agora** quando já bastar.
 - **Fundamentos de teste incluídos:** o agente já conhece as técnicas do ISTQB para teste funcional, exploratório, negativo, de front, de back, de integração e automação. Você descreve a tarefa, e ele escolhe os cenários pelo risco.
-- **Automação sem repetição:** passos que se repetem viram métodos, que os próximos testes reutilizam.
+- **Automação sem repetição:** passos que se repetem viram fluxos, que os próximos testes reutilizam.
 - **Navegador à escolha:** embutido, Chrome, Edge, Firefox ou WebKit (o motor do Safari).
 - **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
@@ -133,6 +133,21 @@ Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O proved
 
 [Ollama](https://ollama.com) ou [LM Studio](https://lmstudio.ai) com o servidor local ligado. Modelos pequenos organizam bem o texto de um bug, mas podem se perder ao operar o navegador.
 
+## Montar um teste sem código
+
+Em **Testes > Criar teste > Montar passos**:
+
+1. Dê um nome ao cenário e comece pelo endereço da página.
+2. Clique em um elemento da lista à direita. Ele vira um passo, já com a ação que se costuma fazer nele. Em **Conferência**, diga o que deve aparecer no fim.
+3. **Salvar e executar**.
+
+- Cada passo abre com um clique: tela, elemento, o que fazer e valor. Arraste para mudar a ordem, ou use Alt com as setas. O que você acrescenta entra depois do passo aberto.
+- **Gravar daqui** leva ao navegador e transforma em passos o que você fizer no site, no ponto escolhido do teste.
+- **Pegar elemento novo no site** guarda o elemento em que você clicar e já o usa no teste.
+- O código Playwright só aparece em **Ver código**.
+
+**Telas** guarda os elementos do sistema com nome. Quando um botão muda no site, corrija em **Testes > Telas** e todos os testes que o usam acompanham. **Conferir no site** mostra quais elementos estão estáveis, frágeis ou não são mais achados. Para aproveitar os testes que você já tem, use **Organizar em telas**: o aplicativo propõe, você escolhe, e o que cada teste faz não muda.
+
 ## Gravar um teste
 
 1. Abra o sistema na aba **Navegador** e clique em **Gravar teste**.
@@ -177,13 +192,14 @@ As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantida
 
 ## Editar, agendar e compartilhar
 
-- **Editar passos** muda valores, ordem e verificações de um teste salvo, e acrescenta passos que não dependem de um elemento. Para trocar o elemento de um passo, grave de novo ou use a correção com IA.
+- **Editar passos** abre o teste no construtor, com tudo o que está em [Montar um teste sem código](#montar-um-teste-sem-código).
 - **Ver a execução:** ao lado de **Executar**, escolha **Mostrar na tela**. O navegador embutido aparece na aba **Navegador** enquanto o teste roda, e os outros abrem a própria janela.
 - **Pastas** separam os testes por assunto, como `Cadastro/Clientes`. Marque os testes para executar, mover, etiquetar, exportar ou excluir juntos. Executar uma pasta inclui as que estão dentro dela.
 - **Sessão do navegador:** um teste que faz login começa sem login, para a tela de acesso aparecer, e o seu login no navegador embutido não muda. Dá para trocar em cada teste.
 - **CPF e CNPJ** gravados em um teste aparecem pelo nome, como `<CNPJ_DE_TESTE>`, no Gherkin, no código e nas exportações, enquanto o mascaramento está ligado. O teste usa o valor real.
 - **Etiquetas** agrupam testes de funcionalidades diferentes, como `fumaça` e `regressão`. Use **Mais > Etiquetas** e filtre a lista por etiqueta ou por resultado.
-- **Agendamento** executa todos os testes, ou os de uma funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
+- **Suítes** juntam testes com um objetivo, como fumaça, regressão ou reteste, a partir das etiquetas deles. Execute uma suíte de uma vez ou agende. Um teste novo com a etiqueta já entra nela.
+- **Agendamento** executa todos os testes, ou os de uma suíte, funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
 - **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.
 
 ## Ambientes, falhas e histórico
@@ -210,9 +226,9 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - **Reaproveitamento:** antes de navegar, o agente lê os passos dos testes salvos ligados ao pedido. Se um deles já faz o que você pediu, ele aponta esse teste e não refaz. Se um deles cobre só o começo, como o login, ele repete esses passos com a senha guardada e segue dali. Para quem está entrando com o mesmo usuário ou documento de um teste salvo, não é preciso informar a senha de novo. A IA nunca recebe a senha, só a informação de que ela existe.
 - **Dados do ambiente:** o agente preenche e cria registros no sistema em teste com o que já sabe, sem parar para pedir: o pedido, os dados cadastrados em **Configurações > Ambientes**, os testes salvos e os aprendizados. Um dado secreto só entra em campo de senha, e a IA vê apenas o nome dele. O agente não apaga o que não criou, a menos que você peça.
 - **Aprendizados:** o que o agente comprova na tela e poupa trabalho depois vira uma anotação em **Conhecimento > Aprendido**. Cada uma é um arquivo Markdown na pasta `aprendizados`, que o botão **Abrir pasta** mostra. Corrija, apague ou acrescente por ali ou em qualquer editor. O que você escreve ou altera vale como seu, e o agente não modifica.
-- **Limite de cada pedido:** o agente reenvia o contexto a cada rodada, então cada pedido tem um teto, de 15 mil tokens na nuvem e na IDE e de 10 mil em modelo local. Mude em **Configurações > Inteligência artificial**. Quando não cabe tudo, saem os trechos de especificações, métodos, testes e aprendizados com menos a ver com o pedido, e o agente avisa o que ficou de fora. O que você escreveu no pedido e os elementos da tela nunca são cortados. Em **Observabilidade**, abra uma execução para ver o tamanho de cada parte e, quando a conexão informa, os tokens reais e quanto veio do cache. Na API da Anthropic, o começo do pedido, que se repete a cada rodada, é marcado para reaproveitamento.
+- **Limite de cada pedido:** o agente reenvia o contexto a cada rodada, então cada pedido tem um teto, de 15 mil tokens na nuvem e na IDE e de 10 mil em modelo local. Mude em **Configurações > Inteligência artificial**. Quando não cabe tudo, saem os trechos de especificações, fluxos, testes e aprendizados com menos a ver com o pedido, e o agente avisa o que ficou de fora. O que você escreveu no pedido e os elementos da tela nunca são cortados. Em **Observabilidade**, abra uma execução para ver o tamanho de cada parte e, quando a conexão informa, os tokens reais e quanto veio do cache. Na API da Anthropic, o começo do pedido, que se repete a cada rodada, é marcado para reaproveitamento.
 - **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.
-- **Métodos:** entrar no sistema ou conferir uma mensagem vira um método com parâmetros, em **Testes > Métodos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do método corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os métodos ficam em `metodos.ts`, e as senhas nunca ficam neles.
+- **Fluxos:** entrar no sistema ou conferir uma mensagem vira um fluxo com parâmetros, em **Testes > Fluxos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do fluxo corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os fluxos ficam em `metodos.ts`, e as senhas nunca ficam neles.
 - Um cenário igual a um teste já salvo não cria outro.
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.

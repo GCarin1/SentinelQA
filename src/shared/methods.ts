@@ -16,7 +16,7 @@ export const findMethod = (methods: Method[], name: string): Method | undefined 
 
 function required(methods: Method[], name: string): Method {
   const method = findMethod(methods, name)
-  if (!method) throw new Error(`O método ${name} não existe mais.`)
+  if (!method) throw new Error(`O fluxo ${name} não existe mais.`)
   return method
 }
 
@@ -39,7 +39,7 @@ const isName = (value: string) => /^<[^<>]+>$/.test(value)
 export function callMethod(methods: Method[], name: string, values: Record<string, string>): UseStep {
   const { name: method, params, steps } = required(methods, name)
   const missing = params.find((param) => values[param] === undefined)
-  if (missing) throw new Error(`Informe ${missing} para usar o método ${method}.`)
+  if (missing) throw new Error(`Informe ${missing} para usar o fluxo ${method}.`)
   const secret = params.filter((param) => steps.some((step) => secretValues(step).includes(`<${param}>`)))
   return {
     action: 'usar',
@@ -181,9 +181,9 @@ export function reuseMethods(steps: Step[], methods: Method[]): Step[] {
 export const equivalent = (steps: Step[], methods: Method[]): Method | undefined => methods.find((method) => valuesFor(method, steps) !== null)
 
 export function checkMethodName(name: string, methods: Method[]): string {
-  if (!name.trim()) throw new Error('Dê um nome ao método.')
+  if (!name.trim()) throw new Error('Dê um nome ao fluxo.')
   const text = checkName(name.replace(/\s+/g, ' ')).slice(0, 80).trim()
-  if (findMethod(methods, text)) throw new Error(`Já existe um método chamado ${text}.`)
+  if (findMethod(methods, text)) throw new Error(`Já existe um fluxo chamado ${text}.`)
   return text
 }
 
@@ -192,9 +192,9 @@ export function checkMethodName(name: string, methods: Method[]): string {
  * e toda senha vira parâmetro, para nunca ficar guardada no método.
  */
 export function createMethod(name: string, steps: Step[], values: Record<string, string>, methods: Method[]): Method {
-  if (steps.length < 2) throw new Error('Um método precisa de ao menos dois passos.')
+  if (steps.length < 2) throw new Error('Um fluxo precisa de ao menos dois passos.')
   const leaves = steps.filter((step) => step.action !== 'usar')
-  if (leaves.length < steps.length) throw new Error('Um método não pode conter outro.')
+  if (leaves.length < steps.length) throw new Error('Um fluxo não pode conter outro.')
   const pairs: { name: string; value: string }[] = []
   const add = (param: string, value: string) => {
     if (!value || pairs.some((pair) => pair.value === value)) return
@@ -217,9 +217,9 @@ export function createMethod(name: string, steps: Step[], values: Record<string,
 
 /** Confere os passos de um método editado à mão. Um parâmetro que nenhum passo usa deixa de existir. */
 export function editedMethod(method: Method, steps: LeafStep[]): Method {
-  if (steps.length === 0) throw new Error('O método precisa de ao menos um passo.')
+  if (steps.length === 0) throw new Error('O fluxo precisa de ao menos um passo.')
   const open = steps.findIndex((step) => secretValues(step).some((value) => !isName(value)))
-  if (open >= 0) throw new Error(`Passo ${open + 1}: a senha fica no teste, não no método. Escreva o nome de um parâmetro, como <senha>.`)
+  if (open >= 0) throw new Error(`Passo ${open + 1}: a senha fica no teste, não no fluxo. Escreva o nome de um parâmetro, como <senha>.`)
   const used = namesIn(steps)
   return { ...method, params: method.params.filter((param) => used.includes(param)), steps }
 }

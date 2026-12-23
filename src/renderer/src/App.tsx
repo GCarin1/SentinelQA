@@ -17,6 +17,7 @@ import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../
 import type { ElementMeasures } from '../../shared/element-style'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
+import { withElements, type PickedElement } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
 import { NO_ANDROID } from '../../shared/android'
 import { AgentGrid } from './AgentGrid'
@@ -29,8 +30,10 @@ import { IdeBar } from './IdeBar'
 import { KnowledgePage } from './KnowledgePage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
-import { TestsPage } from './TestsPage'
-import { canLeave } from './unsaved'
+import { insert, insertElement, isDirty, type Building } from './building'
+import { SiteBar } from './SiteBar'
+import { TestsPage, type TestsPlace } from './TestsPage'
+import { canLeave, setUnsaved } from './unsaved'
 import { UpdateBar } from './UpdateBar'
 import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
@@ -98,6 +101,12 @@ export function App() {
   const batch = useEvent('batch', null)
   const recording = useEvent('recording', null)
   const android = useEvent('android', NO_ANDROID)
+  const site = useEvent('page')
+  /** Teste aberto no construtor, que espera enquanto a pessoa grava ou pega um elemento no site. */
+  const [building, setBuilding] = useState<Building | null>(null)
+  const [testsPlace, setTestsPlace] = useState<TestsPlace>({ tab: 'testes', screen: null, element: null })
+  /** O que a pessoa foi fazer no site a pedido da página Testes. */
+  const [visit, setVisit] = useState<{ title: string; use: ((picked: PickedElement) => Promise<void>) | null } | null>(null)
   const siteRecording = recording?.where === 'site' ? recording : null
   const appRecording = recording?.where === 'aplicativo' ? recording : null
   const [previews, setPreviews] = useState<Record<number, string>>({})
@@ -122,6 +131,53 @@ export function App() {
     }
     if (!testing) began.current = false
   }, [testing, watching])
+
+  useEffect(() => setUnsaved(building && isDirty(building) ? 'o teste' : null), [building])
+
+  const fail = (error: unknown) => setNotice({ kind: 'erro', text: messageOf(error) })
+  const go = (next: Page) => {
+    // Montar um teste inclui ir ao site e voltar: isso não é sair dele.
+    if (building && (next === 'testes' || next === 'navegador')) return setPage(next)
+    void canLeave().then((yes) => {
+      if (!yes) return
+      setBuilding(null)
+      setVisit(null)
+      if (recording?.insert) void sentinel.discardRecording().catch(fail)
+      setPage(next)
+    })
+  }
+  const recordHere = () => {
+    setPage('navegador')
+    setVisit(null)
+    if (site?.url && building) void sentinel.startRecording({ empty: building.items.length === 0 }).catch(fail)
+  }
+  const pick = async (title: string, use: (picked: PickedElement) => Promise<void>) => {
+    setPage('navegador')
+    setVisit({ title, use })
+    if (!site?.url) return
+    try {
+      const picked = await sentinel.pickElement()
+      if (!picked) return
+      await use(picked)
+      setVisit(null)
+      setPage('testes')
+    } catch (error) {
+      fail(error)
+    }
+  }
+  /** Guarda o elemento na tela dele e o põe no teste aberto. */
+  const pickForTest = () =>
+    void pick('Pegar elemento para o teste', async (picked) => {
+      const { screen, names } = withElements(await sentinel.listScreens(), picked.url, picked.screen, [picked.element])
+      const saved = await sentinel.saveScreen(screen)
+      const element = saved.find(({ name }) => name === screen.name)?.elements.find(({ name }) => name === names[0])
+      if (element) setBuilding((now) => now && insertElement(now, element))
+    })
+  const showOnSite = (title: string, selectors: string[]) => {
+    setPage('navegador')
+    setVisit({ title, use: null })
+    void sentinel.showElement(selectors).catch(fail)
+  }
 
   const reload = () =>
     sentinel
@@ -227,7 +283,7 @@ export function App() {
                 title={compact ? label : undefined}
                 aria-current={page === id ? 'page' : undefined}
                 aria-describedby={id === 'bugs' ? 'bugs-novos' : undefined}
-                onClick={() => void canLeave().then((yes) => yes && setPage(id))}
+                onClick={() => go(id)}
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && siteRecording && <i className="dot critica running" title="Gravando" />}
@@ -271,11 +327,32 @@ export function App() {
           )}
         <IdeBar notify={setNotice} />
         {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}
+        {page === 'navegador' && !watching && !recording && (visit || building) && (
+          <SiteBar
+            title={visit?.title ?? `Montando ${building!.name ? `"${building!.name}"` : 'um teste novo'}`}
+            ready={Boolean(site?.url)}
+            picking={site?.inspecting ?? false}
+            busy={embeddedInUse}
+            record={building && !visit ? recordHere : null}
+            pick={visit ? visit.use && (() => void pick(visit.title, visit.use!)) : pickForTest}
+            stop={() => void sentinel.setInspecting(false).catch(fail)}
+            back={() => {
+              setVisit(null)
+              if (site?.inspecting) void sentinel.setInspecting(false).catch(fail)
+              setPage('testes')
+            }}
+            backLabel={building ? 'Voltar ao teste' : 'Voltar às telas'}
+          />
+        )}
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
           recording={siteRecording}
           onRecorded={openRecorded}
+          onTaken={(steps) => {
+            setBuilding((now) => now && insert(now, steps))
+            setPage('testes')
+          }}
           cover={
             page === 'agente' && (agentTarget ? agentTarget === 'aplicativo' : agent?.app) ? (
               <AgentPhone state={android} agent={agentTarget ? null : agent} notify={setNotice} />
@@ -327,6 +404,15 @@ export function App() {
         )}
         {page === 'testes' && (
           <TestsPage
+            place={testsPlace}
+            setPlace={setTestsPlace}
+            building={building}
+            setBuilding={setBuilding}
+            recording={recording !== null}
+            record={recordHere}
+            pickForTest={pickForTest}
+            pick={(title, use) => void pick(title, use)}
+            show={showOnSite}
             selected={openTest}
             select={setOpenTest}
             progress={testProgress}

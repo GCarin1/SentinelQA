@@ -424,7 +424,7 @@ export class Automation {
       const origin = failedStep === null ? null : test.from[failedStep]!
       const called = origin && test.saved.steps[origin.step]!
       // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
-      const inside = called?.action === 'usar' ? `No passo ${origin!.part! + 1} do método "${called.method}", ${describeStep(test.steps[failedStep!]!)}: ` : ''
+      const inside = called?.action === 'usar' ? `No passo ${origin!.part! + 1} do fluxo "${called.method}", ${describeStep(test.steps[failedStep!]!)}: ` : ''
       const detail = first && redact(inside + first.message, test, data)
       const message = !first ? null : test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail!
       const run = {
@@ -1049,7 +1049,7 @@ export class Automation {
             await driver.perform(actual, signal)
           } catch (error) {
             if (step.action !== 'usar' || signal.aborted) throw error
-            throw new Error(`No passo ${part + 1} do método, ${describeStep(leaf)}: ${(error as Error).message}`)
+            throw new Error(`No passo ${part + 1} do fluxo, ${describeStep(leaf)}: ${(error as Error).message}`)
           }
           done.push(leaf)
         }
@@ -1066,7 +1066,7 @@ export class Automation {
         // O que um método fez antes de parar aconteceu na página, então faz parte do caminho.
         steps.push(...done)
         actions.push({ text: label, ok: false })
-        history.push(`Falhou: ${label}. ${detail}${done.length ? ` Os ${done.length} primeiros passos do método foram feitos.` : ''}`)
+        history.push(`Falhou: ${label}. ${detail}${done.length ? ` Os ${done.length} primeiros passos do fluxo foram feitos.` : ''}`)
         return false
       }
     }
@@ -1214,7 +1214,7 @@ export class Automation {
       if (from - 1 < first || to > steps.length || from > to) throw new Error('Os passos indicados não fazem parte deste cenário.')
       tell(this.learn(name, steps.slice(from - 1, to), values))
     } catch (error) {
-      tell(`O método "${name}" não foi criado. ${(error as Error).message}`)
+      tell(`O fluxo "${name}" não foi criado. ${(error as Error).message}`)
     }
   }
 
@@ -1250,7 +1250,7 @@ export class Automation {
   private learn(name: string, steps: Step[], values: Record<string, string>): string {
     const methods = this.store.methods()
     const known = equivalent(steps, methods)
-    if (known) return `O método "${known.name}" já cobre estes passos.`
+    if (known) return `O fluxo "${known.name}" já cobre estes passos.`
     const method = createMethod(name, this.screens.adopt(steps), values, methods)
     let changed = 0
     this.store.transaction(() => {
@@ -1264,7 +1264,7 @@ export class Automation {
         changed++
       }
     })
-    return `Método criado: ${method.name}.${changed ? ` ${changed === 1 ? '1 teste salvo repetia' : `${changed} testes salvos repetiam`} estes passos e agora usa${changed === 1 ? '' : 'm'} o método.` : ''}`
+    return `Fluxo criado: ${method.name}.${changed ? ` ${changed === 1 ? '1 teste salvo repetia' : `${changed} testes salvos repetiam`} estes passos e agora usa${changed === 1 ? '' : 'm'} o fluxo.` : ''}`
   }
 
   /** Muda o nome ou os passos de um método em todos os testes que o usam. */
@@ -1296,9 +1296,9 @@ export class Automation {
   }
 
   private methodInUse(name: string): { method: Method; tests: TestCase[] } {
-    if (this.tests.size) throw new Error('Há testes em execução. Espere terminarem para mudar um método.')
+    if (this.tests.size) throw new Error('Há testes em execução. Espere terminarem para mudar um fluxo.')
     const method = this.store.methods().find((item) => item.name === name)
-    if (!method) throw new Error(`O método ${name} não existe mais.`)
+    if (!method) throw new Error(`O fluxo ${name} não existe mais.`)
     return { method, tests: this.store.tests().filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name)) }
   }
 

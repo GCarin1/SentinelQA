@@ -4,6 +4,12 @@ interface Question {
   title: string
   text: string
   action: string
+  /** Texto do botão que não faz nada. */
+  cancel?: string
+  /** A ação não apaga nada. */
+  safe?: boolean
+  /** O que a ação afeta, um por linha. */
+  items?: string[]
 }
 
 let ask: ((question: Question) => Promise<boolean>) | null = null
@@ -42,10 +48,17 @@ export function ConfirmHost() {
       <form method="dialog">
         <h2 id="pergunta">{question?.title}</h2>
         <p className="hint">{question?.text}</p>
+        {question?.items && (
+          <ul className="scroll">
+            {question.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
         <div className="row end">
           {/* O foco começa na opção que não perde nada. */}
-          <button autoFocus>Cancelar</button>
-          <button className="danger solid" value="sim">
+          <button autoFocus>{question?.cancel ?? 'Cancelar'}</button>
+          <button className={question?.safe ? undefined : 'danger solid'} value="sim">
             {question?.action}
           </button>
         </div>

@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Globe, MousePointerClic
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
-import type { TestCase } from '../../shared/steps'
+import type { Step, TestCase } from '../../shared/steps'
 import type { ElementMeasures } from '../../shared/element-style'
 import type { ApiCapture, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
 import type { Notice } from './App'
@@ -22,6 +22,7 @@ interface Props {
   automated: boolean
   recording: Recording | null
   onRecorded: (test: TestCase) => void
+  onTaken: (steps: Step[]) => void
   /** Painel que ocupa o lugar do relato de bug. */
   side: ReactNode
   /** Conteúdo que ocupa o lugar do navegador embutido. */
@@ -43,6 +44,7 @@ export function BrowserPage({
   automated,
   recording,
   onRecorded,
+  onTaken,
   side,
   cover,
   settings,
@@ -294,7 +296,7 @@ export function BrowserPage({
       </div>
       {side}
       {recording && !draft && !side && (
-        <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} />
+        <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} onTaken={onTaken} />
       )}
       {apiCapture && free && !measures && (
         <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} simulations={simulations} setSimulations={setSimulations} />

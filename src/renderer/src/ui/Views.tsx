@@ -1,12 +1,14 @@
-/** Alterna entre duas listas da mesma página. */
+/** Alterna entre partes da mesma página. */
 export function Views({
   label,
   options,
+  counts,
   active,
   change,
 }: {
   label: string
   options: string[]
+  counts?: number[]
   active: number
   change: (index: number) => void
 }) {
@@ -15,6 +17,7 @@ export function Views({
       {options.map((option, index) => (
         <button key={index} type="button" aria-pressed={active === index} onClick={() => change(index)}>
           {option}
+          {counts && <small> {counts[index]}</small>}
         </button>
       ))}
     </div>

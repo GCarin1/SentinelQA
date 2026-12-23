@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Bug as BugIcon,
   ChevronRight,
   Code,
@@ -21,20 +20,19 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { placeOf } from '../../shared/browsers'
-import { dataNames, secretColumns, withoutSecrets, type Examples } from '../../shared/data'
+import { dataNames, secretColumns } from '../../shared/data'
 import { withoutDocuments } from '../../shared/documents'
 import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
 import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
-import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
+import { describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { ScreenChanges } from './ScreenChanges'
 import { AiSelect, usualAi } from './AiSelect'
 import { FolderForm } from './FolderForm'
-import { canLeave } from './unsaved'
-import { StepEditor } from './StepEditor'
+import { codeOf } from './code'
 import { TestHistory } from './TestHistory'
 import { testStatus, type Props as PageProps } from './TestsPage'
 import { Badge, StatusIcon } from './ui/Badge'
@@ -52,6 +50,8 @@ interface Props extends Pick<PageProps, 'progress' | 'settings' | 'save' | 'noti
   /** Há um relato aberto, deste ou de outro teste. */
   reporting: boolean
   report: () => Promise<void>
+  /** Abre o teste no construtor. */
+  edit: () => void
   openBug: (id: number) => void
   folders: string[]
   /** Muda quando a tela da falha foi coberta em um relato. */
@@ -72,6 +72,7 @@ export function TestDetail({
   bugs,
   reporting,
   report,
+  edit,
   openBug,
   folders,
   screenRevision,
@@ -89,12 +90,6 @@ export function TestDetail({
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   const [tagging, setTagging] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
-  const [editingSteps, setEditingSteps] = useState(false)
-  const [draft, setDraft] = useState<{ steps: Step[]; examples: Examples | null } | null>(null)
-  const edit = (on: boolean) => {
-    setEditingSteps(on)
-    setDraft(null)
-  }
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
   const current = progress.find(({ testId }) => testId === test.id)
@@ -118,26 +113,7 @@ export function TestDetail({
   const failed = outer?.action === 'usar' ? findMethod(methods, outer.method)?.steps[lastRun?.failedPart ?? -1] : outer
   const state = testStatus(test, running)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
-  const saveSteps = (steps: Step[], table: Examples | null) =>
-    sentinel
-      .saveTest({
-        id: test.id,
-        feature: test.feature,
-        name: test.name,
-        folder: test.folder ?? '',
-        tags: test.tags ?? [],
-        covers: test.covers ?? [],
-        steps,
-        examples: table,
-      })
-      .then((next) => {
-        replace(next)
-        setRepair(null)
-        edit(false)
-      })
   const run = async () => {
-    if (draft) await saveSteps(draft.steps, draft.examples)
-    else if (editingSteps) edit(false)
     setRepair(null)
     if (embedded && settings.testWatch && !onApp) watch()
     replace(await sentinel.runTest(test.id))
@@ -149,21 +125,6 @@ export function TestDetail({
       action: 'Excluir teste',
     })
     if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
-  }
-
-  /** Código do que está salvo ou, durante a edição, do que está escrito. */
-  const codeOf = (source: TestCase) => {
-    try {
-      const safe = withoutSecrets(source, names)
-      const {
-        test: visible,
-        methods: known,
-        names: documents,
-      } = settings.mask ? withoutDocuments(safe, methods) : { test: safe, methods, names: [] }
-      return toPlaywright(visible, [...names, ...documents], known)
-    } catch (error) {
-      return `// O código aparece quando os passos estiverem completos: ${messageOf(error)}`
-    }
   }
 
   return (
@@ -280,7 +241,7 @@ export function TestDetail({
             </>
           ) : (
             <button className="primary" disabled={busy} onClick={() => void run().catch(fail)}>
-              <Play size={14} aria-hidden /> {draft ? 'Salvar e executar' : 'Executar'}
+              <Play size={14} aria-hidden /> Executar
             </button>
           )}
           {!onApp && (
@@ -295,18 +256,12 @@ export function TestDetail({
               <option value="tela">Mostrar na tela</option>
             </select>
           )}
-          {editingSteps ? (
-            <button onClick={() => void canLeave().then((yes) => yes && edit(false))}>
-              <ArrowLeft size={14} aria-hidden /> Voltar ao teste
-            </button>
-          ) : (
-            <button disabled={busy} onClick={() => edit(true)}>
-              <ListOrdered size={14} aria-hidden /> Editar passos
-            </button>
-          )}
+          <button disabled={busy} onClick={edit}>
+            <ListOrdered size={14} aria-hidden /> Editar passos
+          </button>
           {!onApp && (
             <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-              <Code size={14} aria-hidden /> {showCode ? (editingSteps ? 'Ver passos' : 'Ver Gherkin') : 'Ver código'}
+              <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
             </button>
           )}
           <Menu label="Mais">
@@ -323,7 +278,6 @@ export function TestDetail({
             </MenuItem>
             <MenuItem
               icon={<Copy size={14} aria-hidden />}
-              disabled={editingSteps}
               onClick={() =>
                 sentinel
                   .duplicateTest(test.id)
@@ -349,28 +303,9 @@ export function TestDetail({
         </div>
       </header>
 
-      {editingSteps && (
-        // Continua montado enquanto o código aparece, para a edição não se perder.
-        <div hidden={showCode}>
-          <StepEditor
-            steps={test.steps}
-            examples={examples ?? null}
-            data={names}
-            methods={methods}
-            app={onApp}
-            onDraft={setDraft}
-            cancel={() => edit(false)}
-            save={(steps, table) =>
-              void saveSteps(steps, table)
-                .then(() => notify({ kind: 'ok', text: 'Passos salvos. Execute o teste para conferir.' }))
-                .catch(fail)
-            }
-          />
-        </div>
-      )}
       {showCode ? (
-        <pre className="code">{codeOf({ ...test, ...draft })}</pre>
-      ) : editingSteps ? null : (
+        <pre className="code">{codeOf(test, methods, names, settings.mask)}</pre>
+      ) : (
         <ol className="steps">
           <li className="heading">Funcionalidade: {shown.feature}</li>
           <li className="heading">
@@ -449,13 +384,13 @@ export function TestDetail({
         </ol>
       )}
 
-      {view.names.length > 0 && !editingSteps && (
+      {view.names.length > 0 && (
         <p className="hint">
           Documentos aparecem como {view.names.map((name) => `<${name}>`).join(', ')} porque o mascaramento está ligado. O teste executa com
           o valor real. No código, o valor vem de uma variável de ambiente com esse nome.
         </p>
       )}
-      {lastRun && !lastRun.ok && !running && !editingSteps && (
+      {lastRun && !lastRun.ok && !running && (
         <ScreenChanges
           key={`telas ${lastRun.startedAt}`}
           id={test.id}
@@ -468,7 +403,7 @@ export function TestDetail({
           }
         />
       )}
-      {lastRun && !lastRun.ok && !running && !editingSteps && (
+      {lastRun && !lastRun.ok && !running && (
         <section className="failure" aria-label="Falha">
           <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
           {onApp ? (
@@ -525,7 +460,7 @@ export function TestDetail({
           )}
         </section>
       )}
-      {repair && failed && 'target' in failed && !editingSteps && (
+      {repair && failed && 'target' in failed && (
         <div className="proposal">
           <h3>
             <Wrench size={14} aria-hidden /> Correção proposta
@@ -562,7 +497,7 @@ export function TestDetail({
           </div>
         </div>
       )}
-      {!editingSteps && (test.covers?.length ?? 0) > 0 && (
+      {(test.covers?.length ?? 0) > 0 && (
         <details className="covers">
           <summary>
             <ChevronRight size={14} aria-hidden /> <span>Regras conferidas</span> <small>{test.covers!.length}</small>
@@ -576,7 +511,7 @@ export function TestDetail({
           </ul>
         </details>
       )}
-      {!editingSteps && !onApp && (
+      {!onApp && (
         <details className="covers">
           <summary>
             <ChevronRight size={14} aria-hidden /> <span>Sessão do navegador</span>{' '}
@@ -609,7 +544,7 @@ export function TestDetail({
           </div>
         </details>
       )}
-      {!editingSteps && <TestHistory runs={history} />}
+      <TestHistory runs={history} />
     </section>
   )
 }

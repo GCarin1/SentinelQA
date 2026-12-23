@@ -1,11 +1,16 @@
 import {
+  Blocks,
   ChevronRight,
+  CircleDot,
   Download,
   FileText,
   Folder,
   FolderInput,
   ListChecks,
+  ListPlus,
+  Bot,
   Play,
+  Plus,
   RotateCcw,
   Search,
   Smartphone,
@@ -15,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isAppTest, type Method } from '../../shared/methods'
+import type { PickedElement, SiteScreen } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
@@ -25,7 +31,11 @@ import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
 import { isUnstable, type PastRun } from '../../shared/history'
 import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../shared/test-list'
 import { FolderForm } from './FolderForm'
-import { MethodsPage } from './MethodsPage'
+import { editTest, newTest, type Building } from './building'
+import { FlowsPage } from './FlowsPage'
+import { ScreensPage, type ScreenPlace } from './ScreensPage'
+import { SuitesPage } from './SuitesPage'
+import { TestBuilder } from './TestBuilder'
 import { ReportPanel } from './ReportPanel'
 import { TestDetail } from './TestDetail'
 import { canLeave } from './unsaved'
@@ -33,11 +43,29 @@ import { confirmAction } from './ui/Dialog'
 import { Badge, type Tone } from './ui/Badge'
 import { Chips } from './ui/Chips'
 import { useListKeys, useSelection } from './ui/list'
+import { Menu, MenuItem } from './ui/Menu'
 import { RunOptions } from './RunOptions'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { ago } from './ui/time'
 import { Views } from './ui/Views'
+export type TestsTab = 'testes' | 'fluxos' | 'telas' | 'suites'
+/** Onde a pessoa estava na página. Fica no aplicativo, porque pegar um elemento leva ao Navegador e volta. */
+export interface TestsPlace extends ScreenPlace {
+  tab: TestsTab
+}
 export interface Props {
+  place: TestsPlace
+  setPlace: (place: TestsPlace) => void
+  building: Building | null
+  setBuilding: (building: Building | null) => void
+  /** Há uma gravação em andamento. */
+  recording: boolean
+  /** Grava no Navegador a partir do passo aberto no construtor. */
+  record: () => void
+  /** Pega no Navegador um elemento para o teste aberto no construtor. */
+  pickForTest: () => void
+  pick: (title: string, use: (picked: PickedElement) => Promise<void>) => void
+  show: (title: string, selectors: string[]) => void
   selected: number | null
   select: (id: number | null) => void
   progress: TestProgress[]
@@ -68,10 +96,31 @@ export function testStatus({ lastRun }: TestCase, running: boolean): { label: st
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
 const TONE: Record<Result, Tone> = { falhou: 'erro', instavel: 'aviso', 'nao-executado': 'neutro', passou: 'ok' }
-export function TestsPage({ selected, select, progress, batch, settings, save, notify, goToAgent, goToBrowser, watch, openBug }: Props) {
+export function TestsPage({
+  selected,
+  select,
+  progress,
+  batch,
+  settings,
+  save,
+  notify,
+  goToAgent,
+  goToBrowser,
+  watch,
+  openBug,
+  place,
+  setPlace,
+  building,
+  setBuilding,
+  recording,
+  record,
+  pickForTest,
+  pick,
+  show,
+}: Props) {
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [methods, setMethods] = useState<Method[]>([])
-  const [showMethods, setShowMethods] = useState(false)
+  const [screens, setScreens] = useState<SiteScreen[]>([])
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [bugs, setBugs] = useState<Bug[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -87,8 +136,9 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const [closed, setClosed] = useState<string[]>(closedFolders)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
-    Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs(), sentinel.listMethods()])
-      .then(([list, runs, saved, shared]) => {
+    Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs(), sentinel.listMethods(), sentinel.listScreens()])
+      .then(([list, runs, saved, shared, places]) => {
+        setScreens(places)
         setMethods(shared)
         setBugs(saved)
         setTests(list)
@@ -143,60 +193,173 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
   const open = async (id: number) => {
     if (id !== test?.id && (await canLeave())) select(id)
   }
+  /** Construtor ou outra parte da página: as teclas da lista não valem. */
+  const elsewhere = building !== null || place.tab !== 'testes'
   const closeDetail = useListKeys({
     ids,
-    opened: showMethods ? null : (test?.id ?? null),
+    opened: elsewhere ? null : (test?.id ?? null),
     open,
     close: async () => {
       if (!(await canLeave())) return false
       select(null)
       return true
     },
-    selectAll: showMethods ? () => {} : markAll,
+    selectAll: elsewhere ? () => {} : markAll,
   })
   if (!tests) return <Skeleton />
-  const views = methods.length > 0 && (
+  const testing = progress.length > 0 || batch !== null
+  const run = (items: TestCase[]) => {
+    if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
+    return sentinel
+      .runTests(items.map(({ id }) => id))
+      .then((result) => notify({ kind: result.failed.length || result.skipped ? 'erro' : 'ok', text: describeBatch(result) }))
+      .catch(fail)
+  }
+  if (building) {
+    return (
+      <TestBuilder
+        building={building}
+        change={setBuilding}
+        close={() => setBuilding(null)}
+        saved={(saved, runIt) => {
+          setBuilding(null)
+          setPlace({ ...place, tab: 'testes' })
+          setTests([...all.filter(({ id }) => id !== saved.id), saved])
+          showAll()
+          select(saved.id)
+          void load()
+          if (!runIt) return notify({ kind: 'ok', text: 'Teste salvo. Execute para conferir.' })
+          if (settings.testBrowser === 'embutido' && settings.testWatch && !isApp(saved)) watch()
+          void sentinel.runTest(saved.id).then(load).catch(fail)
+        }}
+        record={record}
+        pick={pickForTest}
+        tests={all}
+        methods={methods}
+        screens={screens}
+        settings={settings}
+        busy={testing || recording}
+        notify={notify}
+      />
+    )
+  }
+  const TABS: { id: TestsTab; label: string; count: number }[] = [
+    { id: 'testes', label: 'Testes', count: all.length },
+    { id: 'fluxos', label: 'Fluxos', count: methods.length },
+    { id: 'telas', label: 'Telas', count: screens.length },
+    { id: 'suites', label: 'Suítes', count: settings.suites.length },
+  ]
+  const views = (
     <Views
-      label="Testes e métodos"
-      options={['Testes', `Métodos (${methods.length})`]}
-      active={showMethods ? 1 : 0}
-      change={(index) => void canLeave().then((yes) => yes && setShowMethods(index === 1))}
+      label="Partes do projeto"
+      options={TABS.map(({ label }) => label)}
+      counts={TABS.map(({ count }) => count)}
+      active={TABS.findIndex(({ id }) => id === place.tab)}
+      change={(index) =>
+        void canLeave().then((yes) => {
+          if (!yes) return
+          setPlace({ ...place, tab: TABS[index]!.id })
+          void load()
+        })
+      }
     />
   )
-  if (showMethods && methods.length > 0) {
+  const build = () => setBuilding(newTest())
+  const goToTest = (id: number) => {
+    setPlace({ ...place, tab: 'testes' })
+    showAll()
+    select(id)
+  }
+  if (place.tab === 'fluxos') {
+    if (methods.length > 0)
+      return (
+        <FlowsPage
+          methods={methods}
+          tests={tests}
+          settings={settings}
+          busy={progress.length > 0}
+          views={views}
+          notify={notify}
+          reload={load}
+          openTest={goToTest}
+        />
+      )
     return (
-      <MethodsPage
-        methods={methods}
+      <div className="register">
+        <header className="register-head">
+          <div className="row">
+            <h2>Testes</h2>
+            {views}
+          </div>
+        </header>
+        <EmptyState
+          Icon={Blocks}
+          title="Nenhum fluxo"
+          text="Um fluxo guarda passos que vários testes repetem, como entrar no sistema. O agente cria um quando percebe a repetição, e os testes salvos passam a usá-lo."
+        >
+          <button onClick={goToAgent}>Pedir ao agente</button>
+        </EmptyState>
+      </div>
+    )
+  }
+  if (place.tab === 'telas') {
+    return (
+      <ScreensPage
+        screens={screens}
+        setScreens={setScreens}
         tests={tests}
-        settings={settings}
-        busy={progress.length > 0}
+        methods={methods}
+        busy={testing}
         views={views}
-        notify={notify}
+        place={place}
+        setPlace={(next) => setPlace({ ...place, ...next })}
         reload={load}
-        openTest={(id) => {
-          setShowMethods(false)
-          showAll()
-          select(id)
-        }}
+        pick={pick}
+        show={show}
+        notify={notify}
+      />
+    )
+  }
+  if (place.tab === 'suites') {
+    return (
+      <SuitesPage
+        tests={tests}
+        tags={tags}
+        settings={settings}
+        save={save}
+        busy={testing}
+        views={views}
+        run={run}
+        openTest={goToTest}
+        notify={notify}
       />
     )
   }
   if (tests.length === 0) {
     return (
-      <EmptyState
-        Icon={ListChecks}
-        title="Nenhum teste salvo"
-        text="Peça um teste ao agente ou grave você mesmo, no navegador ou no aplicativo. Depois, reexecute quando quiser, sem usar IA."
-      >
-        <button className="primary" onClick={goToAgent}>
-          Pedir um teste
-        </button>
-        <button onClick={goToBrowser}>Gravar no navegador</button>
-      </EmptyState>
+      <div className="register">
+        <header className="register-head">
+          <div className="row">
+            <h2>Testes</h2>
+            {views}
+          </div>
+        </header>
+        <EmptyState
+          Icon={ListChecks}
+          title="Nenhum teste salvo"
+          text="Peça um teste ao agente, monte escolhendo os passos ou grave enquanto usa o sistema. Depois, reexecute quando quiser, sem usar IA."
+        >
+          <button className="primary" onClick={goToAgent}>
+            Pedir um teste
+          </button>
+          <button onClick={build}>Montar passos</button>
+          <button onClick={goToBrowser}>Gravar no navegador</button>
+        </EmptyState>
+      </div>
     )
   }
   const broken = listed.filter(({ lastRun }) => lastRun && !lastRun.ok)
-  const busy = progress.length > 0 || batch !== null
+  const busy = testing
   const toggleGroup = (name: string) => {
     const next = closed.includes(name) ? closed.filter((item) => item !== name) : [...closed, name]
     setClosed(next)
@@ -222,13 +385,6 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
     await load()
     notify({ kind: 'ok', text: count === 1 ? 'Teste excluído.' : `${count} testes excluídos.` })
   }
-  const run = (items: TestCase[]) => {
-    if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
-    return sentinel
-      .runTests(items.map(({ id }) => id))
-      .then((result) => notify({ kind: result.failed.length || result.skipped ? 'erro' : 'ok', text: describeBatch(result) }))
-      .catch(fail)
-  }
   const countOf = (id: Result | '') => (id ? matching.filter((item) => matchesResult(item, past(item.id), id)).length : matching.length)
   const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
   return (
@@ -248,6 +404,17 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
             />
           </label>
           <div className="spacer" />
+          <Menu label="Criar teste" icon={<Plus size={14} aria-hidden />}>
+            <MenuItem icon={<ListPlus size={14} aria-hidden />} onClick={build}>
+              Montar passos
+            </MenuItem>
+            <MenuItem icon={<CircleDot size={14} aria-hidden />} onClick={goToBrowser}>
+              Gravar no navegador
+            </MenuItem>
+            <MenuItem icon={<Bot size={14} aria-hidden />} onClick={goToAgent}>
+              Pedir ao agente
+            </MenuItem>
+          </Menu>
           <RunOptions settings={settings} save={save} features={features} tags={tags} apps={all.some(isApp)} notify={notify} />
           <button
             className="icon"
@@ -513,6 +680,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
             key={test.id}
             test={test}
             methods={methods}
+            edit={() => setBuilding(editTest(test))}
             history={history[test.id] ?? []}
             progress={progress}
             settings={settings}
