@@ -6,6 +6,7 @@
  * - `texto=|<texto>`: o menor elemento com exatamente este texto, como em getByText;
  * - `texto=<tag>|<texto>`: formato de versões anteriores;
  * - `dentro=<onde> >> <qual>`: uma das formas acima, só dentro de outro elemento;
+ * - `app-id=`, `app-descricao=`, `app-texto=<classe>|<texto>`, `app-dica=`, `app-caminho=` e `app-ponto=<x>|<y>`: um elemento de aplicativo Android. Ver `android.ts`;
  * - o resto é CSS.
  */
 export type Locator =
@@ -14,9 +15,22 @@ export type Locator =
   | { by: 'texto'; tag: string; text: string }
   | { by: 'teste'; id: string }
   | { by: 'dentro'; scope: Locator; inner: Locator }
+  | { by: 'app'; how: keyof typeof APP; value: string }
   | { by: 'css'; css: string }
 
+/** Formas de achar um elemento de aplicativo, com o nome que a pessoa vê. */
+const APP = {
+  id: 'Identificador',
+  descricao: 'Descrição',
+  texto: 'Texto',
+  dica: 'Dica do campo',
+  caminho: 'Posição na tela',
+  ponto: 'Ponto da tela',
+} as const
+
 export function parseLocator(selector: string): Locator {
+  const [, how, value] = /^app-(id|descricao|texto|dica|caminho|ponto)=([\s\S]*)$/.exec(selector) ?? []
+  if (how) return { by: 'app', how: how as keyof typeof APP, value: value! }
   const [, kind, rest] = /^(papel|rotulo|texto|dentro)=([\s\S]*)$/.exec(selector) ?? []
   if (kind === 'rotulo') return { by: 'rotulo', text: rest! }
   if (kind === 'dentro') {
@@ -45,6 +59,8 @@ export function locatorCode(selector: string, js: (text: string) => string, from
         return `${base}.getByTestId(${js(item.id)})`
       case 'dentro':
         return code(item.inner, code(item.scope, base))
+      case 'app':
+        throw new Error('Um elemento de aplicativo não existe em uma página.')
       case 'css':
         return `${base}.locator(${js(item.css)})`
     }
@@ -103,6 +119,8 @@ export function describeLocator(selector: string): LocatorText {
       const inner = describeLocator(selector.slice(selector.indexOf(' >> ') + 4))
       return { ...inner, how: `${inner.how}, em uma parte da página`, detail: `${inner.detail} em ${describeLocator(selector.slice('dentro='.length, selector.indexOf(' >> '))).detail}` }
     }
+    case 'app':
+      return { how: APP[item.how], detail: item.how === 'texto' ? `"${item.value.slice(item.value.indexOf('|') + 1)}"` : item.value.replace('|', ', '), fragile: item.how === 'caminho' || item.how === 'ponto' }
     case 'css': {
       const fragile = isPosition(item.css)
       const how = fragile ? 'Posição na página' : /^\[data-(test|cy)=/.test(item.css) ? 'Identificador de teste' : 'Atributo da página'

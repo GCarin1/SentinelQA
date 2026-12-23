@@ -8,7 +8,8 @@ export interface PastRun {
   durationMs: number
   ok: boolean
   message: string | null
-  browser: BrowserId
+  browser: BrowserId | null
+  device?: string
   /** Vazio quando o teste usou os endereços gravados. */
   environment: string
 }
@@ -20,8 +21,8 @@ export interface PastRun {
 export function resultChanges(runs: PastRun[]): number {
   const last = new Map<string, boolean>()
   let changes = 0
-  for (const { browser, environment, ok } of runs) {
-    const key = JSON.stringify([browser, environment])
+  for (const { browser, device, environment, ok } of runs) {
+    const key = JSON.stringify([browser ?? device, environment])
     const before = last.get(key)
     if (before !== undefined && before !== ok) changes++
     last.set(key, ok)

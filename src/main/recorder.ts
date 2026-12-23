@@ -4,8 +4,11 @@ import type { Simulation } from '../shared/simulate'
 import { gherkinLines, isCheck, type Step, type TestCase } from '../shared/steps'
 import type { Viewport } from '../shared/types'
 
-/** O que a gravação precisa do navegador embutido. */
+/** O que a gravação precisa do navegador embutido ou do celular. */
 export interface RecordableBrowser {
+  /** Ausente em um site. */
+  readonly where?: 'aplicativo'
+  /** Endereço aberto ou pacote do aplicativo. */
   readonly url: string
   readonly viewport: Viewport
   /** Respostas simuladas agora: o teste gravado precisa delas para repetir o que a pessoa viu. */
@@ -13,9 +16,13 @@ export interface RecordableBrowser {
   startCapture(onEvent: (event: Recorded) => void): Promise<void>
   stopCapture(): Promise<void>
   pickElement(onPick: (picked: Picked) => void): Promise<void>
+  /** Espera o que a pessoa já fez chegar à gravação. */
+  settled?(): Promise<void>
 }
 
-/** Transforma o uso do navegador embutido em um teste, sem IA. */
+const NOTHING = { site: 'Nada foi gravado ainda. Use o site ao lado.', aplicativo: 'Nada foi gravado ainda. Use o celular ao lado.' }
+
+/** Transforma o uso do navegador embutido ou do celular em um teste, sem IA. */
 export class Recorder {
   private steps: Step[] = []
   /** Passos que a gravação já traz ao começar. */
@@ -40,17 +47,21 @@ export class Recorder {
   get state(): Recording | null {
     if (!this.release) return null
     const steps = this.mask() ? withoutDocuments({ steps: this.steps }).test.steps : this.steps
-    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, warning: this.warning }
+    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, where: this.where, warning: this.warning }
+  }
+
+  private get where() {
+    return this.browser.where ?? 'site'
   }
 
   /** Com `into`, os passos vão para um teste aberto. `empty` diz que ele ainda não abre nenhum endereço. */
   async start(into?: { empty: boolean }): Promise<void> {
     if (this.release) throw new Error('Já existe uma gravação em andamento.')
     const { url } = this.browser
-    if (!url) throw new Error('Abra o sistema testado antes de gravar.')
+    if (!url) throw new Error(this.where === 'site' ? 'Abra o sistema testado antes de gravar.' : 'Escolha o aplicativo antes de gravar.')
     this.release = this.hold()
     this.from = into ? url : null
-    this.steps = into && !into.empty ? [] : [...(this.browser.simulations ?? []).map((rule): Step => ({ action: 'simular', ...rule })), { action: 'abrir', url }]
+    this.steps = into && !into.empty ? [] : [...(this.browser.simulations ?? []).map((rule): Step => ({ action: 'simular', ...rule })), this.where === 'site' ? { action: 'abrir', url } : { action: 'abrir-app', app: url }]
     this.base = this.steps.length
     this.warning = null
     try {
@@ -71,7 +82,7 @@ export class Recorder {
 
   async check(): Promise<void> {
     this.required()
-    await this.browser.pickElement((picked) => this.release && this.update([...this.steps, checkFrom(picked)]))
+    await this.browser.pickElement((picked) => this.release && this.update([...this.steps, ...(picked.scrolled ? [{ action: 'rolar-ate', target: picked.target } as Step] : []), checkFrom(picked)]))
   }
 
   /** O primeiro passo fica: sem o endereço o teste não teria de onde partir. */
@@ -83,7 +94,8 @@ export class Recorder {
   async finish(feature: string, name: string): Promise<TestCase> {
     this.required()
     if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
-    if (this.steps.length <= this.base) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
+    await this.browser.settled?.()
+    if (this.steps.length <= this.base) throw new Error(NOTHING[this.where])
     const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.prepare(this.steps, ''), viewport: this.browser.viewport })
     await this.discard()
     return test
@@ -92,7 +104,7 @@ export class Recorder {
   /** Termina e devolve os passos, sem salvar nenhum teste. */
   async take(): Promise<Step[]> {
     this.required()
-    if (this.steps.length <= this.base) throw new Error('Nada foi gravado ainda. Use o site ao lado.')
+    if (this.steps.length <= this.base) throw new Error(NOTHING[this.where])
     const steps = this.prepare(this.steps, this.from ?? '')
     await this.discard()
     return steps
@@ -116,6 +128,11 @@ export class Recorder {
     this.release = null
     this.steps = []
     this.emit(null)
+  }
+
+  /** O celular saiu do cabo no meio da gravação. */
+  lost(): void {
+    this.onEvent({ type: 'aviso', reason: 'desligado' })
   }
 
   private onEvent(event: Recorded): void {

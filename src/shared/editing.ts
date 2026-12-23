@@ -1,8 +1,9 @@
+import { isPackage } from './android'
 import { secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
 import { pathParts } from './response'
 import { checkSimulation } from './simulate'
-import type { LeafStep, Step } from './steps'
+import { isAppStep, worksInApp, type LeafStep, type Step } from './steps'
 
 const filled = (value: string | undefined): string | undefined => (value?.trim() ? value : undefined)
 
@@ -20,6 +21,13 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
   const { steps: all } = expandSteps(called, methods)
   // Uma simulação pode vir antes, para valer já no carregamento da página.
   const first = all.findIndex(({ action }) => action !== 'simular')
+  if (all.some(isAppStep)) {
+    if (all[0]?.action !== 'abrir-app') throw new Error('O primeiro passo precisa abrir o aplicativo.')
+    if (all.length < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o aplicativo.')
+    const wrong = called.findIndex((step) => !expandSteps([step], methods).steps.every(worksInApp))
+    if (wrong >= 0) throw new Error(`Passo ${wrong + 1}: não funciona em um teste de aplicativo.`)
+    return called
+  }
   if (all[first]?.action !== 'abrir') throw new Error('O primeiro passo precisa abrir um endereço.')
   if (all.length - first < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o endereço.')
   return called
@@ -34,6 +42,11 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       const url = step.url.trim()
       if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw fail('informe um endereço completo, com http ou https.')
       return { ...step, url }
+    }
+    case 'abrir-app': {
+      const app = step.app.trim()
+      if (!isPackage(app)) throw fail('informe o pacote do aplicativo, como br.com.exemplo.loja.')
+      return { ...step, app }
     }
     case 'ver-texto':
     case 'nao-ver-texto':

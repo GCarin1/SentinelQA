@@ -8,6 +8,9 @@ export const BROWSER_LABEL: Record<BrowserId, string> = {
   webkit: 'WebKit (Safari)',
 }
 
+/** Onde uma execução aconteceu: no navegador ou no aparelho. */
+export const placeOf = ({ browser, device }: { browser: BrowserId | null; device?: string | undefined }): string => (browser ? BROWSER_LABEL[browser] : device || 'Celular')
+
 export interface BrowserInfo {
   id: BrowserId
   label: string

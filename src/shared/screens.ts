@@ -1,6 +1,6 @@
 import { describeLocator, parseLocator, sameElement } from './locators'
 import type { Method } from './methods'
-import type { LeafStep, Step, Target, TestCase } from './steps'
+import { isAppStep, type LeafStep, type Step, type Target, type TestCase } from './steps'
 
 export const ELEMENT_STATUS = ['estavel', 'fragil', 'nao-achado'] as const
 export type ElementStatus = (typeof ELEMENT_STATUS)[number]
@@ -215,7 +215,7 @@ function loose(tests: TestSteps[], methods: Method[]): { places: Place[]; tests:
           seen.add(method.name)
           scan(method.name, method.steps, paths[index - 1] ?? start, `fluxo ${method.name}`, nextMethods)
         }
-      } else if ('target' in step && step.target.element === undefined) {
+      } else if ('target' in step && step.target.element === undefined && !isAppStep(step)) {
         const put = (target: Target) => void into.set(key, (into.get(key) ?? steps).with(index, { ...step, target }))
         places.push({ path: paths[index]!, target: step.target, action: step.action, owner, put })
       }

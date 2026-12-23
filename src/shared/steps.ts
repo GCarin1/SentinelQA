@@ -49,6 +49,12 @@ export type LeafStep =
     }
   | ({ action: 'simular' } & Simulation)
   | { action: 'parar-simulacao' }
+  // Só em testes de aplicativo Android.
+  | { action: 'abrir-app'; app: string }
+  | { action: 'tocar'; target: Target }
+  | { action: 'segurar'; target: Target }
+  | { action: 'rolar-ate'; target: Target }
+  | { action: 'voltar-tela' }
   /** Compara a tela com a imagem aprovada. A tolerância é a porcentagem de pontos que pode mudar. */
   | { action: 'ver-tela'; name: string; tolerance: number; ignore?: string[] }
 
@@ -64,6 +70,23 @@ export interface UseStep {
 }
 
 export type Step = LeafStep | UseStep
+
+const APP_ONLY = new Set<Step['action']>(['abrir-app', 'tocar', 'segurar', 'rolar-ate', 'voltar-tela'])
+/** O que vale no celular. O resto depende de um navegador. */
+const IN_APP = new Set<Step['action']>([...APP_ONLY, 'preencher', 'tecla', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado'])
+
+const appTarget = (step: Step): boolean => 'target' in step && step.target.selectors.some((selector) => selector.startsWith('app-'))
+
+/** Passos que só existem em um aplicativo, pela ação ou pelo elemento. */
+export const isAppStep = (step: Step): boolean => APP_ONLY.has(step.action) || appTarget(step)
+export const worksInApp = (step: Step): boolean =>
+  IN_APP.has(step.action) && (!('target' in step) || appTarget(step)) && !(step.action === 'ver-estado' && step.state === 'recusado')
+
+/** Aplicativo que os passos, já com os métodos abertos, usam. Null em um teste de site. */
+export function appOf(steps: Step[]): string | null {
+  const open = steps.find((step) => step.action === 'abrir-app')
+  return open?.action === 'abrir-app' ? open.app : null
+}
 
 export const KEYS = ['Enter', 'Tab', 'Escape', 'ArrowDown', 'ArrowUp'] as const
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
@@ -96,7 +119,10 @@ export interface TestRun {
   /** Quando o passo é um método, o índice do passo dele que falhou. */
   failedPart?: number
   message: string | null
-  browser: BrowserId
+  /** Null quando rodou em um aparelho. */
+  browser: BrowserId | null
+  /** Celular em que um teste de aplicativo rodou. */
+  device?: string
   /** Ausente ou vazio quando usou os endereços gravados. */
   environment?: string
   /** Índices das linhas de exemplo que falharam. */
@@ -152,6 +178,16 @@ export function describeStep(step: Step): string {
       ].join('')
     case 'simular':
       return describeSimulation(step, quote)
+    case 'abrir-app':
+      return `abro o aplicativo ${quote(step.app)}`
+    case 'tocar':
+      return `toco em ${quote(step.target.label)}`
+    case 'segurar':
+      return `seguro ${quote(step.target.label)}`
+    case 'rolar-ate':
+      return `rolo até ${quote(step.target.label)}`
+    case 'voltar-tela':
+      return 'volto para a tela anterior'
     case 'parar-simulacao':
       return 'volto a usar as respostas reais'
     case 'ver-tela':
@@ -167,7 +203,7 @@ export function describeStep(step: Step): string {
 export const isCheck = (step: Step): boolean => (step.action === 'usar' ? step.check === true : /^(ver-|nao-ver|requisicao)/.test(step.action))
 
 function keyword(step: Step): string {
-  if (step.action === 'abrir' || step.action === 'simular') return 'Dado que'
+  if (step.action === 'abrir' || step.action === 'abrir-app' || step.action === 'simular') return 'Dado que'
   return isCheck(step) ? 'Então' : 'Quando'
 }
 
@@ -306,6 +342,12 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
           step.ignore?.length ? `, mask: [${step.ignore.map((selector) => `page.locator(${JSON.stringify(selector)})`).join(', ')}]` : ''
         } })`,
       ]
+    case 'abrir-app':
+    case 'tocar':
+    case 'segurar':
+    case 'rolar-ate':
+    case 'voltar-tela':
+      throw new Error('Um teste de aplicativo é exportado só em Gherkin.')
     case 'usar': {
       const method = methods.find(({ name }) => name === step.method)
       if (!method) throw new Error(`O método ${step.method} não existe mais.`)
@@ -349,7 +391,8 @@ export const METHODS_FILE = 'metodos.ts'
 export function methodsToPlaywright(methods: Method[], data: string[] = []): string {
   const names = functionNames(methods)
   const environment = fromEnvironment(data)
-  const functions = methods.map(({ name, params, steps }) => {
+  // Um método de aplicativo não tem código Playwright.
+  const functions = methods.filter(({ steps }) => !steps.some(isAppStep)).map(({ name, params, steps }) => {
     const ids = identifiers(params)
     const list = [...ids.values()]
     const args = list.length ? `, { ${list.join(', ')} }: { ${list.map((id) => `${id}: string`).join('; ')} }` : ''

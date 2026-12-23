@@ -116,6 +116,12 @@ export class Helper {
   tap = (x: number, y: number) => this.call('POST', '/appium/gestures/click', { offset: { x, y } })
   hold = (x: number, y: number) => this.call('POST', '/appium/gestures/long_click', { offset: { x, y }, duration: 800 })
 
+  /** Esvazia o campo em foco. */
+  clear = async () => {
+    const found = (await this.call('GET', '/element/active')) as Record<string, string>
+    await this.call('POST', `/element/${Object.values(found)[0]}/clear`)
+  }
+
   /** Troca o texto do campo em foco. Aceita qualquer letra, ao contrário do teclado do adb. */
   async setText(text: string): Promise<void> {
     const found = (await this.call('GET', '/element/active')) as Record<string, string>

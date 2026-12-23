@@ -11,14 +11,16 @@ import type { Lesson, LessonText } from '../shared/lessons'
 import { type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment, type Environment } from '../shared/environments'
-import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
+import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, isAppTest, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
 import { pathItem, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
 import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
-import { describeStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
+import { describeStep, isAppStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
+import { AppDriver } from './android/driver'
+import { PhoneUnavailable, type Android } from './android'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
@@ -111,7 +113,7 @@ export class Automation {
   private sessions: Session[] = []
   private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; slot: number }>()
   private embeddedBusy = false
-  private batch: { queue: number[]; running: Set<number>; progress: BatchProgress } | null = null
+  private batch: { queues: number[][]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
 
   /** Telas guardadas, de onde vêm os elementos dos testes. */
@@ -125,6 +127,7 @@ export class Automation {
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
     private profiles: ProfileFolders | null = null,
+    private android: Pick<Android, 'use' | 'ready' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
   }
@@ -189,6 +192,29 @@ export class Automation {
     return this.drive(external, controller, work)
   }
 
+  /** Entrega o celular ao trabalho. Se ele sair do cabo, o trabalho para. */
+  private async withPhone<T>(controller: AbortController, work: (android: NonNullable<Automation['android']>) => Promise<T>): Promise<T> {
+    const { android } = this
+    if (!android) throw new PhoneUnavailable('Nenhum aparelho conectado.')
+    const release = android.use('teste', () => controller.abort(new PhoneUnavailable('O celular foi desconectado durante o teste.')))
+    try {
+      await android.ready(controller.signal)
+      return await work(android)
+    } finally {
+      release()
+    }
+  }
+
+  private isApp(id: number): boolean {
+    return isAppTest(this.store.test(id), this.store.methods())
+  }
+
+  /** Testes e métodos de site, os únicos que um agente no navegador pode aproveitar. */
+  private onSites(): { tests: TestCase[]; methods: Method[] } {
+    const methods = this.store.methods()
+    return { tests: this.store.tests().filter((test) => !isAppTest(test, methods)), methods: methods.filter(({ steps }) => !steps.some(isAppStep)) }
+  }
+
   private async drive<T>(external: ExternalBrowser, controller: AbortController, work: (port: BrowserPort) => Promise<T>): Promise<T> {
     external.onClosed = () => controller.abort(new Error('A janela do navegador foi fechada.'))
     const close = () => void external.close()
@@ -237,7 +263,7 @@ export class Automation {
   /** Encerra a execução em grupo: os testes em andamento param e os que faltam não começam. */
   stopTests(): void {
     if (!this.batch) return
-    this.batch.queue.length = 0
+    for (const queue of this.batch.queues) queue.length = 0
     for (const id of this.batch.running) this.stopTest(id)
   }
 
@@ -245,16 +271,21 @@ export class Automation {
   async runTests(tests: Pick<TestCase, 'id'>[]): Promise<BatchResult> {
     if (this.batch) throw new Error('Já existe uma execução em grupo. Espere terminar.')
     const result: BatchResult = { passed: 0, failed: [] }
-    const queue = tests.map(({ id }) => id)
+    const kept = new Set(this.store.tests().map(({ id }) => id))
+    const ids = tests.map(({ id }) => id)
+    // O celular é um só e atende um teste por vez, ao lado dos navegadores.
+    const onPhone = ids.filter((id) => kept.has(id) && this.isApp(id))
+    const onSites = ids.filter((id) => !onPhone.includes(id))
+    const queues = [onSites, onPhone]
     const running = new Set<number>()
-    const batch = { queue, running, progress: { total: queue.length, done: 0, failed: 0 } }
+    const batch = { queues, running, progress: { total: ids.length, done: 0, failed: 0 } }
     this.batch = batch
     const advance = (done: number) => {
       batch.progress = { ...batch.progress, done: batch.progress.done + done, failed: result.failed.length }
       this.emit('batch', batch.progress)
     }
     advance(0)
-    const work = async () => {
+    const work = async (queue: number[]) => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
         // Pode ter sido excluído ou iniciado à parte enquanto a fila andava.
         if (this.tests.has(id) || !this.store.tests().some((test) => test.id === id)) {
@@ -268,7 +299,14 @@ export class Automation {
           else result.failed.push(name)
           advance(1)
         } catch (error) {
-          queue.length = 0
+          if (queue === onPhone && error instanceof PhoneUnavailable) {
+            const count = queue.length + 1
+            result.skipped = { count, reason: error.message }
+            queue.length = 0
+            advance(count)
+            continue
+          }
+          for (const item of queues) item.length = 0
           throw error
         } finally {
           running.delete(id)
@@ -280,7 +318,7 @@ export class Automation {
       // Um perfil só abre uma vez por navegador.
       const workers = testBrowser === 'embutido' || (testProfile && keepsProfile(testBrowser)) ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
       // Espera todos, mesmo com erro: a próxima execução em grupo só começa com os navegadores livres.
-      const ended = await Promise.allSettled(Array.from({ length: workers }, work))
+      const ended = await Promise.allSettled([...Array.from({ length: onSites.length ? workers : 0 }, () => work(onSites)), ...(onPhone.length ? [work(onPhone)] : [])])
       const failure = ended.find((item) => item.status === 'rejected')
       if (failure) throw failure.reason
       return result
@@ -314,7 +352,7 @@ export class Automation {
 
   async runTest(id: number): Promise<TestCase> {
     const { testBrowser, testVideo } = this.store.settings()
-    const videoDir = testVideo && testBrowser !== 'embutido' && hasVideoRecorder() ? mkdtempSync(join(tmpdir(), 'sentinelqa-video-')) : undefined
+    const videoDir = testVideo && !this.isApp(id) && testBrowser !== 'embutido' && hasVideoRecorder() ? mkdtempSync(join(tmpdir(), 'sentinelqa-video-')) : undefined
     try {
       return await this.recordRun(id, videoDir)
     } finally {
@@ -334,13 +372,30 @@ export class Automation {
       const started = Date.now()
       let video: string | null = null
       const screens: PendingScreen[] = []
+      const app = this.isApp(id)
+      let device: string | undefined
       const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
-      for (const [example, steps] of rounds.entries()) {
+      const onStep = async (example: number, step: number) => {
+        Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
+        this.emitProgress()
+      }
+      const runInApp = () =>
+        this.withPhone(controller, async (android) => {
+          device = android.deviceName
+          for (const [example, steps] of rounds.entries()) {
+            // Cada linha começa com o aplicativo aberto do início.
+            const driver = new AppDriver(android.phone, this.store.settings().appClear)
+            const { failedStep, message } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
+            if (controller.signal.aborted) throw controller.signal.reason
+            if (failedStep !== null) failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', image: await android.screenshot().catch(() => null) })
+          }
+        })
+      if (app) await runInApp()
+      else for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
           const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens)).runAll(steps, controller.signal, async (step) => {
-            Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
-            this.emitProgress()
+            await onStep(example, step)
             if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
           })
           if (failedStep === null || controller.signal.aborted) return null
@@ -368,10 +423,11 @@ export class Automation {
         failedStep: origin?.step ?? null,
         ...(origin?.part === undefined ? {} : { failedPart: origin.part }),
         message,
-        browser: target.browser,
+        browser: app ? null : target.browser,
+        ...(device ? { device } : {}),
         environment,
         ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
-        ...(first ? { failedPage: { url: redact(first.url, test, data), viewport: target.viewport } } : {}),
+        ...(first && !app ? { failedPage: { url: redact(first.url, test, data), viewport: target.viewport } } : {}),
       }
       this.store.addRun({
         kind: 'teste',
@@ -383,7 +439,8 @@ export class Automation {
         connector: null,
         model: null,
         costUsd: null,
-        browser: target.browser,
+        browser: run.browser,
+        ...(device ? { device } : {}),
         testId: id,
         environment,
         actions: test.steps
@@ -422,6 +479,7 @@ export class Automation {
 
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
   proposeRepair(id: number): Promise<Repair> {
+    if (this.isApp(id)) return Promise.reject(new Error('A correção por IA ainda não funciona em testes de aplicativo.'))
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { signal } = controller
       const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
@@ -832,7 +890,8 @@ export class Automation {
   private paths(): SavedPath[] {
     const { environments, environment } = this.store.settings()
     const known = environments.some(({ name }) => name === environment) ? environment : ''
-    return savedPaths(this.store.tests(), this.store.methods()).map((path) => ({ ...path, steps: inEnvironment(path.steps, environments, known) }))
+    const { tests, methods } = this.onSites()
+    return savedPaths(tests, methods).map((path) => ({ ...path, steps: inEnvironment(path.steps, environments, known) }))
   }
 
   /** O que já existe perto do pedido, para a IA partir dali. As senhas ficam de fora. */
@@ -1005,7 +1064,7 @@ export class Automation {
         continue
       }
       const ok = await run(() => {
-        const step = toStep(raw, elements, methods, this.store.tests())
+        const step = toStep(raw, elements, methods, this.onSites().tests)
         if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, dataNames(this.store.settings().environments))) return { step }
         return { step: { ...step, value: savedPassword(this.paths(), step.target, this.pathSoFar(context), URL.canParse(port.url) ? new URL(port.url).host : '') }, saved: true }
       })

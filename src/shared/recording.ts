@@ -8,6 +8,9 @@ export type Recorded =
   | { type: 'selecionar'; target: Target; value: string }
   /** `target` é o campo em que a tecla foi usada, quando há um. */
   | { type: 'tecla'; value: string; target: Target | null }
+  /** No aplicativo. `scrolled` diz que a pessoa rolou a tela para chegar ao elemento. */
+  | { type: 'tocar' | 'segurar'; target: Target; scrolled: boolean }
+  | { type: 'voltar-tela' }
   | { type: 'aviso'; reason: keyof typeof WARNINGS }
 
 export const WARNINGS = {
@@ -17,6 +20,13 @@ export const WARNINGS = {
   multipla: 'Listas com mais de uma opção marcada não são gravadas.',
   quadro: 'O que está dentro de um quadro (iframe) não é gravado.',
   fechado: 'Esse componente é fechado (shadow DOM fechado). O clique foi gravado no centro dele: confira se é o lugar certo.',
+  ponto: 'Esse toque foi gravado pela posição e pode falhar em outro aparelho.',
+  lado: 'O arrasto para o lado não é gravado.',
+  tecla: 'Essa tecla não é gravada.',
+  fora: 'Você está fora do aplicativo. O que acontece na tela inicial do celular não é gravado.',
+  teclado: 'O teclado do celular foi fechado. Digite pelo do computador e repita o toque.',
+  erro: 'O aplicativo fechou por um erro. O passo gravado antes é o que levou a ele.',
+  desligado: 'O celular foi desconectado. Os passos gravados continuam aqui.',
   sombra: 'Esse componente é fechado (shadow DOM fechado), e o que foi preenchido nele não foi gravado.',
 }
 
@@ -28,6 +38,7 @@ export interface Recording {
   count: number
   /** O que for gravado entra em um teste aberto no construtor. */
   insert: boolean
+  where: 'site' | 'aplicativo'
   warning: string | null
 }
 
@@ -35,6 +46,8 @@ export interface Recording {
 export interface Picked {
   text: string
   target: Target
+  /** A pessoa rolou a tela do aplicativo para chegar ao elemento. */
+  scrolled?: boolean
 }
 
 const same = (step: Step | undefined, target: Target): boolean =>
@@ -49,10 +62,17 @@ export function addRecorded(steps: Step[], event: Exclude<Recorded, { type: 'avi
       const { type: action, ...rest } = event
       return [...steps, { action, ...rest } as Step]
     }
+    case 'tocar':
+    case 'segurar': {
+      const { type: action, target, scrolled } = event
+      return [...steps, ...(scrolled ? [{ action: 'rolar-ate', target } as Step] : []), { action, target }]
+    }
+    case 'voltar-tela':
+      return [...steps, { action: 'voltar-tela' }]
     case 'preencher': {
       const { target, value, secret } = event
       // Cada letra digitada chega aqui, e o clique que deu foco ao campo já está contido no preenchimento.
-      const merge = (last?.action === 'preencher' || last?.action === 'clicar') && same(last, target)
+      const merge = (last?.action === 'preencher' || last?.action === 'clicar' || last?.action === 'tocar') && same(last, target)
       return [...(merge ? steps.slice(0, -1) : steps), { action: 'preencher', target, value, ...(secret ? { secret } : {}) }]
     }
     case 'tecla': {

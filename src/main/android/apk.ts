@@ -1,3 +1,4 @@
+import { isPackage } from '../../shared/android'
 import { readFileSync, statSync } from 'node:fs'
 import { unzipSync } from 'fflate'
 
@@ -61,6 +62,3 @@ function readStrings(chunk: Buffer): string[] {
     return chunk.toString('utf16le', at + 2, at + 2 + length * 2)
   })
 }
-
-/** O nome entra em comandos do celular: só passa o que o Android aceita como pacote. */
-export const isPackage = (name: string) => /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(name)

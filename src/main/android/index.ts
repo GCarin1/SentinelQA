@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import {
   ANDROID_KEYS,
   focusedField,
+  isPackage,
   mapFiles,
   NO_ANDROID,
   readScreen,
@@ -16,7 +17,8 @@ import {
   type AppScreen,
 } from '../../shared/android'
 import { Adb, downloadTool, findTool, shellQuote } from './adb'
-import { apkPackage, isPackage } from './apk'
+import { apkPackage } from './apk'
+import type { Phone } from './driver'
 import { Helper, installProblem, type HelperFiles } from './helper'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
@@ -34,6 +36,9 @@ interface Options {
   onFrame: (frame: AndroidFrame) => void
   onNotice: (text: string) => void
 }
+
+/** Não há como usar o celular agora. O teste fica sem executar, o que não é uma falha dele. */
+export class PhoneUnavailable extends Error {}
 
 export type InstallResult = { app: AndroidApp } | { conflict: string }
 
@@ -54,6 +59,10 @@ export class Android {
   private mapper: ScreenMapper | null = null
   private images = new Map<number, Buffer>()
   private written = new Set<string>()
+  private looks = 0
+  private onLost: () => void = () => {}
+  /** Vê cada ação da pessoa antes e depois de ela acontecer. */
+  intercept: ((input: AndroidInput, act: () => Promise<void>) => Promise<void>) | null = null
 
   constructor(private options: Options) {
     const path = findTool(options.folder)
@@ -103,21 +112,115 @@ export class Android {
       this.options.onState(this.state)
       void this.poll()
       if (this.connected) void this.mirror(this.epoch)
-    } else {
-      this.leaving = setTimeout(() => !this.state.map?.running && this.release(), 60_000)
+    } else this.leave()
+  }
+
+  private get wanted(): boolean {
+    return this.watching || !!this.state.map?.running || this.state.busy !== null
+  }
+
+  private leave(): void {
+    clearTimeout(this.leaving)
+    this.leaving = setTimeout(() => !this.wanted && this.release(), 60_000)
+  }
+
+  // ---- Reserva ----
+
+  /** Um teste ou uma gravação por vez usa o celular. Devolve como liberar. */
+  use(busy: NonNullable<AndroidState['busy']>, onLost: () => void): () => void {
+    this.idleOnly()
+    this.onLost = onLost
+    this.update({ busy })
+    return () => {
+      this.onLost = () => {}
+      this.update({ busy: null })
+      if (!this.watching) this.leave()
     }
+  }
+
+  private idleOnly(): void {
+    const { busy, map } = this.state
+    if (busy === 'teste') throw new Error('Um teste está usando o celular. Espere terminar.')
+    if (busy) throw new Error('Termine a gravação antes.')
+    if (map?.running) throw new Error('Termine o mapa antes.')
+  }
+
+  /** Conecta, se for preciso. A reserva mantém a busca de aparelhos ligada. */
+  async ready(signal: AbortSignal): Promise<void> {
+    if (!this.adb) throw new PhoneUnavailable('Falta a ferramenta do Android. Baixe-a na página Aplicativo.')
+    if (this.connected) return
+    this.failures = 0
+    this.update({ problem: null })
+    const before = this.looks
+    void this.poll()
+    while (!this.connected) {
+      if (signal.aborted) throw signal.reason
+      const { problem, devices, link } = this.state
+      if (problem) throw new PhoneUnavailable(problem)
+      // A primeira busca pode ter começado antes do pedido.
+      if (this.looks > before + 1 && link !== 'conectando' && !devices.some(({ state }) => state === 'pronto'))
+        throw new PhoneUnavailable(devices.some(({ state }) => state === 'sem-autorizacao') ? 'O celular espera a autorização deste computador.' : 'Nenhum aparelho conectado.')
+      await sleep(150)
+    }
+  }
+
+  /** Modelo e versão, para o resultado de um teste. */
+  get deviceName(): string {
+    const { devices, serial, android } = this.state
+    return `${devices.find((device) => device.serial === serial)?.model ?? 'Android'}, Android ${android}`
+  }
+
+  setPicking(picking: boolean): void {
+    if (this.state.picking !== picking) this.update({ picking })
+  }
+
+  /** Espera o que a pessoa já pediu ao celular. */
+  async idle(): Promise<void> {
+    await this.actions
+  }
+
+  readonly phone: Phone = {
+    read: async () => readScreen(await this.need().helper.source(), true),
+    tap: (x, y) => this.act({ type: 'tocar', x, y }),
+    hold: (x, y) => this.act({ type: 'segurar', x, y }),
+    swipe: (from, to, ms) => this.act({ type: 'arrastar', from, to, ms }),
+    key: async (code) => void (await this.shell(`input keyevent ${code}`)),
+    setText: (text) => (text ? this.need().helper.setText(text) : this.need().helper.clear()),
+    hideKeyboard: async () => {
+      const shown = await this.shell("dumpsys input_method | grep -E 'mInputShown|mIsInputViewShown' || true")
+      if (!/mInputShown=true/.test(shown) || /mIsInputViewShown=false/.test(shown)) return false
+      // Com o teclado aberto, Voltar só o fecha.
+      await this.shell('input keyevent 4')
+      return true
+    },
+    launch: (name, clear) => this.launch(name, clear),
+    process: async (name) => (await this.shell(`pidof ${name} || true`)).trim(),
+  }
+
+  async screenshot(): Promise<Buffer | null> {
+    const { dataUrl } = await this.frame()
+    return dataUrl ? Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64') : null
+  }
+
+  private async launch(name: string, clear: boolean): Promise<void> {
+    const entry = await this.entry(name)
+    if (clear) await this.wipe(name)
+    else await this.shell(`am force-stop ${name}`)
+    await this.begin(entry)
+    this.update({ app: await this.describe(name) })
   }
 
   private async poll(): Promise<void> {
     if (this.polling || !this.adb) return
     this.polling = true
     try {
-      while (this.watching || this.state.map?.running) {
+      while (this.wanted) {
         try {
           await this.look()
         } catch (error) {
           this.update({ problem: (error as Error).message })
         }
+        this.looks++
         await sleep(2000)
       }
     } finally {
@@ -153,6 +256,7 @@ export class Android {
     this.epoch++
     this.close()
     this.update({ link: 'caiu' })
+    this.onLost()
   }
 
   release(): void {
@@ -164,7 +268,7 @@ export class Android {
   async select(serial: string): Promise<void> {
     if (!this.state.devices.some((device) => device.serial === serial && device.state === 'pronto')) throw new Error('Este celular não está pronto para uso.')
     if (serial !== this.state.serial) {
-      if (this.state.map?.running) throw new Error('Termine o mapa antes de trocar de celular.')
+      this.idleOnly()
       this.release()
       this.update({ app: null })
     }
@@ -205,6 +309,7 @@ export class Android {
     if (Date.now() - this.connectedAt > 60_000) this.failures = 0
     if (++this.failures > 3) {
       this.release()
+      this.onLost()
       this.update({ problem: 'O auxiliar fechou várias vezes no celular. Veja se outra ferramenta de testes está usando o mesmo aparelho.' })
       return
     }
@@ -252,7 +357,9 @@ export class Android {
 
   /** Na ordem em que a pessoa fez, mesmo que o celular demore. */
   input(input: AndroidInput): Promise<void> {
-    const next = this.actions.then(() => this.act(input))
+    if (this.state.busy === 'teste') return Promise.reject(new Error('Um teste está usando o celular. Espere terminar.'))
+    const act = () => this.act(input)
+    const next = this.actions.then(() => (this.intercept ? this.intercept(input, act) : act()))
     this.actions = next.catch(() => {})
     return next
   }
@@ -305,19 +412,34 @@ export class Android {
   }
 
   async open(name: string): Promise<AndroidApp> {
-    if (!isPackage(name)) throw new Error('Aplicativo inválido.')
     if (this.state.map?.running && this.state.map.package !== name) throw new Error('Termine o mapa antes de trocar de aplicativo.')
-    const entry = (await this.shell(`cmd package resolve-activity --brief -c ${LAUNCHER} ${name}`)).trim().split(/\r?\n/).at(-1)!
-    if (!/^[\w.]+\/[\w.$]+$/.test(entry)) throw new Error('Este aplicativo não tem uma tela inicial para abrir.')
-    const output = await this.shell(`am start -n ${shellQuote(entry)}`)
-    if (/^Error/m.test(output)) throw new Error('O celular não abriu o aplicativo.')
+    if (!this.state.map?.running) this.idleOnly()
+    await this.begin(await this.entry(name))
     const app = await this.describe(name)
     this.update({ app })
     return app
   }
 
+  private async entry(name: string): Promise<string> {
+    if (!isPackage(name)) throw new Error('Aplicativo inválido.')
+    const entry = (await this.shell(`cmd package resolve-activity --brief -c ${LAUNCHER} ${name}`)).trim().split(/\r?\n/).at(-1)!
+    if (/^[\w.]+\/[\w.$]+$/.test(entry)) return entry
+    const installed = (await this.shell(`pm path ${name} || true`)).includes('package:')
+    throw new Error(installed ? 'Este aplicativo não tem uma tela inicial para abrir.' : `O aplicativo ${name} não está instalado neste celular.`)
+  }
+
+  private async begin(entry: string): Promise<void> {
+    const output = await this.shell(`am start -n ${shellQuote(entry)}`)
+    if (/^Error/m.test(output)) throw new Error('O celular não abriu o aplicativo.')
+  }
+
+  private async wipe(name: string): Promise<void> {
+    if (!/Success/.test(await this.shell(`pm clear ${name}`))) throw new Error('O celular não limpou os dados do aplicativo.')
+  }
+
   async install(path: string | null, replace: boolean): Promise<InstallResult> {
     const { adb, at } = this.need()
+    this.idleOnly()
     const file = path ?? this.lastApk
     if (!file) throw new Error('Escolha o APK de novo.')
     const name = apkPackage(file)
@@ -344,13 +466,14 @@ export class Android {
   async clear(): Promise<void> {
     const { app } = this.state
     if (!app) throw new Error('Escolha um aplicativo.')
-    if (!/Success/.test(await this.shell(`pm clear ${app.package}`))) throw new Error('O celular não limpou os dados do aplicativo.')
+    this.idleOnly()
+    await this.wipe(app.package)
     await this.open(app.package)
   }
 
   /** Devolve o celular como estava, sem o auxiliar. */
   async removeHelper(): Promise<void> {
-    if (this.state.map?.running) throw new Error('Termine o mapa antes de remover o auxiliar.')
+    this.idleOnly()
     const { helper } = this.need()
     this.release()
     this.update({ problem: 'O auxiliar foi removido do celular. Conecte de novo para instalá-lo.' })
@@ -368,6 +491,7 @@ export class Android {
 
   async startMap(): Promise<void> {
     if (this.state.map?.running) return
+    this.idleOnly()
     const front = (await this.read()).package
     // Sem um aplicativo escolhido, vale o que a pessoa abriu no celular.
     const app = this.state.app ?? (isPackage(front) && !/launcher|systemui/i.test(front) ? await this.describe(front) : null)

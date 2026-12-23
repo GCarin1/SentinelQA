@@ -7,6 +7,8 @@ import { sentinel } from './bridge'
 interface Props {
   still: Still | null
   lost: boolean
+  /** Um teste está com o celular. */
+  locked: boolean
   selected: AppElement | null
   select: (element: AppElement | null) => void
   stop: () => void
@@ -26,7 +28,8 @@ const KEYS: Record<string, keyof typeof ANDROID_KEYS> = {
 }
 
 /** Tela do celular. Os cliques e as teclas vão para ele, ou escolhem um elemento quando a imagem está parada. */
-export function DeviceMirror({ still, lost, selected, select, stop, send, onSize }: Props) {
+export function DeviceMirror({ still, lost: away, locked, selected, select, stop, send, onSize }: Props) {
+  const lost = away || locked
   const [live, setLive] = useState<AndroidFrame | null>(null)
   const [over, setOver] = useState<AppElement | null>(null)
   const [scale, setScale] = useState(0)
@@ -135,12 +138,15 @@ export function DeviceMirror({ still, lost, selected, select, stop, send, onSize
       event.preventDefault()
       flush()
       send({ type: 'tecla', key: KEYS[event.key]! })
-    } else if ([...event.key].length === 1) {
-      event.preventDefault()
-      typed.current.text += event.key
-      clearTimeout(typed.current.timer)
-      typed.current.timer = window.setTimeout(flush, 250)
     }
+  }
+  // Só este evento traz a letra já com o acento, e no AltGr o Windows liga Ctrl e Alt juntos.
+  const write = (event: KeyboardEvent) => {
+    if (event.ctrlKey !== event.altKey || event.metaKey || lost || still || [...event.key].length !== 1) return
+    event.preventDefault()
+    typed.current.text += event.key
+    clearTimeout(typed.current.timer)
+    typed.current.timer = window.setTimeout(flush, 250)
   }
 
   const marked = over ?? selected
@@ -149,7 +155,7 @@ export function DeviceMirror({ still, lost, selected, select, stop, send, onSize
       {frame && width > 0 ? (
         <div
           ref={device}
-          className={`device${still ? ' inspecting' : ''}${lost ? ' stale' : ''}`}
+          className={`device${still ? ' inspecting' : ''}${away ? ' stale' : ''}`}
           style={{ '--ratio': `${width} / ${height}` } as CSSProperties}
           tabIndex={0}
           role="application"
@@ -166,6 +172,8 @@ export function DeviceMirror({ still, lost, selected, select, stop, send, onSize
           }
           onPointerLeave={() => setOver(null)}
           onKeyDown={key}
+          onKeyPress={write}
+          onBlur={flush}
           onPaste={({ clipboardData }) => {
             const text = clipboardData.getData('text').replace(/\s+/g, ' ')
             if (still || lost || !text) return
@@ -194,7 +202,12 @@ export function DeviceMirror({ still, lost, selected, select, stop, send, onSize
               }}
             />
           )}
-          {lost && (
+          {locked && !away && (
+            <div className="notice" role="status">
+              Um teste está usando este aparelho.
+            </div>
+          )}
+          {away && (
             <div className="notice" role="alert">
               A conexão com o celular caiu. Confira o cabo. A imagem volta sozinha.
             </div>

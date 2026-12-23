@@ -1,4 +1,8 @@
 import { maskText } from './mask'
+import type { Target } from './steps'
+
+/** O nome entra em comandos do celular: só passa o que o Android aceita como pacote. */
+export const isPackage = (name: string) => /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(name)
 
 export interface AndroidDevice {
   serial: string
@@ -40,6 +44,14 @@ export interface AppElement {
   active: boolean
   scrollable: boolean
   password: boolean
+  enabled: boolean
+  focused: boolean
+  /** Dica do campo vazio. */
+  hint: string
+  /** Lugar na árvore, que muda quando a tela muda. */
+  path: string
+  /** O que está escrito no campo. Só vem para quem executa um teste, e nunca de um campo de senha. */
+  value?: string
 }
 
 export interface AppScreen {
@@ -88,9 +100,13 @@ export interface AndroidState {
   map: AppMap | null
   /** Pasta que recebe cada tela nova do mapa. */
   mapFolder: string | null
+  /** Quem está com o celular agora. */
+  busy: 'gravacao' | 'teste' | null
+  /** A gravação espera a pessoa escolher o que conferir. */
+  picking: boolean
 }
 
-export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null }
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, picking: false }
 
 export interface AndroidFrame {
   /** Null quando o aplicativo protege a tela contra cópia. */
@@ -178,10 +194,11 @@ export function focusedField(xml: string): { text: string; password: boolean } |
   return at ? { text: at['showing-hint'] === 'true' ? '' : (at['text'] ?? ''), password: at['password'] === 'true' } : null
 }
 
-export function readScreen(xml: string): AppScreen {
+/** `typed` traz também o que está escrito nos campos. */
+export function readScreen(xml: string, typed = false): AppScreen {
   const hierarchy = parseTree(xml).children.find(({ tag }) => tag === 'hierarchy')
   if (!hierarchy) throw new Error('O celular não informou os elementos desta tela.')
-  const elements: (AppElement & { path: string })[] = []
+  const elements: AppElement[] = []
   const count = new Map<string, number>()
   const seen = (key: string) => count.set(key, (count.get(key) ?? 0) + 1)
   const visit = (node: Node, parent: number | null, path: string): string => {
@@ -192,6 +209,8 @@ export function readScreen(xml: string): AppScreen {
     // O que a pessoa digitou não descreve a tela, e pode ser uma senha ou um dado pessoal.
     const text = field || password ? '' : (at['text'] ?? '').trim()
     const description = (at['content-desc'] ?? '').trim()
+    const hinting = at['showing-hint'] === 'true'
+    const hint = field ? (at['hint'] || (hinting ? at['text'] : '') || '').trim() : ''
     const active = ['clickable', 'long-clickable', 'checkable'].some((name) => at[name] === 'true') || field
     const element = {
       id: elements.length,
@@ -202,7 +221,7 @@ export function readScreen(xml: string): AppScreen {
       resourceId: at['resource-id'] ?? '',
       description,
       text,
-      label: text || description || (field ? (at['hint'] || (at['showing-hint'] === 'true' ? at['text'] : '') || '').trim() : ''),
+      label: text || description || hint,
       xpath: '',
       best: 'xpath' as const,
       fragile: false,
@@ -210,12 +229,17 @@ export function readScreen(xml: string): AppScreen {
       active,
       scrollable: at['scrollable'] === 'true',
       password,
+      enabled: at['enabled'] !== 'false',
+      focused: at['focused'] === 'true' && field,
+      hint,
       path,
+      ...(typed && field && !password ? { value: hinting ? '' : (at['text'] ?? '') } : {}),
     }
     elements.push(element)
     seen(`id ${element.resourceId}`)
     seen(`desc ${description}`)
     seen(`${className} text ${text}`)
+    seen(`hint ${hint}`)
     const inside = children(node, element.id, path)
     if (!element.label && active) element.label = inside
     return element.label
@@ -240,9 +264,9 @@ export function readScreen(xml: string): AppScreen {
     height: Number(hierarchy.at['height']) || Math.max(0, ...elements.map(({ box }) => box.y + box.height)),
     package: packages[0] ?? '',
     webview: elements.some(({ className }) => className.endsWith('WebView')),
-    elements: elements.map(({ path, ...item }) => {
+    elements: elements.map((item) => {
       const only = (key: string) => count.get(key) === 1
-      const { resourceId, description, text, className } = item
+      const { resourceId, description, text, className, path } = item
       if (resourceId && only(`id ${resourceId}`)) return { ...item, best: 'id', xpath: `//${className}[@resource-id=${quotedPath(resourceId)}]` }
       if (description && only(`desc ${description}`)) return { ...item, best: 'descricao', xpath: `//${className}[@content-desc=${quotedPath(description)}]` }
       if (text && only(`${className} text ${text}`)) return { ...item, xpath: `//${className}[@text=${quotedPath(text)}]` }
@@ -256,6 +280,80 @@ export function elementAt({ elements }: AppScreen, x: number, y: number): AppEle
   const inside = elements.filter(({ box }) => x >= box.x && y >= box.y && x < box.x + box.width && y < box.y + box.height)
   const area = ({ box }: AppElement) => box.width * box.height
   return inside.reduce<AppElement | null>((best, item) => (!best || area(item) <= area(best) ? item : best), null)
+}
+
+// ---- Elementos em um teste ----
+
+/** Formas de achar o elemento de novo, da mais estável para a menos. Vazio quando só a posição o distingue. */
+export function appSelectors({ elements }: AppScreen, { resourceId, description, className, text, hint }: AppElement): string[] {
+  const only = (same: (item: AppElement) => boolean) => elements.filter(same).length === 1
+  return [
+    ...(resourceId && only((item) => item.resourceId === resourceId) ? [`app-id=${resourceId}`] : []),
+    ...(description && only((item) => item.description === description) ? [`app-descricao=${description}`] : []),
+    ...(text && only((item) => item.className === className && item.text === text) ? [`app-texto=${className}|${text}`] : []),
+    ...(hint && only((item) => item.hint === hint) ? [`app-dica=${hint}`] : []),
+  ]
+}
+
+/** Todos os elementos que servem na primeira forma que acha algum. */
+export function matchApp({ elements }: AppScreen, selectors: string[]): AppElement[] {
+  for (const selector of selectors) {
+    const [, how, value = ''] = /^app-(\w+)=([\s\S]*)$/.exec(selector) ?? []
+    const [className, text] = [value.slice(0, value.indexOf('|')), value.slice(value.indexOf('|') + 1)]
+    const found = elements.filter((item) => {
+      if (!item.box.width || !item.box.height) return false
+      switch (how) {
+        case 'id':
+          return item.resourceId === value
+        case 'descricao':
+          return item.description === value
+        case 'texto':
+          return item.className === className && item.text === text
+        case 'dica':
+          return item.hint === value
+        case 'caminho':
+          return item.path === value
+        default:
+          return false
+      }
+    })
+    if (found.length) return found
+  }
+  return []
+}
+
+/** Ponto da tela em milésimos, para servir em outro tamanho. */
+export const pointOf = (selectors: string[]): { x: number; y: number } | null => {
+  const [, x, y] = /^app-ponto=(\d+)\|(\d+)$/.exec(selectors[0] ?? '') ?? []
+  return x ? { x: Number(x) / 1000, y: Number(y) / 1000 } : null
+}
+
+/**
+ * O que gravar quando a pessoa usa um ponto da tela: o que ela vê ali ou, se ele não se distingue dos outros,
+ * o botão ou item em volta. `sure` é false quando só a posição serviu.
+ */
+export function appTarget(screen: AppScreen, x: number, y: number): { target: Target; element: AppElement | null; sure: boolean } {
+  const touched = elementAt(screen, x, y)
+  const around: AppElement[] = []
+  for (let item = touched; item; item = item.parent === null ? null : screen.elements[item.parent]!) around.push(item)
+  // Um bloco que ocupa quase a tela toda não diz onde a pessoa tocou.
+  const small = around.filter(({ box }) => box.width * box.height < screen.width * screen.height * 0.5)
+  const known = small.find((item) => (item.active || item.text || item.description) && appSelectors(screen, item).length > 0)
+  if (known) return { target: { label: short(known.label || nameOf(known)), selectors: appSelectors(screen, known) }, element: known, sure: true }
+  const active = small.find((item) => item.active)
+  if (active) return { target: { label: short(active.label || active.kind), selectors: [`app-caminho=${active.path}`] }, element: active, sure: false }
+  const part = (value: number, total: number) => Math.min(999, Math.max(0, Math.round((value / total) * 1000)))
+  const [left, top] = [part(x, screen.width), part(y, screen.height)]
+  return { target: { label: `ponto a ${Math.round(left / 10)}% da largura e ${Math.round(top / 10)}% da altura`, selectors: [`app-ponto=${left}|${top}`] }, element: null, sure: false }
+}
+
+const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 80)
+const nameOf = ({ resourceId, kind }: AppElement) => resourceId.split('/').at(-1)!.replace(/_/g, ' ') || kind
+
+/** O Android avisa que um aplicativo fechou por erro ou travou com uma janela dele. */
+export function crashNotice({ elements }: AppScreen): 'fechou' | 'travou' | null {
+  const shows = (id: string) => elements.some(({ resourceId }) => resourceId === `android:id/${id}`)
+  return shows('aerr_wait') ? 'travou' : shows('aerr_close') || shows('aerr_restart') ? 'fechou' : null
 }
 
 // ---- Mapa das telas ----

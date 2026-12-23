@@ -1,6 +1,6 @@
 import { checkName, mapTexts, nameValues, secretValues } from './data'
 import { sameElement } from './locators'
-import { isCheck, type LeafStep, type Step, type TestCase, type UseStep } from './steps'
+import { isAppStep, isCheck, type LeafStep, type Step, type TestCase, type UseStep } from './steps'
 
 /** Sequência de passos com nome, guardada uma vez e usada por vários testes. */
 export interface Method {
@@ -225,3 +225,7 @@ export function editedMethod(method: Method, steps: LeafStep[]): Method {
 }
 
 export const signature = ({ name, params }: Pick<Method, 'name' | 'params'>): string => `${name}${params.length ? ` (${params.join(', ')})` : ''}`
+
+/** O teste roda em um celular, e não em um navegador. */
+export const isAppTest = ({ steps }: { steps: Step[] }, methods: Method[]): boolean =>
+  steps.some((step) => (step.action === 'usar' ? (findMethod(methods, step.method)?.steps.some(isAppStep) ?? false) : isAppStep(step)))

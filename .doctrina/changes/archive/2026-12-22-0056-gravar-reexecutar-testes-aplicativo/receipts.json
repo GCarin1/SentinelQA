@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Passos e localizadores de aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/app-steps.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 721,
+      "fingerprint": "b79d5cfd91fa548965ac23978ff23015a3ed7b67cb6de46947b4a42134fc00a6",
+      "at": "2026-12-22T23:52:53.223Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Motor no celular, reserva do aparelho e execução em grupo",
+      "kind": "run",
+      "command": "npx vitest run test/android-driver.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 11729,
+      "fingerprint": "b79d5cfd91fa548965ac23978ff23015a3ed7b67cb6de46947b4a42134fc00a6",
+      "at": "2026-12-22T23:52:54.276Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Gravação e telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-tests.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 24320,
+      "fingerprint": "b79d5cfd91fa548965ac23978ff23015a3ed7b67cb6de46947b4a42134fc00a6",
+      "at": "2026-12-22T23:53:06.357Z",
+      "runs": 1
+    }
+  }
+}

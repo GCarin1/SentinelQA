@@ -4,7 +4,7 @@ import type { Api, Bridge } from '../shared/types'
 // A lista fecha a ponte: a interface só alcança estes canais.
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
-  'startRecording', 'takeRecording', 'pickElement', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
+  'startRecording', 'startAppRecording', 'takeRecording', 'pickElement', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
   'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'seeBugs', 'changeBugs', 'bugThumb', 'exportBugs', 'exportTests', 'addTags', 'updateBug', 'setBugStatus', 'deleteBugs', 'setReporting', 'dropApiCall', 'reportApiCapture', 'endApiCapture', 'reportMeasures', 'saveTest', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
   'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'browserProfiles', 'openBrowserProfile', 'clearBrowserProfile', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',

@@ -87,8 +87,8 @@ function testHealth({ runs, tests }: Pick<History, 'runs' | 'tests'>): TestHealt
     .flatMap(({ id, name }): TestHealth[] => {
       const own = byTest.get(id)
       if (!own) return []
-      // Mesma regra da página Testes: as execuções mais novas, e só as que têm navegador registrado.
-      const recent = own.slice(0, HISTORY_SIZE).flatMap(({ browser, environment = '', ...run }) => (browser ? [{ ...run, browser, environment }] : []))
+      // Mesma regra da página Testes: as execuções mais novas, e só as que têm navegador ou aparelho registrado.
+      const recent = own.slice(0, HISTORY_SIZE).flatMap(({ browser, device, environment = '', ...run }) => (browser || device ? [{ ...run, browser, ...(device ? { device } : {}), environment }] : []))
       return [{
         id,
         name,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { adopt, checkScreen, elementUses, freeName, linkConfirmed, relink, type ElementUse, type ScreenProposal, type SiteScreen } from '../shared/screens'
-import type { Step } from '../shared/steps'
+import { isAppStep, type Step } from '../shared/steps'
 import type { Store } from './store'
 
 /** Guarda as telas e mantém os testes e fluxos iguais a elas. */
@@ -13,6 +13,8 @@ export class SiteScreens {
 
   /** Passos de um teste novo, já apontando para os elementos guardados. */
   adopt<S extends Step>(steps: S[], start = ''): S[] {
+    // Os elementos de um aplicativo não ficam em telas de site.
+    if (steps.some(isAppStep)) return steps
     return adopt(steps, this.store.siteScreens(), this.store.methods(), start)
   }
 

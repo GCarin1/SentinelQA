@@ -11,7 +11,7 @@ import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
 import { checkEnvironments } from '../shared/environments'
-import { callMethod, checkMethodName, editedMethod, findMethod, type Method } from '../shared/methods'
+import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
@@ -54,7 +54,8 @@ export function exportProfile(store: Store): Uint8Array {
     const { test, names: known } = visibleTest(saved, methods, names, settings.mask)
     const base = `testes/${fileBase('teste', test.id, test.name)}`
     files[`${base}.feature`] = strToU8(toGherkin(test))
-    files[`${base}.spec.ts`] = strToU8(toPlaywright(test, known, methods))
+    // Um teste de aplicativo não tem código Playwright.
+    if (!isAppTest(test, methods)) files[`${base}.spec.ts`] = strToU8(toPlaywright(test, known, methods))
   }
   for (const bug of bugs) {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
@@ -313,6 +314,13 @@ const leafStep: Check<LeafStep> = (value, where) => {
       return { action }
     case 'ver-estado':
       return { action, target: target(source['target'], where), state: oneOf(STATES)(source['state'], where) }
+    case 'voltar-tela':
+      return { action }
+    case 'abrir-app':
+      return { action, app: text('app') }
+    case 'tocar':
+    case 'segurar':
+    case 'rolar-ate':
     case 'clicar':
     case 'ver-elemento':
       return { action, target: target(source['target'], where) }
@@ -489,6 +497,7 @@ function readSettings(value: unknown): Partial<Settings> {
     testWindow: boolean,
     testLogin: boolean,
     testProfile: boolean,
+    appClear: boolean,
     environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     environment: string,
     jira: texts(DEFAULT_SETTINGS.jira),

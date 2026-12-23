@@ -15,7 +15,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -167,7 +167,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.18.0",
+        "version": "0.19.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -301,8 +301,8 @@
         "title": "Android por adb e UiAutomator2, sem Appium",
         "status": "accepted",
         "date": "2026-12-22",
-        "summary": "Falar com o celular pelo adb oficial do Google e pelo UiAutomator2 server do projeto Appium (Apache-2.0), instalado no aparelho como auxiliar.",
-        "landed": "2026-12-22 — `src/main/android/index.ts`, `test/e2e-android.test.ts`"
+        "landed": "2026-12-22 — `src/main/android/index.ts`, `test/e2e-android.test.ts`",
+        "summary": "Falar com o celular pelo adb oficial do Google e pelo UiAutomator2 server do projeto Appium (Apache-2.0), instalado no aparelho como auxiliar."
       }
     ],
     "changes": [
@@ -1130,6 +1130,24 @@
           {
             "capability": "aplicativo-android",
             "operation": "ADDED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0056-gravar-reexecutar-testes-aplicativo",
+        "title": "Gravar e reexecutar testes em aplicativo Android",
+        "path": ".doctrina/changes/archive/2026-12-22-0056-gravar-reexecutar-testes-aplicativo",
+        "status": "applied",
+        "applied": "2026-12-22",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
           }
         ],
         "lane": "product"

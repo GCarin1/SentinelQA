@@ -6,9 +6,9 @@ import { dirname, join } from 'node:path'
 import { zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { downloadTool, findTool, parseDevices, shellQuote } from '../src/main/android/adb'
-import { apkPackage, isPackage } from '../src/main/android/apk'
+import { apkPackage } from '../src/main/android/apk'
 import { installProblem } from '../src/main/android/helper'
-import { elementAt, focusedField, mapFiles, readScreen, ScreenMapper, type AppMap } from '../src/shared/android'
+import { elementAt, focusedField, isPackage, mapFiles, readScreen, ScreenMapper, type AppMap } from '../src/shared/android'
 import { tree } from './fake-android'
 
 const text = (value: string, y: number, extra: Record<string, string> = {}) => ({ tag: 'android.widget.TextView', at: { text: value, ...extra }, box: [0, y, 300, 40] as [number, number, number, number] })

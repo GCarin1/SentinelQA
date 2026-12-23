@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ChevronDown,
+  CircleDot,
   Download,
   Eraser,
   House,
@@ -13,6 +14,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AndroidFrame, AndroidInput, AndroidState, AppElement, AppScreen } from '../../shared/android'
+import type { Recording } from '../../shared/recording'
+import type { TestCase } from '../../shared/steps'
+import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppInfo } from './AppInfo'
 import { AppPicker } from './AppPicker'
@@ -20,12 +24,17 @@ import { messageOf, sentinel } from './bridge'
 import { DeviceMirror } from './DeviceMirror'
 import { ElementPanel } from './ElementPanel'
 import { MapPanel } from './MapPanel'
+import { RecordPanel } from './RecordPanel'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
 import { Menu, MenuItem } from './ui/Menu'
 
 interface Props {
   state: AndroidState
+  recording: Recording | null
+  onRecorded: (test: TestCase) => void
+  settings: Settings
+  save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
 }
 
@@ -41,8 +50,11 @@ const Waiting = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
-export function AppPage({ state, notify }: Props) {
-  const { devices, serial, link, app, map, problem, android } = state
+export function AppPage({ state, recording, onRecorded, settings, save, notify }: Props) {
+  const { devices, serial, link, app, map, problem, android, busy, picking } = state
+  const [starting, setStarting] = useState(false)
+  /** O mapa, a gravação ou um teste está com o celular. */
+  const taken = !!map?.running || busy !== null || starting
   const [still, setStill] = useState<Still | null>(null)
   const [reading, setReading] = useState(false)
   const [selected, setSelected] = useState<AppElement | null>(null)
@@ -62,8 +74,8 @@ export function AppPage({ state, notify }: Props) {
     setSelected(null)
   }
   useEffect(() => {
-    if (!connected) release()
-  }, [connected])
+    if (!connected || busy === 'teste') release()
+  }, [connected, busy])
 
   const act = async (work: Promise<unknown>) => {
     try {
@@ -103,6 +115,12 @@ export function AppPage({ state, notify }: Props) {
     release()
     if (await act(sentinel.androidStartMap())) setPanel('mapa')
   }
+  const record = async () => {
+    release()
+    setStarting(true)
+    await act(sentinel.startAppRecording())
+    setStarting(false)
+  }
   const clear = async () => {
     const yes = await confirmAction({
       title: 'Limpar os dados do aplicativo?',
@@ -120,7 +138,7 @@ export function AppPage({ state, notify }: Props) {
     if (yes) await act(sentinel.androidRemoveHelper())
   }
 
-  if (!connected && link !== 'caiu') return <Connect state={state} act={act} />
+  if (!connected && link !== 'caiu' && !recording) return <Connect state={state} act={act} />
 
   const showPicker = panel === 'escolher' || (!app && panel !== 'mapa')
   return (
@@ -130,7 +148,7 @@ export function AppPage({ state, notify }: Props) {
           className="icon"
           aria-label="Voltar no celular"
           title="Voltar"
-          disabled={!connected || !!still}
+          disabled={!connected || !!still || busy === 'teste'}
           onClick={() => send({ type: 'tecla', key: 'voltar' })}
         >
           <ArrowLeft size={16} />
@@ -139,7 +157,7 @@ export function AppPage({ state, notify }: Props) {
           className="icon"
           aria-label="Início do celular"
           title="Início"
-          disabled={!connected || !!still}
+          disabled={!connected || !!still || busy === 'teste'}
           onClick={() => send({ type: 'tecla', key: 'inicio' })}
         >
           <House size={16} />
@@ -148,7 +166,7 @@ export function AppPage({ state, notify }: Props) {
           className="target"
           aria-label="Celular"
           value={serial ?? ''}
-          disabled={map?.running}
+          disabled={taken}
           onChange={({ target }) => void act(sentinel.androidSelect(target.value))}
         >
           {!devices.some((device) => device.serial === serial) && <option value={serial ?? ''}>Desconectado</option>}
@@ -161,27 +179,33 @@ export function AppPage({ state, notify }: Props) {
             </option>
           ))}
         </select>
-        <button className="chosen-app" disabled={!connected || map?.running} onClick={() => (release(), setPanel('escolher'))}>
+        <button className="chosen-app" disabled={!connected || taken} onClick={() => (release(), setPanel('escolher'))}>
           <span>{app ? `${app.package} ${app.version}` : 'Escolher aplicativo'}</span> <ChevronDown size={14} aria-hidden />
         </button>
         <span className="spacer" />
         <Menu label="Mais">
-          <MenuItem icon={<PackageMinus size={15} />} disabled={!connected || map?.running} onClick={() => void removeHelper()}>
+          <MenuItem icon={<PackageMinus size={15} />} disabled={!connected || taken} onClick={() => void removeHelper()}>
             Remover o auxiliar do celular
           </MenuItem>
-          <MenuItem icon={<Eraser size={15} />} danger disabled={!connected || !app || map?.running} onClick={() => void clear()}>
+          <MenuItem icon={<Eraser size={15} />} danger disabled={!connected || !app || taken} onClick={() => void clear()}>
             Limpar os dados do aplicativo
           </MenuItem>
         </Menu>
-        {!map?.running && (
-          <button disabled={!connected} onClick={() => void startMap()}>
+        {!map?.running && !recording && (
+          <button disabled={!connected || !app || taken} onClick={() => void record()}>
+            {starting ? <LoaderCircle size={15} className="spin" aria-hidden /> : <CircleDot size={15} aria-hidden />}{' '}
+            <span className="label">{starting ? 'Abrindo o aplicativo' : 'Gravar teste'}</span>
+          </button>
+        )}
+        {!map?.running && !recording && (
+          <button disabled={!connected || taken} onClick={() => void startMap()}>
             <MapPlus size={15} aria-hidden /> <span className="label">Mapear telas</span>
           </button>
         )}
         <button
-          className={map?.running ? undefined : 'primary'}
+          className={taken ? undefined : 'primary'}
           aria-pressed={!!still || reading}
-          disabled={!connected}
+          disabled={!connected || busy !== null || starting}
           onClick={() => (still || reading ? release() : void inspect())}
         >
           <SquareMousePointer size={15} aria-hidden />{' '}
@@ -193,6 +217,7 @@ export function AppPage({ state, notify }: Props) {
           <DeviceMirror
             still={still}
             lost={!connected}
+            locked={busy === 'teste'}
             selected={selected}
             select={setSelected}
             stop={release}
@@ -211,17 +236,28 @@ export function AppPage({ state, notify }: Props) {
                     <RefreshCw size={12} aria-hidden /> Atualizar
                   </button>
                 </>
+              ) : picking ? (
+                'Clique no que o teste deve conferir. O aplicativo não recebe esse toque.'
               ) : (
-                connected && 'Clique para tocar, segure para segurar e arraste para rolar.'
+                connected && busy !== 'teste' && 'Clique para tocar, segure para segurar e arraste para rolar.'
               )}
             </span>
             <span>{size}</span>
           </div>
         </div>
-        {still && selected ? (
+        {recording ? (
+          <RecordPanel recording={recording} picking={picking} notify={notify} onSaved={onRecorded} />
+        ) : still && selected ? (
           <ElementPanel element={selected} screen={still.screen} select={setSelected} close={() => setSelected(null)} notify={notify} />
         ) : showPicker ? (
-          <AppPicker current={app} connected={connected} done={() => setPanel(map ? 'mapa' : 'aplicativo')} notify={notify} />
+          <AppPicker
+            current={app}
+            connected={connected}
+            done={() => setPanel(map ? 'mapa' : 'aplicativo')}
+            settings={settings}
+            save={save}
+            notify={notify}
+          />
         ) : map && panel === 'mapa' ? (
           <MapPanel
             map={map}
@@ -232,7 +268,15 @@ export function AppPage({ state, notify }: Props) {
             close={() => setPanel('aplicativo')}
           />
         ) : (
-          app && <AppInfo app={app} hasMap={!!map} openMap={() => setPanel('mapa')} startMap={() => void startMap()} />
+          app && (
+            <AppInfo
+              app={app}
+              hasMap={!!map}
+              openMap={() => setPanel('mapa')}
+              startMap={() => void startMap()}
+              record={connected && !taken ? () => void record() : null}
+            />
+          )
         )}
       </div>
       {problem && !connected && (

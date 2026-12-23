@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.18.0
+**Version:** 0.19.0
 
 ## Purpose
 
@@ -63,6 +63,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário move testes para uma pasta, o sistema deve agrupá-los nela e permitir executar a pasta inteira.
 - Quando o usuário abre um teste da lista, o sistema deve exibir o detalhe ao lado dela e devolver a largura à lista quando ele é fechado.
 - Quando o usuário seleciona testes, o sistema deve permitir executar, mover, etiquetar, exportar e excluir todos juntos.
+- Quando o teste é de aplicativo, o sistema deve exportá-lo só em Gherkin e mostrar o aparelho no lugar do navegador.
 
 ### Unwanted-behavior (must-not)
 
@@ -80,6 +81,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve mostrar no Gherkin, no código, no relatório ou no que envia à IA o CPF ou CNPJ de um teste com o mascaramento ligado.
 - O sistema não deve preferir um seletor com parte gerada, como um id com número longo ou um rótulo com contagem, quando há outro.
 - O sistema não deve deixar de avisar quando um componente com shadow DOM fechado impede a gravação do que foi preenchido nele.
+- O sistema não deve salvar um teste que mistura passos de site e de aplicativo.
 
 ## Acceptance criteria
 
@@ -135,6 +137,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 50. [verified] Uma etiqueta aplicada em lote chega só aos testes selecionados — verified by `test/e2e-tests-list.test.ts`
 51. [verified] O motor e o Playwright acham o mesmo elemento dentro de componentes aninhados, repetidos e com conteúdo encaixado — verified by `test/shadow.test.ts`
 52. [verified] Um teste gravado dentro de componentes, com campos, senha, lista e botões, passa no navegador embutido e no Chrome, e um componente fechado gera aviso — verified by `test/e2e-shadow.test.ts`
+53. [verified] Um teste de aplicativo é exportado sem arquivo Playwright, e passos de site e de aplicativo não se misturam — verified by `test/app-steps.test.ts`
 
 ## Maturity
 

@@ -7,7 +7,7 @@ import { callMethod, type Method } from '../../shared/methods'
 import { secretHeader } from '../../shared/data'
 import { MAX_SECONDS, type Effect } from '../../shared/simulate'
 import { DEFAULT_TOLERANCE } from '../../shared/visual'
-import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step } from '../../shared/steps'
+import { describeStep, isAppStep, KEYS, METHODS, STATES, type ElementState, worksInApp, type LeafStep, type Step } from '../../shared/steps'
 
 /** Passos que não dependem de escolher um elemento na página. */
 const NEW_STEPS: { label: string; step: Step }[] = [
@@ -24,6 +24,12 @@ const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Recarregar a página', step: { action: 'recarregar' } },
 ]
 
+/** O que faz sentido em um aplicativo. */
+const APP_STEPS: { label: string; step: Step }[] = [
+  ...NEW_STEPS.filter(({ step }) => worksInApp(step)),
+  { label: 'Voltar para a tela anterior', step: { action: 'voltar-tela' } },
+]
+
 const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
   'ver-texto': 'Texto que aparece',
   'nao-ver-texto': 'Texto que não aparece',
@@ -38,6 +44,8 @@ interface Props {
   methods?: Method[]
   /** Parâmetros, quando os passos são de um método. */
   params?: string[]
+  /** Os passos são de um aplicativo Android. */
+  app?: boolean
   /** Teste ainda não salvo: diz se já dá para salvar. Fica no painel do Navegador, que guarda a edição ao trocar de página. */
   fresh?: boolean
   save: (steps: Step[], examples: Examples | null) => void
@@ -46,13 +54,15 @@ interface Props {
   onDraft?: (draft: { steps: Step[]; examples: Examples | null } | null) => void
 }
 
-export function StepEditor({ steps, examples, data, methods = [], params, fresh, save, cancel, onDraft }: Props) {
+export function StepEditor({ steps, examples, data, methods = [], params, app = false, fresh, save, cancel, onDraft }: Props) {
   const choices = [
-    ...NEW_STEPS,
-    ...methods.map(({ name, params: names, steps: inner }) => ({
-      label: `Usar o método ${name}`,
-      step: callMethod([{ name, params: names, steps: inner }], name, Object.fromEntries(names.map((param) => [param, '']))) as Step,
-    })),
+    ...(app ? APP_STEPS : NEW_STEPS),
+    ...methods
+      .filter((method) => method.steps.some(isAppStep) === app)
+      .map(({ name, params: names, steps: inner }) => ({
+        label: `Usar o método ${name}`,
+        step: callMethod([{ name, params: names, steps: inner }], name, Object.fromEntries(names.map((param) => [param, '']))) as Step,
+      })),
   ]
   const nextKey = useRef(steps.length)
   const [items, setItems] = useState(() => steps.map((step, key) => ({ key, step })))
@@ -190,6 +200,13 @@ function StepFields({ step, change }: { step: Step; change: (step: Step) => void
         <label>
           Abrir o endereço
           <input value={step.url} onChange={({ target }) => change({ ...step, url: target.value })} />
+        </label>
+      )
+    case 'abrir-app':
+      return (
+        <label>
+          Abrir o aplicativo
+          <input value={step.app} onChange={({ target }) => change({ ...step, app: target.value })} />
         </label>
       )
     case 'preencher':

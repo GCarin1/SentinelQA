@@ -1,4 +1,4 @@
-import { BROWSER_LABEL } from './browsers'
+import { placeOf } from './browsers'
 import { maskText } from './mask'
 import { withoutSecrets } from './data'
 import { withoutDocuments } from './documents'
@@ -28,7 +28,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     const { id, name, steps, viewport, lastRun } = visible(test)
     const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
     const details = [
-      lastRun && `${when(lastRun.startedAt)}, ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,
+      lastRun && `${when(lastRun.startedAt)}, ${placeOf(lastRun)}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,
       viewport && `${viewport.width} x ${viewport.height}`,
       `teste ${id}`,
     ].filter(Boolean)

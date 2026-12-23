@@ -205,6 +205,8 @@ export interface Settings {
   testParallel: number
   /** Guarda o vídeo dos testes que falham em navegador externo. */
   testVideo: boolean
+  /** Apaga os dados do aplicativo Android antes de cada gravação e de cada teste. */
+  appClear: boolean
   environments: Environment[]
   /** Nome do ambiente das execuções. Vazio usa os endereços gravados em cada teste. */
   environment: string
@@ -242,6 +244,7 @@ export const DEFAULT_SETTINGS: Settings = {
   testProfile: false,
   testParallel: 3,
   testVideo: false,
+  appClear: false,
   environments: [],
   environment: '',
   schedule: DEFAULT_SCHEDULE,
@@ -410,6 +413,8 @@ export interface Run {
   /** Tamanho do que foi enviado à IA. Ausente em execuções antigas e nas que a IDE conduz. */
   context?: ContextUse
   browser: BrowserId | null
+  /** Celular em que um teste de aplicativo rodou. */
+  device?: string
   /** Só em execuções de teste. */
   testId?: number
   environment?: string
@@ -462,6 +467,8 @@ export interface Api {
   /** Com `into`, o que for gravado entra em um teste aberto no construtor. */
   startRecording(into?: { empty: boolean }): Promise<void>
   /** Termina a gravação e devolve os passos, sem salvar um teste. */
+  /** Grava o que a pessoa faz no aplicativo escolhido, que é aberto do começo. */
+  startAppRecording(): Promise<void>
   takeRecording(): Promise<Step[]>
   /** Espera a pessoa clicar em um elemento do site. Null quando ela desiste. */
   pickElement(): Promise<PickedElement | null>

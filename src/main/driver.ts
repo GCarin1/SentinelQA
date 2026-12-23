@@ -5,10 +5,10 @@ import type { Simulation } from '../shared/simulate'
 import type { BrowserPort } from './browsers/port'
 import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
 
-const STEP_TIMEOUT = 6_000
+export const STEP_TIMEOUT = 6_000
 /** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite. */
 const BUSY_TIMEOUT = 20_000
-const POLL = 150
+export const POLL = 150
 
 export interface PageElement {
   kind: string
@@ -46,15 +46,57 @@ export class Cancelled extends Error {
   }
 }
 
-/** Motor único de automação: agente, ponte MCP e reexecução de testes passam por aqui. */
-export class Driver {
+/** O que é igual em um site e em um aplicativo: a ordem dos passos e a espera. */
+export abstract class StepRunner {
+  /** O sistema ainda está respondendo. */
+  protected abstract get busy(): boolean
+  abstract perform(step: LeafStep, signal: AbortSignal): Promise<void>
+
+  /** Executa os passos em ordem e para no primeiro que falhar. */
+  async runAll(
+    steps: LeafStep[],
+    signal: AbortSignal,
+    onStep?: (index: number) => void | Promise<void>,
+  ): Promise<{ failedStep: number | null; message: string | null }> {
+    for (const [index, step] of steps.entries()) {
+      await onStep?.(index)
+      try {
+        await this.perform(step, signal)
+      } catch (error) {
+        return { failedStep: index, message: (error as Error).message }
+      }
+    }
+    return { failedStep: null, message: null }
+  }
+
+  protected async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string): Promise<void> {
+    const start = Date.now()
+    for (;;) {
+      if (signal.aborted) throw new Cancelled()
+      // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
+      if (await check().catch(() => false)) return
+      const waited = Date.now() - start
+      if (waited > BUSY_TIMEOUT || (waited > STEP_TIMEOUT && !this.busy)) throw new Error(message())
+      await delay(POLL)
+    }
+  }
+}
+
+/** Motor único de automação em sites: agente, ponte MCP e reexecução de testes passam por aqui. */
+export class Driver extends StepRunner {
   private simulations: Simulation[] = []
 
   constructor(
     private browser: BrowserPort,
     /** Confere a tela com a imagem aprovada, ou lança a diferença. Só existe na execução de um teste salvo. */
     private compareScreen: ((step: ScreenStep, shoot: () => Promise<Buffer>) => Promise<void>) | null = null,
-  ) {}
+  ) {
+    super()
+  }
+
+  protected get busy(): boolean {
+    return this.browser.busy
+  }
 
   /** Volta às respostas reais. */
   async stopSimulating(): Promise<void> {
@@ -169,25 +211,10 @@ export class Driver {
         await this.settle()
         await this.compareScreen(step, () => this.browser.stillShot(step.ignore ?? []))
         return
+      default:
+        throw new Error('Este passo só funciona em um teste de aplicativo.')
     }
     await this.settle()
-  }
-
-  /** Executa os passos em ordem e para no primeiro que falhar. */
-  async runAll(
-    steps: LeafStep[],
-    signal: AbortSignal,
-    onStep?: (index: number) => void | Promise<void>,
-  ): Promise<{ failedStep: number | null; message: string | null }> {
-    for (const [index, step] of steps.entries()) {
-      await onStep?.(index)
-      try {
-        await this.perform(step, signal)
-      } catch (error) {
-        return { failedStep: index, message: (error as Error).message }
-      }
-    }
-    return { failedStep: null, message: null }
   }
 
   private async inState(target: Target, state: ElementState): Promise<boolean> {
@@ -233,21 +260,9 @@ export class Driver {
     const limit = Date.now() + STEP_TIMEOUT
     for (let quiet = 0; quiet < 2 && Date.now() < limit; await delay(POLL)) quiet = this.browser.busy ? 0 : quiet + 1
   }
-
-  private async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string): Promise<void> {
-    const start = Date.now()
-    for (;;) {
-      if (signal.aborted) throw new Cancelled()
-      // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
-      if (await check().catch(() => false)) return
-      const waited = Date.now() - start
-      if (waited > BUSY_TIMEOUT || (waited > STEP_TIMEOUT && !this.browser.busy)) throw new Error(message())
-      await delay(POLL)
-    }
-  }
 }
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+export const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Endereço sem o que vem depois do caminho, que pode ter dados. */
 function pageName(url: string): string {

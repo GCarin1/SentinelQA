@@ -1,6 +1,6 @@
 import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { placeOf } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
 import { cachedShare, type ContextUse, type TokenUse } from '../../shared/budget'
@@ -415,7 +415,7 @@ function RunList({ runs }: { runs: Run[] }) {
           </summary>
           <div>
             <p className="hint">
-              {[run.connector, run.model, run.browser && BROWSER_LABEL[run.browser]].filter(Boolean).join(', ') ||
+              {[run.connector, run.model, (run.browser || run.device) && placeOf(run)].filter(Boolean).join(', ') ||
                 'Sem detalhes da conexão'}
             </p>
             {run.message && <p className="error-text">{run.message}</p>}

@@ -4,6 +4,7 @@ import { BROWSER_LABEL, keepsProfile } from '../../shared/browsers'
 import { MAX_PARALLEL } from '../../shared/schedule'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
+import { AppClear } from './AppPicker'
 import { BrowserSelect } from './BrowserSelect'
 import { ProfileOption } from './ProfileOption'
 import { ScheduleForm } from './ScheduleForm'
@@ -14,11 +15,13 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   features: string[]
   tags: string[]
+  /** Há algum teste de aplicativo salvo. */
+  apps: boolean
   notify: (notice: Notice | null) => void
 }
 
 /** Um botão com o resumo do que está escolhido. As opções abrem por cima da lista. */
-export function RunOptions({ settings, save, features, tags, notify }: Props) {
+export function RunOptions({ settings, save, features, tags, apps, notify }: Props) {
   const id = useId()
   const external = settings.testBrowser !== 'embutido'
   const onProfile = settings.testProfile && keepsProfile(settings.testBrowser)
@@ -95,6 +98,13 @@ export function RunOptions({ settings, save, features, tags, notify }: Props) {
             )}
             <VideoOption checked={settings.testVideo} onChange={(testVideo) => save({ testVideo })} notify={notify} />
           </>
+        )}
+        {apps && (
+          <fieldset>
+            <legend>Testes de aplicativo</legend>
+            <p className="hint">Rodam no celular conectado, um por vez.</p>
+            <AppClear settings={settings} save={save} />
+          </fieldset>
         )}
         <ScheduleForm
           schedule={settings.schedule}

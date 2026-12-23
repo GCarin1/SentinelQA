@@ -3,7 +3,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { dataNames } from '../../shared/data'
 import type { Method } from '../../shared/methods'
 import { withoutDocuments } from '../../shared/documents'
-import { gherkinLines, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
+import { gherkinLines, isAppStep, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -42,7 +42,10 @@ export function MethodsPage({ methods, tests, settings, busy, views, notify, rel
         <ul className="bug-list scroll">
           {methods.map(({ name, steps }) => (
             <li key={name}>
-              <button aria-current={name === method.name ? 'true' : undefined} onClick={() => void canLeave().then((yes) => yes && setSelected(name))}>
+              <button
+                aria-current={name === method.name ? 'true' : undefined}
+                onClick={() => void canLeave().then((yes) => yes && setSelected(name))}
+              >
                 <Blocks size={15} aria-hidden />
                 <div>
                   <span>{name}</span>
@@ -89,6 +92,7 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O método guarda e usa o valor real.
   const { methods, names: documents } = settings.mask ? withoutDocuments({ steps: [] }, [method]) : { methods: [method], names: [] }
   const shown = methods[0]!
+  const onApp = method.steps.some(isAppStep)
   const code = methodsToPlaywright([shown], [...names, ...documents])
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const save = (next: { name: string; steps: LeafStep[] }, text: string) =>
@@ -154,9 +158,11 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
           <button disabled={busy || editing} onClick={() => setName(method.name)}>
             <Pencil size={14} aria-hidden /> Renomear
           </button>
-          <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-            <Code size={14} aria-hidden /> {showCode ? 'Ver passos' : 'Ver código'}
-          </button>
+          {!onApp && (
+            <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+              <Code size={14} aria-hidden /> {showCode ? 'Ver passos' : 'Ver código'}
+            </button>
+          )}
           {showCode && (
             <button
               onClick={() => void navigator.clipboard.writeText(code).then(() => notify({ kind: 'ok', text: 'Código copiado.' }), fail)}
@@ -175,6 +181,7 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
           examples={null}
           data={names}
           params={method.params}
+          app={onApp}
           cancel={() => setEditing(false)}
           save={(steps) =>
             save({ name: method.name, steps: steps as LeafStep[] }, 'Método salvo. Execute os testes que o usam para conferir.')

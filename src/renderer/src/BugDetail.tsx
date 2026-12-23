@@ -1,7 +1,7 @@
 import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiOf, originText, placeOf } from '../../shared/bug-list'
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { placeOf as whereRan } from '../../shared/browsers'
 import type { TestCase } from '../../shared/steps'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import {
@@ -246,7 +246,7 @@ export function BugDetail({
         {retest?.run && (
           <div className="suggestion" role="group" aria-label="Resultado do reteste">
             <p>
-              O teste {retest.run.ok ? 'passou' : 'falhou'} no {BROWSER_LABEL[retest.run.browser]}
+              O teste {retest.run.ok ? 'passou' : 'falhou'} no {whereRan(retest.run)}
               {retest.run.environment && `, em ${retest.run.environment}`}.{' '}
               {suggestion === bug.status ? `O bug continua ${label(bug.status)}.` : `Sugestão: marcar como ${label(suggestion)}.`}
             </p>

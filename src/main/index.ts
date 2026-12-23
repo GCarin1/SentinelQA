@@ -10,6 +10,7 @@ import { checkLimits } from '../shared/budget'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
+import { AppCapture } from './android/capture'
 import type { HelperFiles } from './android/helper'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
@@ -33,7 +34,7 @@ import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
 import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkEnvironments } from '../shared/environments'
-import { openMethods, reuseMethods } from '../shared/methods'
+import { isAppTest, openMethods, reuseMethods } from '../shared/methods'
 import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
 import { requestToTest, toCurl, toHar } from '../shared/network'
@@ -219,8 +220,18 @@ async function createWindow(): Promise<void> {
     })
     notification.show()
   }
+  const android = new Android({
+    folder: join(app.getPath('userData'), 'android'),
+    files: helperFiles(),
+    request,
+    toFrame,
+    masked: () => store.settings().mask,
+    onState: (state) => emit('android', state),
+    onFrame: (frame) => emit('androidFrame', frame),
+    onNotice: (text) => emit('notice', { ok: false, text }),
+  })
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
-  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles)
+  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, android)
   automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
   const testsOf = (feature: string) => store.tests().filter((test) => inGroup(test, feature))
   const scheduler = new Scheduler(async ({ feature }) => {
@@ -230,12 +241,21 @@ async function createWindow(): Promise<void> {
     }
     try {
       const result = await automation.runTests(testsOf(feature))
-      report(result.failed.length === 0, describeBatch(result))
+      report(result.failed.length === 0 && !result.skipped, describeBatch(result))
     } catch (error) {
       if (!window.isDestroyed()) report(false, `não terminou. ${(error as Error).message}`)
     }
   })
-  const recorder = new Recorder(
+  const capture = new AppCapture(android, () => store.settings().appClear)
+  const appRecorder: Recorder = new Recorder(
+    capture,
+    () => android.use('gravacao', () => appRecorder.lost()),
+    (test) => store.addTest(test),
+    (state) => emit('recording', state),
+    () => store.settings().mask,
+    (steps) => reuseMethods(steps, store.methods()),
+  )
+  const siteRecorder = new Recorder(
     browser,
     () => automation.holdEmbedded(),
     (test) => store.addTest(test),
@@ -243,6 +263,8 @@ async function createWindow(): Promise<void> {
     () => store.settings().mask,
     (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
   )
+  /** A gravação em andamento. Só há uma por vez. */
+  const recorder = () => (appRecorder.state ? appRecorder : siteRecorder)
   const updater = new Updater(
     (state) => emit('update', state),
     () => store.settings().updateChannel,
@@ -333,17 +355,6 @@ async function createWindow(): Promise<void> {
     return store.settings().mask ? maskRequest(request) : request
   }
 
-  const android = new Android({
-    folder: join(app.getPath('userData'), 'android'),
-    files: helperFiles(),
-    request,
-    toFrame,
-    masked: () => store.settings().mask,
-    onState: (state) => emit('android', state),
-    onFrame: (frame) => emit('androidFrame', frame),
-    onNotice: (text) => emit('notice', { ok: false, text }),
-  })
-
   const api: Api = {
     androidWatch: async (on) => android.watch(on === true),
     androidDownload: () => android.download(),
@@ -375,7 +386,7 @@ async function createWindow(): Promise<void> {
       return canceled || !filePaths[0] ? null : android.saveMap(filePaths[0])
     },
     async navigate(url) {
-      recorder.opened(normalizeUrl(url))
+      siteRecorder.opened(normalizeUrl(url))
       store.saveSettings({ lastUrl: await browser.navigate(url) })
       return !browser.failedToOpen
     },
@@ -388,13 +399,24 @@ async function createWindow(): Promise<void> {
       store.saveSettings({ viewport })
     },
     setInspecting: (on) => browser.setInspecting(on),
-    startRecording: (into) => recorder.start(into),
-    takeRecording: () => recorder.take(),
+    async startRecording(into) {
+      if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
+      await siteRecorder.start(into)
+    },
+    async startAppRecording() {
+      if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
+      if (android.state.link !== 'conectado') throw new Error('Nenhum celular conectado.')
+      await appRecorder.start()
+    },
+    takeRecording: () => recorder().take(),
     pickElement: () => browser.pickOnce(),
-    recordCheck: () => recorder.check(),
-    undoRecording: async () => recorder.undo(),
-    finishRecording: (feature, name) => recorder.finish(feature, name),
-    discardRecording: () => recorder.discard(),
+    recordCheck: () => recorder().check(),
+    async undoRecording() {
+      if (appRecorder.state) await capture.settled()
+      recorder().undo()
+    },
+    finishRecording: (feature, name) => recorder().finish(feature, name),
+    discardRecording: () => recorder().discard(),
     clearLogs: async () => browser.clearLogs(),
     requestDetail: async (id) => browser.detail(id),
     async reportRequest(id) {
@@ -629,6 +651,7 @@ async function createWindow(): Promise<void> {
     hasVideoRecorder: async () => hasVideoRecorder(),
     downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
     async reportTest(id) {
+      if (isAppTest(store.test(id), store.methods())) throw new Error('O relato de bug a partir de um aplicativo ainda não está disponível.')
       const { environments, viewport } = store.settings()
       const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport)
       const image = store.failureImage(id)
@@ -883,7 +906,7 @@ async function createWindow(): Promise<void> {
     browser.emitPage()
     emit('update', updater.state)
     emit('agents', automation.agents)
-    emit('recording', recorder.state)
+    emit('recording', recorder().state)
     emit('simulations', browser.simulations)
     emit('unseenBugs', store.unseenBugs())
     emit('ide', desk.state)

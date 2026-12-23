@@ -1,4 +1,4 @@
-import { BROWSER_LABEL } from './browsers'
+import { placeOf } from './browsers'
 import { redact, secretColumns } from './data'
 import { inEnvironment, type Environment } from './environments'
 import { gherkinLines, type TestCase } from './steps'
@@ -39,7 +39,7 @@ export function bugFromFailure(test: TestCase, environments: Environment[], defa
       pageUrl: clean(run.failedPage?.url || (opened?.action === 'abrir' ? opened.url : '')),
       pageTitle: '',
       viewport: run.failedPage?.viewport ?? test.viewport ?? defaultViewport,
-      userAgent: BROWSER_LABEL[run.browser],
+      userAgent: placeOf(run),
       capturedAt: run.startedAt,
       element: null,
       request: null,

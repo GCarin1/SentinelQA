@@ -54,6 +54,15 @@ export class FakeAndroid {
   typed = ''
   scrolled = 0
   black = false
+  /** Mostra também a senha, o resultado e um desenho sem nome no carrinho. */
+  full = false
+  focus: 'cupom' | 'senha' = 'cupom'
+  password = ''
+  applied = ''
+  keyboard = false
+  /** Dá um erro ao abrir o carrinho. */
+  broken = false
+  cleared = 0
   installReply: string[] = []
   private server!: Server
   private runners = new Set<ServerResponse>()
@@ -110,14 +119,39 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
     if (this.screen === 'carrinho')
       return tree([
         { tag: 'android.widget.TextView', at: { text: 'Carrinho' }, box: [20, 40, 200, 40] },
-        { tag: 'android.widget.EditText', at: { 'resource-id': 'exemplo.loja:id/cupom', text: this.typed || 'Cupom', hint: 'Cupom', 'showing-hint': String(!this.typed), clickable: 'true', focused: 'true' }, box: [20, 120, 320, 50] },
+        { tag: 'android.widget.EditText', at: { 'resource-id': 'exemplo.loja:id/cupom', text: this.typed || 'Cupom', hint: 'Cupom', 'showing-hint': String(!this.typed), clickable: 'true', focused: String(this.focus === 'cupom') }, box: [20, 120, 320, 50] },
         { tag: 'android.widget.Button', at: { 'content-desc': 'Aplicar cupom', clickable: 'true' }, box: [20, 200, 120, 50] },
+        ...(this.full
+          ? [
+              { tag: 'android.widget.EditText', at: { 'resource-id': 'exemplo.loja:id/senha', text: '•'.repeat(this.password.length), hint: 'Senha', password: 'true', clickable: 'true', focused: String(this.focus === 'senha') }, box: [20, 270, 320, 50] as View['box'] },
+              { tag: 'android.widget.TextView', at: { 'resource-id': 'exemplo.loja:id/resultado', text: this.applied }, box: [20, 340, 320, 40] as View['box'] },
+              { tag: 'android.widget.ImageView', at: { clickable: 'true' }, box: [20, 400, 320, 120] as View['box'] },
+            ]
+          : []),
       ])
     return tree([
       { tag: 'android.widget.TextView', at: { text: 'Produtos' }, box: [20, 40, 200, 40] },
       { tag: 'android.widget.Button', at: { 'resource-id': 'exemplo.loja:id/carrinho', text: 'Ver carrinho', clickable: 'true' }, box: [20, 100, 200, 50] },
       ...Array.from({ length: 5 }, (_, index) => ({ tag: 'android.widget.TextView', at: { text: `Item ${index + 1 + this.scrolled}` }, box: [20, 200 + index * 90, 320, 60] as View['box'] })),
     ])
+  }
+
+  private write(change: (text: string) => string): void {
+    if (this.focus === 'senha') this.password = change(this.password)
+    else this.typed = change(this.typed)
+  }
+
+  private touch(y: number): void {
+    const inside = (top: number) => y >= top && y < top + 50
+    if (this.front !== 'exemplo.loja') return
+    if (this.screen === 'inicio') {
+      if (!inside(100)) return
+      if (this.broken) this.front = 'launcher.exemplo'
+      else this.screen = 'carrinho'
+      return
+    }
+    if (inside(120) || (this.full && inside(270))) Object.assign(this, { focus: inside(120) ? 'cupom' : 'senha', keyboard: true })
+    if (inside(200)) this.applied = `Cupom ${this.typed} aplicado`
   }
 
   private command(args: string[], response: ServerResponse): void {
@@ -133,12 +167,23 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
       response.on('close', () => this.runners.delete(response))
       return
     }
-    if (shell?.startsWith('am force-stop')) this.stopRunners()
+    if (shell?.startsWith('am force-stop io.appium')) this.stopRunners()
     if (shell?.startsWith('am start')) this.front = 'exemplo.loja'
+    if (shell === 'am force-stop exemplo.loja' || shell === 'pm clear exemplo.loja') {
+      Object.assign(this, { screen: 'inicio', typed: '', password: '', applied: '', scrolled: 0, focus: 'cupom', keyboard: false })
+      if (shell.startsWith('pm')) this.cleared++
+    }
+    if (shell?.startsWith('pidof')) return void reply(this.front === 'exemplo.loja' ? '4321\n' : '')
+    if (shell?.startsWith('dumpsys input_method')) return void reply(`    mInputShown=${this.keyboard}\n`)
+    if (shell === 'input keyevent 4' && this.keyboard) {
+      this.keyboard = false
+      return void reply('')
+    }
+    if (shell === 'input keyevent 67') this.write((text) => text.slice(0, -1))
     if (shell === 'input keyevent 3') this.front = 'launcher.exemplo'
     if (shell === 'input keyevent 4') this.screen = 'inicio'
     if (shell?.startsWith('input swipe')) this.scrolled += 3
-    if (shell?.startsWith('input text ')) this.typed += shell.slice(12, -1).replace(/%s/g, ' ')
+    if (shell?.startsWith('input text ')) this.write((text) => text + shell.slice(12, -1).replace(/%s/g, ' '))
     if (line.includes(' forward tcp:0')) return void reply(`${this.port}\n`)
     if (line.endsWith('exec-out screencap -p')) return void reply(stripes(WIDTH, HEIGHT, this.screen === 'inicio' ? 90 : 160, this.black))
     if (args[2] === 'install' && args.at(-1)!.includes('loja')) {
@@ -164,8 +209,8 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
     if (command !== '/source') this.calls.push({ path: command, body: data })
     if (command === '/source') return void value(this.xml())
     if (command === '/element/active') return void value({ ELEMENT: 'campo' })
-    if (command === '/element/campo/value') this.typed = data.text
-    if (command === '/appium/gestures/click' && this.screen === 'inicio' && data.offset.y >= 100 && data.offset.y < 150) this.screen = 'carrinho'
+    if (command === '/element/campo/value') this.write(() => data.text)
+    if (command === '/appium/gestures/click') this.touch(data.offset.y)
     value(null)
   }
 }

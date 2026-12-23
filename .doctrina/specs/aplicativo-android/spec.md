@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -78,6 +78,12 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - Quando a pessoa escolhe uma pasta para o mapa, o sistema deve gravar nela as imagens, um resumo em Markdown, uma planilha, um JSON e os localizadores em Python, e atualizá-la a cada tela nova.
 - Quando a conexão cai durante o mapa, o sistema deve retomar o mesmo mapa assim que o celular volta.
 - Quando a pessoa sai da página por um minuto sem um mapa em andamento, ou fecha o aplicativo, o sistema deve encerrar o auxiliar no celular.
+- Quando a pessoa grava no aplicativo, o sistema deve abri-lo do começo e transformar cada toque, toque longo, texto e verificação em um passo, sem IA.
+- Quando a pessoa rola a tela durante a gravação e usa um elemento em seguida, o sistema deve gravar a rolagem até esse elemento.
+- Quando o toque gravado não tem um elemento que o identifique, o sistema deve gravar a posição e avisar que ela pode falhar em outro aparelho.
+- Quando um teste de aplicativo é executado, o sistema deve abrir o aplicativo do começo no aparelho conectado e repetir os passos sem chamar um modelo.
+- Quando o aplicativo fecha sozinho ou para de responder durante um passo, o sistema deve dizer isso no motivo da falha.
+- Quando não há aparelho para os testes de aplicativo de um grupo, o sistema deve informar quantos não foram executados, sem contá-los como falha.
 
 ### State-driven
 
@@ -85,6 +91,9 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 
 - O sistema não deve guardar no mapa o que foi digitado em campos, nem telas de outros aplicativos.
 - O sistema não deve encerrar um serviço adb que ele não abriu.
+- O sistema não deve limpar os dados do aplicativo antes de um teste ou de uma gravação sem que a pessoa ligue essa opção.
+- O sistema não deve aceitar toques da pessoa na imagem do celular enquanto um teste o usa.
+- O sistema não deve mostrar, nos passos gravados, a senha digitada em um campo de senha.
 
 ### Optional
 
@@ -134,6 +143,13 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 8. [verified] O texto digitado e outros aplicativos ficam fora do mapa — verified by `test/e2e-android.test.ts`, `test/android.test.ts`
 9. [verified] O mapa é retomado quando o cabo volta — verified by `test/e2e-android.test.ts`
 10. [verified] Fechar o aplicativo encerra o auxiliar no celular — verified by `test/e2e-android.test.ts`
+11. [verified] A gravação vira um teste em Gherkin que passa ao ser executado sem IA — verified by `test/e2e-android-tests.test.ts`
+12. [verified] O passo acha o elemento pelo identificador, pela descrição, pelo texto ou pela dica, e rola a tela até ele quando preciso — verified by `test/android-driver.test.ts`
+13. [verified] Um toque sem elemento é gravado pela posição, com aviso — verified by `test/android-driver.test.ts`, `test/e2e-android-tests.test.ts`
+14. [verified] O fechamento do aplicativo aparece como motivo da falha do passo — verified by `test/android-driver.test.ts`
+15. [verified] Sem aparelho, o grupo informa os testes de aplicativo que não rodaram e executa os outros — verified by `test/e2e-android-tests.test.ts`
+16. [verified] Os dados do aplicativo só são limpos com a opção ligada — verified by `test/e2e-android-tests.test.ts`
+17. [verified] A senha gravada não aparece nos passos e fica fora da exportação — verified by `test/e2e-android-tests.test.ts`
 
 ## Maturity
 

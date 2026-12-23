@@ -1,0 +1,149 @@
+{
+  "change": "0056-gravar-reexecutar-testes-aplicativo",
+  "title": "Gravar e reexecutar testes em aplicativo Android",
+  "lane": "product",
+  "why": "Gravar e reexecutar testes em aplicativo Android",
+  "requirements": [
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando a pessoa grava no aplicativo, o sistema deve abri-lo do começo e transformar cada toque, toque longo, texto e verificação em um passo, sem IA."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando a pessoa rola a tela durante a gravação e usa um elemento em seguida, o sistema deve gravar a rolagem até esse elemento."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o toque gravado não tem um elemento que o identifique, o sistema deve gravar a posição e avisar que ela pode falhar em outro aparelho."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando um teste de aplicativo é executado, o sistema deve abrir o aplicativo do começo no aparelho conectado e repetir os passos sem chamar um modelo."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o aplicativo fecha sozinho ou para de responder durante um passo, o sistema deve dizer isso no motivo da falha."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando não há aparelho para os testes de aplicativo de um grupo, o sistema deve informar quantos não foram executados, sem contá-los como falha."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "O sistema não deve limpar os dados do aplicativo antes de um teste ou de uma gravação sem que a pessoa ligue essa opção."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "O sistema não deve aceitar toques da pessoa na imagem do celular enquanto um teste o usa."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "O sistema não deve mostrar, nos passos gravados, a senha digitada em um campo de senha."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o teste é de aplicativo, o sistema deve exportá-lo só em Gherkin e mostrar o aparelho no lugar do navegador."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve salvar um teste que mistura passos de site e de aplicativo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A gravação vira um teste em Gherkin que passa ao ser executado sem IA",
+      "proof": "test/e2e-android-tests.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O passo acha o elemento pelo identificador, pela descrição, pelo texto ou pela dica, e rola a tela até ele quando preciso",
+      "proof": "test/android-driver.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Um toque sem elemento é gravado pela posição, com aviso",
+      "proof": "test/android-driver.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O fechamento do aplicativo aparece como motivo da falha do passo",
+      "proof": "test/android-driver.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Sem aparelho, o grupo informa os testes de aplicativo que não rodaram e executa os outros",
+      "proof": "test/e2e-android-tests.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Os dados do aplicativo só são limpos com a opção ligada",
+      "proof": "test/e2e-android-tests.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A senha gravada não aparece nos passos e fica fora da exportação",
+      "proof": "test/e2e-android-tests.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste de aplicativo é exportado sem arquivo Playwright, e passos de site e de aplicativo não se misturam",
+      "proof": "test/app-steps.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Passos e localizadores de aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/app-steps.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Motor no celular, reserva do aparelho e execução em grupo",
+      "kind": "run",
+      "command": "npx vitest run test/android-driver.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Gravação e telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-tests.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/steps.ts",
+      "src/shared/locators.ts",
+      "src/shared/android.ts",
+      "src/shared/editing.ts",
+      "src/main/android/driver.ts",
+      "src/main/android/port.ts",
+      "src/main/automation.ts",
+      "src/main/android/capture.ts",
+      "src/main/recorder.ts",
+      "src/renderer/src/AppPage.tsx"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

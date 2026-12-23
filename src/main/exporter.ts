@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
 import { withoutDocuments } from '../shared/documents'
-import type { Method } from '../shared/methods'
+import { isAppTest, type Method } from '../shared/methods'
 import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
@@ -84,6 +84,8 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   }
   const file = join(targetDir, `${name}.feature`)
   writeFileSync(file, toGherkin(safe))
+  // Um teste de aplicativo não tem código Playwright.
+  if (isAppTest(safe, methods)) return file
   writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names, methods))
   if (safe.steps.some(({ action }) => action === 'usar')) writeMethods(join(targetDir, METHODS_FILE), methodsToPlaywright(methods, names))
   return file

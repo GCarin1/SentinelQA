@@ -13,7 +13,7 @@ interface Props {
   onSaved: (test: TestCase) => void
 }
 
-export function RecordPanel({ recording: { lines, hasCheck, warning }, picking, notify, onSaved }: Props) {
+export function RecordPanel({ recording: { lines, hasCheck, warning, where }, picking, notify, onSaved }: Props) {
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
@@ -48,7 +48,10 @@ export function RecordPanel({ recording: { lines, hasCheck, warning }, picking, 
           </div>
         </div>
       )}
-      <p className="hint">Use o site ao lado. Cada ação vira um passo, sem IA.</p>
+      <p className="hint">
+        {where === 'site' ? 'Use o site ao lado.' : 'Use o celular ao lado e digite pelo teclado do computador.'} Cada ação vira um passo,
+        sem IA.
+      </p>
       <ol className="steps scroll">
         {lines.map((line, index) => (
           <li key={index} ref={index === lines.length - 1 ? end : undefined}>
@@ -56,9 +59,16 @@ export function RecordPanel({ recording: { lines, hasCheck, warning }, picking, 
           </li>
         ))}
       </ol>
-      {warning && <p className="warning-text" role="status">{warning}</p>}
+      {warning && (
+        <p className="warning-text" role="status">
+          {warning}
+        </p>
+      )}
       <div className="row wrap">
-        <button aria-pressed={picking} onClick={() => act(picking ? sentinel.setInspecting(false) : sentinel.recordCheck())}>
+        <button
+          aria-pressed={picking}
+          onClick={() => act(picking && where === 'site' ? sentinel.setInspecting(false) : sentinel.recordCheck())}
+        >
           {picking ? 'Clique no resultado' : 'Verificar elemento'}
         </button>
         <button disabled={lines.length < 2} onClick={() => act(sentinel.undoRecording())}>

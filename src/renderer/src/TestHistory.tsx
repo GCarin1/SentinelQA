@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { placeOf } from '../../shared/browsers'
 import { isUnstable, resultChanges, type PastRun } from '../../shared/history'
 import { StatusIcon } from './ui/Badge'
 
@@ -17,7 +17,7 @@ export function TestHistory({ runs }: { runs: PastRun[] }) {
       </summary>
       {isUnstable(runs) && (
         <p className="hint">
-          Teste instável: o resultado mudou {resultChanges(runs)} vezes no mesmo navegador e ambiente. Procure dados que mudam
+          Teste instável: o resultado mudou {resultChanges(runs)} vezes no mesmo ambiente e navegador ou aparelho. Procure dados que mudam
           entre execuções ou um defeito que só aparece às vezes.
         </p>
       )}
@@ -28,7 +28,7 @@ export function TestHistory({ runs }: { runs: PastRun[] }) {
               <StatusIcon tone={run.ok ? 'ok' : 'erro'} /> {run.ok ? 'Passou' : 'Falhou'}
             </span>
             <span className="hint">
-              {new Date(run.startedAt).toLocaleString('pt-BR')}, {BROWSER_LABEL[run.browser]}
+              {new Date(run.startedAt).toLocaleString('pt-BR')}, {placeOf(run)}
               {run.environment && `, ${run.environment}`}, {(run.durationMs / 1000).toFixed(1).replace('.', ',')} s
             </span>
             {run.message && <span className="error-text">{run.message}</span>}

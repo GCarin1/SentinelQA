@@ -1,6 +1,7 @@
 import { LoaderCircle, PackagePlus, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { AndroidApp } from '../../shared/android'
+import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { confirmAction } from './ui/Dialog'
@@ -9,10 +10,22 @@ interface Props {
   current: AndroidApp | null
   connected: boolean
   done: () => void
+  settings: Settings
+  save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
 }
 
-export function AppPicker({ current, connected, done, notify }: Props) {
+export const AppClear = ({ settings, save }: Pick<Props, 'settings' | 'save'>) => (
+  <>
+    <label className="check">
+      <input type="checkbox" checked={settings.appClear} onChange={({ target }) => void save({ appClear: target.checked })} />
+      Limpar os dados do aplicativo antes de cada gravação e de cada teste
+    </label>
+    {settings.appClear && <p className="hint">Logins e tudo o que foi salvo nele neste celular são apagados a cada vez.</p>}
+  </>
+)
+
+export function AppPicker({ current, connected, done, settings, save, notify }: Props) {
   const [apps, setApps] = useState<string[] | null>(null)
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState<'instalando' | 'abrindo' | null>(null)
@@ -65,6 +78,7 @@ export function AppPicker({ current, connected, done, notify }: Props) {
         </button>
       </div>
       <p className="hint">Se o aplicativo já estiver no celular, ele é atualizado e os dados continuam.</p>
+      <AppClear settings={settings} save={save} />
       <label className="search">
         <Search size={15} aria-hidden />
         <input

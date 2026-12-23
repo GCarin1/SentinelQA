@@ -17,6 +17,7 @@ import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../
 import type { ElementMeasures } from '../../shared/element-style'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
+import type { TestCase } from '../../shared/steps'
 import { NO_ANDROID } from '../../shared/android'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
@@ -34,7 +35,8 @@ import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
-export type Page = 'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
+export type Page =
+  'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
 
 const GROUPS = [
   {
@@ -95,6 +97,8 @@ export function App() {
   const batch = useEvent('batch', null)
   const recording = useEvent('recording', null)
   const android = useEvent('android', NO_ANDROID)
+  const siteRecording = recording?.where === 'site' ? recording : null
+  const appRecording = recording?.where === 'aplicativo' ? recording : null
   const [previews, setPreviews] = useState<Record<number, string>>({})
   const [chosenAgent, setChosenAgent] = useState<number | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
@@ -195,6 +199,12 @@ export function App() {
     setMarker(nav.current?.querySelector<HTMLElement>('[aria-current=page]')?.offsetTop ?? null)
   }, [page, ready, settings.compactSidebar])
 
+  const openRecorded = (test: TestCase) => {
+    setOpenTest(test.id)
+    setPage('testes')
+    setNotice({ kind: 'ok', text: `Teste ${test.id} salvo. Execute para conferir.` })
+  }
+
   if (!ready) return null
   const compact = settings.compactSidebar
   return (
@@ -217,7 +227,8 @@ export function App() {
                 onClick={() => void canLeave().then((yes) => yes && setPage(id))}
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
-                {id === 'navegador' && recording && <i className="dot critica running" title="Gravando" />}
+                {id === 'navegador' && siteRecording && <i className="dot critica running" title="Gravando" />}
+                {id === 'aplicativo' && appRecording && <i className="dot critica running" title="Gravando" />}
                 {id === 'aplicativo' && android.map?.running && <i className="dot critica running" title="Mapeando as telas" />}
                 {id === 'bugs' && unseenBugs > 0 && (
                   <small id="bugs-novos" className="count" aria-hidden title={unseenBugs === 1 ? '1 bug novo' : `${unseenBugs} bugs novos`}>
@@ -260,12 +271,8 @@ export function App() {
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
-          recording={recording}
-          onRecorded={(test) => {
-            setOpenTest(test.id)
-            setPage('testes')
-            setNotice({ kind: 'ok', text: `Teste ${test.id} salvo. Execute para conferir.` })
-          }}
+          recording={siteRecording}
+          onRecorded={openRecorded}
           cover={
             page === 'agente' && agent && agent.browser !== 'embutido' ? (
               <AgentGrid agents={external} previews={previews} selected={agent.id} select={setChosenAgent} />
@@ -308,7 +315,9 @@ export function App() {
           setTestDraft={setTestDraft}
           notify={setNotice}
         />
-        {page === 'aplicativo' && <AppPage state={android} notify={setNotice} />}
+        {page === 'aplicativo' && (
+          <AppPage state={android} recording={appRecording} onRecorded={openRecorded} settings={settings} save={save} notify={setNotice} />
+        )}
         {page === 'testes' && (
           <TestsPage
             selected={openTest}
@@ -338,7 +347,7 @@ export function App() {
             runRetest={(bugId, testId) => void runRetest(bugId, testId)}
             endRetest={() => setRetest(null)}
             testing={testing}
-            browserBusy={embeddedInUse || recording !== null}
+            browserBusy={embeddedInUse || siteRecording !== null}
             openPage={(url, text) => {
               setPage('navegador')
               void sentinel.navigate(url).then(

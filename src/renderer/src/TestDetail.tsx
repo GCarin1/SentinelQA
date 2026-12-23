@@ -20,12 +20,12 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { placeOf } from '../../shared/browsers'
 import { dataNames, secretColumns, withoutSecrets, type Examples } from '../../shared/data'
 import { withoutDocuments } from '../../shared/documents'
 import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
 import { describeLocator } from '../../shared/locators'
-import { expandStep, findMethod, type Method } from '../../shared/methods'
+import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
 import type { PastRun } from '../../shared/history'
 import { describeStep, gherkinLines, scenarioKeyword, toPlaywright, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
@@ -111,6 +111,7 @@ export function TestDetail({
     step.action === 'usar' && !findMethod(methods, step.method) ? [] : expandStep(step, methods),
   )
   const embedded = settings.testBrowser === 'embutido'
+  const onApp = isAppTest(test, methods)
   const failedStep = lastRun && !lastRun.ok ? lastRun.failedStep : null
   const outer = failedStep === null ? undefined : test.steps[failedStep]
   /** O passo que falhou, mesmo quando ele está dentro de um método. */
@@ -118,25 +119,27 @@ export function TestDetail({
   const state = testStatus(test, running)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const saveSteps = (steps: Step[], table: Examples | null) =>
-    sentinel.saveTest({
-      id: test.id,
-      feature: test.feature,
-      name: test.name,
-      folder: test.folder ?? '',
-      tags: test.tags ?? [],
-      covers: test.covers ?? [],
-      steps,
-      examples: table,
-    }).then((next) => {
-      replace(next)
-      setRepair(null)
-      edit(false)
-    })
+    sentinel
+      .saveTest({
+        id: test.id,
+        feature: test.feature,
+        name: test.name,
+        folder: test.folder ?? '',
+        tags: test.tags ?? [],
+        covers: test.covers ?? [],
+        steps,
+        examples: table,
+      })
+      .then((next) => {
+        replace(next)
+        setRepair(null)
+        edit(false)
+      })
   const run = async () => {
     if (draft) await saveSteps(draft.steps, draft.examples)
     else if (editingSteps) edit(false)
     setRepair(null)
-    if (embedded && settings.testWatch) watch()
+    if (embedded && settings.testWatch && !onApp) watch()
     replace(await sentinel.runTest(test.id))
   }
   const remove = async () => {
@@ -208,9 +211,9 @@ export function TestDetail({
             <p className="hint">
               {test.folder && `${test.folder}, `}
               {shown.feature}
-              {test.viewport && `, ${test.viewport.width} x ${test.viewport.height}`}
+              {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
               {lastRun &&
-                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${BROWSER_LABEL[lastRun.browser]}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
             </p>
             {moving && (
               <FolderForm
@@ -269,7 +272,7 @@ export function TestDetail({
               <button onClick={() => void sentinel.stopTest(test.id)}>
                 <Square size={13} aria-hidden /> Interromper
               </button>
-              {embedded && (
+              {embedded && !onApp && (
                 <button onClick={watch}>
                   <Eye size={14} aria-hidden /> Assistir
                 </button>
@@ -280,16 +283,18 @@ export function TestDetail({
               <Play size={14} aria-hidden /> {draft ? 'Salvar e executar' : 'Executar'}
             </button>
           )}
-          <select
-            aria-label="Exibição"
-            title="Vale para todos os testes"
-            disabled={busy}
-            value={(embedded ? settings.testWatch : settings.testWindow) ? 'tela' : 'fundo'}
-            onChange={({ target }) => void save({ [embedded ? 'testWatch' : 'testWindow']: target.value === 'tela' })}
-          >
-            <option value="fundo">Em segundo plano</option>
-            <option value="tela">Mostrar na tela</option>
-          </select>
+          {!onApp && (
+            <select
+              aria-label="Exibição"
+              title="Vale para todos os testes"
+              disabled={busy}
+              value={(embedded ? settings.testWatch : settings.testWindow) ? 'tela' : 'fundo'}
+              onChange={({ target }) => void save({ [embedded ? 'testWatch' : 'testWindow']: target.value === 'tela' })}
+            >
+              <option value="fundo">Em segundo plano</option>
+              <option value="tela">Mostrar na tela</option>
+            </select>
+          )}
           {editingSteps ? (
             <button onClick={() => void canLeave().then((yes) => yes && edit(false))}>
               <ArrowLeft size={14} aria-hidden /> Voltar ao teste
@@ -299,9 +304,11 @@ export function TestDetail({
               <ListOrdered size={14} aria-hidden /> Editar passos
             </button>
           )}
-          <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-            <Code size={14} aria-hidden /> {showCode ? (editingSteps ? 'Ver passos' : 'Ver Gherkin') : 'Ver código'}
-          </button>
+          {!onApp && (
+            <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+              <Code size={14} aria-hidden /> {showCode ? (editingSteps ? 'Ver passos' : 'Ver Gherkin') : 'Ver código'}
+            </button>
+          )}
           <Menu label="Mais">
             <MenuItem
               icon={<Download size={14} aria-hidden />}
@@ -350,6 +357,7 @@ export function TestDetail({
             examples={examples ?? null}
             data={names}
             methods={methods}
+            app={onApp}
             onDraft={setDraft}
             cancel={() => edit(false)}
             save={(steps, table) =>
@@ -463,54 +471,58 @@ export function TestDetail({
       {lastRun && !lastRun.ok && !running && !editingSteps && (
         <section className="failure" aria-label="Falha">
           <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
-          <div className="failure-actions">
-            <h3>O que fazer com esta falha</h3>
-            <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>
-            <button disabled={busy || reporting} onClick={() => void report()}>
-              <BugIcon size={14} aria-hidden /> {bugs.length > 0 ? 'Relatar outro bug' : 'Relatar bug'}
-            </button>
-            {bugs.length > 0 && (
-              <p className="hint">
-                Já relatados:
-                {bugs.map(({ id, title }) => (
-                  <button key={id} className="link" title={title} onClick={() => openBug(id)}>
-                    Bug {id}
+          {onApp ? (
+            <p className="hint">Relatar bug e propor correção com IA ainda não funcionam em testes de aplicativo.</p>
+          ) : (
+            <div className="failure-actions">
+              <h3>O que fazer com esta falha</h3>
+              <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>
+              <button disabled={busy || reporting} onClick={() => void report()}>
+                <BugIcon size={14} aria-hidden /> {bugs.length > 0 ? 'Relatar outro bug' : 'Relatar bug'}
+              </button>
+              {bugs.length > 0 && (
+                <p className="hint">
+                  Já relatados:
+                  {bugs.map(({ id, title }) => (
+                    <button key={id} className="link" title={title} onClick={() => openBug(id)}>
+                      Bug {id}
+                    </button>
+                  ))}
+                </p>
+              )}
+              {failed && 'target' in failed && !repair && (
+                <>
+                  <p className="hint">Se a tela mudou de propósito, a IA procura o elemento novo e você aprova a troca.</p>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setRepairing(true)
+                      sentinel
+                        .proposeRepair(test.id)
+                        .then(setRepair)
+                        .catch(fail)
+                        .finally(() => setRepairing(false))
+                    }}
+                  >
+                    <Sparkles size={14} className={repairing ? 'pulse' : undefined} aria-hidden />{' '}
+                    {repairing ? 'Procurando o elemento' : 'Propor correção com IA'}
                   </button>
-                ))}
-              </p>
-            )}
-            {failed && 'target' in failed && !repair && (
-              <>
-                <p className="hint">Se a tela mudou de propósito, a IA procura o elemento novo e você aprova a troca.</p>
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    setRepairing(true)
-                    sentinel
-                      .proposeRepair(test.id)
-                      .then(setRepair)
-                      .catch(fail)
-                      .finally(() => setRepairing(false))
-                  }}
-                >
-                  <Sparkles size={14} className={repairing ? 'pulse' : undefined} aria-hidden />{' '}
-                  {repairing ? 'Procurando o elemento' : 'Propor correção com IA'}
-                </button>
-                {!repairing && (
-                  <AiSelect
-                    label="IA que propõe"
-                    value={usualAi(settings)}
-                    onChange={({ connector, model }) => void save({ connector, models: { ...settings.models, [connector]: model } })}
-                  />
-                )}
-                {repairing && (
-                  <button className="link" onClick={() => void sentinel.stopTest(test.id)}>
-                    Interromper
-                  </button>
-                )}
-              </>
-            )}
-          </div>
+                  {!repairing && (
+                    <AiSelect
+                      label="IA que propõe"
+                      value={usualAi(settings)}
+                      onChange={({ connector, model }) => void save({ connector, models: { ...settings.models, [connector]: model } })}
+                    />
+                  )}
+                  {repairing && (
+                    <button className="link" onClick={() => void sentinel.stopTest(test.id)}>
+                      Interromper
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </section>
       )}
       {repair && failed && 'target' in failed && !editingSteps && (
@@ -524,7 +536,9 @@ export function TestDetail({
           {repair.target.element !== undefined ? (
             <p className="hint">O elemento está guardado em uma tela. A correção vale para todos os testes e fluxos que o usam.</p>
           ) : (
-            repair.method && <p className="hint">O elemento faz parte do fluxo "{repair.method}". A correção vale para todos os testes que o usam.</p>
+            repair.method && (
+              <p className="hint">O elemento faz parte do fluxo "{repair.method}". A correção vale para todos os testes que o usam.</p>
+            )
           )}
           <pre>{`Antes:  ${shownLocator(failed.target.selectors[0])}\nDepois: ${shownLocator(repair.target.selectors[0])}`}</pre>
           <div className="row wrap">
@@ -562,7 +576,7 @@ export function TestDetail({
           </ul>
         </details>
       )}
-      {!editingSteps && (
+      {!editingSteps && !onApp && (
         <details className="covers">
           <summary>
             <ChevronRight size={14} aria-hidden /> <span>Sessão do navegador</span>{' '}

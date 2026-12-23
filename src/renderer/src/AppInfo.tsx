@@ -1,4 +1,4 @@
-import { MapPlus } from 'lucide-react'
+import { CircleDot, MapPlus } from 'lucide-react'
 import type { AndroidApp } from '../../shared/android'
 
 interface Props {
@@ -6,9 +6,11 @@ interface Props {
   hasMap: boolean
   openMap: () => void
   startMap: () => void
+  /** Null enquanto o celular está ocupado. */
+  record: (() => void) | null
 }
 
-export function AppInfo({ app, hasMap, openMap, startMap }: Props) {
+export function AppInfo({ app, hasMap, openMap, startMap, record }: Props) {
   return (
     <aside className="report scroll" aria-label="Aplicativo">
       <header className="row">
@@ -25,12 +27,23 @@ export function AppInfo({ app, hasMap, openMap, startMap }: Props) {
         </div>
       </dl>
       <div className="suggestion">
+        <h3>Gravar um teste</h3>
+        <p>
+          O aplicativo abre do começo, e o que você fizer na imagem do celular vira um teste. Depois, reexecute quando quiser, sem usar IA.
+        </p>
+        <div className="row wrap">
+          <button className="primary" disabled={!record} onClick={() => record?.()}>
+            <CircleDot size={15} aria-hidden /> Começar a gravar
+          </button>
+        </div>
+      </div>
+      <div className="suggestion">
         <h3>Mapear as telas</h3>
         <p>
           Navegue pelo aplicativo, aqui ou no celular. Cada tela entra na lista com a imagem, os elementos, os identificadores e os XPaths.
         </p>
         <div className="row wrap">
-          <button onClick={startMap}>
+          <button disabled={!record} onClick={startMap}>
             <MapPlus size={15} aria-hidden /> {hasMap ? 'Começar outro mapa' : 'Começar o mapa'}
           </button>
           {hasMap && (

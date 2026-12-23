@@ -8,12 +8,13 @@ import {
   Play,
   RotateCcw,
   Search,
+  Smartphone,
   Square,
   Tag,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Method } from '../../shared/methods'
+import { isAppTest, type Method } from '../../shared/methods'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
@@ -106,6 +107,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
     setTag('')
   }
   const all = tests ?? []
+  const isApp = (item: TestCase) => isAppTest(item, methods)
   const past = (id: number) => history[id] ?? []
   const features = [...new Set(all.map((item) => item.feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
   // A funcionalidade escolhida pode ter sido renomeada ou excluída.
@@ -116,7 +118,9 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
     (item) =>
       (!chosenFeature || item.feature === chosenFeature) &&
       (!chosenTag || item.tags?.includes(chosenTag)) &&
-      plain(`${item.name} ${item.feature} ${item.id} ${item.tags?.join(' ') ?? ''}`).includes(plain(search.trim())),
+      plain(`${item.name} ${item.feature} ${item.id} ${item.tags?.join(' ') ?? ''} ${isApp(item) ? 'aplicativo' : ''}`).includes(
+        plain(search.trim()),
+      ),
   )
   const listed = sortTests(
     matching.filter((item) => !result || matchesResult(item, past(item.id), result)),
@@ -182,7 +186,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
       <EmptyState
         Icon={ListChecks}
         title="Nenhum teste salvo"
-        text="Peça um teste ao agente ou grave você mesmo no navegador. Depois, reexecute quando quiser, sem usar IA."
+        text="Peça um teste ao agente ou grave você mesmo, no navegador ou no aplicativo. Depois, reexecute quando quiser, sem usar IA."
       >
         <button className="primary" onClick={goToAgent}>
           Pedir um teste
@@ -219,10 +223,10 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
     notify({ kind: 'ok', text: count === 1 ? 'Teste excluído.' : `${count} testes excluídos.` })
   }
   const run = (items: TestCase[]) => {
-    if (settings.testBrowser === 'embutido' && settings.testWatch) watch()
+    if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
     return sentinel
       .runTests(items.map(({ id }) => id))
-      .then((result) => notify({ kind: result.failed.length ? 'erro' : 'ok', text: describeBatch(result) }))
+      .then((result) => notify({ kind: result.failed.length || result.skipped ? 'erro' : 'ok', text: describeBatch(result) }))
       .catch(fail)
   }
   const countOf = (id: Result | '') => (id ? matching.filter((item) => matchesResult(item, past(item.id), id)).length : matching.length)
@@ -244,7 +248,7 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
             />
           </label>
           <div className="spacer" />
-          <RunOptions settings={settings} save={save} features={features} tags={tags} notify={notify} />
+          <RunOptions settings={settings} save={save} features={features} tags={tags} apps={all.some(isApp)} notify={notify} />
           <button
             className="icon"
             aria-label="Relatório"
@@ -475,6 +479,11 @@ export function TestsPage({ selected, select, progress, batch, settings, save, n
                           <strong className="title">{item.name}</strong>
                           <small>
                             nº {item.id}
+                            {isApp(item) && (
+                              <span className="on-app">
+                                , <Smartphone size={12} aria-hidden /> aplicativo
+                              </span>
+                            )}
                             {item.lastRun && <span className="narrow">, {ago(item.lastRun.startedAt)}</span>}
                             {found > 0 && <b className="narrow new">, {foundText}</b>}
                             {(item.tags?.length ?? 0) > 0 && <span className="wide">, {item.tags!.join(', ')}</span>}

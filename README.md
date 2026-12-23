@@ -90,7 +90,11 @@ Clique na imagem para tocar, segure para um toque longo e use a roda para rolar.
 
 O texto digitado nos campos não entra na lista de elementos, mas pode aparecer nas imagens. Enquanto a página está aberta, o auxiliar aceita comandos também pela rede do celular, então use um Wi-Fi de confiança.
 
-Ainda não há relato de bug, gravação de teste, agente nem chamadas de API para aplicativos. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
+**Gravar teste** abre o aplicativo do começo e transforma em passos o que você fizer na imagem, sem IA. Use a imagem e o teclado do computador: o que for feito direto no celular não é gravado. **Verificar elemento** marca o que o teste deve conferir, e a senha digitada não aparece nos passos. Um toque em algo sem identificador nem texto é gravado pela posição, com um aviso, e pode falhar em outro aparelho.
+
+O teste fica em **Testes**, com os outros, e roda no celular conectado, um por vez. Sem celular, o resumo informa quantos não rodaram. A opção **Limpar os dados do aplicativo**, em **Como executar**, apaga logins e tudo o que o aplicativo salvou no celular antes de cada gravação e de cada teste; ela começa desligada. A exportação é só em Gherkin, sem código Playwright.
+
+Ainda não há relato de bug, vídeo da falha, agente nem chamadas de API para aplicativos. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
 
 ## Conectar a IA
 
