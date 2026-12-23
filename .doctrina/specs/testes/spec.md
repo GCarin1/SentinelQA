@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.20.0
+**Version:** 0.21.0
 
 ## Purpose
 
@@ -73,6 +73,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando existem testes sem telas, o sistema deve propor telas e elementos a partir deles e aplicar só o que o usuário confirmar.
 - Quando o usuário salva um teste sem nenhuma conferência, o sistema deve avisar que ele não confere nada e permitir salvar.
 - Quando o usuário executa ou agenda uma suíte, o sistema deve executar os testes que têm as etiquetas dela.
+- Quando um teste tem o passo de acessibilidade, o sistema deve verificar a página ou o elemento no estado em que o teste os deixou e falhar se houver problema da gravidade escolhida ou maior que não foi aceito.
+- Quando o passo de acessibilidade falha, o sistema deve listar a regra, os elementos e a correção, e permitir relatar cada problema como bug.
+- Quando o usuário aceita um problema de acessibilidade, o sistema deve exigir o motivo, guardar quem aceitou e uma validade opcional, e continuar mostrando o problema no resultado.
 
 ### Unwanted-behavior (must-not)
 
@@ -93,6 +96,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve salvar um teste que mistura passos de site e de aplicativo.
 - O sistema não deve apagar um elemento em uso sem mostrar quais testes e fluxos dependem dele.
 - O sistema não deve alterar um teste salvo ao organizar telas sem a confirmação do usuário.
+- O sistema não deve apresentar uma verificação automática sem problemas como prova de que a página é acessível.
 
 ## Acceptance criteria
 
@@ -159,6 +163,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 61. [verified] Reordenar passos funciona só com o teclado — verified by `test/e2e-builder.test.ts`
 62. [verified] Excluir um elemento em uso mostra os testes afetados e pede confirmação — verified by `test/e2e-builder.test.ts`
 63. [verified] Uma suíte executa só os testes com as etiquetas dela — verified by `test/e2e-builder.test.ts`
+64. [verified] O passo encontra o mesmo problema no navegador embutido e no Chrome — verified by `test/e2e-a11y-step.test.ts`
+65. [verified] Um problema aceito com motivo não derruba o teste, e um novo ou com validade vencida derruba — verified by `test/a11y-step.test.ts`
+66. [verified] Um problema abaixo da gravidade escolhida aparece no resultado sem derrubar o teste — verified by `test/a11y-step.test.ts`
+67. [verified] Um problema do resultado vira bug com regra, elemento e correção — verified by `test/e2e-a11y-step.test.ts`
+68. [verified] O projeto exportado verifica com o mesmo nível, gravidade e problemas aceitos — verified by `test/a11y-step.test.ts`
 
 ## Maturity
 

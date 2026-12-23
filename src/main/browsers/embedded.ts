@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { axe } from '../axe'
 import { nativeImage, session, WebContentsView, type BaseWindow, type NativeImage } from 'electron'
 import { isApi } from '../../shared/network'
 import type {
@@ -42,11 +41,6 @@ const HIGHLIGHT = {
   borderColor: { r: 201, g: 168, b: 106, a: 0.5 },
   marginColor: { r: 190, g: 130, b: 100, a: 0.4 },
 }
-
-/** O verificador tem 1,5 MB, então só é lido quando a pessoa pede. */
-const fromHere = createRequire(__filename)
-let loadedAxe: { source: string; locale: string } | null = null
-const axe = () => (loadedAxe ??= { source: readFileSync(fromHere.resolve('axe-core/axe.min.js'), 'utf8'), locale: readFileSync(fromHere.resolve('axe-core/locales/pt_BR.json'), 'utf8') })
 
 type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
 

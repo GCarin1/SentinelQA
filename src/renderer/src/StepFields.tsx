@@ -1,9 +1,11 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
+import { WCAG_LEVELS, type WcagLevel } from '../../shared/accessibility'
+import { PROBLEM_LEVEL_LABEL, PROBLEM_LEVELS, type ProblemLevel } from '../../shared/problems'
 import { isSecretName, secretHeader } from '../../shared/data'
 import { targetFrom, usualAction, type SiteScreen } from '../../shared/screens'
 import { MAX_SECONDS, type Effect } from '../../shared/simulate'
-import { describeStep, KEYS, METHODS, STATES, type ElementState, type LeafStep, type Step, type Target } from '../../shared/steps'
+import { describeStep, KEYS, METHODS, STATES, type AccessibilityCheck, type ElementState, type LeafStep, type Step, type Target } from '../../shared/steps'
 
 const VALUE_LABEL: Partial<Record<Step['action'], string>> = {
   'ver-texto': 'Texto que aparece',
@@ -96,6 +98,13 @@ export function StepFields({ step, change }: Props) {
               onChange={({ target }) => change({ ...step, ignore: target.value.split('\n') })}
             />
           </label>
+        </div>
+      )
+    case 'ver-acessibilidade':
+      return (
+        <div className="screen-step">
+          {'target' in step && <span>Acessibilidade de "{step.target.label}"</span>}
+          <AccessibilityFields step={step} change={(next) => change({ ...step, ...next })} />
         </div>
       )
     case 'ver-estado':
@@ -301,6 +310,44 @@ function SimulationFields({ step, change }: { step: Extract<LeafStep, { action: 
   )
 }
 
+/** Nível e gravidade. O que a verificação não vê fica dito aqui, antes de alguém confiar demais nela. */
+function AccessibilityFields({
+  step: { level, impact, accepted = [] },
+  change,
+}: {
+  step: AccessibilityCheck
+  change: (next: Pick<AccessibilityCheck, 'level' | 'impact'>) => void
+}) {
+  return (
+    <>
+      <label>
+        Nível da WCAG
+        <select value={level} onChange={({ target }) => change({ level: target.value as WcagLevel, impact })}>
+          {WCAG_LEVELS.map((id) => (
+            <option key={id} value={id}>
+              {id === 'A' ? 'A, o mínimo' : 'AA, o mais pedido'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Falha a partir de
+        <select value={impact} onChange={({ target }) => change({ level, impact: target.value as ProblemLevel })}>
+          {PROBLEM_LEVELS.map((id) => (
+            <option key={id} value={id}>
+              {PROBLEM_LEVEL_LABEL[id]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small className="wide">
+        Encontra só parte dos problemas. Teclado e leitor de tela pedem um teste manual.
+        {accepted.length > 0 && ` Aceitos neste passo: ${accepted.length}. Eles ficam no resultado do teste.`}
+      </small>
+    </>
+  )
+}
+
 const ELEMENT_ACTIONS = {
   clicar: 'Clicar',
   preencher: 'Preencher',
@@ -308,15 +355,17 @@ const ELEMENT_ACTIONS = {
   'ver-elemento': 'Conferir que aparece',
   'ver-valor': 'Conferir o texto',
   'ver-estado': 'Conferir a situação',
+  'ver-acessibilidade': 'Conferir a acessibilidade',
 } as const
 type ElementAction = keyof typeof ELEMENT_ACTIONS
-export type ElementStep = Extract<LeafStep, { action: ElementAction }>
+export type ElementStep = Extract<LeafStep, { action: ElementAction; target: Target }>
 
-export const isElementStep = (step: Step): step is ElementStep => step.action in ELEMENT_ACTIONS
+export const isElementStep = (step: Step): step is ElementStep => step.action in ELEMENT_ACTIONS && 'target' in step
 
 /** Passo com a ação escolhida, aproveitando o valor que já estava escrito. */
 export function elementStep(action: ElementAction, target: Target, value = ''): ElementStep {
   if (action === 'clicar' || action === 'ver-elemento') return { action, target }
+  if (action === 'ver-acessibilidade') return { action, target, level: 'AA', impact: 'serio' }
   if (action === 'ver-estado') return { action, target, state: 'desabilitado' }
   if (action === 'preencher') return { action, target, value, ...(isSecretName(target.label) ? { secret: true } : {}) }
   return { action, target, value }
@@ -398,6 +447,7 @@ export function ElementFields({ step, screens, near, names, change }: ElementPro
             />
           </label>
         )}
+        {step.action === 'ver-acessibilidade' && <AccessibilityFields step={step} change={(next) => change({ ...step, ...next })} />}
         {step.action === 'ver-estado' && (
           <label>
             Situação

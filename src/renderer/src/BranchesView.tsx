@@ -220,7 +220,7 @@ export function BranchesView({ view, branches, switchTo, bring, review, check, l
                   </li>
                 ))}
               </ul>
-              <p className="legend" aria-hidden>
+              <p className="graph-legend" aria-hidden>
                 <span>
                   <i /> versão salva
                 </span>

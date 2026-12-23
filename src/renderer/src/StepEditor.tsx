@@ -17,6 +17,7 @@ export const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Simular a resposta de uma API', step: { action: 'simular', method: '', url: '', effect: 'resposta', status: 500 } },
   { label: 'Voltar às respostas reais', step: { action: 'parar-simulacao' } },
   { label: 'Comparar a tela com a aprovada', step: { action: 'ver-tela', name: '', tolerance: DEFAULT_TOLERANCE } },
+  { label: 'Conferir a acessibilidade da página', step: { action: 'ver-acessibilidade', level: 'AA', impact: 'serio' } },
   { label: 'Pressionar uma tecla', step: { action: 'tecla', value: 'Enter' } },
   { label: 'Abrir outro endereço', step: { action: 'abrir', url: '' } },
   { label: 'Voltar à página anterior', step: { action: 'voltar' } },

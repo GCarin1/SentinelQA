@@ -115,6 +115,18 @@ it('mudar um método vale para todos os testes, e desfazer mantém cada um intei
   expect(checkSteps(store.test(two!).steps)).toHaveLength(6)
 })
 
+it('desfazer um fluxo tira do resultado os problemas, que diriam o passo errado', () => {
+  store.addMethod(enter)
+  const { id } = store.addTest({ feature: 'F', name: 'Problemas', steps: reuseMethods(good, [enter]), viewport: null })
+  store.updateTest(id, { lastRun: { ...failed, problems: [], checked: [{ step: 1, url: 'http://x/' }] } })
+  automation.saveMethod(enter.name, { name: 'Outro nome', steps: store.methods()[0]!.steps })
+  expect(store.test(id).lastRun).toHaveProperty('checked')
+  automation.dissolveMethod('Outro nome')
+  expect(store.test(id).lastRun).toMatchObject({ failedStep: 3 })
+  expect(store.test(id).lastRun).not.toHaveProperty('checked')
+  expect(store.test(id).lastRun).not.toHaveProperty('problems')
+})
+
 it('no relato de bug, os passos do método aparecem um a um até o que falhou', () => {
   const steps = [...reuseMethods(good, [enter])]
   const open = openMethods({ id: 1, feature: 'F', name: 'N', steps, viewport: null, createdAt: '', lastRun: { ...failed, failedPart: 2 } }, [enter])

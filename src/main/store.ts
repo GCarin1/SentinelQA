@@ -453,7 +453,10 @@ export class Store {
   }
 
   /** Troca os passos por outros que fazem o mesmo. O resultado, a captura e o vídeo continuam valendo. */
-  rewriteSteps({ id, steps, lastRun }: Pick<TestCase, 'id' | 'steps' | 'lastRun'>): void {
+  rewriteSteps({ id, steps, lastRun: last }: Pick<TestCase, 'id' | 'steps' | 'lastRun'>): void {
+    // Os problemas dizem o número do passo. Com outra quantidade de passos, apontariam para o errado.
+    const { problems, checked, ...plain } = last ?? {}
+    const lastRun = last && checked && steps.length !== this.test(id).steps.length ? (plain as typeof last) : last
     if (this.project) {
       this.transaction(() => this.project!.editTest(this.project!.uidOf(id)!, (test) => ({ ...test, steps })))
       return this.project.setRun(id, lastRun)

@@ -2,6 +2,7 @@ import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { placeOf } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
+import { countProblems, PROBLEM_LEVEL_LABEL, type ProblemCount } from '../../shared/problems'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
 import { cachedShare, type ContextUse, type TokenUse } from '../../shared/budget'
 import type { Notice } from './App'
@@ -36,6 +37,15 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
   // O período fica junto com os dados: enquanto o novo não chega, a tela segue coerente com o anterior.
   const [loaded, setLoaded] = useState<{ days: number; history: History } | null>(null)
 
+  const [problems, setProblems] = useState<ProblemCount | null>(null)
+
+  useEffect(() => {
+    sentinel.listTests().then(
+      (tests) => setProblems(countProblems('acessibilidade', tests)),
+      (error) => notify({ kind: 'erro', text: messageOf(error) }),
+    )
+  }, [activity])
+
   useEffect(() => {
     let current = true
     sentinel
@@ -67,6 +77,7 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
       <div className="charts">
         <RunsChart key={loaded.days} days={weekly ? byWeek(metrics.days) : metrics.days} weekly={weekly} />
         <SeverityChart metrics={metrics} />
+        {problems && problems.tests > 0 && <ProblemsChart problems={problems} openTest={openTest} />}
       </div>
       <HealthTable key={`saude-${loaded.days}`} health={metrics.health} openTest={openTest} />
       <RunList key={loaded.days} runs={current.runs} />
@@ -278,6 +289,54 @@ function SeverityChart({ metrics }: { metrics: Metrics }) {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+/** Não segue o período: vale a última execução de cada teste, que é como o sistema está agora. */
+function ProblemsChart({ problems: { tests, accepted, levels, failing }, openTest }: { problems: ProblemCount; openTest: (id: number) => void }) {
+  const max = Math.max(1, ...levels.map(({ count }) => count))
+  const none = levels.every(({ count }) => count === 0)
+  return (
+    <section className="chart" aria-label="Problemas de acessibilidade por gravidade">
+      <h3>Problemas de acessibilidade</h3>
+      {none ? (
+        <p className="hint">Nenhum problema encontrado. Isso não prova que as páginas são acessíveis.</p>
+      ) : (
+        <ul className="bars">
+          {levels.map(({ level, count }) => (
+            <li key={level}>
+              <span>{PROBLEM_LEVEL_LABEL[level]}</span>
+              <span className="track">
+                {count > 0 && <i style={{ width: `${(count / max) * 100}%` }} />}
+                <strong>{number.format(count)}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <small>
+        Na última execução de {tests === 1 ? '1 teste' : `${number.format(tests)} testes`} com esse passo.
+        {accepted > 0 && ` Inclui ${number.format(accepted)} ${accepted === 1 ? 'aceito' : 'aceitos'}.`} A verificação automática encontra só
+        parte dos problemas.
+      </small>
+      {failing.length > 0 && (
+        <details>
+          <summary>
+            <ChevronRight size={14} aria-hidden />{' '}
+            {failing.length === 1 ? 'Ver o teste com problemas' : `Ver os ${failing.length} testes com problemas`}
+          </summary>
+          <ul className="links">
+            {failing.map(({ id, name }) => (
+              <li key={id}>
+                <button className="link" onClick={() => openTest(id)}>
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   )

@@ -1,8 +1,11 @@
+import ACCEPTED from './accepted.ts?raw'
+import { IMPACT_OF, wcagTags, type WcagLevel } from './accessibility'
 import type { BrowserId } from './browsers'
 import type { Cover } from './coverage'
 import { secretHeader, type Examples } from './data'
 import { locatorCode } from './locators'
 import type { Method } from './methods'
+import { LIMIT, reaches, PROBLEM_LEVELS, type Accepted, type Problem, type ProblemLevel } from './problems'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
 import type { TestSession } from './session'
@@ -20,6 +23,14 @@ export interface Target {
 /** Situação de um campo ou botão que um teste pode conferir. */
 export const STATES = ['desabilitado', 'habilitado', 'recusado'] as const
 export type ElementState = (typeof STATES)[number]
+
+/** O que a verificação de acessibilidade exige. */
+export interface AccessibilityCheck {
+  level: WcagLevel
+  /** Gravidade a partir da qual o passo falha. */
+  impact: ProblemLevel
+  accepted?: Accepted[]
+}
 
 /** Um passo que o motor executa. */
 export type LeafStep =
@@ -57,6 +68,9 @@ export type LeafStep =
   | { action: 'voltar-tela' }
   /** Compara a tela com a imagem aprovada. A tolerância é a porcentagem de pontos que pode mudar. */
   | { action: 'ver-tela'; name: string; tolerance: number; ignore?: string[] }
+  /** A página, ou só um elemento dela, atende à WCAG. */
+  | ({ action: 'ver-acessibilidade' } & AccessibilityCheck)
+  | ({ action: 'ver-acessibilidade'; target: Target } & AccessibilityCheck)
 
 /** Chamada de um método guardado, com os valores deste teste. */
 export interface UseStep {
@@ -129,6 +143,10 @@ export interface TestRun {
   failedExamples?: number[]
   /** Página aberta no momento da falha. Ausente em execuções de versões anteriores. */
   failedPage?: { url: string; viewport: Viewport }
+  /** O que as verificações do teste encontraram, também quando ele passou. */
+  problems?: Problem[]
+  /** Endereço em que cada verificação rodou, sem os parâmetros, pelo passo. */
+  checked?: { step: number; part?: number; url: string }[]
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`
@@ -192,6 +210,8 @@ export function describeStep(step: Step): string {
       return 'volto a usar as respostas reais'
     case 'ver-tela':
       return `a tela ${quote(step.name)} está igual à aprovada`
+    case 'ver-acessibilidade':
+      return `${'target' in step ? quote(step.target.label) : 'a página'} não tem problema de acessibilidade ${LIMIT[step.impact]}, no nível ${step.level} da WCAG`
     case 'usar': {
       const values = Object.entries(step.values).map(([name, value]) => `${name}: ${step.secret?.includes(name) ? 'a senha de teste' : quote(value)}`)
       return `${step.check ? 'confiro' : 'executo'} ${quote(step.method)}${values.length ? ` (${values.join(', ')})` : ''}`
@@ -342,6 +362,8 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
           step.ignore?.length ? `, mask: [${step.ignore.map((selector) => `page.locator(${JSON.stringify(selector)})`).join(', ')}]` : ''
         } })`,
       ]
+    case 'ver-acessibilidade':
+      return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step.target, js) : null)})`]
     case 'abrir-app':
     case 'tocar':
     case 'segurar':
@@ -361,11 +383,81 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
   }
 }
 
+/** Opções da função do código exportado, com o mesmo nível, a mesma gravidade e os mesmos problemas aceitos. */
+export function accessibilityOptions({ level, impact, accepted = [] }: AccessibilityCheck, element: string | null): string {
+  const known = accepted.map(({ rule, elements, marks, reason, until }) => ({ regra: rule, elementos: elements, ...(marks ? { marcas: marks } : {}), motivo: reason, ...(until ? { ate: until } : {}) }))
+  return `{ ${[
+    `etiquetas: ${JSON.stringify(wcagTags(level))}`,
+    `gravidades: ${JSON.stringify(PROBLEM_LEVELS.filter((item) => reaches(item, impact)).map((item) => IMPACT_OF[item]))}`,
+    ...(element ? [`elemento: ${element}`] : []),
+    ...(known.length ? [`aceitos: ${JSON.stringify(known)}`] : []),
+  ].join(', ')} }`
+}
+
+/** Arquivo da verificação de acessibilidade no código exportado. */
+export const ACCESSIBILITY_FILE = 'acessibilidade.ts'
+const ACCESSIBILITY_IMPORT = `import { verAcessibilidade } from './${ACCESSIBILITY_FILE.replace('.ts', '')}'`
+export const usesAccessibility = (steps: Step[], methods: Method[]): boolean =>
+  steps.some((step) =>
+    step.action === 'usar'
+      ? methods.some(({ name, steps: inner }) => name === step.method && inner.some(({ action }) => action === 'ver-acessibilidade'))
+      : step.action === 'ver-acessibilidade',
+  )
+
+export const ACCESSIBILITY_CODE = `// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Locator, type Page } from '@playwright/test'
+
+export interface Verificacao {
+  etiquetas: string[]
+  gravidades: string[]
+  /** Sem ele, confere a página inteira. */
+  elemento?: Locator
+  /** Problemas conhecidos. Em um elemento novo, ou depois da validade, voltam a falhar. */
+  aceitos?: { regra: string; elementos: string[]; marcas?: string[]; motivo: string; ate?: string }[]
+}
+
+${ACCEPTED.trim()}
+
+/** Encontra só parte dos problemas: teclado e leitor de tela ainda pedem um teste manual. */
+export async function verAcessibilidade(page: Page, { etiquetas, gravidades, elemento, aceitos = [] }: Verificacao): Promise<void> {
+  let verificador = new AxeBuilder({ page }).options({ iframes: false }).withTags(etiquetas)
+  if (elemento) {
+    // O axe não usa este atributo no endereço dos elementos, então a marca não muda o resultado.
+    const caminho = await elemento.evaluate((el) => {
+      const partes: string[] = []
+      for (let no: Element | null = el; no; no = no.getRootNode() instanceof ShadowRoot ? (no.getRootNode() as ShadowRoot).host : null) {
+        no.setAttribute('xmlns', \`alvo-\${partes.length}\`)
+        partes.unshift(\`[xmlns="alvo-\${partes.length}"]\`)
+      }
+      return partes
+    })
+    verificador = verificador.include(caminho.length > 1 ? { fromShadowDom: caminho as [string, string, ...string[]] } : caminho[0]!)
+  }
+  const { violations } = await verificador.analyze()
+  // A marca sai, para a próxima verificação não incluir também este elemento.
+  await elemento?.evaluate((el) => {
+    for (let no: Element | null = el; no; no = no.getRootNode() instanceof ShadowRoot ? (no.getRootNode() as ShadowRoot).host : null) no.removeAttribute('xmlns')
+  })
+  const agora = new Date()
+  const hoje = [agora.getFullYear(), agora.getMonth() + 1, agora.getDate()].map((parte) => String(parte).padStart(2, '0')).join('-')
+  const problemas = violations
+    .filter(({ impact }) => gravidades.includes(impact ?? 'minor'))
+    .flatMap(({ id, help, nodes }) => {
+      const lugares = nodes.map(({ target, html }) => ({ place: placeOf(target as (string | string[])[]), mark: markOf(html) }))
+      const validos = aceitos.filter(({ regra, ate }) => regra === id && (!ate || ate >= hoje)).map(({ elementos, marcas }) => ({ elements: elementos, marks: marcas }))
+      const donos = matchAccepted(validos, lugares)
+      return lugares.filter((_, indice) => donos[indice] === -1).map(({ place }) => \`\${id}: \${help} (\${place})\`)
+    })
+  expect(problemas, 'Problemas de acessibilidade').toEqual([])
+}
+`
+
 /** Campo que o navegador ou o próprio sistema marcou como inválido. */
 export const REFUSED = ':user-invalid, [aria-invalid="true"]'
 
 const RESERVED =
-  /^(?:page|expect|test|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+  /^(?:page|expect|test|verAcessibilidade|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
 export function identifiers(texts: string[]): Map<string, string> {
@@ -406,9 +498,11 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
     ].join('\n')
   })
   const checks = functions.some((code) => code.includes('expect'))
+  const audits = functions.some((code) => code.includes('await verAcessibilidade('))
   return [
     '// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.',
     `import { ${checks ? 'expect, ' : ''}type Page } from '@playwright/test'`,
+    ...(audits ? [ACCESSIBILITY_IMPORT] : []),
     ...functions,
     '',
   ].join('\n')
@@ -426,6 +520,7 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
   return [
     "import { expect, test } from '@playwright/test'",
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
+    ...(test.steps.some(({ action }) => action === 'ver-acessibilidade') ? [ACCESSIBILITY_IMPORT] : []),
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
     ...(test.examples ? rowsAsCode(test.examples, (name) => (/^(CPF|CNPJ)_DE_TESTE/.test(name) ? environment(name) : null)) : []),

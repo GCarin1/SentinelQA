@@ -337,6 +337,10 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .change { display: flex; align-items: flex-start; gap: 4px; margin-top: 8px; }
 .change svg { margin-top: 2px; }
 .charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 12px; }
+.charts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1.9fr) minmax(220px, 1fr) minmax(220px, 1fr); }
+@media (max-width: 1240px) { .charts:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr; } .charts:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; } }
+.chart .links { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
+.chart .links .link { padding-left: 0; text-align: left; white-space: normal; }
 .chart { display: grid; align-content: start; gap: 12px; }
 .legend { display: flex; gap: 14px; color: var(--muted); }
 .legend i { width: 10px; height: 10px; border-radius: 3px; }
@@ -358,7 +362,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .numbers :is(th, td) { padding: 5px 8px 5px 0; text-align: left; border-bottom: 1px solid var(--line); }
 .numbers th { font-weight: 600; color: var(--muted); }
 .bars { display: grid; gap: 14px; margin: 4px 0 0; padding: 0; list-style: none; }
-.bars li { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 10px; color: var(--muted); }
+.bars li { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; color: var(--muted); }
 .bars .track { display: flex; align-items: center; gap: 8px; padding-right: 32px; }
 .bars i { height: 14px; flex: none; border-radius: 0 4px 4px 0; background: var(--passed); transform-origin: left; animation: grow-right 420ms var(--ease) backwards; }
 .bars strong { color: var(--text); font-weight: 600; }
@@ -488,10 +492,10 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 /* ---- Bugs e Testes: lista na largura toda, detalhe ao lado ---- */
 .register { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .register-head { display: grid; gap: 12px; padding: 14px 24px 12px; border-bottom: 1px solid var(--line); }
-.register-head > .row { justify-content: flex-start; min-height: 32px; }
+.register-head > .row { flex-wrap: wrap; justify-content: flex-start; min-height: 32px; }
 .register-head .selects { margin-left: auto; }
 .register-head h2 { white-space: nowrap; font-size: 20px; margin-right: 8px; }
-.register-head .search { flex: 0 1 320px; }
+.register-head .search { flex: 1 1 180px; max-width: 320px; }
 .register-head .segmented { min-width: 210px; }
 .register-head select { width: auto; max-width: 180px; }
 .register-head .tagging input { width: 260px; }
@@ -1012,10 +1016,10 @@ select.severity.critica { border-left-color: var(--error); }
 .graph .on path { stroke: var(--accent); }
 .graph .on circle:not(.local) { fill: var(--accent); }
 .graph-axis { position: absolute; z-index: 1; top: 10px; right: 132px; width: 300px; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-.legend { display: flex; gap: 20px; margin: 12px 24px 0; color: var(--muted); }
-.legend span { display: flex; align-items: center; gap: 7px; }
-.legend i { width: 9px; height: 9px; border-radius: 50%; background: #a9acaf; }
-.legend i.local { background: none; border: 2px solid var(--accent); }
+.graph-legend { display: flex; gap: 20px; margin: 12px 24px 0; color: var(--muted); }
+.graph-legend span { display: flex; align-items: center; gap: 7px; }
+.graph-legend i { width: 9px; height: 9px; border-radius: 50%; background: #a9acaf; }
+.graph-legend i.local { background: none; border: 2px solid var(--accent); }
 .nothing { margin: 6px 24px 16px; }
 .branches-body > aside { display: grid; gap: 16px; align-content: start; padding: 18px 20px; border-left: 1px solid var(--line); background: var(--panel); }
 .branches-body aside h2 { font-size: 16px; overflow-wrap: anywhere; }
@@ -1067,7 +1071,7 @@ select.severity.critica { border-left-color: var(--error); }
 .lineage-versions li span { color: var(--muted); }
 
 @media (max-width: 1240px) {
-  .graph, .graph-axis, .legend { display: none; }
+  .graph, .graph-axis, .graph-legend { display: none; }
   .tree-head, .branch-tree li > button { gap: 14px; }
   .branches-body { grid-template-columns: minmax(0, 1fr) 320px; }
   .stop small { display: none; }
@@ -1081,3 +1085,28 @@ select.severity.critica { border-left-color: var(--error); }
 .publish-steps dl { display: grid; gap: 6px; max-height: 160px; margin: 6px 0; }
 .publish-steps dt { color: var(--text); }
 .publish-steps dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Problemas no resultado de um teste */
+.problems { display: grid; gap: 14px; }
+.problems > header { display: grid; gap: 6px; }
+.pgroup { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.pgroup.none { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; }
+.pgroup > :is(h4, summary) { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; padding: 4px 14px; color: var(--text); font-size: 13px; font-weight: 600; }
+.pgroup > :is(h4, summary) small { font-weight: 400; }
+.pb { border-top: 1px solid var(--line); }
+.pb .badge { flex: none; }
+.pb > summary { min-height: 44px; gap: 10px; padding: 6px 14px; color: var(--text); }
+.pb > summary > span { flex: 1; min-width: 0; }
+.pb > summary > small { flex: none; }
+.pb > .body { display: grid; gap: 12px; padding: 2px 16px 16px 38px; overflow-wrap: anywhere; }
+.pb > .body p { margin: 0; }
+.pb .ev { display: grid; margin: 0; padding: 0; list-style: none; }
+.pb .ev li { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pb .ev li:first-child { border: 0; padding-top: 2px; }
+.pb .ev code { white-space: pre-wrap; }
+.pb .link { padding-left: 0; }
+.pb .lbl { color: var(--muted); font-size: 12px; }
+.pb.flat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 14px; }
+.pb.flat p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.dialog .two input { width: 100%; }

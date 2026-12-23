@@ -23,6 +23,7 @@ import { isPackage } from '../shared/android'
 import { AppDriver } from './android/driver'
 import { agentPhone, type AgentDriver, type AgentPort } from './android/agent'
 import { PhoneUnavailable, type Android } from './android'
+import { checkAccepted, localDay, mergeProblems, sameAccepted, spotsOf, type Accepted, type Problem } from '../shared/problems'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
@@ -393,6 +394,8 @@ export class Automation {
       const started = Date.now()
       let video: string | null = null
       const screens: PendingScreen[] = []
+      const found: Problem[][] = []
+      const checked = new Map<number, string>()
       const app = this.isApp(id)
       let device: string | undefined
       const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
@@ -414,8 +417,13 @@ export class Automation {
       if (app) await runInApp()
       else for (const [example, steps] of rounds.entries()) {
         // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
+        let at = 0
         const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
-          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens)).runAll(steps, controller.signal, async (step) => {
+          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens), (problems, url) => {
+            found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
+            checked.set(at, url)
+          }).runAll(steps, controller.signal, async (step) => {
+            at = step
             await onStep(example, step)
             if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
           })
@@ -448,6 +456,16 @@ export class Automation {
         ...(device ? { device } : {}),
         environment,
         ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
+        ...(checked.size
+          ? {
+              problems: mergeProblems(found).map((problem) => ({
+                ...problem,
+                elements: problem.elements.map(({ place, evidence, fix, mark }) => ({ place: redact(place, test, data), evidence: redact(evidence, test, data), fix: redact(fix, test, data), ...(mark && { mark }) })),
+                ...(problem.rest && { rest: problem.rest.map((element) => ({ ...element, place: redact(element.place, test, data) })) }),
+              })),
+              checked: [...checked].map(([step, url]) => ({ ...test.from[step]!, url: redact(url.replace(/[?#].*$/s, ''), test, data) })),
+            }
+          : {}),
         ...(first && !app ? { failedPage: { url: redact(first.url, test, data), viewport: target.viewport } } : {}),
       }
       this.store.addRun({
@@ -496,6 +514,50 @@ export class Automation {
       pending.push({ key, label, current, difference: result?.difference ?? null })
       throw new Error(result ? `A tela "${name}" mudou ${percentText(result.ratio)}, e o aceito é ${percentText(tolerance / 100)}.` : `A tela "${name}" está com um tamanho diferente do aprovado.`)
     }
+  }
+
+  private problem(id: number, index: number): { test: TestCase; problem: Problem } {
+    const test = this.store.test(id)
+    const problem = test.lastRun?.problems?.[index]
+    if (!problem) throw new Error('Este problema não está mais no resultado. Execute o teste de novo.')
+    return { test, problem }
+  }
+
+  /** Troca os problemas aceitos do passo. O resultado que já existe não muda. */
+  private rewriteAccepted(test: TestCase, { step: index, part }: Problem, change: (list: Accepted[]) => Accepted[]): TestCase {
+    const next = (step: Step | undefined): LeafStep => {
+      if (step?.action !== 'ver-acessibilidade') throw new Error('O passo mudou depois desta execução. Execute o teste de novo.')
+      const { accepted = [], ...rest } = step
+      const list = change(accepted)
+      return { ...rest, ...(list.length ? { accepted: list } : {}) }
+    }
+    const outer = test.steps[index]
+    if (outer?.action !== 'usar') this.store.rewriteSteps({ ...test, steps: test.steps.with(index, next(outer)) })
+    else {
+      const method = this.store.methods().find(({ name }) => name === outer.method)
+      if (!method) throw new Error(`O fluxo ${outer.method} não existe mais.`)
+      this.store.updateMethod(method.name, { ...method, steps: method.steps.with(part!, next(method.steps[part!])) })
+    }
+    return this.store.test(test.id)
+  }
+
+  acceptProblem(id: number, index: number, { reason, by, until }: Pick<Accepted, 'reason' | 'by' | 'until'>): TestCase {
+    if (this.tests.has(id)) throw new Error('Espere o teste terminar.')
+    const { test, problem } = this.problem(id, index)
+    const at = localDay(new Date())
+    const spots = spotsOf(problem)
+    const added = checkAccepted({ rule: problem.rule, title: problem.title, elements: spots.map(({ place }) => place), ...(spots.some(({ mark }) => mark) && { marks: spots.map(({ mark = '' }) => mark) }), reason, by, at, ...(until ? { until } : {}) }, at)
+    return this.rewriteAccepted(test, problem, (list) => [
+      // Um aceite novo para os mesmos elementos toma o lugar do que venceu.
+      ...list.filter((item) => item.rule !== added.rule || !item.elements.every((place, index) => spots.some((element) => element.place === place && (element.mark ?? '') === (item.marks?.[index] ?? '')))),
+      added,
+    ])
+  }
+
+  rejectProblem(id: number, index: number): TestCase {
+    if (this.tests.has(id)) throw new Error('Espere o teste terminar.')
+    const { test, problem } = this.problem(id, index)
+    return this.rewriteAccepted(test, problem, (list) => list.filter((item) => !sameAccepted(item, problem.accepted)))
   }
 
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */

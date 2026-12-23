@@ -15,9 +15,9 @@ import { checkData, checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
-import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
+import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
-import { array, boolean, type Check, damaged, date, map, matching, method, nullable, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
+import { array, boolean, type Check, damaged, date, map, matching, method, nullable, optional, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
 
@@ -51,6 +51,8 @@ export function exportProfile(store: Store): Uint8Array {
     const safe = settings.mask ? withoutDocuments({ steps: [] }, methods) : { methods, names: [] }
     files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(safe.methods, [...names, ...safe.names]))
   }
+  if (tests.some(({ steps }) => usesAccessibility(steps, methods)) || methods.some(({ steps }) => usesAccessibility(steps, [])))
+    files[`testes/${ACCESSIBILITY_FILE}`] = strToU8(ACCESSIBILITY_CODE)
   for (const saved of tests) {
     // Os arquivos para ler seguem o mascaramento. O perfil.json leva o valor real, sem o qual o teste não rodaria no outro computador.
     const { test, names: known } = visibleTest(saved, methods, names, settings.mask)
@@ -260,7 +262,7 @@ const baseEvidence = object({
   request: nullable(request),
   consoleErrors: array(string),
 })
-const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string) })
+const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string), rule: optional(string) })
 const evidence: Check<Evidence> = (value, where) => {
   const { test, apis } = record(value, where)
   // O teste importado recebe outro número, então o relato não aponta para ele.

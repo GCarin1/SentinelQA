@@ -3,6 +3,8 @@ import { secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
 import { pathParts } from './response'
 import { checkSimulation } from './simulate'
+import { checkAccepted, PROBLEM_LEVELS } from './problems'
+import { WCAG_LEVELS } from './accessibility'
 import { isAppStep, worksInApp, type LeafStep, type Step } from './steps'
 
 const filled = (value: string | undefined): string | undefined => (value?.trim() ? value : undefined)
@@ -90,6 +92,12 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       if (!name) throw fail('dê um nome à tela.')
       if (!(step.tolerance >= 0 && step.tolerance <= 100)) throw fail('a diferença aceita vai de 0 a 100%.')
       return { action: 'ver-tela', name, tolerance: step.tolerance, ...(ignore.length ? { ignore } : {}) }
+    }
+    case 'ver-acessibilidade': {
+      const { accepted = [], ...rest } = step
+      if (!WCAG_LEVELS.includes(step.level)) throw fail('escolha o nível A ou AA.')
+      if (!PROBLEM_LEVELS.includes(step.impact)) throw fail('escolha a gravidade.')
+      return { ...rest, ...(accepted.length ? { accepted: accepted.map((item) => checkAccepted(item)) } : {}) }
     }
     default:
       return step

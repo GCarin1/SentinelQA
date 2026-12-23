@@ -1,4 +1,5 @@
 import type { Examples } from '../../shared/data'
+import { PROBLEM_LEVELS } from '../../shared/problems'
 import { charsFor, estimateTokens, fullSize, pick, share, type Item } from '../../shared/budget'
 import { knowledgeItems, type KnowledgeDoc } from '../../shared/knowledge'
 import type { Lesson, LessonText } from '../../shared/lessons'
@@ -84,6 +85,7 @@ const SITE_ACTIONS = `{"acao":"abrir","url":"https://..."}
 {"acao":"selecionar","ref":5,"valor":"texto da opção"}`
 const SITE_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
 {"acao":"ver-url","valor":"trecho do endereço"}
+{"acao":"ver-acessibilidade","ref":3 ou null para a página,"nivel":"A|AA","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só quando o pedido fala de acessibilidade)
 {"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
 {"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
 {"acao":"parar-simulacao"}`
@@ -543,6 +545,15 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       const state = needed('valor') as ElementState
       if (!STATES.includes(state)) throw new Error(`O estado deve ser ${STATES.join(', ')}.`)
       return { action, target: element().target, state }
+    }
+    case 'ver-acessibilidade': {
+      const level = text(value['nivel']) || 'AA'
+      const impact = text(value['gravidade']) || 'serio'
+      if (level !== 'A' && level !== 'AA') throw new Error('O nível deve ser A ou AA.')
+      const minimum = PROBLEM_LEVELS.find((item) => item === impact)
+      if (!minimum) throw new Error(`A gravidade deve ser ${PROBLEM_LEVELS.join(', ')}.`)
+      const check = { action, level, impact: minimum } as const
+      return value['ref'] == null ? check : { ...check, target: element().target }
     }
     case 'abrir':
       return { action, url: needed('url') }

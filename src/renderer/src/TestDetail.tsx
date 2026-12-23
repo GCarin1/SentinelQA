@@ -30,6 +30,7 @@ import { describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, 
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { codeState, ProjectCode } from './ProjectCode'
+import { Problems } from './Problems'
 import { ScreenChanges } from './ScreenChanges'
 import { AiSelect, usualAi } from './AiSelect'
 import { FolderForm } from './FolderForm'
@@ -52,6 +53,8 @@ interface Props extends Pick<PageProps, 'project' | 'versions' | 'openVersions' 
   bugs: Bug[]
   /** Há um relato aberto, deste ou de outro teste. */
   reporting: boolean
+  /** Relata um problema do resultado, pela posição dele. */
+  reportProblem: (index: number) => void
   report: () => Promise<void>
   /** Abre o teste no construtor. */
   edit: () => void
@@ -75,6 +78,7 @@ export function TestDetail({
   bugs,
   reporting,
   report,
+  reportProblem,
   edit,
   openBug,
   folders,
@@ -219,6 +223,20 @@ export function TestDetail({
         </ol>
       )}
 
+      {!running && (
+        <Problems
+          test={test}
+          methods={methods}
+          bugs={bugs}
+          busy={busy || reporting}
+          person={versions?.author?.name ?? ''}
+          report={reportProblem}
+          openBug={openBug}
+          replace={replace}
+          reload={reload}
+          notify={notify}
+        />
+      )}
       {view.names.length > 0 && (
         <p className="hint">
           Documentos aparecem como {view.names.map((name) => `<${name}>`).join(', ')} porque o mascaramento está ligado. O teste executa com
@@ -241,7 +259,7 @@ export function TestDetail({
       {lastRun && !lastRun.ok && !running && (
         <section className="failure" aria-label="Falha">
           <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
-          {onApp ? (
+          {failed?.action === 'ver-acessibilidade' && lastRun.problems?.some(({ step, part, state }) => state === 'falha' && step === lastRun.failedStep && part === lastRun.failedPart) ? null : onApp ? (
             <p className="hint">Relatar bug e propor correção com IA ainda não funcionam em testes de aplicativo.</p>
           ) : (
             <div className="failure-actions">

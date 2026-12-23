@@ -182,7 +182,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.20.0",
+        "version": "0.21.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -360,14 +360,6 @@
         "lane": "product"
       },
       {
-        "id": "0043-acessibilidade-nos-testes",
-        "title": "Acessibilidade nos testes",
-        "path": ".doctrina/changes/0043-acessibilidade-nos-testes",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
         "id": "0058-relatar-bug-partir-aplicativo",
         "title": "Relatar bug a partir do aplicativo Android",
         "path": ".doctrina/changes/0058-relatar-bug-partir-aplicativo",
@@ -387,6 +379,14 @@
         "id": "0060-chamadas-de-api-do-aplicativo",
         "title": "Chamadas de API do aplicativo",
         "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
+      },
+      {
+        "id": "0061-teto-de-gasto-da-ia",
+        "title": "Teto de gasto da IA",
+        "path": ".doctrina/changes/0061-teto-de-gasto-da-ia",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
@@ -1227,6 +1227,20 @@
           {
             "capability": "versionamento",
             "operation": "ADDED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0043-acessibilidade-nos-testes",
+        "title": "Acessibilidade nos testes",
+        "path": ".doctrina/changes/archive/2026-12-23-0043-acessibilidade-nos-testes",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
           }
         ],
         "lane": "product"

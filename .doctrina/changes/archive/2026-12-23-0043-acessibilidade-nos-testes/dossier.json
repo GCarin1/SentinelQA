@@ -1,0 +1,95 @@
+{
+  "change": "0043-acessibilidade-nos-testes",
+  "title": "Acessibilidade nos testes",
+  "lane": "product",
+  "why": "Acessibilidade WCAG como passo de teste, com limite de gravidade e problemas conhecidos, dentro do aplicativo e no projeto Playwright",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste tem o passo de acessibilidade, o sistema deve verificar a página ou o elemento no estado em que o teste os deixou e falhar se houver problema da gravidade escolhida ou maior que não foi aceito."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o passo de acessibilidade falha, o sistema deve listar a regra, os elementos e a correção, e permitir relatar cada problema como bug."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário aceita um problema de acessibilidade, o sistema deve exigir o motivo, guardar quem aceitou e uma validade opcional, e continuar mostrando o problema no resultado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve apresentar uma verificação automática sem problemas como prova de que a página é acessível."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "O passo encontra o mesmo problema no navegador embutido e no Chrome",
+      "proof": "test/e2e-a11y-step.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um problema aceito com motivo não derruba o teste, e um novo ou com validade vencida derruba",
+      "proof": "test/a11y-step.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um problema abaixo da gravidade escolhida aparece no resultado sem derrubar o teste",
+      "proof": "test/a11y-step.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um problema do resultado vira bug com regra, elemento e correção",
+      "proof": "test/e2e-a11y-step.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O projeto exportado verifica com o mesmo nível, gravidade e problemas aceitos",
+      "proof": "test/a11y-step.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Passo de acessibilidade no motor e no projeto exportado, com nível, gravidade e problemas aceitos",
+      "kind": "run",
+      "command": "npx vitest run test/a11y-step.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Escolha do passo no construtor, resultado com problemas que viram bug, totais e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-a11y-step.test.ts test/e2e-quality.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "test/**",
+      "package.json",
+      "package-lock.json",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

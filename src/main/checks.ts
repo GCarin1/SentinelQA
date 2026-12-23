@@ -1,5 +1,7 @@
 import { checkExamples } from '../shared/data'
 import { callMethod, checkMethodName, editedMethod, type Method } from '../shared/methods'
+import { WCAG_LEVELS } from '../shared/accessibility'
+import { checkAccepted, PROBLEM_LEVELS, type Accepted } from '../shared/problems'
 import { pathParts } from '../shared/response'
 import { checkScreen, ELEMENT_STATUS, type SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
@@ -91,6 +93,15 @@ const fieldPath: Check<string> = (value, where) => {
   return value as string
 }
 
+const accepted: Check<Accepted> = (value, where) => {
+  const item = object({ rule: string, title: string, elements: array(string), marks: optional(array(string)), reason: string, by: string, at: string, until: optional(string) })(value, where)
+  try {
+    return checkAccepted(item as Accepted)
+  } catch {
+    throw damaged(where)
+  }
+}
+
 const leafStep: Check<LeafStep> = (value, where) => {
   const source = record(value, where)
   const action = source['action']
@@ -160,6 +171,14 @@ const leafStep: Check<LeafStep> = (value, where) => {
     }
     case 'parar-simulacao':
       return { action }
+    case 'ver-acessibilidade':
+      return {
+        action,
+        ...(source['target'] === undefined ? {} : { target: target(source['target'], where) }),
+        level: oneOf(WCAG_LEVELS)(source['level'], where),
+        impact: oneOf(PROBLEM_LEVELS)(source['impact'], where),
+        ...(source['accepted'] === undefined ? {} : { accepted: array(accepted)(source['accepted'], where) }),
+      }
     case 'ver-tela':
       return {
         action,

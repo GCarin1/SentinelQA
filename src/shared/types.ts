@@ -22,6 +22,7 @@ import type { Lesson, LessonText } from './lessons'
 import type { Method } from './methods'
 import type { History } from './metrics'
 import { NO_FILTER, type ConsoleFilter, type NetworkFilter } from './network'
+import type { Accepted } from './problems'
 import type { Recording } from './recording'
 import type { Suite } from './suites'
 import { DEFAULT_SCHEDULE, type BatchProgress, type BatchResult, type Schedule } from './schedule'
@@ -88,6 +89,8 @@ export interface TestEvidence {
   environment: string
   /** Linha da tabela de exemplos que falhou. */
   example: string | null
+  /** Regra do problema relatado, quando o bug veio de uma verificação do teste. */
+  rule?: string
 }
 
 export interface Evidence {
@@ -136,6 +139,7 @@ export interface Draft {
   id: string
   title: string
   description?: string
+  severity?: Severity
   evidence: Evidence
   images: (BugImage & { dataUrl: string })[]
 }
@@ -659,6 +663,11 @@ export interface Api {
   downloadVideoRecorder(): Promise<void>
   /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
   reportTest(id: number): Promise<Draft>
+  /** Relato de um problema da última execução, pela posição dele no resultado. */
+  reportProblem(id: number, index: number): Promise<Draft>
+  /** O problema deixa de derrubar o teste a partir da próxima execução. */
+  acceptProblem(id: number, index: number, why: Pick<Accepted, 'reason' | 'by' | 'until'>): Promise<TestCase>
+  rejectProblem(id: number, index: number): Promise<TestCase>
   runTest(id: number): Promise<TestCase>
   /** Executa os testes em grupo, na ordem dada. */
   runTests(ids: number[]): Promise<BatchResult>

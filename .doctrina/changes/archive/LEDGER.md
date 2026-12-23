@@ -57,3 +57,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0039-construcao-de-testes-sem-codigo — Construção de testes sem código (specs: testes MODIFIED)
 - 2026-12-23 — 0040-projeto-playwright-em-pasta — Projeto Playwright em pasta (specs: projeto-de-testes ADDED)
 - 2026-12-23 — 0041-versionamento-e-linhagem — Versionamento e linhagem (specs: versionamento ADDED)
+- 2026-12-23 — 0043-acessibilidade-nos-testes — Acessibilidade nos testes (specs: testes MODIFIED)

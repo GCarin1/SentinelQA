@@ -146,3 +146,46 @@ it('o agente simula a API em um cenário negativo, e o teste já nasce ligado à
   await ui.getByText('2 de 2 regras têm teste.').waitFor()
   expect(sentinel.errors).toEqual([])
 }, 60_000)
+
+const card = () => ui.getByRole('region', { name: 'Problemas de acessibilidade por gravidade' })
+const observe = async () => {
+  await button('Testes').click()
+  await button('Observabilidade').click()
+  await ui.getByRole('heading', { name: 'Observabilidade' }).first().waitFor()
+}
+const audited = async (name: string) => {
+  const steps = [
+    { action: 'abrir' as const, url: `${shop.origin}/` },
+    { action: 'ver-acessibilidade' as const, level: 'AA' as const, impact: 'critico' as const },
+  ]
+  const saved = await ui.evaluate((test) => window.sentinel.saveTest(test), { id: null, feature: 'Loja', name, folder: '', tags: [], covers: [], examples: null, steps })
+  return ui.evaluate((id) => window.sentinel.runTest(id), saved.id)
+}
+
+it('mostra os problemas de acessibilidade por gravidade só quando um teste tem o passo', async () => {
+  await ui.evaluate(() => window.sentinel.setSettings({ testBrowser: 'chrome' }))
+  await observe()
+  expect(await card().count()).toBe(0)
+
+  const first = (await audited('Loja com falhas')).lastRun!
+  const problems = first.problems!
+  expect(problems.length).toBeGreaterThan(0)
+  const count = (level: string) => problems.filter((item) => item.level === level).length
+  // Executar de novo não soma: vale a última execução de cada teste.
+  await ui.evaluate(async () => window.sentinel.runTest((await window.sentinel.listTests()).find((item) => item.name === 'Loja com falhas')!.id))
+  await observe()
+  const bars = () => card().locator('.bars li').allInnerTexts()
+  await expect.poll(async () => (await bars()).map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([`Crítico ${count('critico')}`, `Sério ${count('serio')}`, `Moderado ${count('moderado')}`, `Leve ${count('leve')}`])
+  await card().getByText('Na última execução de 1 teste com esse passo.', { exact: false }).waitFor()
+  await card().getByText('Ver o teste com problemas').click()
+  await card().getByRole('button', { name: 'Loja com falhas' }).waitFor()
+
+  await audited('Loja de novo')
+  await observe()
+  await card().getByText('Na última execução de 2 testes com esse passo.', { exact: false }).waitFor()
+  await card().getByText('Ver os 2 testes com problemas').click()
+  await card().getByRole('button', { name: 'Loja de novo' }).click()
+  await ui.getByRole('region', { name: 'Problemas de acessibilidade', exact: true }).waitFor()
+  await ui.getByRole('heading', { name: 'Loja de novo' }).first().waitFor()
+  expect(sentinel.errors).toEqual([])
+}, 90_000)

@@ -48,7 +48,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
         ))}
       </div>
       <BugForm
-        initial={{ title: draft.title, description: draft.description ?? '', severity: 'media' }}
+        initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? 'media' }}
         settings={settings}
         save={save}
         ask={(note, ai) => sentinel.askDraft(draft.id, note, ai)}

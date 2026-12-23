@@ -45,7 +45,7 @@ import { inGroup, parseFolder, parseTags } from '../shared/tags'
 import { paint, type Mark } from '../shared/marks'
 import { markedPng, pngUrl } from './png'
 import { elementGoal } from '../shared/knowledge'
-import { FAILURE_IMAGE, bugFromFailure } from '../shared/test-bug'
+import { FAILURE_IMAGE, bugFromFailure, bugFromProblem } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { checkSuites, isSuiteGroup, suiteOf, testsOfSuite } from '../shared/suites'
 import { Recorder } from './recorder'
@@ -102,6 +102,9 @@ function toFrame(png: Buffer): AndroidFrame {
 async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
   const drafts = new Map<string, Draft>()
+  // As imagens de um bug são sempre PNG.
+  const failureImages = (image: Buffer | null): Draft['images'] =>
+    image ? [{ name: FAILURE_IMAGE, label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : []
   const vault = new Vault(join(app.getPath('userData'), 'chaves.json'), safeStorage)
   // A rede do Chromium respeita o proxy configurado no Windows.
   const request = (url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: 'omit' })
@@ -783,12 +786,23 @@ async function createWindow(): Promise<void> {
       const draft: Draft = {
         id: randomUUID(),
         ...report,
-        // As imagens de um bug são sempre PNG.
-        images: image ? [{ name: FAILURE_IMAGE, label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : [],
+        images: failureImages(image),
       }
       drafts.set(draft.id, draft)
       return draft
     },
+    async reportProblem(id, index) {
+      const { environments, viewport, data } = store.settings()
+      const test = store.test(id)
+      const problem = test.lastRun?.problems?.[index]
+      // A captura é do momento em que o teste parou: só serve para o passo que falhou.
+      const image = problem && problem.step === test.lastRun?.failedStep && problem.part === test.lastRun.failedPart ? store.failureImage(id) : null
+      const draft: Draft = { id: randomUUID(), images: failureImages(image), ...bugFromProblem(test, store.methods(), index, environments, viewport ?? browser.viewport, data) }
+      drafts.set(draft.id, draft)
+      return draft
+    },
+    acceptProblem: async (id, index, why) => automation.acceptProblem(id, index, why),
+    rejectProblem: async (id, index) => automation.rejectProblem(id, index),
     runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
     async setTags(ids, tags) {
       const checked = parseTags(tags.join(' '))

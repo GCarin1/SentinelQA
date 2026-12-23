@@ -26,7 +26,7 @@ import {
   type ProjectScreen,
   type ProjectTest,
 } from '../shared/project'
-import { COMMON, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
+import { ACCESSIBILITY_CORE, accessibilityCore, COMMON, withAccessibility, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
 import { isAppStep, toGherkin, type Step, type TestCase } from '../shared/steps'
 import { checkSuites, SUITE_GOALS } from '../shared/suites'
 import {
@@ -569,8 +569,12 @@ export class ProjectFolder {
 
     // Os arquivos comuns só mudam quando ninguém mexeu neles.
     const login = loginCode(content, files)
+    const audits = accessibilityCore(content)
+    const packages = Object.keys(audits).length ? this.text('package.json') : null
+    const added = packages && withAccessibility(packages)
+    if (added) wanted.set('package.json', added)
     const common = {
-      ...Object.fromEntries(Object.entries(COMMON).map(([file, text]) => [file, sign(file, text)])),
+      ...Object.fromEntries(Object.entries({ ...COMMON, ...audits }).map(([file, text]) => [file, sign(file, text)])),
       [ENV_FILE]: sign(ENV_FILE, envExample(content)),
       ...(login ? { [LOGIN_FILE]: sign(LOGIN_FILE, login) } : {}),
     }
@@ -582,7 +586,8 @@ export class ProjectFolder {
     const kept = new Set([...structured.keys(), ...generated.map(({ file }) => file), ...this.manualFiles(content, files)])
     const gone = new Set<string>()
     for (const file of [...old.keys(), ...this.filesOf(state.content, places)]) if (!kept.has(file) && file !== ROOT_FILE) gone.add(file)
-    if (!login && signatureOf(this.text(LOGIN_FILE) ?? '') === 'certa') gone.add(LOGIN_FILE)
+    // Só sai o que ninguém mudou.
+    for (const file of [LOGIN_FILE, ACCESSIBILITY_CORE]) if (!(file in common) && signatureOf(this.text(file) ?? '') === 'certa') gone.add(file)
     const edited = [...gone].filter(
       (file) => /\.(ts|feature)$/.test(file) && signatureOf(this.text(file) ?? '') !== 'certa' && this.text(file) !== null,
     )

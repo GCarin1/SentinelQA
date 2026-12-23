@@ -731,6 +731,7 @@ export function TestsPage({
             bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
             reporting={draft !== null}
             report={() => sentinel.reportTest(test.id).then(setDraft).catch(fail)}
+            reportProblem={(index) => void sentinel.reportProblem(test.id, index).then(setDraft).catch(fail)}
             openBug={openBug}
             replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
             open={async (id) => {

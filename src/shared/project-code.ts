@@ -4,7 +4,7 @@ import { locatorCode } from './locators'
 import { pathParts } from './response'
 import type { ProjectContent, ProjectMethod, ProjectScreen, ProjectTest } from './project'
 import { startsClean } from './session'
-import { expression, identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
+import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
 
 // Código Playwright do projeto em pasta. O roteiro chama telas e fluxos; as telas e a base comum agem na página.
 
@@ -14,7 +14,7 @@ const camel = (slug: string) => slug.replace(/-+(\w)/g, (_, letter: string) => l
 
 export const screenClass = (file: string): string => `Tela${camel(`-${file}`)}`
 export const screenVariable = (file: string): string => `tela${camel(`-${file}`)}`
-const TAKEN = /^(?:tela[A-Z].*|navegador|dado|api|completar|linha|linhas|exemplo|indice|preparar)$/
+const TAKEN = /^(?:tela[A-Z].*|verAcessibilidade|navegador|dado|api|completar|linha|linhas|exemplo|indice|preparar)$/
 export function flowFunction(file: string): string {
   const [name] = identifiers([file.replaceAll('-', ' ')]).values()
   return TAKEN.test(name!) ? `_${name}` : name!
@@ -35,6 +35,7 @@ interface Used {
   screens: Map<string, ProjectScreen>
   methods: Set<string>
   browser: boolean
+  accessibility: boolean
   data: Set<'dado' | 'api' | 'completar'>
   expect: boolean
 }
@@ -50,7 +51,7 @@ function place(url: string, environments: Environment[]): { from: 'site' | 'api'
 }
 
 function writer(content: ProjectContent, files: Files, lookup: (name: string) => string | null) {
-  const used: Used = { screens: new Map(), methods: new Set(), browser: false, data: new Set(), expect: false }
+  const used: Used = { screens: new Map(), methods: new Set(), browser: false, accessibility: false, data: new Set(), expect: false }
   const elements = new Map(content.screens.flatMap((screen) => screen.elements.map(({ id }) => [id, screen] as const)))
   const known = new Set([...content.data, ...content.environments.flatMap(({ data }) => data ?? [])].map(({ name }) => name))
   const find = (name: string): string | null => {
@@ -114,6 +115,9 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
         return browser(`verEndereco(${js(place(step.value, content.environments).path)})`)
       case 'ver-tela':
         return browser(`verTela(${text(step.name)}, ${step.tolerance / 100}${step.ignore?.length ? `, ${text(step.ignore)}` : ''})`)
+      case 'ver-acessibilidade':
+        used.accessibility = true
+        return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step) : null)})`]
       case 'requisicao':
         return browser(
           `requisicao(${object([
@@ -166,6 +170,7 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
   const imports = (up: string) => {
     const by = (a: string, b: string) => (a < b ? -1 : 1)
     return [
+      ...(used.accessibility ? [`import { verAcessibilidade } from '${up}core/acessibilidade'`] : []),
       ...(used.data.size ? [`import { ${[...used.data].sort().join(', ')} } from '${up}data/dados'`] : []),
       ...[...used.methods]
         .map((uid) => files.methods.get(uid)!)
@@ -517,6 +522,25 @@ export const projetos: Project[] = [
   },
 ]
 `
+
+export const ACCESSIBILITY_CORE = 'core/acessibilidade.ts'
+/** A verificação de acessibilidade só existe no projeto que a usa, porque pede uma dependência a mais. */
+export const accessibilityCore = ({ tests, methods }: ProjectContent): Record<string, string> =>
+  [...tests, ...methods].some(({ steps }) => usesAccessibility(steps, [])) ? { [ACCESSIBILITY_CORE]: ACCESSIBILITY_CODE.slice(ACCESSIBILITY_CODE.indexOf('\n') + 1) } : {}
+
+/** Acrescenta a dependência ao package.json, sem mexer no resto. Null quando não há o que mudar. */
+export function withAccessibility(source: string): string | null {
+  try {
+    const all = JSON.parse(source) as Record<string, Record<string, string>>
+    if (all['devDependencies']?.['@axe-core/playwright'] || all['dependencies']?.['@axe-core/playwright']) return null
+    const list = { ...all['devDependencies'], '@axe-core/playwright': '^4.14.1' }
+    const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => (a < b ? -1 : 1)))
+    return `${JSON.stringify({ ...all, devDependencies: sorted }, null, /^[ \t]+/m.exec(source)?.[0] ?? 2)}\n`
+  } catch {
+    // Um package.json que a pessoa está editando fica como está.
+    return null
+  }
+}
 
 /** Base comum: o aplicativo atualiza, a pessoa não precisa mexer. */
 export const COMMON: Record<string, string> = {

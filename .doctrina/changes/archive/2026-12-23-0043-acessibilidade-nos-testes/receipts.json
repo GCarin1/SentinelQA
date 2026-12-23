@@ -1,0 +1,36 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Passo de acessibilidade no motor e no projeto exportado, com nível, gravidade e problemas aceitos",
+      "kind": "run",
+      "command": "npx vitest run test/a11y-step.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 44875,
+      "fingerprint": "0224540a7c94f156b1241629354fca1b7fd1cd0f68e7c6d4b12450d6e98fa423",
+      "at": "2026-12-23T12:41:28.169Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Escolha do passo no construtor, resultado com problemas que viram bug, totais e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-a11y-step.test.ts test/e2e-quality.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 42460,
+      "fingerprint": "0224540a7c94f156b1241629354fca1b7fd1cd0f68e7c6d4b12450d6e98fa423",
+      "at": "2026-12-23T12:42:13.539Z",
+      "runs": 1
+    }
+  },
+  "findings": {
+    "file": "1f21ed04d40831035fc26e1edb462bd72604e724c69525f12842db35e9e5583f",
+    "confirmed": 0,
+    "at": "2026-12-23T12:43:24.678Z"
+  }
+}

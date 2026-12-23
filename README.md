@@ -18,7 +18,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word, PDFs e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
 - **Aplicativos Android (versão de teste):** instale o APK em um celular ou emulador, use o aplicativo pela tela espelhada e veja o identificador, a descrição e o XPath de cada elemento. Com o mapa ligado, cada tela em que você entra vai para uma pasta com a imagem e os localizadores. [Ver como](#aplicativo-android).
 - **Projeto em uma pasta, com versões:** os testes ficam em um projeto Playwright comum, e o aplicativo mostra o que mudou, a árvore de branches, os conflitos e a linhagem de cada teste, sem terminal.
-- **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
+- **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, os problemas de acessibilidade, e o que cada agente fez, com duração e custo.
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
 - **Marcar e cobrir a captura:** desenhe caixas e setas no print do bug e cubra dados sensíveis. A cobertura troca os pixels, e a imagem original não fica guardada.
@@ -222,6 +222,17 @@ As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantida
 - Um bug novo deixa de ser novo quando você o abre. O número na barra lateral é o que falta ver.
 - No fim de um agente, **Ver os bugs** abre a lista só com os daquela execução.
 - Em cada pasta de testes, os que falharam vêm primeiro.
+
+## Testar a acessibilidade
+
+No construtor de testes, acrescente **Conferir a acessibilidade da página**. O teste confere a página ou um elemento dela, no estado em que os passos anteriores a deixaram. Por exemplo, um menu aberto.
+
+- **O que derruba o teste:** escolha o nível da WCAG, A ou AA, e a gravidade a partir da qual ele falha. O que fica abaixo aparece no resultado sem derrubar.
+- **No resultado,** cada problema mostra a regra, os elementos e como corrigir. **Relatar bug** já leva tudo isso.
+- **Aceitar um problema conhecido** pede o motivo e quem aceita, e pode ter validade. Ele continua no resultado, e o teste volta a falhar se o problema surgir em outro elemento ou se a validade passar.
+- **No projeto Playwright,** a mesma conferência fica em `core/acessibilidade.ts` e usa o pacote `@axe-core/playwright`.
+
+Um resultado sem problemas não prova que a página é acessível: navegação por teclado e leitor de tela ainda pedem teste manual. O conteúdo de quadros de outro site também fica de fora.
 
 ## Editar, agendar e compartilhar
 

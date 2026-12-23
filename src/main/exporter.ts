@@ -4,7 +4,7 @@ import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
 import { withoutDocuments } from '../shared/documents'
 import { isAppTest, type Method } from '../shared/methods'
-import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
+import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
@@ -87,15 +87,20 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   // Um teste de aplicativo não tem código Playwright.
   if (isAppTest(safe, methods)) return file
   writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names, methods))
-  if (safe.steps.some(({ action }) => action === 'usar')) writeMethods(join(targetDir, METHODS_FILE), methodsToPlaywright(methods, names))
+  const calls = safe.steps.some(({ action }) => action === 'usar')
+  if (calls) writeGenerated(targetDir, METHODS_FILE, methodsToPlaywright(methods, names))
+  // O arquivo dos métodos leva todos, e não só os que este teste chama.
+  if (usesAccessibility(safe.steps, methods) || (calls && methods.some(({ steps }) => usesAccessibility(steps, []))))
+    writeGenerated(targetDir, ACCESSIBILITY_FILE, ACCESSIBILITY_CODE)
   return file
 }
 
 /** Só substitui um arquivo que o próprio SentinelQA gerou. */
-function writeMethods(file: string, code: string): void {
+function writeGenerated(targetDir: string, name: string, code: string): void {
+  const file = join(targetDir, name)
   const [mark] = code.split('\n')
   if (existsSync(file) && !readFileSync(file, 'utf8').startsWith(mark!)) {
-    throw new Error(`O teste foi exportado, mas a pasta já tem um ${METHODS_FILE} que não é do SentinelQA. Escolha outra pasta para levar os métodos.`)
+    throw new Error(`O teste foi exportado, mas a pasta já tem um ${name} que não é do SentinelQA. Escolha outra pasta.`)
   }
   writeFileSync(file, code)
 }
