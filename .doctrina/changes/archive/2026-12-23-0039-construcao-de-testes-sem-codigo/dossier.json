@@ -1,0 +1,155 @@
+{
+  "change": "0039-construcao-de-testes-sem-codigo",
+  "title": "Construção de testes sem código",
+  "lane": "product",
+  "why": "O QA constrói testes automatizados sem código: telas com elementos nomeados, fluxos reutilizáveis, dados e suítes, seguindo as camadas do ISTQB CTAL-TAE e os localizadores recomendados pelo Playwright",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "O sistema deve guardar as telas do sistema testado com elementos nomeados, e os passos dos testes devem apontar para eles."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema deve localizar um elemento por papel e nome, rótulo, texto ou identificador de teste, nessa ordem, e usar CSS só quando nenhum deles o identifica sozinho."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário corrige um elemento de uma tela, o sistema deve aplicar a correção a todos os testes e fluxos que o usam."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário monta um teste, o sistema deve permitir escolher tela, elemento, ação e valor sem escrever seletor nem código."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário grava a partir de um passo, o sistema deve inserir as ações gravadas naquele ponto do teste."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário pede para conferir um elemento, o sistema deve destacá-lo na página aberta ou informar por que não o encontrou, e guardar na tela se ele está estável, frágil ou não achado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando existem testes sem telas, o sistema deve propor telas e elementos a partir deles e aplicar só o que o usuário confirmar."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário salva um teste sem nenhuma conferência, o sistema deve avisar que ele não confere nada e permitir salvar."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário executa ou agenda uma suíte, o sistema deve executar os testes que têm as etiquetas dela."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve apagar um elemento em uso sem mostrar quais testes e fluxos dependem dele."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve alterar um teste salvo ao organizar telas sem a confirmação do usuário."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "A gravação de um botão com nome gera um localizador por papel e nome, e o código exportado usa getByRole",
+      "proof": "test/locators.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um localizador que encontra mais de um elemento é trocado pelo próximo da ordem ou completado até ser único",
+      "proof": "test/locators.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Corrigir um elemento corrige os testes e fluxos que o usam",
+      "proof": "test/screens.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Os testes de versões anteriores executam sem conversão, e o perfil leva e traz as telas",
+      "proof": "test/profile.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um teste montado só com escolhas na interface passa na execução",
+      "proof": "test/e2e-builder.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um trecho gravado entra no ponto escolhido do teste",
+      "proof": "test/e2e-builder.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Conferir uma tela mostra quais elementos estão estáveis, frágeis e não achados",
+      "proof": "test/e2e-builder.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Reordenar passos funciona só com o teclado",
+      "proof": "test/e2e-builder.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Excluir um elemento em uso mostra os testes afetados e pede confirmação",
+      "proof": "test/e2e-builder.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma suíte executa só os testes com as etiquetas dela",
+      "proof": "test/e2e-builder.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Localizadores por papel, rótulo e texto na gravação, na execução e no código",
+      "kind": "run",
+      "command": "npx vitest run test/locators.test.ts test/data.test.ts test/methods.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Telas e elementos guardados, usados pelos testes e propostos a partir dos testes salvos",
+      "kind": "run",
+      "command": "npx vitest run test/screens.test.ts test/profile.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Construtor em blocos, tela de Telas e elementos, fluxos e suítes na interface, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-builder.test.ts test/e2e-tests.test.ts test/e2e-qa.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "test/**",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -1,6 +1,7 @@
 # Change 0039-construcao-de-testes-sem-codigo — Construção de testes sem código
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-22
 - **Owner:**
 - **Lane:** product
@@ -56,9 +57,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=d90b5a5b,e2a5a524,f1a3cd10,6ac8e327,2ad9baf2,e76f6ed6,d892adf5,157f0649,9b77f8af,c5e51758,bc5847d0,5797e35d,1872597a,b8509627,59fea166,10f79160,c41bf3ba,5ad5adba,e1bbc634,289cbf88,770893fc,9b170e9f -->

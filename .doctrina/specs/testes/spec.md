@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.19.0
+**Version:** 0.20.0
 
 ## Purpose
 
@@ -21,6 +21,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema deve mostrar as últimas 10 execuções de cada teste, com navegador e ambiente.
 - O sistema deve ordenar os testes de cada pasta com os que falharam primeiro e mostrar em cada linha as últimas execuções e os bugs ligados.
 - O sistema deve gravar, localizar, conferir e executar os elementos de componentes com shadow DOM aberto do mesmo jeito que os do resto da página, com localizadores que o Playwright também entende.
+- O sistema deve guardar as telas do sistema testado com elementos nomeados, e os passos dos testes devem apontar para eles.
+- O sistema deve localizar um elemento por papel e nome, rótulo, texto ou identificador de teste, nessa ordem, e usar CSS só quando nenhum deles o identifica sozinho.
 
 ### Event-driven
 
@@ -64,6 +66,13 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário abre um teste da lista, o sistema deve exibir o detalhe ao lado dela e devolver a largura à lista quando ele é fechado.
 - Quando o usuário seleciona testes, o sistema deve permitir executar, mover, etiquetar, exportar e excluir todos juntos.
 - Quando o teste é de aplicativo, o sistema deve exportá-lo só em Gherkin e mostrar o aparelho no lugar do navegador.
+- Quando o usuário corrige um elemento de uma tela, o sistema deve aplicar a correção a todos os testes e fluxos que o usam.
+- Quando o usuário monta um teste, o sistema deve permitir escolher tela, elemento, ação e valor sem escrever seletor nem código.
+- Quando o usuário grava a partir de um passo, o sistema deve inserir as ações gravadas naquele ponto do teste.
+- Quando o usuário pede para conferir um elemento, o sistema deve destacá-lo na página aberta ou informar por que não o encontrou, e guardar na tela se ele está estável, frágil ou não achado.
+- Quando existem testes sem telas, o sistema deve propor telas e elementos a partir deles e aplicar só o que o usuário confirmar.
+- Quando o usuário salva um teste sem nenhuma conferência, o sistema deve avisar que ele não confere nada e permitir salvar.
+- Quando o usuário executa ou agenda uma suíte, o sistema deve executar os testes que têm as etiquetas dela.
 
 ### Unwanted-behavior (must-not)
 
@@ -82,6 +91,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve preferir um seletor com parte gerada, como um id com número longo ou um rótulo com contagem, quando há outro.
 - O sistema não deve deixar de avisar quando um componente com shadow DOM fechado impede a gravação do que foi preenchido nele.
 - O sistema não deve salvar um teste que mistura passos de site e de aplicativo.
+- O sistema não deve apagar um elemento em uso sem mostrar quais testes e fluxos dependem dele.
+- O sistema não deve alterar um teste salvo ao organizar telas sem a confirmação do usuário.
 
 ## Acceptance criteria
 
@@ -138,6 +149,16 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 51. [verified] O motor e o Playwright acham o mesmo elemento dentro de componentes aninhados, repetidos e com conteúdo encaixado — verified by `test/shadow.test.ts`
 52. [verified] Um teste gravado dentro de componentes, com campos, senha, lista e botões, passa no navegador embutido e no Chrome, e um componente fechado gera aviso — verified by `test/e2e-shadow.test.ts`
 53. [verified] Um teste de aplicativo é exportado sem arquivo Playwright, e passos de site e de aplicativo não se misturam — verified by `test/app-steps.test.ts`
+54. [verified] A gravação de um botão com nome gera um localizador por papel e nome, e o código exportado usa getByRole — verified by `test/locators.test.ts`
+55. [verified] Um localizador que encontra mais de um elemento é trocado pelo próximo da ordem ou completado até ser único — verified by `test/locators.test.ts`
+56. [verified] Corrigir um elemento corrige os testes e fluxos que o usam — verified by `test/screens.test.ts`
+57. [verified] Os testes de versões anteriores executam sem conversão, e o perfil leva e traz as telas — verified by `test/profile.test.ts`
+58. [verified] Um teste montado só com escolhas na interface passa na execução — verified by `test/e2e-builder.test.ts`
+59. [verified] Um trecho gravado entra no ponto escolhido do teste — verified by `test/e2e-builder.test.ts`
+60. [verified] Conferir uma tela mostra quais elementos estão estáveis, frágeis e não achados — verified by `test/e2e-builder.test.ts`
+61. [verified] Reordenar passos funciona só com o teclado — verified by `test/e2e-builder.test.ts`
+62. [verified] Excluir um elemento em uso mostra os testes afetados e pede confirmação — verified by `test/e2e-builder.test.ts`
+63. [verified] Uma suíte executa só os testes com as etiquetas dela — verified by `test/e2e-builder.test.ts`
 
 ## Maturity
 

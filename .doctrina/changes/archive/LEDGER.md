@@ -54,3 +54,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-22 — 0055-aplicativo-android-aparelho-inspecao-e-mapa — Aplicativo Android: aparelho, inspeção e mapa (specs: aplicativo-android ADDED)
 - 2026-12-22 — 0056-gravar-reexecutar-testes-aplicativo — Gravar e reexecutar testes em aplicativo Android (specs: aplicativo-android MODIFIED, testes MODIFIED)
 - 2026-12-23 — 0057-agente-ia-opera-aplicativo — O agente de IA opera um aplicativo Android no celular conectado e salva testes (specs: aplicativo-android MODIFIED, modo-agente MODIFIED)
+- 2026-12-23 — 0039-construcao-de-testes-sem-codigo — Construção de testes sem código (specs: testes MODIFIED)

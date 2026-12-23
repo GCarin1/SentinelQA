@@ -167,7 +167,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.19.0",
+        "version": "0.20.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -318,14 +318,6 @@
         "id": "0001-release-e-atualizacao",
         "title": "Release e atualização",
         "path": ".doctrina/changes/0001-release-e-atualizacao",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0039-construcao-de-testes-sem-codigo",
-        "title": "Construção de testes sem código",
-        "path": ".doctrina/changes/0039-construcao-de-testes-sem-codigo",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -1177,6 +1169,20 @@
             "capability": "aplicativo-android",
             "operation": "MODIFIED"
           },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0039-construcao-de-testes-sem-codigo",
+        "title": "Construção de testes sem código",
+        "path": ".doctrina/changes/archive/2026-12-23-0039-construcao-de-testes-sem-codigo",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
           {
             "capability": "testes",
             "operation": "MODIFIED"
