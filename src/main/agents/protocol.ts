@@ -72,10 +72,37 @@ Se o pedido cobre mais de um resultado, faça um cenário para cada um. Inclua o
 Faça só o necessário para cada cenário e termine cada um com verificações do resultado.`,
   explorar: `Faça um teste exploratório em torno do pedido: varie dados, procure falhas e relate cada defeito em "bugs".
 Cubra o caminho principal e ao menos um cenário negativo, escolhidos pelo risco. Cada cenário é gravado e vira um teste reexecutável, então inclua verificações do comportamento correto.`,
-  tarefa: 'Execute o pedido no navegador. Nada será salvo como teste, então deixe "teste" null.',
+  tarefa: 'Execute o pedido. Nada será salvo como teste, então deixe "teste" null.',
 }
 
-const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
+/** O que o agente pode fazer em um site. */
+const SITE_ACTIONS = `{"acao":"abrir","url":"https://..."}
+{"acao":"voltar"}
+{"acao":"recarregar"}
+{"acao":"clicar","ref":3}
+{"acao":"preencher","ref":4,"valor":"texto"}
+{"acao":"selecionar","ref":5,"valor":"texto da opção"}`
+const SITE_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
+{"acao":"ver-url","valor":"trecho do endereço"}
+{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
+{"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
+{"acao":"parar-simulacao"}`
+/** E em um aplicativo do celular. */
+const APP_ACTIONS = `{"acao":"abrir-app"} (fecha o aplicativo em teste e o abre do começo)
+{"acao":"tocar","ref":3}
+{"acao":"segurar","ref":3} (toque longo)
+{"acao":"preencher","ref":4,"valor":"texto"} (troca o que está no campo)
+{"acao":"rolar","sentido":"baixo|cima"} (mostra outra parte da tela; deixe por último na lista de ações)
+{"acao":"voltar-tela"} (o botão Voltar do Android)`
+const APP_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"habilitado|desabilitado"}`
+
+const SITE_RULES = `- "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda a ação "requisicao", e a falha simulada não é um defeito da API: só a reação errada da tela é.`
+const APP_RULES = `- A tela do celular mostra uma parte de cada vez. Se o que você procura não está na lista, use "rolar" e leia de novo antes de dizer que não existe.
+- Fique no aplicativo em teste. Permissões que o Android pede e que o cenário precisa podem ser aceitas pela tela.
+- Se o aplicativo fechar sozinho ou parar de responder, isso é um defeito: relate em "bugs" com os passos que levaram a ele.
+- Um elemento em que só a posição serve pode falhar em outro aparelho. Prefira conferir o resultado por um texto ou por um elemento com nome.`
+
+const format = (app: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
 {
   "mensagem": "uma frase sobre o que você viu e vai fazer, sem termos técnicos",
   "plano": só na primeira resposta, até 8 cenários em ordem de risco: [ {"cenario": "...", "tecnica": "valor limite", "negativo": true} ], depois null,
@@ -84,18 +111,13 @@ const FORMAT = `Responda somente com um objeto JSON, sem texto antes ou depois:
   "duvidas": [ {"titulo": "a pergunta em uma frase", "documento": "título do documento", "diz": "o que o documento diz", "mostra": "o que a tela mostra"} ],
   "teste": null, ou, na resposta com a última ação de um cenário, {"funcionalidade": "...", "cenario": "...", "negativo": true ou false, "regras": ["regra do documento que o cenário confere, copiada como está escrita"], "exemplos": null ou {"colunas": ["perfil", "mensagem"], "linhas": [["Gerente", "Bem-vinda, Gerente"], ["Cliente", "Bem-vinda, Cliente"]]}, "metodos": [ {"nome": "Entrar no sistema", "do_passo": 1, "ao_passo": 5, "parametros": {"usuario": "ana@exemplo.com"}} ]},
   "ja_existe": números dos testes salvos que já cobrem o pedido, como [12], ou null,
-  "aguardar": "o que a pessoa precisa fazer no navegador" quando só ela pode entrar no sistema, ou null,
+  "aguardar": "o que a pessoa precisa fazer ${app ? 'no celular' : 'no navegador'}" quando só ela pode entrar no sistema, ou null,
   "aprendizados": [ {"titulo": "o assunto em poucas palavras", "texto": "o que vale lembrar"} ], ou [],
   "concluido": true quando não houver mais cenários a fazer
 }
 
 Ações disponíveis ("ref" é o número do elemento na lista atual):
-{"acao":"abrir","url":"https://..."}
-{"acao":"voltar"}
-{"acao":"recarregar"}
-{"acao":"clicar","ref":3}
-{"acao":"preencher","ref":4,"valor":"texto"}
-{"acao":"selecionar","ref":5,"valor":"texto da opção"}
+${app ? APP_ACTIONS : SITE_ACTIONS}
 {"acao":"tecla","valor":"${KEYS.join('|')}"}
 {"acao":"usar-metodo","metodo":"nome de um método existente","valores":{"parametro":"valor"}}
 {"acao":"usar-passos","teste":12,"do_passo":1,"ao_passo":5} (repete esses passos de um teste salvo, com a senha guardada nele; sem os números, repete todos)
@@ -103,18 +125,14 @@ Ações disponíveis ("ref" é o número do elemento na lista atual):
 {"acao":"nao-ver-texto","valor":"texto que não pode aparecer"}
 {"acao":"ver-elemento","ref":3}
 {"acao":"ver-valor","ref":3,"valor":"R$ 10,00"} (o elemento mostra este texto)
-{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
-{"acao":"ver-url","valor":"trecho do endereço"}
-{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
-{"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
-{"acao":"parar-simulacao"}
+${app ? APP_CHECKS : SITE_CHECKS}
 {"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça)
 
 Cenários:
-- Cada cenário começa com "abrir", ou com um método que abre a página, e precisa rodar sozinho. Se exige login, o login faz parte dele.
+- Cada cenário começa com "${app ? 'abrir-app' : 'abrir'}", ou com um método que abre ${app ? 'o aplicativo' : 'a página'}, e precisa rodar sozinho. Se exige login, o login faz parte dele.
 - Ao terminar um, preencha "teste". Ele é salvo na hora, e o próximo começa do zero.
 - Não crie um teste igual a um de <testes_existentes>.
-- "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda a ação "requisicao", e a falha simulada não é um defeito da API: só a reação errada da tela é.
+${app ? APP_RULES : SITE_RULES}
 
 Reaproveite o que já existe, antes de navegar por conta própria:
 - Leia <testes_relacionados> e <metodos_existentes> primeiro e compare com o pedido.
@@ -168,6 +186,8 @@ export interface References {
 export const NO_REFERENCES: Omit<References, 'goal'> = { docs: [], doubts: [], methods: [], tests: [], related: [], lessons: [] }
 
 export interface PromptInput extends References {
+  /** Pacote do aplicativo em teste, ou null em um site. */
+  app?: string | null
   mode: AgentMode
   /** O que o usuário explicou além do pedido. */
   context: string
@@ -270,17 +290,17 @@ function fitHistory(lines: string[], room: number): { text: string; cut: boolean
 export function buildAgentPrompt(input: PromptInput): AgentPrompt {
   const clean = cleaner(input.mask)
   const total = charsFor(input.limit)
-  const rules = `Você é um analista de QA que opera um navegador para testar um sistema.
+  const rules = `Você é um analista de QA que opera ${input.app ? 'um celular Android para testar um aplicativo' : 'um navegador para testar um sistema'}.
 
 ${MODE[input.mode]}
 
-${FORMAT}
+${format(Boolean(input.app))}
 
 <boas_praticas>
 ${input.base}
 </boas_praticas>`
   const asked = `<pedido>
-${input.goal}${input.site ? `\nSistema em teste: ${input.site}` : ''}
+${input.goal}${input.app ? `\nAplicativo em teste: ${input.app}` : ''}${input.site ? `\nSistema em teste: ${input.site}` : ''}
 </pedido>
 
 <contexto>
@@ -346,11 +366,13 @@ Restam ${input.turnsLeft} rodadas. ${input.turnsLeft <= 2 ? 'Conclua agora.' : '
 
 export function describePage(page: PageSnapshot | null): string {
   if (!page?.url || page.url === 'about:blank') return 'Nenhuma página aberta.'
+  const list = page.elements.map(describeElement).join('\n')
+  if (page.app) return `Aplicativo: ${page.url}\n\nElementos:\n${list || '(nenhum)'}\n\nAvisos:\n${page.text}`
   return `Endereço: ${page.url}
 Título: ${page.title}
 
 Elementos:
-${page.elements.map(describeElement).join('\n') || '(nenhum elemento interativo)'}
+${list || '(nenhum elemento interativo)'}
 
 Texto visível:
 ${page.text}`
@@ -486,7 +508,7 @@ export function parseTurn(answer: string): AgentTurn {
 }
 
 /** Converte a ação pedida pela IA em passo, ou explica por que ela não vale. */
-export function toStep(raw: unknown, elements: PageElement[], methods: Method[] = [], tests: Pick<TestCase, 'steps'>[] = []): Step {
+export function toStep(raw: unknown, elements: PageElement[], methods: Method[] = [], tests: Pick<TestCase, 'steps'>[] = [], app: string | null = null): Step {
   const value = (raw ?? {}) as Record<string, unknown>
   const element = (): { target: Target; kind: string } => {
     const found = elements[Number(value['ref'] ?? NaN)]
@@ -498,8 +520,17 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
     if (!content) throw new Error(`A ação precisa de "${key}".`)
     return content
   }
-  const action = value['acao']
+  // A IA às vezes usa o nome que a ação tem em um site.
+  const action = app ? (IN_APP[text(value['acao'])] ?? value['acao']) : value['acao']
   switch (action) {
+    case 'abrir-app':
+      if (!app) break
+      return { action, app: text(value['valor']).trim() || app }
+    case 'voltar-tela':
+      return { action }
+    case 'tocar':
+    case 'segurar':
+      return { action, target: element().target }
     case 'usar-metodo': {
       const values = textMap(value['valores'])
       const method = findMethod(methods, needed('metodo'))
@@ -554,10 +585,11 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
     }
     case 'parar-simulacao':
       return { action }
-    default:
-      throw new Error(`Ação desconhecida: ${text(action) || 'sem nome'}.`)
   }
+  throw new Error(`Ação desconhecida: ${text(action) || 'sem nome'}.`)
 }
+
+const IN_APP: Record<string, string> = { abrir: 'abrir-app', clicar: 'tocar', voltar: 'voltar-tela' }
 
 export function buildRepairPrompt(step: string, target: Target, page: PageSnapshot, mask: boolean): string {
   const clean = (value: string) => inBlock(mask ? maskText(value) : value)

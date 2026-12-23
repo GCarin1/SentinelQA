@@ -1,14 +1,14 @@
 import { EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { ANDROID_KEYS, elementAt, type AndroidFrame, type AndroidInput, type AppElement } from '../../shared/android'
+import { ANDROID_KEYS, elementAt, type AndroidFrame, type AndroidInput, type AndroidState, type AppElement } from '../../shared/android'
 import type { Still } from './AppPage'
 import { sentinel } from './bridge'
 
 interface Props {
   still: Still | null
   lost: boolean
-  /** Um teste está com o celular. */
-  locked: boolean
+  /** Quem está com o celular, quando a pessoa só pode olhar. */
+  locked: AndroidState['busy']
   selected: AppElement | null
   select: (element: AppElement | null) => void
   stop: () => void
@@ -29,7 +29,7 @@ const KEYS: Record<string, keyof typeof ANDROID_KEYS> = {
 
 /** Tela do celular. Os cliques e as teclas vão para ele, ou escolhem um elemento quando a imagem está parada. */
 export function DeviceMirror({ still, lost: away, locked, selected, select, stop, send, onSize }: Props) {
-  const lost = away || locked
+  const lost = away || locked !== null
   const [live, setLive] = useState<AndroidFrame | null>(null)
   const [over, setOver] = useState<AppElement | null>(null)
   const [scale, setScale] = useState(0)
@@ -204,7 +204,7 @@ export function DeviceMirror({ still, lost: away, locked, selected, select, stop
           )}
           {locked && !away && (
             <div className="notice" role="status">
-              Um teste está usando este aparelho.
+              {locked === 'agente' ? 'O agente' : 'Um teste'} está usando este aparelho.
             </div>
           )}
           {away && (

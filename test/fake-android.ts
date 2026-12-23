@@ -132,6 +132,7 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
     return tree([
       { tag: 'android.widget.TextView', at: { text: 'Produtos' }, box: [20, 40, 200, 40] },
       { tag: 'android.widget.Button', at: { 'resource-id': 'exemplo.loja:id/carrinho', text: 'Ver carrinho', clickable: 'true' }, box: [20, 100, 200, 50] },
+      ...(this.full ? [{ tag: 'android.widget.ListView', at: { scrollable: 'true' }, box: [0, 180, WIDTH, 500] as View['box'] }] : []),
       ...Array.from({ length: 5 }, (_, index) => ({ tag: 'android.widget.TextView', at: { text: `Item ${index + 1 + this.scrolled}` }, box: [20, 200 + index * 90, 320, 60] as View['box'] })),
     ])
   }

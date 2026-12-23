@@ -1,0 +1,107 @@
+{
+  "change": "0057-agente-ia-opera-aplicativo",
+  "title": "O agente de IA opera um aplicativo Android no celular conectado e salva testes",
+  "lane": "product",
+  "why": "O agente de IA opera um aplicativo Android no celular conectado e salva testes",
+  "requirements": [
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Enquanto um agente usa o celular, o sistema deve recusar testes, gravações, mapas e toques da pessoa, exceto os toques feitos quando o agente a espera."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o celular é desconectado durante o trabalho de um agente, o sistema deve encerrar o agente com o motivo."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário escolhe um aplicativo Android em vez de um site, o sistema deve permitir que o agente o use no celular conectado e salve um teste por cenário."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente observa um defeito em um aplicativo, o sistema deve anotá-lo na conversa, com a severidade, sem criar um bug."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O agente não deve abrir um aplicativo diferente do escolhido, nem enviar à IA o que aparece em outros aplicativos do celular."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve enviar à IA o que está escrito em um campo de senha do aplicativo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A imagem não aceita toques enquanto o agente trabalha e volta a aceitar quando ele espera a pessoa",
+      "proof": "test/e2e-android-agent.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "A desconexão encerra o agente com o motivo",
+      "proof": "test/e2e-android-agent.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O agente usa o aplicativo no celular, anota o defeito e salva um teste que passa sem chamar a IA",
+      "proof": "test/e2e-android-agent.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O elemento achado depois de rolar entra no teste com a rolagem até ele",
+      "proof": "test/e2e-android-agent.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Abrir outro aplicativo é recusado com o motivo",
+      "proof": "test/e2e-android-agent.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "A senha e o conteúdo de outros aplicativos ficam fora do pedido à IA",
+      "proof": "test/app-agent.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Leitura da tela e vocabulário do agente no aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/app-agent.test.ts test/reuse.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Motor do agente, reserva do celular e telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-agent.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/android/agent.ts",
+      "src/main/agents/protocol.ts",
+      "src/shared/reuse.ts",
+      "src/main/automation.ts",
+      "src/main/android/index.ts",
+      "src/renderer/src/AgentPanel.tsx",
+      "src/renderer/src/AgentPhone.tsx"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

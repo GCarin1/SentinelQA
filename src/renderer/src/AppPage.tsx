@@ -13,7 +13,7 @@ import {
   SquareMousePointer,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { AndroidFrame, AndroidInput, AndroidState, AppElement, AppScreen } from '../../shared/android'
+import { handsOff, type AndroidFrame, type AndroidInput, type AndroidState, type AppElement, type AppScreen } from '../../shared/android'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
 import type { Settings } from '../../shared/types'
@@ -52,6 +52,7 @@ const Waiting = ({ children }: { children: ReactNode }) => (
 
 export function AppPage({ state, recording, onRecorded, settings, save, notify }: Props) {
   const { devices, serial, link, app, map, problem, android, busy, picking } = state
+  const locked = handsOff(state)
   const [starting, setStarting] = useState(false)
   /** O mapa, a gravação ou um teste está com o celular. */
   const taken = !!map?.running || busy !== null || starting
@@ -74,8 +75,8 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
     setSelected(null)
   }
   useEffect(() => {
-    if (!connected || busy === 'teste') release()
-  }, [connected, busy])
+    if (!connected || locked) release()
+  }, [connected, locked])
 
   const act = async (work: Promise<unknown>) => {
     try {
@@ -148,7 +149,7 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           className="icon"
           aria-label="Voltar no celular"
           title="Voltar"
-          disabled={!connected || !!still || busy === 'teste'}
+          disabled={!connected || !!still || locked}
           onClick={() => send({ type: 'tecla', key: 'voltar' })}
         >
           <ArrowLeft size={16} />
@@ -157,7 +158,7 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           className="icon"
           aria-label="Início do celular"
           title="Início"
-          disabled={!connected || !!still || busy === 'teste'}
+          disabled={!connected || !!still || locked}
           onClick={() => send({ type: 'tecla', key: 'inicio' })}
         >
           <House size={16} />
@@ -217,7 +218,7 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           <DeviceMirror
             still={still}
             lost={!connected}
-            locked={busy === 'teste'}
+            locked={locked ? busy : null}
             selected={selected}
             select={setSelected}
             stop={release}
@@ -239,7 +240,7 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
               ) : picking ? (
                 'Clique no que o teste deve conferir. O aplicativo não recebe esse toque.'
               ) : (
-                connected && busy !== 'teste' && 'Clique para tocar, segure para segurar e arraste para rolar.'
+                connected && !locked && 'Clique para tocar, segure para segurar e arraste para rolar.'
               )}
             </span>
             <span>{size}</span>

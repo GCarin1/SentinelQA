@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Leitura da tela e vocabulário do agente no aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/app-agent.test.ts test/reuse.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1418,
+      "fingerprint": "ef21f78e53ce27b69f6131e90df5513de2423e7a796bf93c70ca0ecaa31169e3",
+      "at": "2026-12-23T00:58:05.609Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Motor do agente, reserva do celular e telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-agent.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 17614,
+      "fingerprint": "ef21f78e53ce27b69f6131e90df5513de2423e7a796bf93c70ca0ecaa31169e3",
+      "at": "2026-12-23T00:58:07.419Z",
+      "runs": 1
+    }
+  }
+}

@@ -323,6 +323,8 @@ export interface AgentOptions {
   docs: number[]
   mode: AgentMode
   browser: BrowserId
+  /** Trabalha em um aplicativo do celular conectado, e não em um site. */
+  app?: { package: string; clear: boolean } | null
   /** Vazio usa o viewport da aba Navegador. */
   viewport: Viewport | null
   /** Monitor da janela, ou null para distribuir entre os monitores. */
@@ -359,7 +361,12 @@ export interface AgentState {
   id: number
   goal: string
   mode: AgentMode
-  browser: BrowserId
+  /** Null quando o agente trabalha em um aplicativo. */
+  browser: BrowserId | null
+  /** Pacote do aplicativo em teste. */
+  app?: string
+  /** Celular em uso, depois de conectado. */
+  device?: string
   connector: ConnectorId
   /** Vazio é o padrão da conta. */
   model: string

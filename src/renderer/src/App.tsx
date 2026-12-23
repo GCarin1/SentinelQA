@@ -21,6 +21,7 @@ import type { TestCase } from '../../shared/steps'
 import { NO_ANDROID } from '../../shared/android'
 import { AgentGrid } from './AgentGrid'
 import { AgentPanel } from './AgentPanel'
+import { AgentPhone } from './AgentPhone'
 import { AppPage } from './AppPage'
 import { BugsPage, type Retest } from './BugsPage'
 import { CoveragePage } from './CoveragePage'
@@ -101,8 +102,10 @@ export function App() {
   const appRecording = recording?.where === 'aplicativo' ? recording : null
   const [previews, setPreviews] = useState<Record<number, string>>({})
   const [chosenAgent, setChosenAgent] = useState<number | null>(null)
+  /** O que o agente em preparo vai testar. Null fora do formulário. */
+  const [agentTarget, setAgentTarget] = useState<'site' | 'aplicativo' | null>(null)
   const agent = agents.find(({ id }) => id === chosenAgent) ?? agents.at(-1) ?? null
-  const external = agents.filter(({ browser }) => browser !== 'embutido')
+  const external = agents.filter(({ browser, app }) => browser !== 'embutido' && !app)
   const running = agents.filter((item) => item.running)
   const embeddedInUse =
     running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
@@ -274,7 +277,9 @@ export function App() {
           recording={siteRecording}
           onRecorded={openRecorded}
           cover={
-            page === 'agente' && agent && agent.browser !== 'embutido' ? (
+            page === 'agente' && (agentTarget ? agentTarget === 'aplicativo' : agent?.app) ? (
+              <AgentPhone state={android} agent={agentTarget ? null : agent} notify={setNotice} />
+            ) : page === 'agente' && agent && agent.browser !== 'embutido' && !agent.app ? (
               <AgentGrid agents={external} previews={previews} selected={agent.id} select={setChosenAgent} />
             ) : null
           }
@@ -282,6 +287,8 @@ export function App() {
             page === 'agente' ? (
               <AgentPanel
                 goal={agentGoal}
+                android={android}
+                aim={setAgentTarget}
                 goalTaken={() => setAgentGoal(null)}
                 agents={agents}
                 agent={agent}

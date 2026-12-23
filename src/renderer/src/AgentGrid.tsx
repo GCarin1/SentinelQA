@@ -1,4 +1,4 @@
-import { BROWSER_LABEL } from '../../shared/browsers'
+import { placeOf } from '../../shared/browsers'
 import type { AgentState } from '../../shared/types'
 import { agentStatus } from './AgentPanel'
 import { Badge } from './ui/Badge'
@@ -17,7 +17,7 @@ export function AgentGrid({ agents, previews, selected, select }: Props) {
       {agents.map((agent) => (
         <button key={agent.id} aria-pressed={agent.id === selected} onClick={() => select(agent.id)}>
           <span className="row">
-            <strong>{BROWSER_LABEL[agent.browser]}</strong>
+            <strong>{placeOf(agent)}</strong>
             <small>
               {agent.viewport.width} x {agent.viewport.height}
             </small>
@@ -25,7 +25,7 @@ export function AgentGrid({ agents, previews, selected, select }: Props) {
             <Badge tone={agentStatus(agent).tone}>{agentStatus(agent).label}</Badge>
           </span>
           {previews[agent.id] ? (
-            <img src={previews[agent.id]} alt={`Tela atual do ${BROWSER_LABEL[agent.browser]}`} />
+            <img src={previews[agent.id]} alt={`Tela atual do ${placeOf(agent)}`} />
           ) : (
             <span className="waiting">{agent.running ? 'Abrindo o navegador' : 'Sem imagem'}</span>
           )}

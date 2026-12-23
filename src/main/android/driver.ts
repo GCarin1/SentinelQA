@@ -43,6 +43,28 @@ export class AppDriver extends StepRunner {
     super()
   }
 
+  /** O próximo cenário começa com os dados apagados de novo. */
+  restart(): void {
+    this.opened = false
+  }
+
+  /** Daqui em diante os dados ficam: a pessoa entrou no sistema, e apagar desfaria o login. */
+  keepData(): void {
+    this.clear = false
+  }
+
+  /** A tela quando ela para de mudar. */
+  still(signal: AbortSignal): Promise<AppScreen> {
+    return this.settle(signal)
+  }
+
+  /** Rola a maior lista da tela. Devolve false quando não há mais o que mostrar nesse sentido. */
+  async scroll(down: boolean, signal: AbortSignal): Promise<boolean> {
+    const screen = await this.settle(signal)
+    const next = await this.roll(screen, down, signal)
+    return next !== null && shape(next) !== shape(screen)
+  }
+
   protected get busy(): boolean {
     return this.loading
   }
@@ -179,17 +201,23 @@ export class AppDriver extends StepRunner {
       for (let count = 0; count < MAX_SCROLLS; count++) {
         const found = matchApp(screen, target.selectors)
         if (found.length) return true
-        const list = listOf(screen)
-        if (!list) return false
-        const x = Math.round(list.box.x + list.box.width / 2)
-        const at = (part: number) => Math.round(list.box.y + list.box.height * part)
-        await this.phone.swipe({ x, y: at(way < 0 ? 0.75 : 0.25) }, { x, y: at(way < 0 ? 0.25 : 0.75) }, 600)
-        const next = await this.settle(signal)
+        const next = await this.roll(screen, way < 0, signal)
+        if (!next) return false
         if (shape(next) === shape(screen)) break
         screen = next
       }
     }
     return false
+  }
+
+  /** A tela depois de rolar, ou null quando nada nela rola. */
+  private async roll(screen: AppScreen, down: boolean, signal: AbortSignal): Promise<AppScreen | null> {
+    const list = listOf(screen)
+    if (!list) return null
+    const x = Math.round(list.box.x + list.box.width / 2)
+    const at = (part: number) => Math.round(list.box.y + list.box.height * part)
+    await this.phone.swipe({ x, y: at(down ? 0.75 : 0.25) }, { x, y: at(down ? 0.25 : 0.75) }, 600)
+    return this.settle(signal)
   }
 
   /** Espera a tela parar: duas leituras iguais, sem carregamento à vista. */
@@ -216,7 +244,7 @@ export class AppDriver extends StepRunner {
 }
 
 /** O maior bloco que rola de cima para baixo. */
-function listOf({ elements }: AppScreen): AppElement | null {
+export function listOf({ elements }: AppScreen): AppElement | null {
   const area = ({ box }: AppElement) => box.width * box.height
   return elements
     .filter(({ scrollable, className, box }) => scrollable && box.height > 0 && !/Horizontal|ViewPager/.test(className))

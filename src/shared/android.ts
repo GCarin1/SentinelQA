@@ -101,12 +101,17 @@ export interface AndroidState {
   /** Pasta que recebe cada tela nova do mapa. */
   mapFolder: string | null
   /** Quem está com o celular agora. */
-  busy: 'gravacao' | 'teste' | null
+  busy: 'gravacao' | 'teste' | 'agente' | null
+  /** O agente parou, e a pessoa usa o celular até mandar continuar. */
+  attending: boolean
   /** A gravação espera a pessoa escolher o que conferir. */
   picking: boolean
 }
 
-export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, picking: false }
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false }
+
+/** Um teste ou um agente toca na tela agora, e a pessoa só olha. */
+export const handsOff = ({ busy, attending }: Pick<AndroidState, 'busy' | 'attending'>): boolean => busy === 'teste' || (busy === 'agente' && !attending)
 
 export interface AndroidFrame {
   /** Null quando o aplicativo protege a tela contra cópia. */

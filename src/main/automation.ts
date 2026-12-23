@@ -18,14 +18,16 @@ import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
-import { describeStep, isAppStep, isCheck, type LeafStep, type Step, type TestCase } from '../shared/steps'
+import { appOf, describeStep, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
+import { isPackage } from '../shared/android'
 import { AppDriver } from './android/driver'
+import { agentPhone, type AgentDriver, type AgentPort } from './android/agent'
 import { PhoneUnavailable, type Android } from './android'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import type { BrowserId } from '../shared/browsers'
-import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
+import { AGENT_TURNS, SEVERITY_LABEL, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
@@ -33,7 +35,7 @@ import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
-import { Cancelled, Driver, type PageSnapshot, type ScreenStep } from './driver'
+import { Cancelled, Driver, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
 import type { PendingScreen, Store } from './store'
 
 /** Pausa entre os passos de um teste que a pessoa está vendo. */
@@ -56,6 +58,8 @@ interface Target {
   profile?: boolean
   /** Começa sem o login de ninguém, mesmo no embutido. */
   clean?: boolean
+  /** Aplicativo do celular, no lugar de um navegador. */
+  app?: AgentOptions['app']
   /** Pasta para o vídeo, quando a execução é gravada. */
   videoDir?: string
 }
@@ -81,8 +85,8 @@ interface Session {
 /** O que uma rodada de agente precisa ter à mão. */
 interface Context {
   session: Session
-  port: BrowserPort
-  driver: Driver
+  port: AgentPort
+  driver: AgentDriver
   signal: AbortSignal
   steps: Step[]
   /** Índice do primeiro passo do cenário atual. */
@@ -91,6 +95,8 @@ interface Context {
   history: string[]
   /** Chamadas e mensagens de console que falharam enquanto a pessoa entrava: podem levar dados dela e não são defeito. */
   hidden: Set<number | string>
+  /** A tela do aplicativo foi rolada depois do último passo. */
+  scrolled: boolean
 }
 
 /** Um navegador nas mãos do agente da IDE. As respostas são texto, prontas para ele ler. */
@@ -127,7 +133,7 @@ export class Automation {
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
     private profiles: ProfileFolders | null = null,
-    private android: Pick<Android, 'use' | 'ready' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
+    private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
   }
@@ -193,10 +199,10 @@ export class Automation {
   }
 
   /** Entrega o celular ao trabalho. Se ele sair do cabo, o trabalho para. */
-  private async withPhone<T>(controller: AbortController, work: (android: NonNullable<Automation['android']>) => Promise<T>): Promise<T> {
+  private async withPhone<T>(who: 'teste' | 'agente', controller: AbortController, work: (android: NonNullable<Automation['android']>) => Promise<T>): Promise<T> {
     const { android } = this
     if (!android) throw new PhoneUnavailable('Nenhum aparelho conectado.')
-    const release = android.use('teste', () => controller.abort(new PhoneUnavailable('O celular foi desconectado durante o teste.')))
+    const release = android.use(who, () => controller.abort(new PhoneUnavailable(`O celular foi desconectado enquanto o ${who} o usava.`)))
     try {
       await android.ready(controller.signal)
       return await work(android)
@@ -209,10 +215,15 @@ export class Automation {
     return isAppTest(this.store.test(id), this.store.methods())
   }
 
-  /** Testes e métodos de site, os únicos que um agente no navegador pode aproveitar. */
-  private onSites(): { tests: TestCase[]; methods: Method[] } {
+  /** Testes e métodos que um agente pode aproveitar: os de sites ou, em um aplicativo, só os dele. */
+  private reusable(app: string | null = null): { tests: TestCase[]; methods: Method[] } {
     const methods = this.store.methods()
-    return { tests: this.store.tests().filter((test) => !isAppTest(test, methods)), methods: methods.filter(({ steps }) => !steps.some(isAppStep)) }
+    const tests = this.store.tests()
+    if (!app) return { tests: tests.filter((test) => !isAppTest(test, methods)), methods: methods.filter(({ steps }) => !steps.some(isAppStep)) }
+    return {
+      tests: tests.filter((test) => isAppTest(test, methods) && appOf(expandSteps(test.steps, methods).steps) === app),
+      methods: methods.filter(({ steps }) => steps.some(isAppStep) && [null, app].includes(appOf(steps))),
+    }
   }
 
   private async drive<T>(external: ExternalBrowser, controller: AbortController, work: (port: BrowserPort) => Promise<T>): Promise<T> {
@@ -380,7 +391,7 @@ export class Automation {
         this.emitProgress()
       }
       const runInApp = () =>
-        this.withPhone(controller, async (android) => {
+        this.withPhone('teste', controller, async (android) => {
           device = android.deviceName
           for (const [example, steps] of rounds.entries()) {
             // Cada linha começa com o aplicativo aberto do início.
@@ -532,11 +543,12 @@ export class Automation {
 
   // ---- Agentes ----
 
-  private open({ goal, mode, browser, viewport }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport'>, { connector, model, turns }: Pick<AgentState, 'connector' | 'model' | 'turns'>): Session {
+  private open({ goal, mode, browser, viewport, app }: Pick<AgentOptions, 'goal' | 'mode' | 'browser' | 'viewport' | 'app'>, { connector, model, turns }: Pick<AgentState, 'connector' | 'model' | 'turns'>): Session {
     if (this.sessions.filter(({ state }) => state.running).length >= MAX_AGENTS) {
       throw new Error(`O limite é de ${MAX_AGENTS} agentes ao mesmo tempo. Espere um terminar.`)
     }
-    if (browser === 'embutido' && this.embeddedBusy) {
+    if (app) this.android?.free()
+    else if (browser === 'embutido' && this.embeddedBusy) {
       throw new Error('O navegador embutido já está em uso. Escolha outro navegador para este agente.')
     }
     const run = randomUUID()
@@ -550,7 +562,8 @@ export class Automation {
         run,
         goal,
         mode,
-        browser,
+        browser: app ? null : browser,
+        ...(app && { app: app.package }),
         connector,
         model,
         turn: 0,
@@ -573,13 +586,15 @@ export class Automation {
 
   startAgent(options: AgentOptions, position: Position | null): number {
     const { goal, context } = options
+    const app = options.app ?? null
+    if (app && !isPackage(app.package)) throw new Error('Escolha o aplicativo que o agente vai testar.')
     // Quem não escreve o endereço quer testar o que está vendo.
-    const site = hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
+    const site = app || hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
     const { connector, model } = this.model(options.ai)
     const use: ContextUse = { limit: limitFor(this.store.settings().contextLimits, connector.id), calls: 0, largest: 0, parts: {} }
     // Um pedido que não cabe é recusado aqui, antes de abrir o navegador.
-    buildAgentPrompt({ ...this.known(`${goal} ${context}`, options.docs), goal, mode: options.mode, context, site, history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 1, limit: use.limit })
+    buildAgentPrompt({ ...this.known(`${goal} ${context}`, options.docs, new Set(), app?.package), app: app?.package ?? null, goal, mode: options.mode, context, site, history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 1, limit: use.limit })
     const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
     let cost: number | null = null
     let tokens: number | undefined
@@ -599,7 +614,7 @@ export class Automation {
       used = answer.model ?? used
       return answer
     }
-    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin, profile: options.useProfile === true }
+    const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin, profile: options.useProfile === true, app }
     void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
     return session.state.id
   }
@@ -720,14 +735,23 @@ export class Automation {
     const { goal } = session.state
     const started = Date.now()
     const actions: Context['actions'] = []
+    const history: string[] = []
     let failure: string | null = null
     try {
-      const reason = await this.withBrowser(target, session.controller, (port) =>
-        work({ session, port, driver: new Driver(port), signal, steps: [], start: 0, actions, history: [], hidden: new Set() }),
-      )
+      const begin = (port: AgentPort, driver: AgentDriver) => work({ session, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false })
+      const { app } = target
+      const reason = await (app
+        ? this.withPhone('agente', session.controller, async (android) => {
+            const { width, height } = await android.phone.read()
+            this.patch(session, { device: android.deviceName, viewport: { width, height } })
+            const { port, driver } = agentPhone(android, app.package, app.clear, signal)
+            return begin(port, driver)
+          })
+        : this.withBrowser(target, session.controller, (port) => begin(port, new Driver(port))))
       const { testIds, bugs, doubts, turns } = session.state
       const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
-      const left = [count(testIds.length, 'teste', 'testes'), count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
+      const noted = history.filter((line) => line.startsWith('Defeito relatado')).length
+      const left = [count(testIds.length, 'teste', 'testes'), target.app ? count(noted, 'defeito anotado aqui', 'defeitos anotados aqui') : count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
       this.add(session, 'fim', turns === null ? 'Concluído.' : `Concluído. ${reason}\nDeixou ${left.slice(0, 2).join(', ')} e ${left[2]}.`)
     } catch (error) {
       failure = signal.aborted ? abortMessage(signal) : (error as Error).message
@@ -742,7 +766,8 @@ export class Automation {
         ok: failure === null,
         message: failure,
         ...source(),
-        browser: target.browser,
+        browser: target.app ? null : target.browser,
+        ...(session.state.device && { device: session.state.device }),
         actions,
       })
     }
@@ -750,7 +775,7 @@ export class Automation {
 
   private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site, browser, showWindow }: Pick<AgentOptions, 'context' | 'docs' | 'browser' | 'showWindow'> & { site: string | null }): Promise<string> {
     const { session, port, driver, signal, history } = context
-    const { goal, mode } = session.state
+    const { goal, mode, app = null } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
     const turns = session.state.turns!
     /** Última rodada, depois do pedido para concluir. */
@@ -776,8 +801,8 @@ export class Automation {
         hostsIn(text).forEach((host) => allowed.add(host))
       }
       const key = `${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
-      if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed) }
-      const prompt = buildAgentPrompt({ ...known.value, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
+      if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed, app) }
+      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit })
       const size = estimateTokens(prompt.text)
       Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
       for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
@@ -817,7 +842,7 @@ export class Automation {
       if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
       // Parar para pedir uma senha que um teste salvo já tem é retrabalho para a pessoa.
       if ((waits || (ending && /senha|credencia/i.test(plan.message))) && !closing && !plan.test && !asked.has('senha') && !this.pathSoFar(context).some((step) => hasPassword([step]))) {
-        const ready = relatedPaths(this.paths(), `${goal} ${extra}`, allowed).filter(({ steps }) => hasPassword(steps))
+        const ready = relatedPaths(this.paths(app), `${goal} ${extra}`, allowed).filter(({ steps }) => hasPassword(steps))
         if (ready.length) {
           asked.add('senha')
           history.push(`Não peça a senha ao usuário: ${ready.map(({ id, name }) => `o teste ${id}, "${name}"`).join(' e ')} já a tem. Repita o login com "usar-passos" e continue o pedido.`)
@@ -825,7 +850,7 @@ export class Automation {
         }
       }
       if (waits) {
-        await this.waitForPerson(context, plan.wait!, browser === 'embutido' || showWindow)
+        await this.waitForPerson(context, plan.wait!, app !== null || browser === 'embutido' || showWindow)
         // Esperar a pessoa não gasta o limite de rodadas.
         turn--
         continue
@@ -868,18 +893,19 @@ export class Automation {
   }
 
   /** O que a IA precisa saber e que não depende da página. O montador escolhe o que cabe. */
-  known(goal: string, docs: number[], hosts = new Set<string>()): Omit<PromptInput, 'mode' | 'context' | 'site' | 'history' | 'page' | 'failures' | 'consoleErrors' | 'turnsLeft' | 'limit'> {
+  known(goal: string, docs: number[], hosts = new Set<string>(), app: string | null = null): Omit<PromptInput, 'app' | 'mode' | 'context' | 'site' | 'history' | 'page' | 'failures' | 'consoleErrors' | 'turnsLeft' | 'limit'> {
     const { mask } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
+    const { tests, methods } = this.reusable(app)
     return {
       goal,
       base: TESTING_KNOWLEDGE,
       docs: chosen.length ? chosen : all,
       doubts: this.store.doubts(),
-      methods: mask ? withoutDocuments({ steps: [] }, this.store.methods()).methods : this.store.methods(),
-      tests: this.store.tests().map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
-      related: this.related(goal, hosts),
+      methods: mask ? withoutDocuments({ steps: [] }, methods).methods : methods,
+      tests: tests.map(({ id, feature, name }) => `${id}. ${feature}: ${name}`),
+      related: this.related(goal, hosts, app),
       lessons: this.store.lessons.list(),
       data: this.environmentData(),
       mask,
@@ -887,16 +913,16 @@ export class Automation {
   }
 
   /** Caminhos dos testes salvos, nos endereços do ambiente escolhido, como na execução deles. */
-  private paths(): SavedPath[] {
+  private paths(app: string | null = null): SavedPath[] {
     const { environments, environment } = this.store.settings()
     const known = environments.some(({ name }) => name === environment) ? environment : ''
-    const { tests, methods } = this.onSites()
+    const { tests, methods } = this.reusable(app)
     return savedPaths(tests, methods).map((path) => ({ ...path, steps: inEnvironment(path.steps, environments, known) }))
   }
 
   /** O que já existe perto do pedido, para a IA partir dali. As senhas ficam de fora. */
-  private related(goal: string, hosts: Set<string>): Item[] {
-    return relatedPaths(this.paths(), goal, hosts).map((path) => pathItem(path, goal))
+  private related(goal: string, hosts: Set<string>, app: string | null): Item[] {
+    return relatedPaths(this.paths(app), goal, hosts).map((path) => pathItem(path, goal))
   }
 
   /** Dados que a pessoa cadastrou no ambiente escolhido. O valor de um secreto nunca vai para a IA. */
@@ -913,7 +939,7 @@ export class Automation {
     const steps = [...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)
     const safe = (text: string) => maskText(redact(text, { steps, examples: null }, data))
     const text = { title: safe(lesson.title), content: safe(lesson.content) }
-    const result = this.store.lessons.learn(text, URL.canParse(port.url) ? new URL(port.url).host : '')
+    const result = this.store.lessons.learn(text, systemOf(port))
     if (result === 'nova' || result === 'atualizada') this.add(session, 'mensagem', `${result === 'nova' ? 'Anotei' : 'Atualizei a anotação'}: ${text.title}.`)
     const note = result === 'da-pessoa' ? `A anotação "${text.title}" é da pessoa e não foi alterada.` : `Anotado: ${text.title}`
     history.push(note)
@@ -923,7 +949,7 @@ export class Automation {
   /** O que o cenário atual já fez, com os métodos abertos. */
   private pathSoFar({ steps, start }: Context): LeafStep[] {
     const leaves = expandSteps(steps.slice(start), this.store.methods()).steps
-    return leaves.slice(Math.max(0, leaves.findIndex(({ action }) => action === 'abrir')))
+    return leaves.slice(Math.max(0, leaves.findIndex(({ action }) => action === 'abrir' || action === 'abrir-app')))
   }
 
   /** Liga ao agente os testes que já cobrem o pedido. Devolve os que existem. */
@@ -965,14 +991,22 @@ export class Automation {
     // O caminho até o login não se repete: quem já entrou não vê mais essa tela.
     context.start = context.steps.length
     this.add(session, 'mensagem', 'Continuando do ponto em que você deixou a tela.')
-    history.push('A pessoa terminou e mandou continuar. O que ela fez não faz parte dos cenários, e os passos anteriores ainda não salvos foram descartados. Se a tela já mostra o sistema, comece o cenário com "abrir" e não repita o login. Se ela ainda pede o login, use "aguardar" de novo.')
+    history.push(`A pessoa terminou e mandou continuar. O que ela fez não faz parte dos cenários, e os passos anteriores ainda não salvos foram descartados. Se a tela já mostra o sistema, comece o cenário com "${session.state.app ? 'abrir-app' : 'abrir'}" e não repita o login. Se ela ainda pede o login, use "aguardar" de novo.`)
   }
 
-  private async nextScenario({ port, driver, history }: Context, allowed: Set<string>): Promise<void> {
+  private async nextScenario({ session, port, driver, history }: Context, allowed: Set<string>): Promise<void> {
     // As APIs que a página já usou continuam liberadas depois que a sessão recomeça.
     port.hosts.forEach((host) => allowed.add(host))
     await driver.stopSimulating()
     await port.reset?.()
+    if (session.state.app) {
+      history.push(
+        port.reset
+          ? 'Novo cenário, com os dados do aplicativo apagados. Comece com "abrir-app".'
+          : 'Novo cenário. O aplicativo guarda os dados e o login de antes: se o cenário exige outra situação, saia do sistema antes. Comece com "abrir-app".',
+      )
+      return
+    }
     history.push(
       port.reset
         ? 'Novo cenário, em sessão limpa. Comece abrindo a página.'
@@ -983,7 +1017,8 @@ export class Automation {
   /** Executa as ações de uma rodada. Devolve true quando alguma falhou. */
   private async act(context: Context, raws: unknown[], page: PageSnapshot, allowed: Set<string>): Promise<boolean> {
     const { session, port, driver, signal, steps, actions, history } = context
-    const methods = this.store.methods()
+    const app = session.state.app ?? null
+    const { tests, methods } = this.reusable(app)
     let { elements } = page
     /** Um passo de um teste salvo pode usar um dado do ambiente, que só entra na hora de executar. */
     const ready = (leaf: LeafStep): LeafStep => {
@@ -1002,13 +1037,14 @@ export class Automation {
         this.update(session, entry, { text: label })
         const leaves = expandStep(step, methods)
         const opened = steps.slice(context.start).some(({ action }) => action !== 'simular')
-        if (context.start > 0 && !opened && leaves[0]?.action !== 'abrir' && step.action !== 'simular') {
-          throw new Error('Cada cenário começa abrindo a página, para rodar sozinho depois.')
+        if (context.start > 0 && !opened && leaves[0]?.action !== (app ? 'abrir-app' : 'abrir') && step.action !== 'simular') {
+          throw new Error(`Cada cenário começa abrindo ${app ? 'o aplicativo' : 'a página'}, para rodar sozinho depois.`)
         }
         for (const [part, leaf] of leaves.entries()) {
           if (!saved) checkSecretUse(leaf, this.store.settings().environments)
           const actual = ready(leaf)
-          checkHost(actual, port, allowed)
+          if (app) checkApp(actual, app)
+          else checkHost(actual, port, allowed)
           try {
             await driver.perform(actual, signal)
           } catch (error) {
@@ -1042,12 +1078,26 @@ export class Automation {
         elements = []
         continue
       }
+      if (app && action === 'rolar') {
+        const down = (raw as { sentido?: unknown }).sentido !== 'cima'
+        const text = `rolo a tela para ${down ? 'baixo' : 'cima'}`
+        const entry = this.add(session, 'acao', text, 'andamento')
+        const moved = await driver.scroll!(down).catch((error: Error) => {
+          this.update(session, entry, { outcome: 'falhou', detail: signal.aborted ? abortMessage(signal) : error.message })
+          throw error
+        })
+        this.update(session, entry, { outcome: 'ok', detail: moved ? null : 'A tela já estava no fim.' })
+        context.scrolled ||= moved
+        history.push(moved ? `Feito: ${text}` : `A tela não rola mais para ${down ? 'baixo' : 'cima'}.`)
+        // A lista de elementos era da parte de antes.
+        return false
+      }
       if (action === 'usar-passos') {
         const { teste, do_passo: from, ao_passo: to } = raw as Record<string, unknown>
         const number = (value: unknown) => (value === undefined || value === null ? null : Number(value))
         let picked: ReturnType<typeof pickPath>
         try {
-          picked = pickPath(this.paths(), Number(teste ?? NaN), number(from), number(to))
+          picked = pickPath(this.paths(app), Number(teste ?? NaN), number(from), number(to))
         } catch (error) {
           await run(() => { throw error })
           return true
@@ -1063,10 +1113,16 @@ export class Automation {
         elements = []
         continue
       }
+      if (context.scrolled) {
+        // O teste salvo precisa rolar até o mesmo elemento antes de usá-lo.
+        const target = scrolledTo(raw, elements)
+        if (target && !(await run(() => ({ step: { action: 'rolar-ate', target }, saved: true })))) return true
+        context.scrolled = false
+      }
       const ok = await run(() => {
-        const step = toStep(raw, elements, methods, this.onSites().tests)
+        const step = toStep(raw, elements, methods, tests, app)
         if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, dataNames(this.store.settings().environments))) return { step }
-        return { step: { ...step, value: savedPassword(this.paths(), step.target, this.pathSoFar(context), URL.canParse(port.url) ? new URL(port.url).host : '') }, saved: true }
+        return { step: { ...step, value: savedPassword(this.paths(app), step.target, this.pathSoFar(context), systemOf(port)) }, saved: true }
       })
       if (!ok) return true
     }
@@ -1077,7 +1133,7 @@ export class Automation {
   /** Avisa uma vez que o caminho feito passo a passo já está em um teste salvo. */
   private hintReuse(context: Context): void {
     const done = this.pathSoFar(context)
-    const path = samePathSoFar(this.paths(), done)
+    const path = samePathSoFar(this.paths(context.session.state.app), done)
     if (!path) return
     const start = `O que você fez até aqui é igual ao começo do teste ${path.id}`
     if (context.history.some((line) => line.startsWith(start) || line.includes(`do teste ${path.id}, "`))) return
@@ -1089,7 +1145,7 @@ export class Automation {
     const { session, steps } = context
     const { goal, viewport, mode } = session.state
     const before = this.store.methods()
-    const opens = (step: Step) => expandStep(step, before)[0]?.action === 'abrir'
+    const opens = (step: Step) => ['abrir', 'abrir-app'].includes(expandStep(step, before)[0]?.action ?? '')
     let first = steps.findIndex((step, index) => index >= context.start && opens(step))
     // Uma simulação feita antes de abrir faz parte do cenário.
     while (first > context.start && steps[first - 1]!.action === 'simular') first--
@@ -1138,7 +1194,8 @@ export class Automation {
   /** Teste salvo que faz exatamente o mesmo, na mesma tela. */
   private sameTest(scenario: Pick<TestCase, 'steps' | 'examples' | 'viewport'>): TestCase | undefined {
     const methods = this.store.methods()
-    const key = ({ examples, viewport }: typeof scenario) => JSON.stringify([examples ?? null, viewport && [viewport.width, viewport.height]])
+    // Um teste de aplicativo é o mesmo em qualquer aparelho.
+    const key = ({ steps, examples, viewport }: typeof scenario) => JSON.stringify([examples ?? null, !isAppTest({ steps }, methods) && viewport && [viewport.width, viewport.height]])
     const wanted = expandSteps(scenario.steps, methods).steps
     return this.store.tests().find((test) => {
       if (key(test) !== key(scenario)) return false
@@ -1163,6 +1220,12 @@ export class Automation {
 
   private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
     if (history.includes(`Defeito relatado: ${text.title}`)) return null
+    // O relato de bug ainda depende de um navegador. No celular, o defeito fica na conversa.
+    if (session.state.app) {
+      history.push(`Defeito relatado: ${text.title}`)
+      this.add(session, 'mensagem', `Defeito observado, severidade ${SEVERITY_LABEL[text.severity].toLowerCase()}: ${text.title}${text.description && `\n${text.description}`}`)
+      return null
+    }
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
     const bug = this.store.addBug(await port.draft(title, known, place), { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
@@ -1240,8 +1303,8 @@ export class Automation {
   }
 
   /** O embutido já aparece ao vivo. Os externos mandam uma imagem a cada mudança. */
-  private showPreview({ state }: Session, port: BrowserPort): void {
-    if (state.browser === 'embutido') return
+  private showPreview({ state }: Session, port: AgentPort): void {
+    if (state.browser === 'embutido' || state.app) return
     port.preview().then(
       (dataUrl) => this.emit('preview', { agentId: state.id, dataUrl }),
       () => {}, // A página pode navegar ou fechar durante a captura.
@@ -1294,8 +1357,26 @@ export function hostsIn(text: string): string[] {
   })
 }
 
+/** Servidor da página aberta ou pacote do aplicativo. */
+const systemOf = ({ url }: AgentPort): string => (URL.canParse(url) ? new URL(url).host : url)
+
+/** O elemento que a ação usa depois de uma rolagem. Um texto conferido vale o elemento que o mostra. */
+function scrolledTo(raw: unknown, elements: PageElement[]): StepTarget | null {
+  const { acao, ref, valor } = (raw ?? {}) as Record<string, unknown>
+  const wanted = String(valor ?? '').trim().toLowerCase()
+  const found = acao === 'ver-texto' ? wanted && elements.find(({ label }) => label.toLowerCase().includes(wanted)) : elements[Number(ref ?? NaN)]
+  // Só com a posição não há o que procurar rolando.
+  return found && !found.selectors[0]!.startsWith('app-caminho=') ? { label: found.label.slice(0, 80), selectors: found.selectors } : null
+}
+
+/** No celular, o agente só age no aplicativo escolhido pela pessoa. */
+function checkApp(step: LeafStep, app: string): void {
+  if (step.action === 'abrir-app' && step.app !== app) throw new Error(`${step.app} não é o aplicativo em teste.`)
+  if (!worksInApp(step)) throw new Error('Esta ação não funciona em um aplicativo.')
+}
+
 /** O agente só age nos servidores do sistema testado: os do pedido, o da página aberta e as APIs dela. */
-function checkHost(step: LeafStep, port: BrowserPort, allowed: Set<string>): void {
+function checkHost(step: LeafStep, port: AgentPort, allowed: Set<string>): void {
   if (step.action !== 'abrir' && step.action !== 'requisicao') return
   const { host } = new URL(step.url, port.url || undefined)
   // APIs chamadas pela página entram na lista conforme aparecem.

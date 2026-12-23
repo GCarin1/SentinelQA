@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -84,8 +84,11 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - Quando um teste de aplicativo é executado, o sistema deve abrir o aplicativo do começo no aparelho conectado e repetir os passos sem chamar um modelo.
 - Quando o aplicativo fecha sozinho ou para de responder durante um passo, o sistema deve dizer isso no motivo da falha.
 - Quando não há aparelho para os testes de aplicativo de um grupo, o sistema deve informar quantos não foram executados, sem contá-los como falha.
+- Quando o celular é desconectado durante o trabalho de um agente, o sistema deve encerrar o agente com o motivo.
 
 ### State-driven
+
+- Enquanto um agente usa o celular, o sistema deve recusar testes, gravações, mapas e toques da pessoa, exceto os toques feitos quando o agente a espera.
 
 ### Unwanted-behavior (must-not)
 
@@ -150,6 +153,8 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 15. [verified] Sem aparelho, o grupo informa os testes de aplicativo que não rodaram e executa os outros — verified by `test/e2e-android-tests.test.ts`
 16. [verified] Os dados do aplicativo só são limpos com a opção ligada — verified by `test/e2e-android-tests.test.ts`
 17. [verified] A senha gravada não aparece nos passos e fica fora da exportação — verified by `test/e2e-android-tests.test.ts`
+18. [verified] A imagem não aceita toques enquanto o agente trabalha e volta a aceitar quando ele espera a pessoa — verified by `test/e2e-android-agent.test.ts`
+19. [verified] A desconexão encerra o agente com o motivo — verified by `test/e2e-android-agent.test.ts`
 
 ## Maturity
 

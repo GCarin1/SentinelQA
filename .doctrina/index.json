@@ -2,7 +2,7 @@
   "$schema_version": "0.1.0",
   "project": "SentinelQA",
   "framework_version": "0.29.3",
-  "last_updated": "2026-12-22",
+  "last_updated": "2026-12-23",
   "artifacts": {
     "product": {
       "path": ".doctrina/product.md",
@@ -15,7 +15,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -92,7 +92,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -1147,6 +1147,24 @@
           },
           {
             "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0057-agente-ia-opera-aplicativo",
+        "title": "O agente de IA opera um aplicativo Android no celular conectado e salva testes",
+        "path": ".doctrina/changes/archive/2026-12-23-0057-agente-ia-opera-aplicativo",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
             "operation": "MODIFIED"
           }
         ],

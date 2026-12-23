@@ -26,6 +26,8 @@ export interface PageSnapshot {
   title: string
   text: string
   elements: PageElement[]
+  /** É a tela de um aplicativo: `url` traz o pacote, e `text`, só avisos. */
+  app?: boolean
 }
 
 interface Located {

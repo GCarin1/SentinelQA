@@ -94,7 +94,9 @@ O texto digitado nos campos não entra na lista de elementos, mas pode aparecer 
 
 O teste fica em **Testes**, com os outros, e roda no celular conectado, um por vez. Sem celular, o resumo informa quantos não rodaram. A opção **Limpar os dados do aplicativo**, em **Como executar**, apaga logins e tudo o que o aplicativo salvou no celular antes de cada gravação e de cada teste; ela começa desligada. A exportação é só em Gherkin, sem código Playwright.
 
-Ainda não há relato de bug, vídeo da falha, agente nem chamadas de API para aplicativos. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
+Em **Agente**, a opção **Aplicativo** faz a IA usar o aplicativo no celular conectado e salvar um teste por cenário, que depois roda sem IA. Ela recebe o nome e o texto do que aparece na tela, sem imagem e sem o que foi digitado em campos de senha. O agente não abre outros aplicativos, e o que aparece neles não é enviado. Enquanto ele trabalha, a imagem não aceita toques. Quando só você pode fazer um login, ele para e espera. Os defeitos que ele achar ficam anotados na conversa. A limpeza dos dados antes de cada cenário também começa desligada, e o celular atende um agente ou teste por vez.
+
+Ainda não há relato de bug, vídeo da falha nem chamadas de API para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
 
 ## Conectar a IA
 

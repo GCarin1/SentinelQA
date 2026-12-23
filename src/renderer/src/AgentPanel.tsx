@@ -14,7 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { BROWSER_LABEL, keepsProfile, type BrowserId } from '../../shared/browsers'
+import type { AndroidState } from '../../shared/android'
+import { BROWSER_LABEL, keepsProfile, placeOf, type BrowserId } from '../../shared/browsers'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import {
   AGENT_TURNS,
@@ -41,7 +42,7 @@ const MODES: { id: AgentMode; label: string; hint: string }[] = [
     label: 'Explorar',
     hint: 'Escolhe os cenários pelo risco, inclusive negativos, relata os defeitos e salva um teste para cada cenário.',
   },
-  { id: 'tarefa', label: 'Só executar', hint: 'Age no navegador sem salvar teste.' },
+  { id: 'tarefa', label: 'Só executar', hint: 'Faz o que você pediu, sem salvar teste.' },
 ]
 
 const DURATIONS: Record<AgentDuration, string> = { curta: 'Curta', normal: 'Normal', longa: 'Longa' }
@@ -56,6 +57,9 @@ interface Props {
   /** Pedido trazido de um elemento do site. */
   goal: { text: string } | null
   goalTaken: () => void
+  android: AndroidState
+  /** Avisa o que o agente em preparo vai testar, para a tela ao lado acompanhar. */
+  aim: (target: 'site' | 'aplicativo' | null) => void
   agents: AgentState[]
   agent: AgentState | null
   select: (id: number) => void
@@ -67,7 +71,20 @@ interface Props {
   openBugs: (run: { id: string; name: string }) => void
 }
 
-export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, notify, openTest, openDoubts, openBugs }: Props) {
+export function AgentPanel({
+  goal,
+  goalTaken,
+  android,
+  aim,
+  agents,
+  agent,
+  select,
+  settings,
+  notify,
+  openTest,
+  openDoubts,
+  openBugs,
+}: Props) {
   const [creating, setCreating] = useState(false)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
@@ -101,7 +118,12 @@ export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, n
                   <div>
                     <span title={item.goal}>{item.goal}</span>
                     <small>
-                      {label}, {BROWSER_LABEL[item.browser]}, {item.viewport.width} x {item.viewport.height}
+                      {[
+                        label,
+                        ...(item.app ? [item.device, item.app] : [placeOf(item), `${item.viewport.width} x ${item.viewport.height}`]),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                     </small>
                   </div>
                 </button>
@@ -133,6 +155,8 @@ export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, n
         <NewAgent
           request={goal}
           taken={goalTaken}
+          android={android}
+          aim={aim}
           settings={settings}
           notify={notify}
           cancel={agent ? () => setCreating(false) : null}
@@ -148,14 +172,14 @@ export function AgentPanel({ goal, goalTaken, agents, agent, select, settings, n
   )
 }
 
-interface NewAgentProps extends Pick<Props, 'settings' | 'notify'> {
+interface NewAgentProps extends Pick<Props, 'settings' | 'notify' | 'android' | 'aim'> {
   request: Props['goal']
   taken: () => void
   cancel: (() => void) | null
   started: (id: number) => void
 }
 
-function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgentProps) {
+function NewAgent({ request, taken, android, aim, settings, notify, cancel, started }: NewAgentProps) {
   const [goal, setGoal] = useState('')
   useEffect(() => {
     if (!request) return
@@ -177,6 +201,21 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
   const onProfile = useProfile && keepsProfile(browser)
   const [ai, setAi] = useState<AiChoice>(usualAi(settings))
   const [duration, setDuration] = useState<AgentDuration>('normal')
+  const [target, setTarget] = useState<'site' | 'aplicativo'>('site')
+  const [apps, setApps] = useState<string[]>([])
+  const [app, setApp] = useState(android.app?.package ?? '')
+  const [clearApp, setClearApp] = useState(false)
+  const onApp = target === 'aplicativo'
+  const connected = android.link === 'conectado'
+  useEffect(() => {
+    aim(target)
+    return () => aim(null)
+  }, [target])
+  useEffect(() => {
+    if (!onApp || !connected) return
+    void sentinel.androidApps().then(setApps, (error) => notify({ kind: 'erro', text: messageOf(error) }))
+  }, [onApp, connected, android.serial])
+  const ready = goal.trim() !== '' && (!onApp || (connected && apps.includes(app)))
 
   useEffect(() => {
     void sentinel.displays().then(setDisplays)
@@ -192,9 +231,23 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
   const start = () => {
-    if (!goal.trim()) return
+    if (!ready) return
     sentinel
-      .startAgent({ goal, context, docs: chosen, mode, browser, viewport, displayId, showWindow, useLogin, useProfile, ai, duration })
+      .startAgent({
+        app: onApp ? { package: app, clear: clearApp } : null,
+        goal,
+        context,
+        docs: chosen,
+        mode,
+        browser,
+        viewport,
+        displayId,
+        showWindow,
+        useLogin,
+        useProfile,
+        ai,
+        duration,
+      })
       .then(started)
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
@@ -207,12 +260,26 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
         start()
       }}
     >
+      {android.tool === 'pronta' && (
+        <div className="segmented" role="group" aria-label="O que testar">
+          <button type="button" aria-pressed={!onApp} onClick={() => setTarget('site')}>
+            Site
+          </button>
+          <button type="button" aria-pressed={onApp} onClick={() => setTarget('aplicativo')}>
+            Aplicativo
+          </button>
+        </div>
+      )}
       <label>
         Pedido ao agente
         <textarea
           rows={5}
           autoFocus
-          placeholder="Exemplo: faça um teste exploratório no cadastro de clientes."
+          placeholder={
+            onApp
+              ? 'Exemplo: confira o cupom de desconto no carrinho, válido e vencido.'
+              : 'Exemplo: faça um teste exploratório no cadastro de clientes.'
+          }
           value={goal}
           onChange={({ target }) => setGoal(target.value)}
           onKeyDown={(event) => submitOnEnter(event, start)}
@@ -238,7 +305,7 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
         </select>
       </label>
       <p className="hint">
-        Em cada rodada, a IA olha a página e decide o que fazer. O agente termina quando cumpre o plano, no limite de rodadas ou quando você
+        Em cada rodada, a IA olha a tela e decide o que fazer. O agente termina quando cumpre o plano, no limite de rodadas ou quando você
         pede para concluir.
       </p>
       <details className="agent-options">
@@ -287,74 +354,125 @@ function NewAgent({ request, taken, settings, notify, cancel, started }: NewAgen
           </p>
         </div>
       </details>
-      <details className="agent-options browser">
-        <summary>
-          <ChevronRight size={14} aria-hidden /> <span>Navegador e tela</span>{' '}
-          <small>
-            {BROWSER_LABEL[browser]}, {viewport ? `${viewport.width} x ${viewport.height}` : 'tela da aba Navegador'}
-          </small>
-        </summary>
-        <div className="fold-body">
-          <BrowserSelect label="Navegador do agente" value={browser} onChange={setBrowser} notify={notify} />
-          <label>
-            Viewport do agente
-            <select
-              value={viewport ? PRESETS.findIndex(({ size }) => size === viewport) : -1}
-              onChange={({ target }) => setViewport(PRESETS[Number(target.value)]?.size ?? null)}
-            >
-              <option value={-1}>O mesmo da aba Navegador</option>
-              {PRESETS.map(({ label }, index) => (
-                <option key={label} value={index}>
-                  {label}
+      {onApp ? (
+        <details className="agent-options" open>
+          <summary>
+            <ChevronRight size={14} aria-hidden /> <span>Aparelho e aplicativo</span> <small>{app || 'escolha o aplicativo'}</small>
+          </summary>
+          <div className="fold-body">
+            <label>
+              Aparelho
+              <select
+                value={android.serial ?? ''}
+                disabled={android.busy !== null || !android.devices.length}
+                onChange={({ target: { value } }) =>
+                  void sentinel.androidSelect(value).catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+                }
+              >
+                {!android.devices.some(({ serial }) => serial === android.serial) && <option value="">Nenhum celular conectado</option>}
+                {android.devices.map(({ serial, model, state }) => (
+                  <option key={serial} value={serial} disabled={state !== 'pronto'}>
+                    {model}
+                    {state !== 'pronto' && ', sem autorização'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Aplicativo
+              <select value={apps.includes(app) ? app : ''} disabled={!connected} onChange={({ target: { value } }) => setApp(value)}>
+                <option value="" disabled>
+                  Escolha o aplicativo
                 </option>
-              ))}
-            </select>
-          </label>
-          {browser === 'embutido' ? (
-            <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
-          ) : (
-            <>
-              <label className="check">
-                <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
-                Mostrar a janela do navegador
-              </label>
-              {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
-                <label>
-                  Monitor
-                  <select value={displayId ?? ''} onChange={({ target }) => setDisplayId(target.value ? Number(target.value) : null)}>
-                    <option value="">Distribuir entre os monitores</option>
-                    {displays.map(({ id, label }) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                {apps.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={clearApp} onChange={({ target: { checked } }) => setClearApp(checked)} />
+              Limpar os dados do aplicativo antes de cada cenário
+            </label>
+            <p className="hint">
+              {clearApp
+                ? 'Logins e tudo o que foi salvo nele neste celular são apagados. Para os testes salvos rodarem do mesmo jeito, ligue a opção igual em Testes, Como executar.'
+                : 'O aplicativo começa com o login e os dados que já tem.'}{' '}
+              O celular atende um agente ou teste por vez.
+            </p>
+          </div>
+        </details>
+      ) : (
+        <details className="agent-options browser">
+          <summary>
+            <ChevronRight size={14} aria-hidden /> <span>Navegador e tela</span>{' '}
+            <small>
+              {BROWSER_LABEL[browser]}, {viewport ? `${viewport.width} x ${viewport.height}` : 'tela da aba Navegador'}
+            </small>
+          </summary>
+          <div className="fold-body">
+            <BrowserSelect label="Navegador do agente" value={browser} onChange={setBrowser} notify={notify} />
+            <label>
+              Viewport do agente
+              <select
+                value={viewport ? PRESETS.findIndex(({ size }) => size === viewport) : -1}
+                onChange={({ target }) => setViewport(PRESETS[Number(target.value)]?.size ?? null)}
+              >
+                <option value={-1}>O mesmo da aba Navegador</option>
+                {PRESETS.map(({ label }, index) => (
+                  <option key={label} value={index}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {browser === 'embutido' ? (
+              <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
+            ) : (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={showWindow} onChange={({ target }) => setShowWindow(target.checked)} />
+                  Mostrar a janela do navegador
                 </label>
-              )}
-              <ProfileOption browser={browser} checked={useProfile} onChange={setUseProfile} notify={notify} />
-              {!onProfile && (
-                <>
-                  <label className="check">
-                    <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
-                    Usar o login do navegador embutido
+                {showWindow && displays.length > 1 && (browser === 'chrome' || browser === 'edge') && (
+                  <label>
+                    Monitor
+                    <select value={displayId ?? ''} onChange={({ target }) => setDisplayId(target.value ? Number(target.value) : null)}>
+                      <option value="">Distribuir entre os monitores</option>
+                      {displays.map(({ id, label }) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                  <p className="hint">
-                    {useLogin
-                      ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
-                      : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
-                  </p>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </details>
+                )}
+                <ProfileOption browser={browser} checked={useProfile} onChange={setUseProfile} notify={notify} />
+                {!onProfile && (
+                  <>
+                    <label className="check">
+                      <input type="checkbox" checked={useLogin} onChange={({ target }) => setUseLogin(target.checked)} />
+                      Usar o login do navegador embutido
+                    </label>
+                    <p className="hint">
+                      {useLogin
+                        ? 'Entre no sistema pela aba Navegador e deixe a página dele aberta. O agente começa com essa sessão.'
+                        : 'O agente abre com sessão limpa. Se o sistema exige login, inclua o usuário e a senha de teste no pedido.'}
+                    </p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </details>
+      )}
       <p className="hint">
-        Sem endereço no pedido, o agente testa o site aberto na aba Navegador. O pedido e o contexto vão à IA ({aiName(ai)}) como você
-        escreveu, sem mascaramento.
+        {onApp
+          ? 'O nome e o texto do que aparece no aplicativo vão à IA, e os defeitos que ela achar ficam nesta conversa. '
+          : 'Sem endereço no pedido, o agente testa o site aberto na aba Navegador. '}
+        O pedido e o contexto vão à IA ({aiName(ai)}) como você escreveu, sem mascaramento.
       </p>
       <div className="row wrap">
-        <button className="primary" disabled={!goal.trim()}>
+        <button className="primary" disabled={!ready}>
           Iniciar agente
         </button>
         {cancel && (
@@ -398,8 +516,13 @@ function Conversation({
         <section className="agent-waiting" role="alert" aria-label="O agente espera você">
           <strong>{agent.waiting}</strong>
           <p className="hint">
-            Faça isso {agent.browser === 'embutido' ? 'aqui, na página ao lado' : 'na janela do navegador que o agente abriu'}. O agente não
-            lê a tela enquanto espera, e os testes salvos não guardam este login.
+            Faça isso{' '}
+            {agent.app
+              ? 'no celular ou na imagem dele, ao lado'
+              : agent.browser === 'embutido'
+                ? 'aqui, na página ao lado'
+                : 'na janela do navegador que o agente abriu'}
+            . O agente não lê a tela enquanto espera, e os testes salvos não guardam este login.
           </p>
           <button className="primary" onClick={() => sentinel.resumeAgent(agent.id).catch(fail)}>
             <Check size={14} aria-hidden /> Já entrei, continuar
@@ -483,9 +606,9 @@ function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: 
         <small>
           {agent.mode !== 'tarefa' &&
             (planned > 0
-              ? `${testIds.length} de ${count(planned, 'cenário previsto', 'cenários previstos')}, `
-              : `${count(testIds.length, 'teste salvo', 'testes salvos')}, `)}
-          {count(bugs, 'bug', 'bugs')}
+              ? `${testIds.length} de ${count(planned, 'cenário previsto', 'cenários previstos')}${agent.app ? '' : ', '}`
+              : `${count(testIds.length, 'teste salvo', 'testes salvos')}${agent.app ? '' : ', '}`)}
+          {!agent.app && count(bugs, 'bug', 'bugs')}
         </small>
         {running && (
           <button disabled={concluding} title="Fecha o cenário atual e termina com o que já salvou" onClick={conclude}>

@@ -2,7 +2,7 @@ import type { Item } from './budget'
 import { mapTexts } from './data'
 import { sameElement } from './locators'
 import { expandSteps, sameStep, type Method } from './methods'
-import { describeStep, type LeafStep, type Target, type TestCase } from './steps'
+import { appOf, describeStep, type LeafStep, type Target, type TestCase } from './steps'
 
 /** O caminho de um teste salvo, pronto para o agente repetir em vez de refazer. */
 export interface SavedPath {
@@ -34,7 +34,10 @@ const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toL
 const bare = (text: string) => plain(text).replace(/[^\p{L}\d]/gu, '')
 const words = (text: string) => new Set(plain(text).match(/[\p{L}\d]{4,}/gu) ?? [])
 
+/** Servidor do site ou pacote do aplicativo que o caminho abre. */
 export function openedHost(steps: LeafStep[]): string {
+  const app = appOf(steps)
+  if (app) return app
   const open = steps.find((step) => step.action === 'abrir')
   return open?.action === 'abrir' && URL.canParse(open.url) ? new URL(open.url).host : ''
 }
