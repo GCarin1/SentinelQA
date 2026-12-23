@@ -353,6 +353,14 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0058-relatar-bug-partir-aplicativo",
+        "title": "Relatar bug a partir do aplicativo Android",
+        "path": ".doctrina/changes/0058-relatar-bug-partir-aplicativo",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
       }
     ],
     "changes_archive": [
