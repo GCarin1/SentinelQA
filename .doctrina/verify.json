@@ -3,6 +3,6 @@
     { "name": "typecheck", "run": "npm run typecheck", "timeout": 120 },
     { "name": "test", "run": "npm test", "timeout": 120, "expect": { "require_output_matches": "Tests\\s+\\d+ passed" } },
     { "name": "build", "run": "npm run build", "timeout": 120 },
-    { "name": "e2e", "run": "xvfb-run -a npm run test:e2e", "on": "linux", "timeout": 360, "expect": { "require_output_matches": "Tests\\s+\\d+ passed" } }
+    { "name": "e2e", "run": "xvfb-run -a npm run test:e2e", "on": "linux", "timeout": 180, "expect": { "require_output_matches": "Tests\\s+\\d+ passed" } }
   ]
 }
