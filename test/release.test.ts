@@ -38,4 +38,8 @@ it('as notas trazem mudanças, instalação e SHA256', () => {
     expect(notes).toContain(part)
   }
   expect(notes).not.toContain('Co-Authored-By')
+  // O que foi escondido depois não aparece como novidade.
+  const hidden = parseCommit({ sha: 'b'.repeat(40), message: 'chore: esconde\n\nSem-Nota: aaaaaaa' })
+  const files = [{ name: 'SentinelQA-Setup-0.1.0.exe', size: 1, sha256: 'f'.repeat(64) }]
+  expect(renderNotes({ version: '0.1.0', previous: null, date: '22/12/2026', commits: [hidden, commit('feat: emulador')], files })).not.toContain('emulador')
 })

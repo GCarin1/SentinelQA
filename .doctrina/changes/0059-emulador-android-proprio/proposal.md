@@ -31,6 +31,7 @@ A página Aplicativo oferece o emulador oficial do Google. O SentinelQA baixa, c
 
 ## Scope boundaries
 
+- Em pausa a pedido do dono do produto: o emulador fica oculto e só aparece com a variável `SENTINELQA_EMULADOR`. Ao retomar, tirar a variável e devolver o texto do README (commit `deb0b33`).
 - Um emulador só, com Android 13. Outras versões e vários ao mesmo tempo ficam para depois.
 - Um teste não liga o emulador sozinho.
 - Ver as chamadas de API é a mudança `0060`.

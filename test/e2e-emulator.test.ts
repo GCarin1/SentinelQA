@@ -15,6 +15,7 @@ const until = (check: () => unknown) => vi.waitFor(check, { timeout: 12_000, int
 beforeAll(async () => {
   await phone.start()
   process.env['SENTINELQA_ADB'] = phone.adb
+  process.env['SENTINELQA_EMULADOR'] = '1'
   process.env['LOCALAPPDATA'] = join(sentinel.dir, 'local')
   await sentinel.launch()
   ui = sentinel.ui
@@ -23,6 +24,7 @@ beforeEach(() => sentinel.explainFailure())
 afterAll(async () => {
   delete process.env['SENTINELQA_ADB']
   delete process.env['LOCALAPPDATA']
+  delete process.env['SENTINELQA_EMULADOR']
   await sentinel.app?.close()
   phone.stop()
 }, 20_000)

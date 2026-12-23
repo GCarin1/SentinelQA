@@ -23,11 +23,13 @@ export function parseCommit({ sha, message }) {
   const match = /^(\w+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/.exec(subject)
   if (!match) return null
   const body = rest
-    .filter((line) => !/^(Co-Authored-By|Claude-Session|Signed-off-by):/i.test(line))
+    .filter((line) => !/^(Co-Authored-By|Claude-Session|Signed-off-by|Sem-Nota):/i.test(line))
     .join('\n')
     .trim()
   const breaking = Boolean(match[3]) || /^BREAKING CHANGE:/m.test(body)
-  return { sha, type: match[1].toLowerCase(), scope: match[2] ?? '', text: match[4], body, breaking }
+  // Um commit posterior pode tirar das notas o que ficou fora da versão.
+  const hides = [...message.matchAll(/^Sem-Nota: *([0-9a-f]{7,40})/gim)].map((found) => found[1])
+  return { sha, hides, type: match[1].toLowerCase(), scope: match[2] ?? '', text: match[4], body, breaking }
 }
 
 /** Próxima versão, ou null quando nenhum commit muda o aplicativo para o usuário. */
@@ -67,6 +69,8 @@ export function renderNotes({ version, commits, previous, files, date }) {
     const title = `- ${scope ? `**${scope}:** ` : ''}${text} ([${sha.slice(0, 7)}](${REPO}/commit/${sha}))`
     return body ? `${title}\n\n${body.replace(/^/gm, '  ')}\n` : title
   }
+  const hidden = commits.flatMap(({ hides }) => hides)
+  commits = commits.filter(({ sha }) => !hidden.some((start) => sha.startsWith(start)))
   const breaking = commits.filter((commit) => commit.breaking)
   if (breaking.length) out.push('', '## Exige atenção ao atualizar', '', ...breaking.map(item))
   for (const [type, title] of SECTIONS) {

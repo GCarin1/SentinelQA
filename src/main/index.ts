@@ -234,7 +234,7 @@ async function createWindow(): Promise<void> {
   const android = new Android({
     folder: join(app.getPath('userData'), 'android'),
     // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
-    emulatorFolder: join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador'),
+    emulatorFolder: process.env['SENTINELQA_EMULADOR'] ? join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador') : null,
     files: helperFiles(),
     request,
     toFrame,

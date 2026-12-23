@@ -391,6 +391,22 @@
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
+      },
+      {
+        "id": "0062-sentinelqa-para-mac",
+        "title": "SentinelQA para Mac",
+        "path": ".doctrina/changes/0062-sentinelqa-para-mac",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
+      },
+      {
+        "id": "0063-novidades-da-versao",
+        "title": "Novidades da versão",
+        "path": ".doctrina/changes/0063-novidades-da-versao",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product (confident; signals: opens with \"mostrar\")"
       }
     ],
     "changes_archive": [
