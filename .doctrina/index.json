@@ -67,7 +67,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -1394,6 +1394,20 @@
         "id": "0066-reinstalar-terminal-logo-depois",
         "title": "Reinstalar pelo terminal logo depois de desinstalar",
         "path": ".doctrina/changes/archive/2026-12-23-0066-reinstalar-terminal-logo-depois",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0067-atualizar-com-a-ide-aberta",
+        "title": "Atualizar com a IDE aberta",
+        "path": ".doctrina/changes/archive/2026-12-23-0067-atualizar-com-a-ide-aberta",
         "status": "applied",
         "applied": "2026-12-23",
         "specs_affected": [

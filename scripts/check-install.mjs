@@ -1,10 +1,10 @@
-// Instala o SentinelQA em silêncio, abre, confere a janela e a versão, e desinstala.
+// Instala o SentinelQA em silêncio, abre, confere a janela e a versão, atualiza com uma IDE aberta, e desinstala.
 //   node scripts/check-install.mjs <versão>             Windows ou Mac, com o instalador em dist/
 //   node scripts/check-install.mjs <versão> <programa>  só abre e confere um programa já empacotado
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron } from 'playwright-core'
 
@@ -20,8 +20,8 @@ async function until(what, check) {
   throw new Error(`${what} em 30 segundos.`)
 }
 
-function silently(program) {
-  const { status, error } = spawnSync(program, ['/S'], { stdio: 'inherit', timeout: 180_000 })
+function silently(program, ...options) {
+  const { status, error } = spawnSync(program, [...options, '/S'], { stdio: 'inherit', timeout: 180_000 })
   if (error) throw error
   if (status !== 0) throw new Error(`${program} terminou com o código ${status}.`)
 }
@@ -42,6 +42,32 @@ async function open(program) {
   } finally {
     await app.close()
   }
+}
+
+/** Como a IDE: mantém um processo do SentinelQA que prende o pacote dele, e o abre de novo sempre que cai. */
+function openIde(program) {
+  const script = join(mkdtempSync(join(tmpdir(), 'ide-')), 'ide.js')
+  writeFileSync(script, `require('fs').readFileSync(${JSON.stringify(join(dirname(program), 'resources', 'app.asar', 'package.json'))}); console.log('ligado'); setInterval(() => {}, 1000)`)
+  const ide = { opened: 0, close() {} }
+  let child = null
+  let closed = false
+  const start = () => {
+    if (closed) return
+    const again = () => setTimeout(start, 100)
+    try {
+      child = spawn(program, [script], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+      child.stdout.once('data', () => ide.opened++)
+      child.once('error', again).once('exit', again)
+    } catch {
+      again()
+    }
+  }
+  ide.close = () => {
+    closed = true
+    child?.removeAllListeners('exit').kill()
+  }
+  start()
+  return ide
 }
 
 const tool = (...command) => execFileSync(command[0], command.slice(1), { stdio: 'inherit' })
@@ -85,8 +111,20 @@ if (packaged) {
   silently(resolve('dist', `SentinelQA-Setup-${version}.exe`))
   if (!existsSync(program)) throw new Error(`O instalador não criou ${program}.`)
   await open(program)
+  const ide = openIde(program)
+  try {
+    await until('O processo da IDE não abriu', () => ide.opened > 0)
+    // O instalador roda fora deste processo, para a IDE poder reagir enquanto ele troca os arquivos.
+    const update = spawn(resolve('dist', `SentinelQA-Setup-${version}.exe`), ['--updated', '/S'], { stdio: 'inherit' })
+    const code = await new Promise((done, failed) => update.once('error', failed).once('exit', done))
+    if (code !== 0) throw new Error(`A atualização com a IDE aberta terminou com o código ${code}.`)
+  } finally {
+    ide.close()
+  }
+  await open(program)
+  console.log('Atualizou com a IDE aberta.')
   silently(join(folder, 'Uninstall SentinelQA.exe'))
   // O desinstalador continua em segundo plano depois de responder.
   await until('O desinstalador não removeu o programa', () => !existsSync(program))
-  console.log('Instalou, abriu e desinstalou.')
+  console.log('Instalou, abriu, atualizou e desinstalou.')
 }

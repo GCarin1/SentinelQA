@@ -66,3 +66,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0065-gerar-instalador-mac-apple — Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub (specs: distribuicao MODIFIED)
 - 2026-12-23 — 0058-relatar-bug-partir-aplicativo — Relatar bug a partir do aplicativo Android (specs: aplicativo-android MODIFIED, captura-de-bugs MODIFIED, modo-agente MODIFIED)
 - 2026-12-23 — 0066-reinstalar-terminal-logo-depois — Reinstalar pelo terminal logo depois de desinstalar (specs: distribuicao MODIFIED)
+- 2026-12-23 — 0067-atualizar-com-a-ide-aberta — Atualizar com a IDE aberta (specs: distribuicao MODIFIED)

@@ -1,0 +1,46 @@
+{
+  "change": "0067-atualizar-com-a-ide-aberta",
+  "title": "Atualizar com a IDE aberta",
+  "lane": "product",
+  "why": "A atualização no Windows falha com o código 2 quando uma IDE ligada ao SentinelQA reabre o processo dele no meio da troca",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a versão nova é aplicada no Windows com uma IDE ligada ao SentinelQA, o sistema deve concluir a troca mesmo que a IDE reabra o processo dele."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando outro programa impede a troca de versão no Windows, o sistema deve manter a versão anterior funcionando e informar quais programas fechar."
+    }
+  ],
+  "criteria": [],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Instalador que troca a versão com a IDE aberta e devolve a anterior se não conseguir",
+      "kind": "run",
+      "command": "node --check scripts/check-install.mjs",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "build/installer.nsh",
+      "scripts/check-install.mjs"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -1,0 +1,18 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Instalador que troca a versão com a IDE aberta e devolve a anterior se não conseguir",
+      "kind": "run",
+      "command": "node --check scripts/check-install.mjs",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 35,
+      "fingerprint": "61a14ba6bb38be5b298a053536e73561fd76a4efc798574f527f1d1699ee7f04",
+      "at": "2026-12-23T18:30:19.928Z",
+      "runs": 1
+    }
+  }
+}

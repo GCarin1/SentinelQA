@@ -5,7 +5,7 @@
 **Implementation:** planned — especificado antes do código
 **Realizes:** SC6
 **Last updated:** 2026-12-22
-**Version:** 0.7.0
+**Version:** 0.8.0
 
 ## Purpose
 
@@ -37,6 +37,8 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 - Quando a versão traz um instalador de Apple Silicon que não foi aberto em um Mac com esse processador, as notas devem dizer isso.
 - Quando o usuário instala pelo terminal do Windows com uma desinstalação em andamento, o sistema deve esperar que ela termine antes de instalar.
 - Quando a instalação pelo terminal do Windows termina, o sistema deve conferir os arquivos essenciais e informar o que falta.
+- Quando a versão nova é aplicada no Windows com uma IDE ligada ao SentinelQA, o sistema deve concluir a troca mesmo que a IDE reabra o processo dele.
+- Quando outro programa impede a troca de versão no Windows, o sistema deve manter a versão anterior funcionando e informar quais programas fechar.
 
 ### Unwanted-behavior (must-not)
 
@@ -65,6 +67,7 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 14. [verified] As notas dizem que o instalador de Apple Silicon não foi aberto antes de publicar — verified by `test/release.test.ts`
 15. [unverified] No Windows, o comando de instalação executado logo depois de desinstalar deixa um aplicativo que abre.
 16. [verified] Sem os arquivos de fora do pacote, o aplicativo pede para instalar de novo em vez de mostrar o erro do arquivo — verified by `test/installed.test.ts`
+17. [unverified] Antes de cada publicação, o Windows atualiza o aplicativo com um processo que se reabre como o da IDE, e ele abre depois.
 
 ## Maturity
 
