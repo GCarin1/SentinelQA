@@ -27,7 +27,8 @@ const PATTERNS: [RegExp, Replacement][] = [
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, `$1 ${MASK}`],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, MASK],
   [/\b(?:sk|pk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}/g, MASK],
-  [/[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
+  // O texto antes de cada nome é conferido para um conteúdo longo não ser relido a cada letra.
+  [/(?<![\w.%+-])[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
   [/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, MASK],
   [/\b[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}\b/g, MASK],
   [/\b(?:\d{4}[ -]){3}\d{4}\b/g, MASK],
@@ -42,7 +43,7 @@ const PATTERNS: [RegExp, Replacement][] = [
   // Parâmetro de endereço
   [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (SECRET_KEY.test(decodeURIComponentSafe(key!)) ? `${start}${key}=${MASK}` : all)],
   // chave=valor em formulários e textos soltos
-  [new RegExp(`\\b([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
+  [new RegExp(`(?<![\\w-])([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
 ]
 
 export function maskText(text: string): string {
