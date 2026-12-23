@@ -745,6 +745,13 @@ export interface Api {
   acceptProblem(id: number, index: number, why: Pick<Accepted, 'reason' | 'by' | 'until'>): Promise<TestCase>
   rejectProblem(id: number, index: number): Promise<TestCase>
   runTest(id: number): Promise<TestCase>
+  /** Abre o navegador ou o aplicativo e espera: cada passo só roda quando a pessoa pede. */
+  startDebug(form: Pick<TestForm, 'id' | 'steps'>): Promise<void>
+  /** Roda um passo como ele está agora na tela, salvo ou não. `row` é a linha dos exemplos. */
+  debugStep(step: Step, examples: Examples | null, row: number): Promise<DebugResult>
+  /** Desiste do passo em andamento, sem encerrar a depuração. */
+  pauseDebug(): Promise<void>
+  stopDebug(): Promise<void>
   /** Executa os testes em grupo, na ordem dada. */
   runTests(ids: number[]): Promise<BatchResult>
   stopTest(id: number): Promise<void>
@@ -907,6 +914,15 @@ export interface ProjectView {
   manual: ProjectItem[]
 }
 
+export interface DebugResult {
+  ok: boolean
+  /** Por que falhou, ou o que a depuração deixou de conferir. */
+  message: string | null
+  durationMs: number
+  /** A pessoa pausou antes de o passo terminar. */
+  paused?: boolean
+}
+
 export interface Events {
   project: ProjectView | null
   versions: VersionsView | null
@@ -922,6 +938,8 @@ export interface Events {
   /** Imagem atual do navegador de um agente. */
   preview: { agentId: number; dataUrl: string }
   testProgress: TestProgress[]
+  /** Um teste está sendo depurado passo a passo. */
+  debug: boolean
   /** Execução em grupo em andamento, ou null. */
   batch: BatchProgress | null
   /** Gravação em andamento, ou null. */

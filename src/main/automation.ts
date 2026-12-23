@@ -31,7 +31,7 @@ import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
-import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
+import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, type DebugResult, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { aboutLogin, asksPassword, asksTeam, finish, focusText, isLogin, isLogout, Progress, screenOf, SCREENS, signatureOf, STOP_AFTER, testsLogin, usesPassword, type Entry, type Planned } from './agents/focus'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal, type TeamPart } from './agents/protocol'
@@ -41,7 +41,7 @@ import { ExternalBrowser, hasVideoRecorder, listBrowsers } from './browsers/exte
 import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
-import { Cancelled, Driver, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
+import { Cancelled, Driver, type StepRunner, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
 import { Spending } from './spending'
 import { checkSpendLimits, isOver, pauseText, stoppedText, usd, type SpendChoice, type SpendGauge, type SpendKind } from '../shared/spending'
 import type { PendingScreen, Store } from './store'
@@ -54,7 +54,7 @@ const MAX_AGENTS = 10
 const PREVIEW_EVERY = 1_500
 const WORK_NAME: Record<AgentOptions['mode'], string> = { teste: 'Criação de testes', explorar: 'Exploração', tarefa: 'Tarefa' }
 
-type Emit = <K extends 'agents' | 'preview' | 'testProgress' | 'batch'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'agents' | 'preview' | 'testProgress' | 'batch' | 'debug'>(event: K, payload: Events[K]) => void
 type AskModel = { connector: Connector; model: string }
 type Position = Pick<Rect, 'x' | 'y'>
 
@@ -172,6 +172,7 @@ export class Automation {
   /** O que um reinício do aplicativo interromperia agora. */
   get busy(): string | null {
     if (this.tests.size) return 'Há testes em execução.'
+    if (this.debug) return 'Há um teste em depuração.'
     return this.sessions.some(({ state }) => state.running) ? 'Há um agente em execução.' : null
   }
 
@@ -411,6 +412,81 @@ export class Automation {
     // O último resultado era dos passos anteriores. Trocar o nome ou a pasta não muda o que o teste faz.
     const same = JSON.stringify([next.steps, next.examples]) === JSON.stringify([before.steps, before.examples ?? null])
     return this.store.updateTest(id, { ...next, ...(same ? {} : { lastRun: null }) })
+  }
+
+  // ---- Depuração ----
+
+  private debug: { runner: StepRunner; controller: AbortController; turn: AbortController | null; ended: Promise<void> } | null = null
+
+  /** Segura o navegador ou o celular aberto até a pessoa encerrar. Quem guarda a ordem e o que já rodou é a tela. */
+  async startDebug({ id, steps }: Pick<TestForm, 'id' | 'steps'>): Promise<void> {
+    await this.stopDebug()
+    this.checkFree()
+    const all = expandSteps(steps, this.store.methods()).steps
+    const saved = id === null ? null : this.store.test(id)
+    const controller = new AbortController()
+    const { signal } = controller
+    await new Promise<void>((ready, fail) => {
+      const hold = async (runner: StepRunner) => {
+        this.debug = { runner, controller, turn: null, ended }
+        this.emit('debug', true)
+        ready()
+        if (!signal.aborted) await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      }
+      const work = all.some(isAppStep)
+        ? this.withPhone('teste', controller, ({ phone }) => hold(new AppDriver(phone, this.store.settings().appClear)))
+        : this.withBrowser(
+            { browser: 'embutido', viewport: saved?.viewport ?? this.embedded.viewport, visible: false, position: { x: 0, y: 0 }, login: false, profile: false, clean: startsClean(saved?.session ?? '', all) },
+            controller,
+            async (port) => {
+              port.attend?.(true)
+              await hold(new Driver(port, async () => {})).finally(() => port.attend?.(false))
+            },
+          )
+      const ended: Promise<void> = work.catch(fail).finally(() => {
+        this.debug = null
+        this.emit('debug', false)
+      })
+    })
+  }
+
+  async debugStep(step: Step, examples: Examples | null, row: number): Promise<DebugResult> {
+    const { debug } = this
+    if (!debug) throw new Error('A depuração terminou. Comece de novo.')
+    if (debug.turn) throw new Error('Espere o passo em andamento terminar.')
+    const turn = (debug.turn = new AbortController())
+    const settings = this.store.settings()
+    const { environments, environment, data } = settings
+    const started = Date.now()
+    const result = (ok: boolean, message: string | null): DebugResult => ({
+      ok,
+      message: message && redact(message.replace(/^Passo 1: (.)/, (_, first: string) => first.toUpperCase()), { steps: [step], examples }, dataIn(settings, environment)),
+      durationMs: Date.now() - started,
+      ...(turn.signal.aborted && { paused: true }),
+    })
+    try {
+      const methods = this.store.methods()
+      const called = step.action === 'usar' ? callMethod(methods, step.method, step.values) : checkLeaf(step, 0)
+      const open = inEnvironment(expandSteps(this.screens.relink([called]), methods).steps, environments, environment)
+      const rounds = resolveSteps({ steps: open, examples }, environments, environment, data)
+      const { failedStep, message } = await debug.runner.runAll(rounds[row] ?? rounds[0]!, AbortSignal.any([turn.signal, debug.controller.signal]))
+      if (failedStep === null) return result(true, step.action === 'ver-tela' ? 'A imagem só é comparada quando o teste é executado.' : null)
+      return result(false, step.action === 'usar' ? `No passo ${failedStep + 1} do fluxo, ${describeStep(open[failedStep]!)}: ${message}` : message)
+    } catch (error) {
+      return result(false, (error as Error).message)
+    } finally {
+      debug.turn = null
+    }
+  }
+
+  pauseDebug(): void {
+    this.debug?.turn?.abort()
+  }
+
+  async stopDebug(): Promise<void> {
+    const { debug } = this
+    debug?.controller.abort()
+    await debug?.ended
   }
 
   async runTest(id: number): Promise<TestCase> {

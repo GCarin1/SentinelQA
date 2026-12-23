@@ -70,7 +70,7 @@ export class AppDriver extends StepRunner {
   }
 
   override runAll(steps: LeafStep[], signal: AbortSignal, onStep?: (index: number) => void | Promise<void>) {
-    this.app = appOf(steps) ?? ''
+    this.app = appOf(steps) ?? this.app
     return super.runAll(steps, signal, onStep)
   }
 

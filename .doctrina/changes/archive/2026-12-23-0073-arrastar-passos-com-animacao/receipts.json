@@ -1,0 +1,18 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Arrasto com ponteiro e teclado, e animação das mudanças da lista",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-step-drag.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 11080,
+      "fingerprint": "d08595812b553af3efbf8addd1e33769a04cc70113ccf7870d07b0c13db02fcf",
+      "at": "2026-12-23T20:18:42.519Z",
+      "runs": 1
+    }
+  }
+}

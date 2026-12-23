@@ -1,0 +1,83 @@
+{
+  "change": "0072-depurar-e-editar-um-teste-ao-vivo",
+  "title": "Depurar e editar um teste ao vivo",
+  "lane": "runtime",
+  "why": "Depurar um teste durante a edição: avançar um passo de cada vez quando a pessoa clicar, e incluir, editar ou remover passos com o navegador parado naquele ponto",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa depura um teste, o sistema deve abrir a página ao lado dos passos e executar um passo a cada pedido dela."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Enquanto a depuração está parada, o sistema deve deixar incluir, editar, mover e tirar passos, e usar a versão da tela no próximo avanço."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um passo falha na depuração, o sistema deve parar nele, mostrar o motivo e deixar corrigir e tentar de novo sem recomeçar."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa pausa a depuração, o sistema deve interromper o passo em andamento sem marcá-lo como falho."
+    },
+    {
+      "capability": "testes",
+      "requirement": "A depuração não deve mudar o último resultado, o histórico nem as imagens aprovadas do teste."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Nenhum passo roda antes do pedido, e uma falha é corrigida e refeita na mesma página aberta",
+      "proof": "test/e2e-debug.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um elemento escolhido na página e uma conferência entram no ponto em que a execução parou, e salvar não a encerra",
+      "proof": "test/e2e-debug.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Incluir, tirar ou mover um passo mantém o ponto da execução",
+      "proof": "test/debugging.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Execução de um passo por vez, com a edição ao vivo",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/debugging.test.ts test/e2e-debug.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/automation.ts",
+      "src/main/index.ts",
+      "src/main/android/driver.ts",
+      "src/main/browsers/embedded.ts",
+      "src/renderer/src/debugging.ts",
+      "src/renderer/src/DebugPanel.tsx",
+      "src/renderer/src/TestBuilder.tsx",
+      "src/renderer/src/building.ts",
+      "README.md",
+      "test/debugging.test.ts",
+      "test/e2e-debug.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

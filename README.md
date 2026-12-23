@@ -167,6 +167,18 @@ Em **Testes > Criar teste > Montar passos**:
 - **Pegar elemento novo no site** guarda o elemento em que você clicar e já o usa no teste.
 - O código Playwright só aparece em **Ver código**.
 
+### Depurar um teste
+
+**Depurar**, no teste ou no construtor, abre a página ao lado dos passos e espera por você.
+
+- **Avançar**, ou F10, roda um passo. **Ir até o fim** segue sozinho e para na primeira falha, e **Pausar** interrompe.
+- Com a página parada, corrija, arraste, acrescente ou tire passos. O próximo avanço usa o que está na tela, e um passo novo entra no ponto em que você parou.
+- **Pegar elemento** cria o passo a partir de um clique na página ao lado.
+- Quando um passo falha, o motivo aparece nele. Corrija e escolha **Tentar de novo**, ou **Pular**. No menu do passo você roda só ele, avança até ele ou continua a partir dele.
+- **Salvar teste** guarda as mudanças sem encerrar. O último resultado só vem da execução normal.
+
+A depuração usa o navegador embutido, ou o celular conectado em um teste de aplicativo.
+
 **Telas** guarda os elementos do sistema com nome. Quando um botão muda no site, corrija em **Testes > Telas** e todos os testes que o usam acompanham. **Conferir no site** mostra quais elementos estão estáveis, frágeis ou não são mais achados. Para aproveitar os testes que você já tem, use **Organizar em telas**: o aplicativo propõe, você escolhe, e o que cada teste faz não muda.
 
 ## Guardar os testes em um projeto

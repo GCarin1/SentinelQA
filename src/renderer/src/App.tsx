@@ -137,8 +137,9 @@ export function App() {
   const several = running.length > 1
   useEffect(() => void (several && setAllAgents(true)), [several])
   const showAll = allAgents && agents.length > 1
+  const debugging = useEvent('debug', false)
   const embeddedInUse =
-    running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
+    debugging || running.some(({ browser }) => browser === 'embutido') || (testProgress.length > 0 && settings.testBrowser === 'embutido')
 
   const testing = testProgress.length > 0 || batch !== null
   const began = useRef(false)
@@ -186,14 +187,20 @@ export function App() {
       fail(error)
     }
   }
-  /** Guarda o elemento na tela dele e o põe no teste aberto. */
-  const pickForTest = () =>
-    void pick('Pegar elemento para o teste', async (picked) => {
-      const { screen, names } = withElements(await sentinel.listScreens(), picked.url, picked.screen, [picked.element])
-      const saved = await sentinel.saveScreen(screen)
-      const element = saved.find(({ name }) => name === screen.name)?.elements.find(({ name }) => name === names[0])
-      if (element) setBuilding((now) => now && insertElement(now, element))
-    })
+  /** Guarda o elemento na tela dele e o põe no teste aberto, depois do passo aberto ou de `after`. */
+  const usePicked = async (picked: PickedElement, after: number | null = null) => {
+    const { screen, names } = withElements(await sentinel.listScreens(), picked.url, picked.screen, [picked.element])
+    const saved = await sentinel.saveScreen(screen)
+    const element = saved.find(({ name }) => name === screen.name)?.elements.find(({ name }) => name === names[0])
+    if (element) setBuilding((now) => now && insertElement({ ...now, open: now.open ?? after }, element))
+  }
+  const pickForTest = () => void pick('Pegar elemento para o teste', usePicked)
+  /** Na depuração, a página já está ao lado do teste. */
+  const pickHere = (after: number | null) =>
+    void sentinel
+      .pickElement()
+      .then((picked) => picked && usePicked(picked, after))
+      .catch(fail)
   const showOnSite = (title: string, selectors: string[]) => {
     setPage('navegador')
     setVisit({ title, use: null })
@@ -503,6 +510,9 @@ export function App() {
             recording={recording !== null}
             record={recordHere}
             pickForTest={pickForTest}
+            pickHere={pickHere}
+            site={site}
+            android={android}
             pick={(title, use) => void pick(title, use)}
             show={showOnSite}
             selected={openTest}

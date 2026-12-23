@@ -42,3 +42,15 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando a pessoa depura um teste, o sistema deve abrir a página ao lado dos passos e executar um passo a cada pedido dela.
+append-requirement state: Enquanto a depuração está parada, o sistema deve deixar incluir, editar, mover e tirar passos, e usar a versão da tela no próximo avanço.
+append-requirement event: Quando um passo falha na depuração, o sistema deve parar nele, mostrar o motivo e deixar corrigir e tentar de novo sem recomeçar.
+append-requirement event: Quando a pessoa pausa a depuração, o sistema deve interromper o passo em andamento sem marcá-lo como falho.
+append-requirement unwanted: A depuração não deve mudar o último resultado, o histórico nem as imagens aprovadas do teste.
+append-criterion [verified] Nenhum passo roda antes do pedido, e uma falha é corrigida e refeita na mesma página aberta — verified by `test/e2e-debug.test.ts`
+append-criterion [verified] Um elemento escolhido na página e uma conferência entram no ponto em que a execução parou, e salvar não a encerra — verified by `test/e2e-debug.test.ts`
+append-criterion [verified] Incluir, tirar ou mover um passo mantém o ponto da execução — verified by `test/debugging.test.ts`
+bump-version minor
+```

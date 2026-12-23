@@ -23,7 +23,8 @@ import { isAppTest, type Method } from '../../shared/methods'
 import type { VersionsView } from '../../shared/versions'
 import type { PickedElement, SiteScreen } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
-import type { Bug, Draft, ProjectView, Settings, TestProgress } from '../../shared/types'
+import type { AndroidState } from '../../shared/android'
+import type { Bug, Draft, PageState, ProjectView, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { dataNames } from '../../shared/data'
@@ -68,6 +69,9 @@ export interface Props {
   record: () => void
   /** Pega no Navegador um elemento para o teste aberto no construtor. */
   pickForTest: () => void
+  pickHere: (after: number | null) => void
+  site: PageState | null
+  android: AndroidState
   pick: (title: string, use: (picked: PickedElement) => Promise<void>) => void
   show: (title: string, selectors: string[]) => void
   selected: number | null
@@ -126,6 +130,9 @@ export function TestsPage({
   recording,
   record,
   pickForTest,
+  pickHere,
+  site,
+  android,
   pick,
   show,
 }: Props) {
@@ -243,8 +250,16 @@ export function TestsPage({
           if (settings.testBrowser === 'embutido' && settings.testWatch && !isApp(saved)) watch()
           void sentinel.runTest(saved.id).then(load).catch(fail)
         }}
+        kept={(test) => {
+          setTests([...all.filter(({ id }) => id !== test.id), test])
+          void load()
+          notify({ kind: 'ok', text: 'Teste salvo. A depuração continua de onde parou.' })
+        }}
         record={record}
         pick={pickForTest}
+        pickHere={pickHere}
+        site={site}
+        android={android}
         tests={all}
         methods={methods}
         screens={screens}
@@ -715,6 +730,7 @@ export function TestsPage({
             test={test}
             methods={methods}
             edit={() => setBuilding(editTest(test))}
+            debug={() => setBuilding({ ...editTest(test), debug: true })}
             history={history[test.id] ?? []}
             project={project}
             versions={versions}

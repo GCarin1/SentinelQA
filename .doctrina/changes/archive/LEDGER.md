@@ -70,3 +70,5 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0059-emulador-android-proprio — Emulador Android próprio (specs: aplicativo-android MODIFIED)
 - 2026-12-23 — 0070-agente-mantem-o-foco-no-pedido — Agente mantém o foco no pedido (specs: modo-agente MODIFIED)
 - 2026-12-23 — 0071-agentes-lado-a-lado — Agentes lado a lado (specs: modo-agente MODIFIED)
+- 2026-12-23 — 0072-depurar-e-editar-um-teste-ao-vivo — Depurar e editar um teste ao vivo (specs: testes MODIFIED)
+- 2026-12-23 — 0073-arrastar-passos-com-animacao — Arrastar passos com animação (specs: testes MODIFIED)

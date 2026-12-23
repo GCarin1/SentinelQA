@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowUp,
   Blocks,
+  Bug,
+  Check,
   CheckCheck,
   ChevronDown,
   ChevronRight,
@@ -12,16 +14,21 @@ import {
   Copy,
   Crosshair,
   Globe,
+  FastForward,
   GripVertical,
+  LoaderCircle,
   MousePointerClick,
   Play,
   Plus,
   Search,
+  StepForward,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { AndroidState } from '../../shared/android'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { rulesOf } from '../../shared/coverage'
 import { dataNames, secretColumns } from '../../shared/data'
 import { withoutDocuments } from '../../shared/documents'
@@ -33,13 +40,16 @@ import { gherkinLines, isAppStep, isCheck, type Step, type TestCase } from '../.
 import type { Suite } from '../../shared/suites'
 import { testsOfSuite } from '../../shared/suites'
 import { parseTags } from '../../shared/tags'
-import type { Settings } from '../../shared/types'
+import type { PageState, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { editTest, formOf, insert, insertElement, isDirty, placeOf, stepsOf, type Building } from './building'
+import { editTest, formOf, insert, insertElement, isDirty, placeOf, resaved, stepsOf, type Building } from './building'
 import { codeOf } from './code'
+import { DebugPanel } from './DebugPanel'
+import { useDebug, type Debugging } from './debugging'
 import { ExamplesEditor } from './ExamplesEditor'
 import { APP_STEPS, NEW_STEPS } from './StepEditor'
+import { glide, leave, scrolling, useReorder } from './reorder'
 import { ElementFields, isElementStep, StepFields } from './StepFields'
 import { canLeave } from './unsaved'
 import { VersionChoice } from './VersionChoice'
@@ -54,10 +64,16 @@ interface Props {
   /** Sai do construtor. Quem chama já perguntou sobre o que não foi salvo. */
   close: () => void
   saved: (test: TestCase, run: boolean) => void
+  /** Salvou no meio de uma depuração, que continua. */
+  kept: (test: TestCase) => void
   /** Leva ao Navegador para gravar a partir do passo aberto. */
   record: () => void
   /** Leva ao Navegador para escolher um elemento novo. */
   pick: () => void
+  /** Escolhe um elemento na página da depuração. `after` é o passo que fica antes do novo. */
+  pickHere: (after: number | null) => void
+  site: PageState | null
+  android: AndroidState
   tests: TestCase[]
   methods: Method[]
   screens: SiteScreen[]
@@ -77,8 +93,12 @@ export function TestBuilder({
   change,
   close,
   saved,
+  kept,
   record,
   pick,
+  pickHere,
+  site,
+  android,
   tests,
   methods,
   screens,
@@ -101,10 +121,21 @@ export function TestBuilder({
   const [choosing, setChoosing] = useState(false)
   const app = isAppTest({ steps }, methods)
   const { items, open, examples } = building
-  const at = placeOf(building)
+  const debug = useDebug(building, (error) => notify({ kind: 'erro', text: messageOf(error) }))
+  useEffect(() => {
+    if (!building.debug) return
+    change({ ...building, debug: false })
+    void debug.start()
+  }, [])
+  /** Na depuração, o que entra vai para o ponto em que ela parou, a menos que um passo esteja aberto. */
+  const here = debug.active && open === null ? { ...building, open: debug.anchor } : building
+  const at = placeOf(here)
   const names = dataNames(settings.environments, settings.data)
   const columns = (examples?.columns ?? []).filter(Boolean)
-  const add = (step: Step) => change(insert(building, [step]))
+  const cards = useRef<HTMLOListElement>(null)
+  /** Com os passos à vista, os outros abrem espaço para o que entra. */
+  const grow = (next: Building) => (cards.current ? glide(cards.current, () => change(next)) : change(next))
+  const add = (step: Step) => grow(insert(here, [step]))
   const flows = methods.filter((method) => method.steps.some(isAppStep) === app)
   const others = (app ? APP_STEPS : NEW_STEPS).filter(({ step }) => !CHECKS.includes(step.action))
   const tags = parseTags(building.tags)
@@ -127,7 +158,12 @@ export function TestBuilder({
         })
         if (!yes) return
       }
-      saved(await sentinel.saveTest(formOf(building)), run)
+      const test = await sentinel.saveTest(formOf(building))
+      if (!debug.active || run) return saved(test, run)
+      const next = resaved(building, test)
+      debug.adopt(next.items)
+      change(next)
+      kept(test)
     } catch (error) {
       const text = messageOf(error)
       const wrong = items[Number(/^Passo (\d+):/.exec(text)?.[1]) - 1]
@@ -175,11 +211,24 @@ export function TestBuilder({
               </button>
             )}
             {!app && (
-              <button type="button" disabled={busy} title="Continua o teste usando o site, a partir do passo aberto" onClick={record}>
+              <button type="button" disabled={busy || debug.active} title="Continua o teste usando o site, a partir do passo aberto" onClick={record}>
                 <CircleDot size={14} aria-hidden /> Gravar daqui
               </button>
             )}
-            <button type="button" disabled={busy || saving || changed !== null || gone} onClick={() => void save(true)}>
+            {!debug.active && (
+              <button
+                type="button"
+                disabled={busy || items.length === 0}
+                title="Roda um passo por vez, com a página aberta ao lado para você corrigir"
+                onClick={() => {
+                  setShowCode(false)
+                  void debug.start()
+                }}
+              >
+                <Bug size={14} aria-hidden /> Depurar
+              </button>
+            )}
+            <button type="button" disabled={busy || debug.busy || saving || changed !== null || gone} onClick={() => void save(true)}>
               <Play size={14} aria-hidden /> Salvar e executar
             </button>
           </div>
@@ -290,7 +339,7 @@ export function TestBuilder({
             </div>
           )}
         </header>
-        <div className={app ? 'build app-test' : 'build'}>
+        <div className={debug.active ? 'build debugging' : app ? 'build app-test' : 'build'}>
           <div className="work">
             <div className="scroll pane">
               {showCode ? (
@@ -305,6 +354,8 @@ export function TestBuilder({
               ) : (
                 <>
                   <StepCards
+                    debug={debug}
+                    list={cards}
                     building={building}
                     change={change}
                     methods={methods}
@@ -411,13 +462,15 @@ export function TestBuilder({
               </span>
             </footer>
           </div>
-          {!app && (
+          {debug.active ? (
+            <DebugPanel debug={debug} building={building} phone={app ? android : null} site={site} pick={() => pickHere(here.open)} notify={notify} />
+          ) : !app && (
             <Catalog
               screens={screens}
               used={items.find(({ key }) => key === open)?.step}
               next={at + 1}
               busy={busy}
-              choose={(element) => change(insertElement(building, element))}
+              choose={(element) => grow(insertElement(building, element))}
               pick={pick}
             />
           )}
@@ -431,6 +484,8 @@ export function TestBuilder({
 }
 
 interface CardsProps {
+  debug: Debugging
+  list: RefObject<HTMLOListElement | null>
   building: Building
   change: (next: Building) => void
   methods: Method[]
@@ -439,14 +494,21 @@ interface CardsProps {
   mask: boolean
 }
 
-function StepCards({ building, change, methods, screens, names, mask }: CardsProps) {
+const MARK_LABEL = {
+  rodando: 'Rodando agora',
+  proximo: 'Próximo da depuração',
+  passou: 'Passou na depuração',
+  falhou: 'Falhou na depuração',
+  mudou: 'Mudou depois de rodar',
+}
+
+function StepCards({ debug, list, building, change, methods, screens, names, mask }: CardsProps) {
   const { items, open } = building
   const steps = stepsOf(building)
   const lines = gherkinLines(mask ? withoutDocuments({ steps }).test.steps : steps)
-  const list = useRef<HTMLOListElement>(null)
   /** Passo que recebe o foco depois de mudar de lugar. */
   const follow = useRef<number | null>(null)
-  const [dragged, setDragged] = useState<number | null>(null)
+  const [said, say] = useState('')
   const headOf = (key: number) => list.current?.querySelector<HTMLElement>(`[data-step="${key}"]`)
   useLayoutEffect(() => {
     if (follow.current !== null) headOf(follow.current)?.focus()
@@ -454,19 +516,31 @@ function StepCards({ building, change, methods, screens, names, mask }: CardsPro
   }, [items])
   // Um passo novo pode nascer fora da área visível.
   useEffect(() => {
-    if (open !== null) headOf(open)?.closest('li')?.scrollIntoView({ block: 'nearest' })
+    if (open !== null) headOf(open)?.closest('li')?.scrollIntoView({ block: 'nearest', behavior: scrolling() })
   }, [open])
   const screenOf = (step: Step) =>
     'target' in step && step.target.element !== undefined
       ? screens.find(({ elements }) => elements.some(({ id }) => id === step.target.element))
       : undefined
+  const boxOf = (key: number) => headOf(key)?.closest('li')
+  const reorder = (from: number, to: number) =>
+    change({ ...building, items: items.toSpliced(from, 1).toSpliced(to, 0, items[from]!) })
+  const { moving, stateOf, numberOf, press, pressKey } = useReorder(list, reorder, say)
   const move = (from: number, to: number) => {
     const item = items[from]
-    if (!item || to < 0 || to >= items.length || from === to) return
+    if (!item || to < 0 || to >= items.length) return
     follow.current = item.key
-    change({ ...building, items: items.toSpliced(from, 1).toSpliced(to, 0, item) })
+    glide(list.current!, () => reorder(from, to), boxOf(item.key))
+    say(`Passo movido para a posição ${to + 1}.`)
   }
-  const toggle = (key: number) => change({ ...building, open: open === key ? null : key })
+  const toggle = (key: number) => glide(list.current!, () => change({ ...building, open: open === key ? null : key }))
+  const remove = (index: number, key: number) => {
+    leave(boxOf(key)!)
+    // O botão usado saiu da tela: o foco segue para o passo vizinho.
+    follow.current = (items[index + 1] ?? items[index - 1])?.key ?? null
+    flushSync(() => change({ ...building, items: items.toSpliced(index, 1), open: open === key ? null : open }))
+    say(`Passo ${index + 1} tirado.`)
+  }
   const onKey = (event: KeyboardEvent, index: number, key: number) => {
     if (event.key === 'Escape' && open === key) {
       event.preventDefault()
@@ -477,110 +551,127 @@ function StepCards({ building, change, methods, screens, names, mask }: CardsPro
     }
   }
   return (
-    <ol className="step-cards" aria-label="Passos" ref={list}>
-      {items.map(({ key, step }, index) => {
-        const isOpen = key === open
-        const set = (next: Step) => change({ ...building, items: items.with(index, { key, step: next }) })
-        const screen = screenOf(step)
-        const flow = step.action === 'usar' ? findMethod(methods, step.method) : undefined
-        const near = steps.slice(0, index).findLast((item) => screenOf(item))
-        return (
-          <li
-            key={key}
-            className={[isOpen && 'open', dragged === key && 'dragged'].filter(Boolean).join(' ') || undefined}
-            onDragOver={(event) => dragged !== null && event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault()
-              move(
-                items.findIndex((item) => item.key === dragged),
-                index,
-              )
-              setDragged(null)
-            }}
-          >
-            <div className="line">
-              <span
-                className="grip"
-                title="Arraste para mudar a ordem"
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  setDragged(key)
-                }}
-                onDragEnd={() => setDragged(null)}
-              >
-                <GripVertical size={14} aria-hidden />
-              </span>
-              <span className="n" aria-hidden>
-                {index + 1}
-              </span>
-              <button
-                type="button"
-                className="say"
-                data-step={key}
-                aria-expanded={isOpen}
-                title="Alt e as setas mudam a ordem"
-                onKeyDown={(event) => onKey(event, index, key)}
-                onClick={() => toggle(key)}
-              >
-                <span>
-                  <GherkinLine text={lines[index]!} />
-                </span>
-              </button>
-              {screen ? (
-                <span className="from">
-                  <AppWindow size={13} aria-hidden /> <span>{screen.name}</span>
-                </span>
-              ) : flow ? (
-                <span className="from">
-                  <Blocks size={13} aria-hidden /> <span>Fluxo, {flow.steps.length === 1 ? '1 passo' : `${flow.steps.length} passos`}</span>
-                </span>
-              ) : (
-                <span />
-              )}
-              <Menu label={`Opções do passo ${index + 1}`} compact>
-                <MenuItem icon={<ArrowUp size={14} aria-hidden />} disabled={index === 0} onClick={() => move(index, index - 1)}>
-                  Subir
-                </MenuItem>
-                <MenuItem
-                  icon={<ArrowDown size={14} aria-hidden />}
-                  disabled={index === items.length - 1}
-                  onClick={() => move(index, index + 1)}
+    <>
+      <p className="sr-only" aria-live="assertive">
+        {said}
+      </p>
+      <ol className={moving ? 'step-cards sortable moving' : 'step-cards sortable'} aria-label="Passos" ref={list}>
+        {items.map(({ key, step }, index) => {
+          const isOpen = key === open
+          const set = (next: Step) => change({ ...building, items: items.with(index, { key, step: next }) })
+          const screen = screenOf(step)
+          const flow = step.action === 'usar' ? findMethod(methods, step.method) : undefined
+          const mark = debug.markOf(key, step)
+          const ran = debug.results[key]
+          const near = steps.slice(0, index).findLast((item) => screenOf(item))
+          return (
+            <li
+              key={key}
+              className={[isOpen && 'open', stateOf(index), mark && `debug-${mark}`].filter(Boolean).join(' ') || undefined}
+              onPointerDown={press}
+            >
+              <div className="line">
+                <button
+                  type="button"
+                  className="icon grip"
+                  aria-label={`Arrastar passo ${index + 1}`}
+                  title="Arraste, ou pressione Espaço e use as setas"
+                  onKeyDown={pressKey}
                 >
-                  Descer
-                </MenuItem>
-                <MenuItem
-                  icon={<Copy size={14} aria-hidden />}
-                  onClick={() => change(insert({ ...building, open: key }, [structuredClone(step)]))}
+                  <GripVertical size={14} aria-hidden />
+                </button>
+                <span className="n" aria-hidden>
+                  {mark === 'rodando' ? <LoaderCircle size={13} className="spin" /> : mark === 'passou' ? <Check size={13} /> : mark === 'falhou' ? <X size={13} /> : numberOf(index)}
+                </span>
+                <button
+                  type="button"
+                  className="say"
+                  data-step={key}
+                  aria-expanded={isOpen}
+                  title="Alt e as setas mudam a ordem"
+                  onKeyDown={(event) => onKey(event, index, key)}
+                  onClick={() => toggle(key)}
                 >
-                  Duplicar
-                </MenuItem>
-                <MenuItem
-                  icon={<Trash2 size={14} aria-hidden />}
-                  danger
-                  onClick={() => change({ ...building, items: items.toSpliced(index, 1), open: isOpen ? null : open })}
-                >
-                  Tirar
-                </MenuItem>
-              </Menu>
-            </div>
-            {isOpen && (
-              <div className="edit" onKeyDown={(event) => event.key === 'Escape' && (headOf(key)?.focus(), toggle(key))}>
-                {isElementStep(step) && !isAppStep(step) ? (
-                  screens.length > 0 || step.target.selectors.length > 0 ? (
-                    <ElementFields step={step} screens={screens} near={near && screenOf(near)?.id} names={names} change={set} />
-                  ) : (
-                    <p className="hint">Nenhuma tela guardada ainda. Use "Pegar elemento novo no site", à direita, e clique no elemento.</p>
-                  )
+                  <span>
+                    <GherkinLine text={lines[index]!} />
+                  </span>
+                  {mark && <span className="sr-only">{MARK_LABEL[mark]}</span>}
+                </button>
+                {screen ? (
+                  <span className="from">
+                    <AppWindow size={13} aria-hidden /> <span>{screen.name}</span>
+                  </span>
+                ) : flow ? (
+                  <span className="from">
+                    <Blocks size={13} aria-hidden /> <span>Fluxo, {flow.steps.length === 1 ? '1 passo' : `${flow.steps.length} passos`}</span>
+                  </span>
                 ) : (
-                  <StepFields step={step} change={set} />
+                  <span />
                 )}
+                <Menu label={`Opções do passo ${index + 1}`} compact>
+                  {debug.phase === 'pronto' && (
+                    <>
+                      <MenuItem icon={<Play size={14} aria-hidden />} disabled={debug.busy} onClick={() => debug.only(key)}>
+                        Rodar só este passo
+                      </MenuItem>
+                      <MenuItem
+                        icon={<FastForward size={14} aria-hidden />}
+                        disabled={debug.busy || !debug.next || index < items.indexOf(debug.next)}
+                        onClick={() => void debug.go(key)}
+                      >
+                        Avançar até aqui
+                      </MenuItem>
+                      <MenuItem icon={<StepForward size={14} aria-hidden />} disabled={debug.busy} onClick={() => debug.moveTo(key)}>
+                        Continuar a partir daqui
+                      </MenuItem>
+                    </>
+                  )}
+                  <MenuItem icon={<ArrowUp size={14} aria-hidden />} disabled={index === 0} onClick={() => move(index, index - 1)}>
+                    Subir
+                  </MenuItem>
+                  <MenuItem
+                    icon={<ArrowDown size={14} aria-hidden />}
+                    disabled={index === items.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    Descer
+                  </MenuItem>
+                  <MenuItem
+                    icon={<Copy size={14} aria-hidden />}
+                    onClick={() => glide(list.current!, () => change(insert({ ...building, open: key }, [structuredClone(step)])))}
+                  >
+                    Duplicar
+                  </MenuItem>
+                  <MenuItem
+                    icon={<Trash2 size={14} aria-hidden />}
+                    danger
+                    onClick={() => remove(index, key)}
+                  >
+                    Tirar
+                  </MenuItem>
+                </Menu>
               </div>
-            )}
-          </li>
-        )
-      })}
-    </ol>
+              {ran?.message && (mark === 'falhou' || mark === 'passou') && (
+                <p className={ran.ok ? 'outcome' : 'outcome failed'}>{ran.message}</p>
+              )}
+              {isOpen && (
+                <div className="edit" onKeyDown={(event) => event.key === 'Escape' && (headOf(key)?.focus(), toggle(key))}>
+                  {isElementStep(step) && !isAppStep(step) ? (
+                    screens.length > 0 || step.target.selectors.length > 0 ? (
+                      <ElementFields step={step} screens={screens} near={near && screenOf(near)?.id} names={names} change={set} />
+                    ) : (
+                      <p className="hint">Nenhuma tela guardada ainda. Use "Pegar elemento novo no site", à direita, e clique no elemento.</p>
+                    )
+                  ) : (
+                    <StepFields step={step} change={set} />
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </>
   )
 }
 

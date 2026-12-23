@@ -12,6 +12,7 @@ import {
   Pencil,
   Play,
   Sparkles,
+  StepForward,
   Square,
   Tag,
   Trash2,
@@ -58,6 +59,8 @@ interface Props extends Pick<PageProps, 'project' | 'versions' | 'openVersions' 
   report: () => Promise<void>
   /** Abre o teste no construtor. */
   edit: () => void
+  /** Abre a edição já parada antes do primeiro passo. */
+  debug: () => void
   openBug: (id: number) => void
   folders: string[]
   /** Muda quando a tela da falha foi coberta em um relato. */
@@ -80,6 +83,7 @@ export function TestDetail({
   report,
   reportProblem,
   edit,
+  debug,
   openBug,
   folders,
   screenRevision,
@@ -538,6 +542,9 @@ export function TestDetail({
             onClick={edit}
           >
             <ListOrdered size={14} aria-hidden /> Editar passos
+          </button>
+          <button disabled={busy || code !== null} title="Roda um passo por vez e deixa corrigir na hora" onClick={debug}>
+            <StepForward size={14} aria-hidden /> Depurar
           </button>
           {!onApp && !code?.manual && (
             <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>

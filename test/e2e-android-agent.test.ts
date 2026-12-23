@@ -115,6 +115,22 @@ it('o teste salvo roda sem IA', async () => {
   expect(readFileSync(join(sentinel.dir, 'pedidos.txt'), 'utf8').length).toBe(asked)
 })
 
+it('depura o teste salvo com o celular ao lado, um passo por vez', async () => {
+  await ui.locator('.detail-head').getByRole('button', { name: 'Depurar', exact: true }).click()
+  const panel = ui.getByRole('complementary', { name: 'Depuração' })
+  const status = () => panel.getByRole('status').first().innerText()
+  await expect.poll(status, { timeout: 20_000 }).toMatch(/Parado antes do passo 1/)
+  await panel.locator('.stage img').waitFor()
+  await panel.getByRole('button', { name: 'Avançar' }).click()
+  await expect.poll(status, { timeout: 20_000 }).toMatch(/Parado antes do passo 2/)
+  await sentinel.uiShot('depurar-aplicativo')
+  await panel.getByRole('button', { name: 'Ir até o fim' }).click()
+  await expect.poll(status, { timeout: 30_000 }).toMatch(/Todos os passos rodaram/)
+  await panel.getByRole('button', { name: 'Encerrar' }).click()
+  await panel.waitFor({ state: 'detached' })
+  await button('Voltar aos testes').click()
+}, 60_000)
+
 it('o que ele achou rolando entra no teste com a rolagem, e a limpeza é só a pedida', async () => {
   await start('rode a lista', true)
   await ended()

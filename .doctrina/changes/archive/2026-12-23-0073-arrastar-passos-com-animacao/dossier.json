@@ -1,0 +1,64 @@
+{
+  "change": "0073-arrastar-passos-com-animacao",
+  "title": "Arrastar passos com animação",
+  "lane": "chore",
+  "why": "Arrastar um passo mostra a caixa acompanhando o ponteiro e as demais abrindo espaço, com animação ao incluir, mover e tirar",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Enquanto a pessoa arrasta um passo, o sistema deve mostrar a caixa junto do ponteiro e abrir o espaço em que ela vai entrar."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa cancela o arrasto com Esc, o sistema deve devolver o passo ao lugar de antes."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Onde o sistema operacional pede menos movimento, a lista deve mudar sem animação."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Os vizinhos se deslocam durante o arrasto, a ordem nova é salva, e Esc a desfaz",
+      "proof": "test/e2e-step-drag.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Um passo muda de lugar só pelo teclado",
+      "proof": "test/e2e-step-drag.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Arrasto com ponteiro e teclado, e animação das mudanças da lista",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-step-drag.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/renderer/src/reorder.ts",
+      "src/renderer/src/TestBuilder.tsx",
+      "src/renderer/src/StepEditor.tsx",
+      "src/renderer/src/styles/telas.css",
+      "test/e2e-step-drag.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

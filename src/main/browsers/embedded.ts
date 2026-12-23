@@ -552,7 +552,7 @@ export class SiteBrowser implements BrowserPort {
 
   private checkOpen(): void {
     if (this.blank) throw new Error('Abra o sistema testado na aba Navegador.')
-    if (this.automations > 0) throw new Error('O navegador embutido está em uso por um teste ou um agente. Espere terminar.')
+    if (this.automations > 0 && !this.personHere) throw new Error('O navegador embutido está em uso por um teste ou um agente. Espere terminar.')
   }
 
   private async highlightNode(expression: string): Promise<void> {

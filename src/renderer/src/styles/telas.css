@@ -191,12 +191,53 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .test-history .error-text { grid-column: 2; margin: 0; }
 
 .step-editor { display: grid; gap: 14px; max-width: 860px; }
-.step-editor ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.step-editor li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 8px 9px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow-wrap: anywhere; animation: rise var(--base) var(--ease); }
-.step-editor .number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps-head { display: flex; align-items: baseline; gap: 10px; }
+.step-editor .steps-head h3 { margin: 0; }
+.step-editor ol:empty::before { content: 'Nenhum passo ainda. Escolha o primeiro em Novo passo.'; padding: 14px 0; color: var(--muted); }
+.step-editor li {
+  display: grid; grid-template-columns: 24px 24px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  padding: 10px 8px 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow-wrap: anywhere;
+}
+.step-editor li label { cursor: default; }
+.step-editor li:focus-within { border-color: var(--line-strong); background: color-mix(in srgb, var(--raised) 45%, var(--panel)); }
+.step-editor .number { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); background: var(--raised); transition: color var(--base), background var(--base); }
+.step-editor li:is(:focus-within, .lifted) .number { color: var(--accent); background: var(--accent-soft); }
+.step-editor li .remove:hover:not(:disabled) { color: var(--error); background: var(--error-soft); }
 .step-editor .row { gap: 2px; }
 .step-editor .row.wrap { gap: 8px; }
-.step-editor .row.wrap select { width: auto; }
+/* Num passo alto, os controles ficam junto do primeiro campo, na mesma altura dos outros passos. */
+.step-editor li:has(.request-step, .screen-step, .method-step) { align-items: start; }
+.step-editor li:has(.request-step, .screen-step, .method-step) > :is(.grip, .row) { margin-top: 12px; }
+.step-editor li:has(.request-step, .screen-step, .method-step) > .number { margin-top: 17px; }
+
+/* Lista que se reordena (reorder.ts). Coluna flexível, e não grade: a margem negativa da caixa que sai precisa descontar o vão. */
+.sortable { position: relative; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sortable > li {
+  position: relative; flex: none; cursor: grab; user-select: none; interpolate-size: allow-keywords;
+  transition: transform var(--slow) var(--ease), scale var(--slow) var(--ease), box-shadow var(--slow) var(--ease), background var(--base), border-color var(--base), z-index 0s var(--slow);
+}
+.sortable ~ * { transition: transform var(--slow) var(--ease); }
+.sortable:not(.moving) > li:not(.open):hover { border-color: var(--line-strong); }
+.sortable .grip { width: 24px; cursor: grab; touch-action: none; color: #7b8289; }
+.sortable > li:hover .grip { color: var(--text); }
+.sortable .grip:active:not(:disabled) { transform: none; }
+/* A caixa levantada, o lugar onde ela vai cair e as vizinhas, que se deslocam por transform. */
+.sortable > :is(li.lifted, li[data-settling]) { z-index: 2; scale: 1.01; border-color: var(--accent); background: var(--raised); box-shadow: var(--shadow); }
+.sortable > li.lifted { transition-delay: 0s; }
+.sortable > li.held { transition-property: scale, box-shadow, background, border-color; }
+.sortable > li.held, .sortable > li.held *, .sortable .grip:active { cursor: grabbing; }
+.sortable.moving::after {
+  content: ''; position: absolute; inset: var(--slot-top) 0 auto; height: var(--slot-height); border: 1px dashed var(--line-strong); border-radius: 10px;
+  background: var(--accent-soft); transition: top var(--slow) var(--ease); animation: fade var(--base) var(--ease);
+}
+.sortable > li[data-entering] { animation: step-in var(--slow) var(--ease); }
+.sortable > li.leaving { animation: step-out var(--slow) var(--ease) forwards; }
+@keyframes step-in { from { opacity: 0; scale: 0.97; } }
+@keyframes step-out { from { min-height: 0; height: auto; overflow: clip; } to { min-height: 0; height: 0; padding-block: 0; margin-bottom: -8px; opacity: 0; overflow: clip; } }
+
+.add-step { display: flex; align-items: end; gap: 8px; padding: 12px 14px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; scroll-margin-bottom: 130px; transition: transform var(--slow) var(--ease), border-color var(--base); }
+.add-step:is(:hover, :focus-within) { border-color: #62686e; }
+.add-step label { flex: 0 1 340px; min-width: 0; }
 .request-step { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px; gap: 8px; }
 .request-step { grid-template-columns: 110px minmax(0, 1fr) 130px; }
 .request-step > :nth-child(n + 4) { grid-column: 1 / -1; }
@@ -436,7 +477,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .marking { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
 .marking .row:first-child { justify-content: space-between; }
 .detail-head select { width: auto; }
-.editor-bar { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; border-top: 1px solid var(--line); background: var(--bg); }
+.editor-bar { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; border-top: 1px solid var(--line); background: var(--bg); box-shadow: 0 32px var(--bg); }
 .agent-progress { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .agent-progress .row { justify-content: space-between; }
 .agent-progress progress { width: 100%; }
@@ -489,9 +530,10 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .box-model b { display: block; padding: 6px 0; font-weight: 600; }
 .failure-form { display: grid; gap: 10px; }
 .failure-form > button { justify-self: start; }
-.test-draft .step-editor li { grid-template-columns: 18px minmax(0, 1fr); }
-.test-draft .step-editor li > .row { grid-column: 2; }
-.test-draft .editor-bar { position: static; }
+.test-draft .step-editor li { grid-template-columns: 24px 24px minmax(0, 1fr); }
+.test-draft .step-editor li > .row { grid-column: 3; }
+.test-draft .step-editor li > .row.row { justify-content: flex-end; margin: 0; }
+.test-draft .editor-bar { position: static; box-shadow: none; }
 
 /* ---- Bugs e Testes: lista na largura toda, detalhe ao lado ---- */
 .register { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
@@ -696,25 +738,29 @@ select.severity.critica { border-left-color: var(--error); }
 .build { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; }
 .build.app-test { grid-template-columns: minmax(0, 1fr); }
 .work { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; }
-.work > .pane { display: grid; gap: 16px; align-content: start; padding: 18px 24px 24px; }
-.step-cards { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.step-cards > li { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); transition: border-color var(--quick); }
+.work > .pane { display: grid; gap: 16px; align-content: start; padding: 18px 24px 24px; scrollbar-gutter: stable; }
+.step-cards > li { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .step-cards > .open { border-color: var(--accent); background: var(--raised); }
-.step-cards > .dragged { opacity: 0.5; }
-.step-cards .line { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 40px; padding: 3px 6px 3px 10px; }
-.step-cards .grip { display: grid; color: var(--muted); cursor: grab; }
-.step-cards .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.step-cards .line { display: grid; grid-template-columns: 24px 22px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 44px; padding: 5px 8px 5px 6px; }
+.step-cards .n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); background: var(--raised); transition: color var(--base), background var(--base); }
+.step-cards > :is(.open, .lifted) .n { color: var(--accent); background: var(--accent-soft); }
 .step-cards .say { justify-content: flex-start; min-width: 0; min-height: 32px; padding: 3px 4px; border: 0; background: none; font: 13px/1.5 var(--mono); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.step-cards .say:hover:not(:disabled) { background: none; }
+.step-cards:not(.moving) > li:not(.open):hover { background: color-mix(in srgb, var(--raised) 55%, var(--panel)); }
 .step-cards b { font-weight: 400; color: var(--accent); }
 .step-cards em { font-style: normal; color: #d9c7a3; }
 .step-cards .from { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.step-cards .edit { display: grid; gap: 8px; padding: 4px 14px 12px 56px; animation: fade var(--base); }
+.step-cards .menu { cursor: default; }
+.step-cards .edit { display: grid; gap: 8px; padding: 4px 14px 14px 72px; cursor: default; user-select: auto; animation: fade var(--base); }
 .step-cards .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .step-cards .under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .step-cards .use-data { display: flex; align-items: center; gap: 8px; }
 .step-cards .use-data select { width: auto; max-width: 200px; }
 .examples-box { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .examples-box h3 { font-size: 13px; }
+.examples-box > .row { align-items: baseline; gap: 12px; }
+.examples-box > .row small { flex: 1; }
+.examples-box > .row .spacer { display: none; }
 .adds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 24px; border-top: 1px solid var(--line); background: var(--panel); }
 .rail { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
 .rail > header { display: grid; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
@@ -723,7 +769,7 @@ select.severity.critica { border-left-color: var(--error); }
 .rail :is(.scr, .el) > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail :is(.scr, .el):focus-visible { outline-offset: -2px; }
 .rail :is(.scr, .el):hover { background: var(--raised); }
-.rail .scr { min-height: 36px; padding: 4px 12px; font-weight: 600; }
+.rail .scr { min-height: 36px; padding: 4px 14px; font-weight: 600; }
 .rail .scr small { font-weight: 400; }
 .rail .el { min-height: 34px; padding: 3px 14px 3px 36px; }
 .rail .el[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
@@ -1175,3 +1221,19 @@ select.severity.critica { border-left-color: var(--error); }
 .menu.run-options .open-browser-action { justify-self: start; border-color: var(--line-strong); }
 .open-browser-steps { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 .open-browser-steps code { user-select: all; overflow-wrap: anywhere; }
+
+/* ---- Depuração de um teste ---- */
+.build.debugging { grid-template-columns: minmax(360px, 5fr) minmax(400px, 7fr); }
+.debug { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); }
+.debug > header { display: grid; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.debug > header p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.debug > header .failed, .step-cards .outcome.failed { color: var(--error); }
+.debug .address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debugging .step-cards .from span { display: none; }
+.step-cards .n > svg { display: block; margin: auto; }
+.step-cards > .debug-proximo, .step-cards > .debug-rodando { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.step-cards > .debug-falhou { border-color: var(--error); box-shadow: inset 3px 0 0 var(--error); }
+.step-cards > .debug-passou .n { color: var(--ok); background: var(--ok-soft); }
+.step-cards > .debug-falhou .n { color: var(--error); background: var(--error-soft); }
+.step-cards > .debug-mudou .n { color: var(--warning); background: var(--warning-soft); }
+.step-cards .outcome { margin: 0; padding: 0 14px 10px 62px; color: var(--muted); overflow-wrap: anywhere; animation: fade var(--base); }

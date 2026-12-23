@@ -21,6 +21,8 @@ export interface Building {
   open: number | null
   /** Como estava salvo. */
   saved: string
+  /** Já abre depurando. */
+  debug?: boolean
 }
 
 export const stepsOf = ({ items }: Building): Step[] => items.map(({ step }) => step)
@@ -48,6 +50,14 @@ export const newTest = (): Building =>
 
 export const editTest = ({ id, feature, name, folder = '', tags = [], covers = [], steps, examples = null }: TestCase): Building =>
   begin({ id, feature, name, folder, tags: tags.join(', '), covers, examples }, steps)
+
+/** O teste que acabou de ser salvo, sem sair da edição: as chaves dos passos continuam as mesmas. */
+export const resaved = (building: Building, test: TestCase): Building => ({
+  ...editTest(test),
+  items: test.steps.map((step, index) => ({ key: building.items[index]!.key, step })),
+  nextKey: building.nextKey,
+  open: building.open,
+})
 
 /** Posição em que o próximo passo entra. */
 export function placeOf({ items, open }: Building): number {

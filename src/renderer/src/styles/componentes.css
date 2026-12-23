@@ -36,6 +36,8 @@
 .toast .icon { min-height: 22px; width: 24px; }
 /* O aviso não cobre os botões do painel lateral. */
 main:has(> .browser:not([hidden]) > .report) .toast, main:has(> .reporting) .toast { right: 396px; max-width: min(460px, calc(100% - 412px)); }
+/* Na depuração, o site ocupa a direita e cobriria o aviso. */
+main:has(.build.debugging) .toast { right: auto; left: 16px; bottom: 130px; max-width: min(400px, calc(41% - 32px)); }
 
 /* ---- Abas e grupos ---- */
 .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }

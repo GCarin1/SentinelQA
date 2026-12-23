@@ -1,6 +1,8 @@
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { canLeave, setUnsaved } from './unsaved'
+import { glide, leave, scrolling, useReorder } from './reorder'
 import { ExamplesEditor } from './ExamplesEditor'
 import { secretColumns, type Examples } from '../../shared/data'
 import { callMethod, type Method } from '../../shared/methods'
@@ -71,7 +73,34 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
   }, [items, table])
   useEffect(() => () => void (fresh === undefined && setUnsaved(null)), [])
   const change = (index: number, step: Step) => setItems(items.with(index, { ...items[index]!, step }))
-  const swap = (a: number, b: number) => setItems(items.with(a, items[b]!).with(b, items[a]!))
+  const list = useRef<HTMLOListElement>(null)
+  const adder = useRef<HTMLDivElement>(null)
+  const [said, say] = useState('')
+  const move = (from: number, to: number) => setItems((all) => all.toSpliced(from, 1).toSpliced(to, 0, all[from]!))
+  const { moving, stateOf, numberOf, press, pressKey } = useReorder(list, move, say)
+  const count = useRef(items.length)
+  useLayoutEffect(() => {
+    // Quem acrescenta vários passos seguidos não perde o botão de vista.
+    if (items.length > count.current) adder.current!.scrollIntoView({ block: 'nearest', behavior: scrolling() })
+    count.current = items.length
+  }, [items])
+  const boxAt = (index: number) => list.current!.querySelectorAll<HTMLElement>(':scope > li:not(.leaving)')[index]
+  const shift = (index: number, to: number) => {
+    glide(list.current!, () => move(index, to), boxAt(index))
+    say(`Passo movido para a posição ${to + 1}.`)
+  }
+  const add = () => {
+    glide(list.current!, () => setItems([...items, { key: nextKey.current++, step: choices[adding]!.step }]))
+    say(`Passo ${items.length + 1} acrescentado.`)
+  }
+  const remove = (index: number) => {
+    leave(boxAt(index)!)
+    flushSync(() => setItems(items.toSpliced(index, 1)))
+    // O botão clicado saiu da tela: o foco segue para o passo vizinho.
+    const next = boxAt(Math.min(index, items.length - 2)) ?? adder.current!
+    next.querySelector<HTMLElement>('.grip, select')!.focus({ preventScroll: true })
+    say(`Passo ${index + 1} tirado.`)
+  }
 
   return (
     <form
@@ -82,10 +111,23 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
         save(current, table)
       }}
     >
-      <ol>
+      <div className="steps-head">
+        <h3>Passos</h3>
+        <span className="hint">{items.length > 1 ? 'Arraste um passo para mudar a ordem.' : ''}</span>
+      </div>
+      <ol ref={list} className={moving ? 'sortable moving' : 'sortable'}>
         {items.map(({ key, step }, index) => (
-          <li key={key}>
-            <span className="number">{index + 1}</span>
+          <li key={key} className={stateOf(index) || undefined} onPointerDown={press}>
+            <button
+              type="button"
+              className="icon grip"
+              aria-label={`Arrastar passo ${index + 1}`}
+              title="Arraste, ou pressione Espaço e use as setas"
+              onKeyDown={pressKey}
+            >
+              <GripVertical size={14} aria-hidden />
+            </button>
+            <span className="number">{numberOf(index)}</span>
             <StepFields step={step} change={(next) => change(index, next)} />
             <div className="row">
               <button
@@ -93,7 +135,7 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
                 className="icon"
                 aria-label={`Subir passo ${index + 1}`}
                 disabled={index === 0}
-                onClick={() => swap(index, index - 1)}
+                onClick={() => shift(index, index - 1)}
               >
                 <ArrowUp size={14} />
               </button>
@@ -102,15 +144,15 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
                 className="icon"
                 aria-label={`Descer passo ${index + 1}`}
                 disabled={index === items.length - 1}
-                onClick={() => swap(index, index + 1)}
+                onClick={() => shift(index, index + 1)}
               >
                 <ArrowDown size={14} />
               </button>
               <button
                 type="button"
-                className="icon"
+                className="icon remove"
                 aria-label={`Tirar passo ${index + 1}`}
-                onClick={() => setItems(items.filter((item) => item.key !== key))}
+                onClick={() => remove(index)}
               >
                 <X size={14} />
               </button>
@@ -118,16 +160,22 @@ export function StepEditor({ steps, examples, data, methods = [], params, app = 
           </li>
         ))}
       </ol>
-      <div className="row wrap">
-        <select aria-label="Novo passo" value={adding} onChange={({ target }) => setAdding(Number(target.value))}>
-          {choices.map(({ label }, index) => (
-            <option key={label} value={index}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <button type="button" onClick={() => setItems([...items, { key: nextKey.current++, step: choices[adding]!.step }])}>
-          Acrescentar
+      <p className="sr-only" aria-live="assertive">
+        {said}
+      </p>
+      <div ref={adder} className="add-step">
+        <label>
+          Novo passo
+          <select value={adding} onChange={({ target }) => setAdding(Number(target.value))}>
+            {choices.map(({ label }, index) => (
+              <option key={label} value={index}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={add}>
+          <Plus size={14} aria-hidden /> Acrescentar
         </button>
       </div>
       {params ? (

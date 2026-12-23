@@ -868,6 +868,10 @@ async function createWindow(): Promise<void> {
     },
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
+    startDebug: (form) => automation.startDebug(form),
+    debugStep: (step, examples, row) => automation.debugStep(step, examples, row),
+    pauseDebug: async () => automation.pauseDebug(),
+    stopDebug: () => automation.stopDebug(),
     testHistory: async () => store.testHistory(),
     async failureImage(id) {
       const image = store.failureImage(id)
