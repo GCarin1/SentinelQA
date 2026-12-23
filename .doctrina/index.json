@@ -361,6 +361,22 @@
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
+      },
+      {
+        "id": "0059-emulador-android-proprio",
+        "title": "Emulador Android próprio",
+        "path": ".doctrina/changes/0059-emulador-android-proprio",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
+      },
+      {
+        "id": "0060-chamadas-de-api-do-aplicativo",
+        "title": "Chamadas de API do aplicativo",
+        "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
       }
     ],
     "changes_archive": [
