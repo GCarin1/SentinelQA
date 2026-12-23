@@ -27,6 +27,7 @@ export const WARNINGS = {
   teclado: 'O teclado do celular foi fechado. Digite pelo do computador e repita o toque.',
   erro: 'O aplicativo fechou por um erro. O passo gravado antes é o que levou a ele.',
   desligado: 'O celular foi desconectado. Os passos gravados continuam aqui.',
+  aba: 'A aba da gravação foi fechada. Os passos gravados continuam aqui.',
   sombra: 'Esse componente é fechado (shadow DOM fechado), e o que foi preenchido nele não foi gravado.',
 }
 
@@ -39,6 +40,8 @@ export interface Recording {
   /** O que for gravado entra em um teste aberto no construtor. */
   insert: boolean
   where: 'site' | 'aplicativo'
+  /** Navegador da pessoa em que a gravação acontece. Ausente no embutido. */
+  browser?: string | undefined
   warning: string | null
 }
 

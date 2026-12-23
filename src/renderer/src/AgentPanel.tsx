@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { AndroidState } from '../../shared/android'
-import { BROWSER_LABEL, keepsProfile, placeOf, type BrowserId } from '../../shared/browsers'
+import { BROWSER_LABEL, isOpenBrowser, keepsProfile, placeOf, type BrowserId } from '../../shared/browsers'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import {
   AGENT_TURNS,
@@ -31,6 +31,7 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { AiSelect, aiName, usualAi } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
+import { OpenBrowser } from './OpenBrowser'
 import { ProfileOption } from './ProfileOption'
 import { SpendPause, SpendProgress, SpendWarnings, StartMoney, useStartMoney } from './AgentSpending'
 import { StatusIcon, type Tone } from './ui/Badge'
@@ -451,6 +452,8 @@ function NewAgent({ request, taken, android, aim, settings, openSettings, notify
             </label>
             {browser === 'embutido' ? (
               <p className="hint">O embutido usa o login que você já fez nele e atende um agente por vez.</p>
+            ) : isOpenBrowser(browser) ? (
+              <OpenBrowser browser={browser} notify={notify} />
             ) : (
               <>
                 <label className="check">

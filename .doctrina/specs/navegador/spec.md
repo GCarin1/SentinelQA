@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.8.0
+**Version:** 0.9.0
 
 ## Purpose
 
@@ -36,12 +36,16 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando o site abre uma janela própria de login, o sistema deve abri-la com a sessão do site e com o endereço no título.
 - Quando a pessoa escolhe o perfil do SentinelQA no Chrome ou no Edge instalado, o sistema deve manter o login entre execuções em uma pasta própria, separada do perfil do dia a dia.
 - Quando a pessoa apaga o perfil do SentinelQA, o sistema deve remover os logins guardados nele.
+- Quando a pessoa escolhe o Edge ou o Chrome já aberto e o acesso está desligado nele, o sistema deve mostrar como ligá-lo, sem ligá-lo sozinho.
+- Quando o navegador aberto autoriza a ligação, o agente, a execução e a gravação de testes devem usar abas novas, com a sessão que a pessoa já tem nele.
+- Quando a pessoa desliga a ligação ou fecha o SentinelQA, o sistema deve fechar as abas que abriu e manter o navegador e as outras abas como estavam.
 
 ### State-driven
 
 - Enquanto nenhum site estiver aberto, o sistema deve exibir a tela inicial com um campo de endereço no lugar do site.
 - Enquanto houver uma simulação ligada, o sistema deve exibi-la acima do site com a opção de voltar às respostas reais.
 - Enquanto o perfil estiver aberto, o sistema deve recusar outro uso dele e dizer o que fazer.
+- Enquanto o sistema está ligado ao navegador aberto, a interface deve mostrar isso com a opção de desligar.
 
 ### Unwanted-behavior (must-not)
 
@@ -50,6 +54,9 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - O sistema não deve criar um teste a partir de uma resposta simulada.
 - O sistema não deve fazer perguntas do site enquanto um agente ou um teste conduz o navegador embutido.
 - O sistema não deve incluir o perfil do SentinelQA na exportação nem usá-lo em um teste de sessão limpa.
+- O sistema não deve ler, mudar nem fechar uma aba que não abriu.
+- O sistema não deve contornar uma política da empresa que impede a ligação; deve explicar o motivo.
+- O sistema não deve oferecer o navegador aberto a um teste que exige começar sem login.
 
 ## Acceptance criteria
 
@@ -74,6 +81,9 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 19. [verified] A pessoa entra uma vez e os testes e agentes seguintes começam dentro do sistema, mesmo com cookie sem validade — verified by `test/e2e-profile-login.test.ts`
 20. [verified] Um teste de sessão limpa não usa o perfil, e apagá-lo tira o login — verified by `test/e2e-profile-login.test.ts`
 21. [verified] O aplicativo fecha sem esperar a janela do perfil — verified by `test/e2e-profile-login.test.ts`
+22. [verified] Sem a autorização da pessoa, nada é executado e a tela explica o que falta — verified by `test/e2e-open-browser.test.ts`
+23. [verified] O teste roda em uma aba nova com a sessão existente, e as outras abas continuam iguais — verified by `test/open-browser.test.ts`
+24. [verified] Desligar fecha só as abas do SentinelQA, e o navegador continua aberto — verified by `test/open-browser.test.ts`
 
 ## Maturity
 

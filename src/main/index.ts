@@ -22,6 +22,9 @@ import { organize } from './agents/organize'
 import { Automation, pageOnly } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
+import { inspectAddress, isOpenBrowser, OPEN_BASE } from '../shared/browsers'
+import { OpenBrowsers } from './browsers/open'
+import { OpenCapture } from './browsers/open-capture'
 import { ProfileFolders } from './browsers/profiles'
 import { thumbnail } from './browsers/image'
 import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
@@ -245,7 +248,8 @@ async function createWindow(): Promise<void> {
     onNotice: (text) => emit('notice', { ok: false, text }),
   })
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
-  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, android)
+  const openBrowsers = new OpenBrowsers((state) => emit('openBrowsers', state))
+  const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, openBrowsers, android)
   automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
   const testsOf = (group: string) => {
     if (!isSuiteGroup(group)) return store.tests().filter((test) => inGroup(test, group))
@@ -282,12 +286,21 @@ async function createWindow(): Promise<void> {
     () => store.settings().mask,
     (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
   )
+  const openCapture = new OpenCapture(() => ({ url: browser.url, viewport: browser.viewport }))
+  const openRecorder = new Recorder(
+    openCapture,
+    () => () => {},
+    (test) => store.addTest(test),
+    (state) => emit('recording', state),
+    () => store.settings().mask,
+    (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
+  )
   /** A gravação em andamento. Só há uma por vez. */
-  const recorder = () => (appRecorder.state ? appRecorder : siteRecorder)
+  const recorder = () => (appRecorder.state ? appRecorder : openRecorder.state ? openRecorder : siteRecorder)
   const updater = new Updater(
     (state) => emit('update', state),
     () => store.settings().updateChannel,
-    () => automation.busy,
+    () => automation.busy ?? (recorder().state ? 'Há uma gravação em andamento.' : null),
   )
 
   const secrets = new ProjectSecrets(join(app.getPath('userData'), 'senhas-dos-projetos'), safeStorage)
@@ -464,6 +477,16 @@ async function createWindow(): Promise<void> {
       if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
       if (versions.active) throw new Error('Espere a operação de versões terminar.')
       await siteRecorder.start(into)
+    },
+    async startOpenRecording(id) {
+      if (!isOpenBrowser(id)) throw new Error('Navegador desconhecido.')
+      const { state } = recorder()
+      if (state && (recorder() !== siteRecorder || state.insert || state.count)) throw new Error('A gravação em andamento já tem passos. Salve ou descarte antes de gravar em outro navegador.')
+      if (openBrowsers.state[id] !== 'ligado') throw new Error(`Ligue o ${OPEN_BASE[id].name} antes de gravar nele.`)
+      if (versions.active) throw new Error('Espere a operação de versões terminar.')
+      await siteRecorder.discard()
+      openCapture.target = { label: OPEN_BASE[id].name, open: () => openBrowsers.work(id) }
+      await openRecorder.start()
     },
     async startAppRecording() {
       if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
@@ -703,6 +726,17 @@ async function createWindow(): Promise<void> {
     askBug: (id, note, ai) => ask(note, store.bug(id).evidence, ai),
     browsers: async () => listBrowsers(),
     browserProfiles: async () => profiles.state,
+    openBrowsers: async () => openBrowsers.state,
+    async connectBrowser(id) {
+      if (!isOpenBrowser(id)) throw new Error('Navegador desconhecido.')
+      await openBrowsers.connect(id)
+    },
+    async disconnectBrowser(id) {
+      if (isOpenBrowser(id)) await openBrowsers.disconnect(id)
+    },
+    async copyInspectAddress(id) {
+      if (isOpenBrowser(id)) clipboard.writeText(inspectAddress(id))
+    },
     openBrowserProfile: (id) => profiles.open(id, pageOnly(browser.url)),
     clearBrowserProfile: (id) => profiles.clear(id),
     async downloadBrowser(id) {
@@ -1109,6 +1143,9 @@ async function createWindow(): Promise<void> {
     emit('android', android.state)
   })
   window.once('ready-to-show', () => window.show())
+  // Sem isto, o Electron sairia antes de fechar as abas abertas no navegador da pessoa.
+  let stopping = false
+  app.on('will-quit', (event) => stopping && event.preventDefault())
   window.on('closed', () => {
     clearInterval(checking)
     clearTimeout(reading)
@@ -1117,10 +1154,16 @@ async function createWindow(): Promise<void> {
     ide.stop()
     desk.stop()
     automation.close()
+    // Antes do banco: um aviso de aba fechada chegaria a uma gravação sem onde ler as preferências.
+    void openCapture.stopCapture().catch(() => {})
     browser.view.webContents?.close()
     store.close()
     // O auxiliar não fica aberto no celular. Um cabo solto não pode prender o encerramento.
-    void Promise.race([android.stop(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.quit())
+    stopping = true
+    void Promise.race([Promise.all([android.stop(), openBrowsers.disconnectAll()]), new Promise((done) => setTimeout(done, 3000))]).finally(() => {
+      stopping = false
+      app.quit()
+    })
   })
 
   // Quem volta ao aplicativo pode ter mexido na pasta, e nem todo disco avisa.

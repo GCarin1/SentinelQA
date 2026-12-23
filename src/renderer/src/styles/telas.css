@@ -1164,3 +1164,10 @@ select.severity.critica { border-left-color: var(--error); }
 .release-notes summary > svg { flex: none; }
 .release-notes details .prose { margin: 2px 0 10px; padding-left: 20px; color: var(--muted); }
 .release-notes .area { flex: none; margin-right: 4px; padding: 1px 7px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 12px; }
+
+/* ---- Navegador já aberto ---- */
+.open-browser { display: grid; justify-items: start; gap: 10px; padding: 10px 0; }
+.open-browser .segmented { justify-self: stretch; }
+.menu.run-options .open-browser-action { justify-self: start; border-color: var(--line-strong); }
+.open-browser-steps { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
+.open-browser-steps code { user-select: all; overflow-wrap: anywhere; }

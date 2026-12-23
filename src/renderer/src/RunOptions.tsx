@@ -1,11 +1,12 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { useId } from 'react'
-import { BROWSER_LABEL, keepsProfile } from '../../shared/browsers'
+import { BROWSER_LABEL, isOpenBrowser, keepsProfile } from '../../shared/browsers'
 import { MAX_PARALLEL } from '../../shared/schedule'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppClear } from './AppPicker'
 import { BrowserSelect } from './BrowserSelect'
+import { OpenBrowser } from './OpenBrowser'
 import { ProfileOption } from './ProfileOption'
 import { ScheduleForm } from './ScheduleForm'
 import { VideoOption } from './VideoOption'
@@ -23,7 +24,7 @@ interface Props {
 /** Um botão com o resumo do que está escolhido. As opções abrem por cima da lista. */
 export function RunOptions({ settings, save, features, tags, apps, notify }: Props) {
   const id = useId()
-  const external = settings.testBrowser !== 'embutido'
+  const external = settings.testBrowser !== 'embutido' && !isOpenBrowser(settings.testBrowser)
   const onProfile = settings.testProfile && keepsProfile(settings.testBrowser)
   const summary = [
     BROWSER_LABEL[settings.testBrowser],
@@ -64,6 +65,11 @@ export function RunOptions({ settings, save, features, tags, apps, notify }: Pro
               Mostrar a execução na aba Navegador
             </label>
             <p className="hint">O navegador embutido executa um teste por vez e não grava vídeo.</p>
+          </>
+        ) : isOpenBrowser(settings.testBrowser) ? (
+          <>
+            <OpenBrowser browser={settings.testBrowser} notify={notify} />
+            <p className="hint">Executa um teste por vez, sem vídeo. Um teste de sessão limpa abre em uma janela separada, sem o seu login.</p>
           </>
         ) : (
           <>

@@ -1,6 +1,6 @@
 # ADR 0018 — Ligação consentida ao navegador aberto da pessoa
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-23
 - **Deciders:** GCarin1 (dono do produto)
 - **Supersedes:** —

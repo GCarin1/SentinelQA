@@ -1,0 +1,36 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Ligação, autorização e abas próprias",
+      "kind": "run",
+      "command": "npx vitest run test/open-browser.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2956,
+      "fingerprint": "2347913f86676e8f4f6f454c687117e09e12ab1dc3d94fa31338883ec3858901",
+      "at": "2026-12-23T15:12:12.221Z",
+      "runs": 2
+    },
+    "2": {
+      "task": 2,
+      "text": "Escolha, passo a passo, aviso e desligar na tela",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-open-browser.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 14801,
+      "fingerprint": "2347913f86676e8f4f6f454c687117e09e12ab1dc3d94fa31338883ec3858901",
+      "at": "2026-12-23T15:12:27.034Z",
+      "runs": 1
+    }
+  },
+  "findings": {
+    "file": "bccaa6b3ed5ca69d289cda1586ddffdc48d0b647841309f4b888a74006c75a31",
+    "confirmed": 0,
+    "at": "2026-12-23T15:12:09.215Z"
+  }
+}

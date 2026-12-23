@@ -23,7 +23,8 @@ import { type Picked, type Recorded } from '../../shared/recording'
 import { kindOf, screenName, screenPath, statusFrom, type ElementStatus, type PageElement, type PickedElement } from '../../shared/screens'
 import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
 import type { Step } from '../../shared/steps'
-import { BINDING, PICK, RECORDER } from '../recorder-script'
+import { HIGHLIGHT } from '../highlight'
+import { BINDING, PICK, RECORDER, RECORDER_WORLD } from '../recorder-script'
 import { Consent } from './consent'
 import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
@@ -33,16 +34,7 @@ import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } f
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
-const RECORDER_WORLD = 'sentinel-gravacao'
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
-
-const HIGHLIGHT = {
-  showInfo: true,
-  contentColor: { r: 110, g: 143, b: 179, a: 0.4 },
-  paddingColor: { r: 125, g: 158, b: 128, a: 0.4 },
-  borderColor: { r: 201, g: 168, b: 106, a: 0.5 },
-  marginColor: { r: 190, g: 130, b: 100, a: 0.4 },
-}
 
 type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
 

@@ -7,7 +7,8 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
-import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
+import type { OpenWork } from './open'
+import { BROWSER_LABEL, OPEN_BASE, type BrowserId, type BrowserInfo, type OpenBrowserId } from '../../shared/browsers'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import type { Draft, ElementInfo, NetworkDetail, Rect, Viewport } from '../../shared/types'
 import { nativeImage } from 'electron'
@@ -16,7 +17,7 @@ import { elementImages, image } from './image'
 import type { Login } from './login'
 import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
-export type ExternalId = Exclude<BrowserId, 'embutido'>
+export type ExternalId = Exclude<BrowserId, 'embutido' | OpenBrowserId>
 
 /** Onde os instaladores do Chrome e do Edge colocam o executável. */
 function installedPath(id: 'chrome' | 'edge'): string | null {
@@ -44,7 +45,8 @@ export function listBrowsers(): BrowserInfo[] {
     available: executableOf(id) !== null,
     downloadable: id === 'firefox' || id === 'webkit',
   }))
-  return [{ id: 'embutido', label: BROWSER_LABEL.embutido, available: true, downloadable: false }, ...external]
+  const open = (['edge-aberto', 'chrome-aberto'] as const).map((id) => ({ id, label: BROWSER_LABEL[id], available: executableOf(OPEN_BASE[id].id) !== null, downloadable: false }))
+  return [{ id: 'embutido', label: BROWSER_LABEL.embutido, available: true, downloadable: false }, ...external, ...open]
 }
 
 /** O programa que o Playwright usa para gravar vídeo já está no computador. */
@@ -144,7 +146,24 @@ export class ExternalBrowser implements BrowserPort {
     private context: BrowserContext,
     readonly viewport: Viewport,
     private newContext: (kept?: SessionState) => Promise<BrowserContext>,
+    /** Abas deste trabalho, quando o navegador é o que a pessoa já tem aberto e atende outros ao mesmo tempo. */
+    private own: Set<Page> | null = null,
+    private work: OpenWork | null = null,
   ) {}
+
+  /** Trabalha em uma aba nova do navegador que a pessoa já tem aberto, com a sessão dela. */
+  static async inOpen(work: OpenWork, viewport: Viewport): Promise<ExternalBrowser> {
+    const self = new ExternalBrowser(null, work.page.context(), viewport, () => Promise.reject(new Error('O navegador aberto tem uma sessão só.')), new Set(), work)
+    self.reset = undefined
+    try {
+      await self.start()
+      self.userAgent = await self.page.evaluate<string>('navigator.userAgent')
+      return self
+    } catch (error) {
+      await self.close()
+      throw error
+    }
+  }
 
   static async launch({ id, viewport, visible, position, login, videoDir, profileDir }: LaunchOptions): Promise<ExternalBrowser> {
     const executablePath = executableOf(id)
@@ -208,9 +227,10 @@ export class ExternalBrowser implements BrowserPort {
 
   /** Página em branco. No perfil, fecha as abas que voltaram da última vez, que se acumulariam. */
   private async freshPage(): Promise<Page> {
-    const page = await this.context.newPage()
+    const page = this.work?.page ?? (await this.context.newPage())
     this.attach(page)
-    if (!this.browser) await Promise.all(this.context.pages().map((other) => other !== page && other.close().catch(() => {})))
+    if (this.own) await page.setViewportSize(this.viewport)
+    else if (!this.browser) await Promise.all(this.context.pages().map((other) => other !== page && other.close().catch(() => {})))
     return page
   }
 
@@ -238,6 +258,7 @@ export class ExternalBrowser implements BrowserPort {
 
   async close(): Promise<void> {
     this.onClosed = null
+    if (this.work) return this.work.close()
     if (!this.browser) {
       // `video` continua sendo o da página do teste.
       const { page } = this
@@ -255,11 +276,16 @@ export class ExternalBrowser implements BrowserPort {
   }
 
   async simulate(rules: Simulation[]): Promise<void> {
-    const { context } = this
-    if (!rules.length && this.rules.length) await context.unrouteAll({ behavior: 'ignoreErrors' })
+    // No navegador da pessoa, a simulação vale só para as abas deste trabalho.
+    const places = this.own ? [...this.own] : [this.context]
+    if (!rules.length && this.rules.length) await Promise.all(places.map((place) => place.unrouteAll({ behavior: 'ignoreErrors' })))
     // O filtro vê cada chamada na hora em que ela sai, então a lista pode mudar sem registrar de novo.
-    if (rules.length && !this.rules.length) await context.route('**/*', (route) => void this.answer(route).catch(() => {}))
+    if (rules.length && !this.rules.length) await Promise.all(places.map((place) => this.route(place)))
     this.rules = rules
+  }
+
+  private route(place: Page | BrowserContext) {
+    return place.route('**/*', (route) => void this.answer(route).catch(() => {}))
   }
 
   private async answer(route: Route): Promise<void> {
@@ -281,8 +307,13 @@ export class ExternalBrowser implements BrowserPort {
   private attach(page: Page): void {
     if (this.page === page) return
     this.page = page
+    if (this.own) {
+      this.own.add(page)
+      if (this.rules.length) void this.route(page).catch(() => {})
+    }
     page.on('close', () => {
-      const left = this.context.pages().at(-1)
+      this.own?.delete(page)
+      const left = this.own ? [...this.own].at(-1) : this.context.pages().at(-1)
       if (!left) this.onClosed?.()
       else if (this.page === page) this.page = left
     })

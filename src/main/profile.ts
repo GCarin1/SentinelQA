@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { BROWSER_LABEL } from '../shared/browsers'
+import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
 import { checkExamples, dataNames, withoutSecrets } from '../shared/data'
 import { pathParts } from '../shared/response'
@@ -323,7 +323,8 @@ function readSettings(value: unknown): Partial<Settings> {
     models: (item, where) => texts(DEFAULT_SETTINGS.models)({ ...DEFAULT_SETTINGS.models, ...record(item, where) }, where),
     ideOnly: boolean,
     viewport: nullable(viewport),
-    testBrowser: oneOf(Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]),
+    testBrowser: // O navegador aberto usa o login da pessoa: um arquivo não o escolhe por ela.
+    oneOf((Object.keys(BROWSER_LABEL) as Settings['testBrowser'][]).filter((id) => !isOpenBrowser(id))),
     testWindow: boolean,
     testLogin: boolean,
     testProfile: boolean,

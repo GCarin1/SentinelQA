@@ -51,8 +51,8 @@ append-requirement state: Enquanto o sistema está ligado ao navegador aberto, a
 append-requirement unwanted: O sistema não deve ler, mudar nem fechar uma aba que não abriu.
 append-requirement unwanted: O sistema não deve contornar uma política da empresa que impede a ligação; deve explicar o motivo.
 append-requirement unwanted: O sistema não deve oferecer o navegador aberto a um teste que exige começar sem login.
-append-criterion [unverified] Sem a autorização da pessoa, nada é executado e a tela explica o que falta.
-append-criterion [unverified] O teste roda em uma aba nova com a sessão existente, e as outras abas continuam iguais.
-append-criterion [unverified] Desligar fecha só as abas do SentinelQA, e o navegador continua aberto.
+append-criterion [verified] Sem a autorização da pessoa, nada é executado e a tela explica o que falta — verified by `test/e2e-open-browser.test.ts`
+append-criterion [verified] O teste roda em uma aba nova com a sessão existente, e as outras abas continuam iguais — verified by `test/open-browser.test.ts`
+append-criterion [verified] Desligar fecha só as abas do SentinelQA, e o navegador continua aberto — verified by `test/open-browser.test.ts`
 bump-version minor
 ```

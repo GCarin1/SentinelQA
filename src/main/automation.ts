@@ -28,11 +28,12 @@ import { safeUrl } from '../shared/security-rules'
 import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
-import type { BrowserId } from '../shared/browsers'
+import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
 import { AGENT_TURNS, SEVERITY_LABEL, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
+import type { OpenBrowsers } from './browsers/open'
 import { ExternalBrowser, hasVideoRecorder } from './browsers/external'
 import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
@@ -146,6 +147,7 @@ export class Automation {
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
     private profiles: ProfileFolders | null = null,
+    private openBrowsers: Pick<OpenBrowsers, 'work'> | null = null,
     private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
@@ -208,6 +210,12 @@ export class Automation {
       } finally {
         release()
       }
+    }
+    if (isOpenBrowser(browser)) {
+      // Um teste que exige começar sem login nunca usa a sessão da pessoa.
+      if (clean) return this.withBrowser({ browser: OPEN_BASE[browser].id, viewport, visible: true, position, login: false, clean, ...(videoDir ? { videoDir } : {}) }, controller, work)
+      if (!this.openBrowsers) throw new Error('O navegador aberto não está disponível.')
+      return this.drive(await ExternalBrowser.inOpen(await this.openBrowsers.work(browser), viewport), controller, work)
     }
     const { profiles } = this
     if (profile && !clean && profiles && keepsProfile(browser)) {
@@ -355,8 +363,8 @@ export class Automation {
     }
     try {
       const { testBrowser, testParallel, testProfile } = this.store.settings()
-      // Um perfil só abre uma vez por navegador.
-      const workers = testBrowser === 'embutido' || (testProfile && keepsProfile(testBrowser)) ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
+      // Um perfil só abre uma vez por navegador, e no navegador da pessoa um teste por vez não toma a tela dela.
+      const workers = testBrowser === 'embutido' || isOpenBrowser(testBrowser) || (testProfile && keepsProfile(testBrowser)) ? 1 : Math.min(MAX_PARALLEL, Math.max(1, Math.round(testParallel) || 1))
       // Espera todos, mesmo com erro: a próxima execução em grupo só começa com os navegadores livres.
       const ended = await Promise.allSettled([...Array.from({ length: onSites.length ? workers : 0 }, () => work(onSites)), ...(onPhone.length ? [work(onPhone)] : [])])
       const failure = ended.find((item) => item.status === 'rejected')
@@ -1057,7 +1065,7 @@ export class Automation {
         }
       }
       if (waits) {
-        await this.waitForPerson(context, plan.wait!, app !== null || browser === 'embutido' || showWindow)
+        await this.waitForPerson(context, plan.wait!, app !== null || browser === 'embutido' || showWindow || isOpenBrowser(browser))
         // Esperar a pessoa não gasta o limite de rodadas.
         turn--
         continue

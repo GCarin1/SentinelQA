@@ -110,7 +110,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.8.0",
+        "version": "0.9.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -370,7 +370,7 @@
         "id": "0018",
         "path": ".doctrina/decisions/0018-ligacao-consentida-ao-navegador-aberto-da-pessoa.md",
         "title": "Ligação consentida ao navegador aberto da pessoa",
-        "status": "proposed",
+        "status": "accepted",
         "date": "2026-12-23",
         "summary": "Ligar ao navegador aberto por esse caminho oficial, com o playwright-core que o aplicativo já usa."
       }
@@ -404,14 +404,6 @@
         "id": "0060-chamadas-de-api-do-aplicativo",
         "title": "Chamadas de API do aplicativo",
         "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
-        "lane": "product"
-      },
-      {
-        "id": "0064-navegador-ja-aberto",
-        "title": "Navegador já aberto",
-        "path": ".doctrina/changes/0064-navegador-ja-aberto",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
@@ -1347,6 +1339,20 @@
           }
         ],
         "lane": "product (confident; signals: opens with \"mostrar\")"
+      },
+      {
+        "id": "0064-navegador-ja-aberto",
+        "title": "Navegador já aberto",
+        "path": ".doctrina/changes/archive/2026-12-23-0064-navegador-ja-aberto",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

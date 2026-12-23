@@ -3,6 +3,9 @@ import { DESCRIBE, HELPERS } from './driver-scripts'
 /** Função que a página chama a cada ação. Só existe no contexto isolado, fora do alcance do site. */
 export const BINDING = 'sentinelRecord'
 
+/** Contexto isolado em que a gravação roda. */
+export const RECORDER_WORLD = 'sentinel-gravacao'
+
 /** Roda em cada página aberta durante a gravação, em um contexto separado do código do site. */
 export const RECORDER = `(() => {
   if (window !== top || window.__sentinelRecorder) return

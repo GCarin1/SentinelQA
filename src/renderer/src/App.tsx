@@ -31,6 +31,7 @@ import { KnowledgePage } from './KnowledgePage'
 import { ProjectBlock } from './ProjectBlock'
 import { announceOpen, ProjectPage } from './ProjectPage'
 import { ObservabilityPage } from './ObservabilityPage'
+import { OpenBrowserBar } from './OpenBrowser'
 import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
@@ -388,6 +389,7 @@ export function App() {
             <UpdateBar update={update} later={() => setPostponed(`${update.status} ${update.version}`)} notes={() => openSettings('novidades')} notify={setNotice} />
           )}
         <IdeBar notify={setNotice} />
+        <OpenBrowserBar notify={setNotice} />
         {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}
         {page === 'navegador' && !watching && !recording && (visit || building) && (
           <SiteBar

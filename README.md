@@ -309,6 +309,22 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
 - O pedido vai à IA como você escreveu, sem mascaramento. Use sempre credenciais de teste: a senha usada pelo agente fica guardada no computador, sem criptografia, para o teste poder ser reexecutado. Ela não vai para os arquivos exportados.
 
+### Usar o navegador que você já tem aberto
+
+Para testar com o login, os certificados e as regras do seu Edge ou Chrome do dia a dia, escolha **Edge aberto** ou **Chrome aberto** no agente ou em **Testes > Como executar**. Para gravar, comece em **Gravar teste** e abra **Gravar no meu navegador**.
+
+1. No navegador, abra `edge://inspect/#remote-debugging` ou `chrome://inspect/#remote-debugging`. O SentinelQA copia o endereço.
+2. Marque a opção que permite a depuração remota. Ela não aparece em versões antigas nem quando a empresa desativou o recurso, e o SentinelQA não contorna isso.
+3. Clique em **Ligar** no SentinelQA e autorize na janela do navegador. Ele pergunta de novo a cada ligação.
+
+O trabalho acontece em janelas novas. O SentinelQA não se conecta às outras abas, e ao desligar fecha só as que abriu.
+
+- **Login real:** o que o agente ou o teste fizer é feito em seu nome.
+- **Autorização ampla:** o navegador libera tudo de uma vez, inclusive os cookies salvos. Ficar só nas próprias janelas é uma regra do SentinelQA. Ele recebe do navegador a lista de abas abertas, para reconhecer as suas, e descarta o resto sem guardar. Desligue quando terminar.
+- **Limites:** um teste por vez e sem vídeo. Um teste de sessão limpa abre em outra janela, sem o seu login. A IDE e os agendamentos só usam o navegador aberto se você já o ligou: nenhum deles pede a autorização. Em uma aba que o próprio site abre, as primeiras chamadas podem escapar da simulação de API.
+
+Conferido com Chromium no Linux. Falta conferir no Edge, no Windows, no Mac e em uma máquina gerenciada pela empresa.
+
 ## Exportar bugs
 
 Configure cada destino uma vez em **Configurações** e envie pela página **Bugs**. O SentinelQA só cria o item: mudanças de status feitas lá não voltam.

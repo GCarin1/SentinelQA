@@ -69,6 +69,14 @@ afterAll(async () => {
   phone.stop()
 }, 20_000)
 
+it('quem começa a escutar tarde ainda recebe o estado do celular', async () => {
+  const tool = await ui.evaluate(() => new Promise((done) => {
+    ;(window as any).sentinel.on('android', (state: { tool: string }) => done(state.tool))
+    setTimeout(() => done('não chegou'), 1000)
+  }))
+  expect(tool).toBe('pronta')
+})
+
 it('o agente usa o aplicativo, anota o defeito e salva o teste', async () => {
   await button('Agente').click()
   await ui.getByRole('group', { name: 'O que testar' }).getByRole('button', { name: 'Aplicativo' }).click()

@@ -11,6 +11,8 @@ export interface RecordableBrowser {
   /** Endereço aberto ou pacote do aplicativo. */
   readonly url: string
   readonly viewport: Viewport
+  /** Navegador da pessoa, quando não é o embutido. */
+  readonly label?: string | undefined
   /** Respostas simuladas agora: o teste gravado precisa delas para repetir o que a pessoa viu. */
   readonly simulations?: Simulation[]
   startCapture(onEvent: (event: Recorded) => void): Promise<void>
@@ -47,7 +49,7 @@ export class Recorder {
   get state(): Recording | null {
     if (!this.release) return null
     const steps = this.mask() ? withoutDocuments({ steps: this.steps }).test.steps : this.steps
-    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, where: this.where, warning: this.warning }
+    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, where: this.where, browser: this.browser.label, warning: this.warning }
   }
 
   private get where() {

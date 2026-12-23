@@ -85,7 +85,7 @@ export const IDE_TOOLS = [
     {
       url: text('Endereço inicial, com http ou https'),
       objetivo: text('O que será testado, em uma frase'),
-      navegador: { type: 'string', enum: Object.keys(BROWSER_LABEL), description: 'Padrão: embutido, que aproveita o login feito no aplicativo' },
+      navegador: { type: 'string', enum: Object.keys(BROWSER_LABEL), description: 'Padrão: embutido, que aproveita o login feito no aplicativo. Os abertos usam o navegador do dia a dia e o login real da pessoa: só quando ela pedir' },
       largura: integer('Largura do viewport'),
       altura: integer('Altura do viewport'),
       mostrar_janela: { type: 'boolean', description: 'Vale para navegadores externos. Padrão: true' },

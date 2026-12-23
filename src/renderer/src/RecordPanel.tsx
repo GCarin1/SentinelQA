@@ -1,7 +1,9 @@
-import { Undo2 } from 'lucide-react'
+import { ChevronRight, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Recording } from '../../shared/recording'
 import type { Step, TestCase } from '../../shared/steps'
+import { BROWSER_LABEL, type OpenBrowserId } from '../../shared/browsers'
+import { OpenBrowser, useOpenBrowsers } from './OpenBrowser'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { GherkinLine } from './ui/Gherkin'
@@ -15,7 +17,37 @@ interface Props {
   onTaken?: (steps: Step[]) => void
 }
 
-export function RecordPanel({ recording: { lines, hasCheck, count, insert, warning, where }, picking, notify, onSaved, onTaken }: Props) {
+/** Antes do primeiro passo, dá para passar a gravação ao navegador do dia a dia. */
+function RecordInOpen({ notify }: Pick<Props, 'notify'>) {
+  const [id, setId] = useState<OpenBrowserId>('edge-aberto')
+  const linked = useOpenBrowsers()[id] === 'ligado'
+  const start = () => {
+    notify(null)
+    sentinel.startOpenRecording(id).catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+  }
+  return (
+    <details>
+      <summary>
+        <ChevronRight size={14} aria-hidden /> Gravar no meu navegador
+      </summary>
+      <div className="open-browser">
+        <div className="segmented" role="group" aria-label="Navegador da gravação">
+          {(['edge-aberto', 'chrome-aberto'] as const).map((item) => (
+            <button key={item} type="button" aria-pressed={id === item} onClick={() => setId(item)}>
+              {BROWSER_LABEL[item]}
+            </button>
+          ))}
+        </div>
+        <OpenBrowser browser={id} notify={notify} />
+        <button type="button" disabled={!linked} onClick={start}>
+          Gravar nele
+        </button>
+      </div>
+    </details>
+  )
+}
+
+export function RecordPanel({ recording: { lines, hasCheck, count, insert, warning, where, browser }, picking, notify, onSaved, onTaken }: Props) {
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
@@ -51,9 +83,10 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
         </div>
       )}
       <p className="hint">
-        {where === 'site' ? 'Use o site ao lado.' : 'Use o celular ao lado e digite pelo teclado do computador.'} Cada ação vira um passo,
+        {browser ? `Use a janela que abriu no ${browser}.` : where === 'site' ? 'Use o site ao lado.' : 'Use o celular ao lado e digite pelo teclado do computador.'} Cada ação vira um passo,
         sem IA.
       </p>
+      {where === 'site' && !browser && !insert && count < 1 && <RecordInOpen notify={notify} />}
       <ol className="steps scroll">
         {lines.map((line, index) => (
           <li key={index} ref={index === lines.length - 1 ? end : undefined}>

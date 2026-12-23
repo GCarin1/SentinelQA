@@ -8,7 +8,7 @@ import type { ElementMeasures } from './element-style'
 import type { Mark } from './marks'
 import type { TestSession } from './session'
 import type { UpdateChannel } from './version'
-import type { BrowserId, BrowserInfo } from './browsers'
+import type { BrowserId, BrowserInfo, OpenBrowserId, OpenBrowsersState } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
 import type { AccessibilityIssue } from './accessibility'
 import type { Cover } from './coverage'
@@ -517,6 +517,8 @@ export interface Api {
   /** Começa a transformar o uso do navegador embutido em teste. */
   /** Com `into`, o que for gravado entra em um teste aberto no construtor. */
   startRecording(into?: { empty: boolean }): Promise<void>
+  /** Grava em uma aba nova do navegador que a pessoa já tem aberto. */
+  startOpenRecording(id: OpenBrowserId): Promise<void>
   /** Termina a gravação e devolve os passos, sem salvar um teste. */
   /** Grava o que a pessoa faz no aplicativo escolhido, que é aberto do começo. */
   startAppRecording(): Promise<void>
@@ -595,6 +597,12 @@ export interface Api {
   askBug(id: number, note: string, ai?: AiChoice): Promise<BugText>
   browsers(): Promise<BrowserInfo[]>
   browserProfiles(): Promise<BrowserProfiles>
+  openBrowsers(): Promise<OpenBrowsersState>
+  /** Espera a pessoa autorizar no próprio navegador. */
+  connectBrowser(id: OpenBrowserId): Promise<void>
+  /** Fecha só as abas do SentinelQA. Também cancela a espera. */
+  disconnectBrowser(id: OpenBrowserId): Promise<void>
+  copyInspectAddress(id: OpenBrowserId): Promise<void>
   /** Abre o perfil sem automação, para a pessoa entrar nos sistemas. */
   openBrowserProfile(id: BrowserId): Promise<void>
   clearBrowserProfile(id: BrowserId): Promise<void>
@@ -878,6 +886,8 @@ export interface Events {
   /** Gravação em andamento, ou null. */
   recording: Recording | null
   browserProfiles: BrowserProfiles
+  /** Ligação com o navegador que a pessoa já tem aberto. */
+  openBrowsers: OpenBrowsersState
   /** Fim de uma execução agendada. */
   scheduled: { ok: boolean; text: string }
   /** IDEs conectadas e os pedidos feitos a elas. */

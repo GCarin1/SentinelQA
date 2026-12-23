@@ -1,13 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Api, Bridge } from '../shared/types'
+import type { Api, Bridge, Events } from '../shared/types'
 
 // A lista fecha a ponte: a interface só alcança estes canais.
 const METHODS = [
   'navigate', 'goBack', 'goForward', 'reload', 'setBounds', 'setViewport', 'setInspecting', 'clearLogs',
-  'startRecording', 'startAppRecording', 'takeRecording', 'pickElement', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
+  'startRecording', 'startOpenRecording', 'startAppRecording', 'takeRecording', 'pickElement', 'recordCheck', 'undoRecording', 'finishRecording', 'discardRecording',
   'requestDetail', 'reportRequest', 'copyCurl', 'exportHar', 'testFromRequest', 'setSimulations', 'checkAccessibility', 'highlight', 'reportAccessibility', 'discardDraft', 'saveBug', 'listBugs', 'seeBugs', 'changeBugs', 'bugThumb', 'exportBugs', 'exportTests', 'addTags', 'updateBug', 'setBugStatus', 'deleteBugs', 'setReporting', 'dropApiCall', 'reportApiCapture', 'endApiCapture', 'reportMeasures', 'saveTest', 'bugImage', 'replaceBugImage', 'replaceDraftImage',
   'exportMarkdown', 'exportObsidian', 'sendBug', 'openLink', 'jiraProjects', 'jiraTypes', 'boards', 'boardPlaces', 'chooseVault',
-  'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'browserProfiles', 'openBrowserProfile', 'clearBrowserProfile', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
+  'history', 'exportProfile', 'importProfile', 'askDraft', 'askBug', 'browsers', 'browserProfiles', 'openBrowserProfile', 'clearBrowserProfile', 'openBrowsers', 'connectBrowser', 'disconnectBrowser', 'copyInspectAddress', 'downloadBrowser', 'displays', 'startAgent', 'instructAgent',
   'concludeAgent', 'resumeAgent', 'continueAgent', 'spending', 'stopAgent', 'removeAgent', 'projectDefaults', 'chooseProjectPlace', 'createProject', 'openProject', 'closeProject', 'revealProject', 'projectCode', 'setProjectLogin', 'keepProjectCode', 'regenerateProjectCode', 'checkVersions', 'refreshVersions', 'installGit', 'startVersions', 'setVersionsAuthor', 'listChanges', 'saveVersion', 'discardChanges', 'listDiscarded', 'restoreDiscarded', 'syncVersions', 'bringBranch', 'concludeJoining', 'giveUpJoining', 'cancelVersions', 'listIncoming', 'listOutgoing', 'listVersions', 'versionChanges', 'listBranches', 'branchChanges', 'createBranch', 'switchBranch', 'linkBranch', 'openNewRepository', 'previewPublish', 'publishProject', 'requestReview', 'testLineage', 'compareTestVersion', 'restoreTestVersion', 'listTests', 'testHistory', 'failureImage', 'failureVideo', 'saveVideo', 'hasVideoRecorder', 'downloadVideoRecorder', 'reportTest', 'reportProblem', 'checkSecurity', 'testSecurity', 'reportSecurity', 'acceptProblem', 'rejectProblem', 'runTest', 'runTests', 'setTags', 'moveTests', 'setSession', 'setCovers', 'screenChanges', 'approveScreen', 'duplicateTest', 'exportReport', 'stopTest', 'stopTests', 'renameTest', 'setTestSecret', 'deleteTest', 'deleteTests',
   'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listScreens', 'saveScreen', 'deleteScreen', 'proposeScreens', 'confirmScreens', 'pageElements', 'checkScreen', 'showElement', 'listDoubts', 'answerDoubt', 'deleteDoubt',
   'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge', 'listLessons', 'saveLesson', 'deleteLesson', 'openLessons',
@@ -26,7 +26,13 @@ const bridge = Object.fromEntries(
   METHODS.map((name) => [name, (...args: unknown[]) => ipcRenderer.invoke(name, ...args)]),
 )
 
+/** Estados enviados quando a página carrega. A interface pode começar a escutar depois, e ficaria sem eles até a próxima mudança. */
+const STATES = ['page', 'project', 'versions', 'update', 'agents', 'recording', 'simulations', 'unseenBugs', 'ide', 'android'] satisfies (keyof Events)[]
+const latest = new Map<string, unknown>()
+for (const state of STATES) ipcRenderer.on(`event:${state}`, (_event, payload) => latest.set(state, payload))
+
 const on: Bridge['on'] = (event, listener) => {
+  if (latest.has(event)) listener(latest.get(event) as Parameters<typeof listener>[0])
   const handler = (_event: unknown, payload: Parameters<typeof listener>[0]) => listener(payload)
   ipcRenderer.on(`event:${event}`, handler)
   return () => void ipcRenderer.off(`event:${event}`, handler)
