@@ -1222,6 +1222,24 @@ select.severity.critica { border-left-color: var(--error); }
 .open-browser-steps { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 .open-browser-steps code { user-select: all; overflow-wrap: anywhere; }
 
+/* ---- Chamadas de API do aplicativo ---- */
+.report.api-panel { flex-basis: 440px; }
+.api-panel .tabs button[aria-pressed='true'] { color: var(--text); font-weight: 600; border-color: var(--accent); }
+.api-list { flex: 1 1 auto; min-height: 0; margin: -14px -14px 0; border-top: 0; }
+.api-list .filters .search { flex-basis: 100%; max-width: none; }
+.api-list .filters select { flex: 1 1 110px; }
+.api-list td.kind { display: none; }
+.api-list td.method { width: 58px; } .api-list td.status-code { width: 56px; } .api-list td.time { width: 70px; padding-right: 12px; }
+.api-list .hint { padding: 12px 14px; }
+.api-panel .detail { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.api-hosts { display: grid; gap: 10px; }
+.api-hosts ul { margin: 0; padding: 0; list-style: none; }
+.api-hosts ul.scroll { max-height: 220px; }
+.api-hosts li { border-bottom: 1px solid var(--line); }
+.api-hosts label.check { padding: 8px 2px; }
+.api-hosts label.check > span { flex: 1; min-width: 0; }
+.api-hosts label.check > :is(input, small) { flex: none; }
+.api-hosts summary svg { vertical-align: -2px; }
 /* ---- Depuração de um teste ---- */
 .build.debugging { grid-template-columns: minmax(360px, 5fr) minmax(400px, 7fr); }
 .debug { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); }

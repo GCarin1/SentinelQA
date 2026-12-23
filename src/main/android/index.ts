@@ -29,6 +29,7 @@ import type { Phone } from './driver'
 import type { Draft } from '../../shared/types'
 import type { Request } from './package'
 import { Helper, installProblem, type HelperFiles } from './helper'
+import { AppNetwork, type NetworkOptions } from './network'
 import { AppReporter, CrashWatch, type AppShot, WINDOWS, type Closed, type Taken } from './report'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
@@ -52,6 +53,7 @@ interface Options {
   onState: (state: AndroidState) => void
   onFrame: (frame: AndroidFrame) => void
   onNotice: (text: string) => void
+  network: Omit<NetworkOptions, 'onState' | 'record'>
 }
 
 /** Não há como usar o celular agora. O teste fica sem executar, o que não é uma falha dele. */
@@ -62,6 +64,7 @@ export type InstallResult = { app: AndroidApp } | { conflict: string }
 /** Celular Android ligado ao computador: conexão, tela espelhada, toque, inspeção e mapa das telas. */
 export class Android {
   readonly emulator: Emulator
+  readonly network: AppNetwork
   state: AndroidState = NO_ANDROID
   private adb: Adb | null
   private helper: Helper | null = null
@@ -99,6 +102,7 @@ export class Android {
     const path = findTool(options.folder)
     this.adb = path ? new Adb(path) : null
     this.emulator = new Emulator({ folder: options.emulatorFolder, request: options.request, adb: () => this.adb, onState: (emulator) => this.update({ emulator }) })
+    this.network = new AppNetwork({ ...options.network, record: join(options.folder, 'rede.json'), onState: (network) => this.update({ network }) })
     this.state = { ...NO_ANDROID, tool: path ? 'pronta' : 'ausente', emulator: this.emulator.state }
   }
 
@@ -170,7 +174,7 @@ export class Android {
   }
 
   private get wanted(): boolean {
-    return this.watching || !!this.state.map?.running || this.state.busy !== null
+    return this.watching || !!this.state.map?.running || this.state.busy !== null || this.state.network.step !== 'desligada'
   }
 
   private leave(): void {
@@ -299,6 +303,8 @@ export class Android {
 
   private async look(): Promise<void> {
     const devices = (await this.adb!.devices()).map((device) => (device.serial === EMULATOR ? { ...device, model: EMULATOR_NAME } : device))
+    // O emulador some por instantes enquanto recebe o certificado.
+    if (this.state.network.step === 'ligando') return
     if (devices.some(({ serial, state }) => serial === EMULATOR && state === 'pronto')) this.emulator.adopt()
     if (JSON.stringify(devices) !== JSON.stringify(this.state.devices)) this.update({ devices })
     const { serial, link } = this.state
@@ -320,7 +326,8 @@ export class Android {
   private close(): void {
     const { helper } = this
     this.helper = null
-    if (helper) this.stopping = this.stopping.then(() => helper.stop())
+    // A rede vem junto: sem o SentinelQA, o celular ficaria sem internet.
+    this.stopping = this.stopping.then(async () => void (await Promise.all([helper?.stop(), this.network.stop()])))
   }
 
   /** O cabo saiu. O mapa e o aplicativo escolhido continuam, para retomar quando ele voltar. */
@@ -361,6 +368,13 @@ export class Android {
       const [sdk, release] = (await adb.run(['-s', serial, 'shell', 'getprop ro.build.version.sdk; getprop ro.build.version.release'])).split(/\r?\n/)
       if (Number(sdk) < 26) throw new Error(`Este celular usa o Android ${release?.trim()}. É preciso o 8 ou mais novo.`)
       if (epoch !== this.epoch) return
+      // O que uma queda deixou para trás na última captura.
+      const { network } = this
+      if (network.pending(serial)) {
+        await network.restore(adb, serial)
+        // Ao começar uma captura, o certificado acabou de ser posto ali.
+        if (serial === EMULATOR && network.state.step !== 'ligando') await network.untrust(adb, serial).catch(() => {})
+      }
       this.helper = helper
       await helper.start()
       if (epoch !== this.epoch) return
@@ -388,7 +402,56 @@ export class Android {
       return
     }
     // Tirar o cabo também encerra o auxiliar: a busca de aparelhos decide o que houve.
+    const reading = this.state.network.step === 'ligada'
     this.drop()
+    if (reading)
+      void this.stopping.then(() => {
+        if (this.state.network.step === 'desligada' && !this.state.network.problem) this.network.failed('O auxiliar do SentinelQA fechou no celular e a leitura parou. Comece de novo.')
+      })
+  }
+
+  // ---- Chamadas de API ----
+
+  private networkStart: Promise<unknown> = Promise.resolve()
+
+  startNetwork(): Promise<void> {
+    const work = this.beginNetwork()
+    this.networkStart = work.catch(() => {})
+    return work
+  }
+
+  private async beginNetwork(): Promise<void> {
+    const { app, serial, network } = this.state
+    if (network.step !== 'desligada') return
+    if (!app) throw new Error('Escolha um aplicativo.')
+    this.free()
+    const { adb } = this.need()
+    const own = serial === EMULATOR && this.emulator.state.step === 'ligado'
+    this.network.preparing(app.package)
+    try {
+      if (own) {
+        // Dar o certificado ao emulador reinicia a ligação dele: solta antes e conecta de novo depois.
+        this.release()
+        await this.stopping
+        this.network.preparing(app.package)
+        const epoch = this.epoch
+        await this.network.trust(adb, serial!)
+        if (epoch !== this.epoch) throw new Error('A captura foi interrompida antes de começar.')
+        await this.connect(serial!)
+        if (!this.connected) throw new Error(this.state.problem ?? 'O emulador não voltou a responder.')
+      }
+      await this.network.start(adb, serial!, app.package, own)
+    } catch (error) {
+      if (own) await Promise.all([this.network.restore(adb, serial!).catch(() => {}), this.network.untrust(adb, serial!).catch(() => {})])
+      this.network.failed((error as Error).message)
+      if (this.watching) void this.poll()
+      throw error
+    }
+  }
+
+  async stopNetwork(): Promise<void> {
+    await this.network.stop()
+    if (!this.watching) this.leave()
   }
 
   // ---- Tela ----
@@ -521,6 +584,8 @@ export class Android {
     if (this.state.map?.running && this.state.map.package !== name) throw new Error('Termine o mapa antes de trocar de aplicativo.')
     if (!this.state.map?.running) this.free()
     const entry = await this.entry(name)
+    // A escolha de endereços é de cada aplicativo.
+    if (this.state.network.step === 'ligada' && this.state.network.app !== name) await this.network.stop()
     this.reporter.hold(null)
     this.opening = true
     try {
@@ -746,8 +811,10 @@ export class Android {
     clearTimeout(this.leaving)
     this.watching = false
     this.stopMap()
+    this.network.silence()
     this.release()
     await this.stopping
+    await this.networkStart
     this.adb?.stop()
   }
 }

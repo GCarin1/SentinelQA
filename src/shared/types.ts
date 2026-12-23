@@ -62,6 +62,9 @@ export interface NetworkDetail extends NetworkEntry {
   requestBody: string | null
   responseHeaders: Record<string, string>
   responseBody: string | null
+  /** Só o começo do corpo foi guardado. */
+  requestCut?: boolean
+  responseCut?: boolean
 }
 
 export interface ConsoleEntry {
@@ -256,6 +259,8 @@ export interface Settings {
   testVideo: boolean
   /** Apaga os dados do aplicativo Android antes de cada gravação e de cada teste. */
   appClear: boolean
+  /** Endereços de API que a pessoa escolheu ler, por aplicativo Android. */
+  appHosts: Record<string, string[]>
   environments: Environment[]
   /** Dados que valem em qualquer ambiente. */
   data: Datum[]
@@ -304,6 +309,7 @@ export const DEFAULT_SETTINGS: Settings = {
   testParallel: 3,
   testVideo: false,
   appClear: false,
+  appHosts: {},
   environments: [],
   data: [],
   environment: '',
@@ -536,6 +542,18 @@ export interface Api {
   /** `elemento` usa a imagem parada da inspeção, e `fechamento`, a última tela antes do erro. */
   androidReport(from: 'tela' | 'elemento' | 'fechamento', element?: number): Promise<Draft>
   androidDismissCrash(): Promise<void>
+  /** Começa a ler as chamadas do aplicativo escolhido. Muda a rede do celular até terminar. */
+  androidNetworkStart(): Promise<void>
+  androidNetworkStop(): Promise<void>
+  androidNetworkChoose(host: string, on: boolean): Promise<void>
+  androidNetworkClear(): Promise<void>
+  androidRequest(id: number): Promise<NetworkDetail | null>
+  androidCopyCurl(id: number): Promise<void>
+  androidExportHar(ids: number[]): Promise<string | null>
+  /** Salva os arquivos que o desenvolvedor inclui na versão de teste. Devolve a pasta. */
+  androidNetworkConfig(): Promise<string | null>
+  /** Troca as chamadas que entram no relato. */
+  androidDraftCalls(draftId: string, ids: number[]): Promise<Draft>
   /** Abre, sem limpar os dados, o aplicativo em que o bug foi relatado. Devolve o que dizer à pessoa. */
   androidReopen(bugId: number): Promise<string>
   androidStartMap(): Promise<void>
@@ -928,6 +946,7 @@ export interface Events {
   versions: VersionsView | null
   android: AndroidState
   androidFrame: AndroidFrame
+  androidNetwork: NetworkEntry[]
   page: PageState
   network: NetworkEntry[]
   console: ConsoleEntry[]

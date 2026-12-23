@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -77,6 +77,11 @@ export class FakeAndroid {
   /** Notificações abertas por cima do aplicativo. */
   shade = false
   installReply: string[] = []
+  /** Rede do celular: o proxy configurado, a porta deste computador que ele alcança e o certificado que recebeu. */
+  proxy = ''
+  reversed = 0
+  authority = ''
+  trusted = false
   private server!: Server
   private runners = new Set<ServerResponse>()
 
@@ -238,6 +243,22 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
       this.emulator = null
       return void reply('OK: killing emulator, bye bye\n')
     }
+    if (args[2] === 'root') {
+      this.stopRunners()
+      return void reply('restarting adbd as root\n')
+    }
+    if (args[2] === 'push') this.authority = readFileSync(args[3]!, 'utf8')
+    if (shell?.includes('mount -t tmpfs')) {
+      this.trusted = true
+      return void reply(`${/ls (\S+)$/.exec(shell)![1]}\n`)
+    }
+    if (shell?.includes('umount')) this.trusted = false
+    if (line.includes(' reverse tcp:0')) {
+      this.reversed = Number(args.at(-1)!.slice(4))
+      return void reply('41000\n')
+    }
+    if (shell === 'settings get global http_proxy') return void reply(`${this.proxy || 'null'}\n`)
+    if (shell?.startsWith('settings put global http_proxy ')) this.proxy = shell.slice(31)
     if (shell === 'getprop sys.boot_completed') return void reply(this.booted ? '1\n' : '\n')
     if (shell?.startsWith('am instrument')) {
       response.writeHead(200, { 'x-exit': '0' }).write('\n')

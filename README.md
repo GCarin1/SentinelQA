@@ -16,7 +16,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Gravação de testes sem IA:** use o site no navegador embutido, e o caminho vira um teste.
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
 - **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word, PDFs e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
-- **Aplicativos Android (versão de teste):** instale o APK em um celular ou emulador, use o aplicativo pela tela espelhada e veja o identificador, a descrição e o XPath de cada elemento. Com o mapa ligado, cada tela em que você entra vai para uma pasta com a imagem e os localizadores. [Ver como](#aplicativo-android).
+- **Aplicativos Android (versão de teste):** instale o APK em um celular ou emulador, use o aplicativo pela tela espelhada e veja o identificador, a descrição e o XPath de cada elemento. Com o mapa ligado, cada tela em que você entra vai para uma pasta com a imagem e os localizadores. Veja também as chamadas de API que ele faz. [Ver como](#aplicativo-android).
 - **Projeto em uma pasta, com versões:** os testes ficam em um projeto Playwright comum, e o aplicativo mostra o que mudou, a árvore de branches, os conflitos e a linhagem de cada teste, sem terminal.
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, os problemas de acessibilidade, e o que cada agente fez, com duração e custo.
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
@@ -119,7 +119,24 @@ Para **relatar um bug do aplicativo**, use **Mais > Relatar bug desta tela**, **
 
 O SentinelQA só guarda a tela do aplicativo em teste. Com outro na frente, ou com uma tela protegida, o relato sai sem imagem e diz o motivo. A IA recebe só o texto. O registro do fechamento pode trazer dados digitados: o mascaramento cobre os formatos conhecidos, e vale conferir antes de enviar. No bug salvo, **Abrir aplicativo** o abre no celular sem limpar os dados e avisa quando a versão é outra.
 
-Ainda não há vídeo da falha nem chamadas de API para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
+### Ver as chamadas de API do aplicativo
+
+**Ver APIs**, na página Aplicativo, mostra as chamadas que ele faz: método, endereço, status, duração, cabeçalhos, corpo e resposta, com os mesmos filtros do navegador. Use em um aplicativo e em um ambiente de teste.
+
+1. **Começar a ler** desvia a rede do celular para o SentinelQA e lista os endereços procurados. Nada é lido ainda.
+2. Em **Endereços**, marque os do sistema que você testa. O restante passa fechado, sem ser lido.
+3. Use o aplicativo. Em **Chamadas**, relate um bug com as que você escolher, copie o cURL ou exporte em HAR.
+
+- **No emulador do SentinelQA**, o certificado que permite a leitura entra sozinho e sai ao terminar. **Em um celular**, o aplicativo precisa aceitá-lo: **Salvar os arquivos** gera o que o time de desenvolvimento inclui na versão de teste.
+- Um aplicativo que só aceita o certificado do próprio servidor (pinning) recusa a leitura. A lista avisa, e o SentinelQA não tenta contornar.
+- **Terminar**, desligar o cabo ou fechar o SentinelQA devolve a rede do celular. Se ele estava fora do alcance, volta na próxima conexão. Até lá, fica sem internet.
+- As chamadas ficam na memória até você salvar um bug, e senhas e tokens conhecidos saem mascarados. Confira antes de enviar.
+- Uma API que roda no seu computador só é alcançada depois que você marca o endereço dela.
+- O celular alcança a rede do seu computador enquanto a leitura está ligada. Termine quando não precisar mais.
+
+Páginas web dentro do aplicativo, HTTP/3, gRPC e o conteúdo de WebSocket ainda não aparecem.
+
+Ainda não há vídeo da falha para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em emuladores com Android 9 e 13, e falta conferir em celulares reais.
 
 ## Conectar a IA
 

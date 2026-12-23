@@ -12,7 +12,7 @@ const METHODS = [
   'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listScreens', 'saveScreen', 'deleteScreen', 'proposeScreens', 'confirmScreens', 'pageElements', 'checkScreen', 'showElement', 'listDoubts', 'answerDoubt', 'deleteDoubt',
   'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge', 'listLessons', 'saveLesson', 'deleteLesson', 'openLessons',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'cancelIdeRequest',
-  'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect', 'androidReport', 'androidDismissCrash', 'androidReopen',
+  'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect', 'androidReport', 'androidDismissCrash', 'androidNetworkStart', 'androidNetworkStop', 'androidNetworkChoose', 'androidNetworkClear', 'androidRequest', 'androidCopyCurl', 'androidExportHar', 'androidNetworkConfig', 'androidDraftCalls', 'androidReopen',
   'androidStartMap', 'androidStopMap', 'androidMapNow', 'androidScreenImage', 'androidRenameScreen', 'androidRemoveScreen', 'androidSaveMap',
   'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update', 'releaseNotes',
 ] as const satisfies (keyof Api)[]
@@ -27,7 +27,7 @@ const bridge = Object.fromEntries(
 )
 
 /** Estados enviados quando a página carrega. A interface pode começar a escutar depois, e ficaria sem eles até a próxima mudança. */
-const STATES = ['page', 'project', 'versions', 'update', 'agents', 'recording', 'simulations', 'unseenBugs', 'ide', 'android'] satisfies (keyof Events)[]
+const STATES = ['page', 'project', 'versions', 'update', 'agents', 'recording', 'simulations', 'unseenBugs', 'ide', 'android', 'androidNetwork'] satisfies (keyof Events)[]
 const latest = new Map<string, unknown>()
 for (const state of STATES) ipcRenderer.on(`event:${state}`, (_event, payload) => latest.set(state, payload))
 

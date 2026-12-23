@@ -14,24 +14,28 @@ export const pathOf = (url: string): string => {
 
 interface Props {
   entry: NetworkEntry
+  /** De onde vêm os dados e o cURL: o navegador, se nada for dito. */
+  source?: { detail: (id: number) => Promise<NetworkDetail | null>; curl: (id: number) => Promise<void> }
   /** Última resposta do sistema para o mesmo endereço, de onde sai a versão vazia. */
-  real: number
+  real?: number
   canReport: boolean
   /** Um teste, um agente ou uma gravação está com o navegador. */
-  locked: boolean
+  locked?: boolean
   onReport: (id: number) => void
-  onTest: (id: number) => void
+  onTest?: (id: number) => void
   onCopied: (what: string) => void
-  simulate: (rule: Simulation) => void
+  simulate?: (rule: Simulation) => void
   act: (work: Promise<unknown>) => void
 }
 
-export function RequestDetail({ entry, real, canReport, locked, onReport, onTest, onCopied, simulate, act }: Props) {
+const BROWSER: NonNullable<Props['source']> = { detail: (id) => sentinel.requestDetail(id), curl: (id) => sentinel.copyCurl(id) }
+
+export function RequestDetail({ entry, source = BROWSER, real = entry.id, canReport, locked, onReport, onTest, onCopied, simulate, act }: Props) {
   const [detail, setDetail] = useState<NetworkDetail | null>(null)
   const [simulating, setSimulating] = useState(false)
   useEffect(() => {
     let stale = false
-    void sentinel.requestDetail(entry.id).then((value) => !stale && setDetail(value))
+    void source.detail(entry.id).then((value) => !stale && setDetail(value))
     return () => {
       stale = true
     }
@@ -79,15 +83,19 @@ export function RequestDetail({ entry, real, canReport, locked, onReport, onTest
         >
           Relatar requisição
         </button>
-        <button title="Salva um teste que repete esta chamada e confere o status, sem usar IA" onClick={() => onTest(detail.id)}>
-          Criar teste
-        </button>
-        <button onClick={() => act(sentinel.copyCurl(detail.id).then(() => onCopied('cURL')))}>Copiar cURL</button>
-        <button aria-expanded={simulating} disabled={locked} onClick={() => setSimulating(!simulating)}>
-          Simular
-        </button>
+        {onTest && (
+          <button title="Salva um teste que repete esta chamada e confere o status, sem usar IA" onClick={() => onTest(detail.id)}>
+            Criar teste
+          </button>
+        )}
+        <button onClick={() => act(source.curl(detail.id).then(() => onCopied('cURL')))}>Copiar cURL</button>
+        {simulate && (
+          <button aria-expanded={simulating} disabled={locked} onClick={() => setSimulating(!simulating)}>
+            Simular
+          </button>
+        )}
       </div>
-      {simulating && (
+      {simulating && simulate && (
         <div className="simulate" role="group" aria-label="Simular resposta">
           <p className="hint">Da próxima vez que a página chamar este endereço, ela recebe:</p>
           <div className="row wrap">
@@ -106,15 +114,15 @@ export function RequestDetail({ entry, real, canReport, locked, onReport, onTest
           </div>
         </div>
       )}
-      <Block title="Enviado" text={formatBody(detail.requestBody ?? '')} copy={copy} />
-      <Block title="Resposta" text={formatBody(detail.responseBody ?? '')} copy={copy} />
+      <Block title="Enviado" cut={detail.requestCut} text={formatBody(detail.requestBody ?? '')} copy={copy} />
+      <Block title="Resposta" cut={detail.responseCut} text={formatBody(detail.responseBody ?? '')} copy={copy} />
       <Block title="Cabeçalhos do pedido" text={lines(detail.requestHeaders)} copy={copy} />
       <Block title="Cabeçalhos da resposta" text={lines(detail.responseHeaders)} copy={copy} />
     </div>
   )
 }
 
-function Block({ title, text, copy }: { title: string; text: string; copy: (what: string, text: string) => void }) {
+function Block({ title, text, cut, copy }: { title: string; text: string; cut?: boolean; copy: (what: string, text: string) => void }) {
   if (!text) return null
   return (
     <>
@@ -125,6 +133,7 @@ function Block({ title, text, copy }: { title: string; text: string; copy: (what
         </button>
       </div>
       <pre>{text}</pre>
+      {cut && <p className="hint">O corpo é grande, e só o começo foi guardado. O aplicativo recebeu tudo.</p>}
     </>
   )
 }

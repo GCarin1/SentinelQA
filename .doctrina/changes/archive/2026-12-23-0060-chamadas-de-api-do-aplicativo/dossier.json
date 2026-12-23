@@ -1,0 +1,123 @@
+{
+  "change": "0060-chamadas-de-api-do-aplicativo",
+  "title": "Chamadas de API do aplicativo",
+  "lane": "product",
+  "why": "Ver as chamadas de API do aplicativo Android",
+  "requirements": [],
+  "criteria": [
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "Uma chamada HTTPS a um endereço escolhido aparece com corpo e resposta, e chega igual ao servidor",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "Um endereço não escolhido passa sem ser aberto: o certificado que o aplicativo recebe é o do servidor",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "Um aplicativo que recusa o certificado aparece como não lido, com o motivo",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "A rede do celular volta ao valor anterior ao desligar, e depois de uma queda, na próxima conexão",
+      "proof": "test/e2e-app-api.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "A chave não aparece em arquivo, exportação nem registro",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "O proxy recusa conexões de outro endereço que não o do próprio computador",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "Um servidor com certificado inválido gera um erro visível na lista",
+      "proof": "test/app-proxy.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "O bug leva só as chamadas escolhidas, mascaradas na exportação e no pedido à IA",
+      "proof": "test/e2e-app-api.test.ts"
+    },
+    {
+      "capability": "apis-do-aplicativo",
+      "criterion": "A lista guarda no máximo 500 chamadas e corta corpos grandes com aviso",
+      "proof": "test/app-proxy.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Certificado no sistema do emulador, conferido em um aplicativo sem alteração, e a decisão do proxy registrada em ADR",
+      "kind": "run",
+      "command": "npx vitest run test/app-proxy.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Proxy local: endereços escolhidos, leitura, repasse, limites e chave no cofre",
+      "kind": "run",
+      "command": "npx vitest run test/app-proxy.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Rede do celular com devolução garantida, lista de chamadas, escolha no bug e README",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-app-api.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 4,
+      "text": "Revisão adversarial de segurança por outro modelo, com os achados resolvidos em findings.md",
+      "kind": "run",
+      "command": "npx vitest run test/app-proxy.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/android/**",
+      ".doctrina/decisions/**",
+      "test/**",
+      "src/shared/**",
+      "test/app-proxy.test.ts",
+      "src/main/**",
+      "src/preload/index.ts",
+      "src/renderer/src/**",
+      "README.md",
+      ".doctrina/changes/0060-chamadas-de-api-do-aplicativo/findings.md",
+      "src/**"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-23T15:48:45.893Z"
+  },
+  "risk": {
+    "high": [
+      "apis-do-aplicativo"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

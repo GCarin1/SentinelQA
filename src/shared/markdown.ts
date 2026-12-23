@@ -107,9 +107,9 @@ export function evidenceToMarkdown(e: Evidence): string {
     )
     if (r.error) out.push(`- Erro: ${line(r.error)}`)
     out.push('', `${level} Cabeçalhos da requisição`, '', fence(headers(r.requestHeaders)))
-    if (r.requestBody) out.push('', `${level} Corpo da requisição`, '', fence(r.requestBody, langOf(r.requestBody)))
+    if (r.requestBody) out.push('', `${level} Corpo da requisição${r.requestCut ? ' (só o começo)' : ''}`, '', fence(r.requestBody, langOf(r.requestBody)))
     out.push('', `${level} Cabeçalhos da resposta`, '', fence(headers(r.responseHeaders)))
-    if (r.responseBody) out.push('', `${level} Resposta`, '', fence(r.responseBody, langOf(r.responseBody)))
+    if (r.responseBody) out.push('', `${level} Resposta${r.responseCut ? ' (só o começo)' : ''}`, '', fence(r.responseBody, langOf(r.responseBody)))
   }
   if (e.request) {
     out.push('', '## Requisição')
@@ -120,7 +120,7 @@ export function evidenceToMarkdown(e: Evidence): string {
   }
   // Por último: no pedido à IA, um corte por tamanho não pode tirar o resto da evidência.
   if (e.apis?.length) {
-    out.push('', '## APIs acionadas pelo elemento')
+    out.push('', e.app ? '## Chamadas de API do aplicativo' : '## APIs acionadas pelo elemento')
     for (const api of e.apis) {
       out.push('', `### ${api.method} ${code(line(api.url))}`)
       call(api, '####')

@@ -5,7 +5,7 @@ import type { Evidence, NetworkDetail } from './types'
 export const MASK = '[mascarado]'
 
 const SECRET_KEY =
-  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|private[-_]?key|token|secret|passw(or)?d|passphrase|passcode|(^|[-_])pwd|^(pass|otp|pin|jwt|sid|session)$|^x-(auth|session)|senha|credential|session[-_]?id|^(cpf|cnpj|rg|cvv|cvc|e-?mail|telefone|celular|phone)$|card[-_]?number|numero[-_]?cartao/i
+  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|private[-_]?key|token|secret|passw(or)?d|passphrase|passcode|(^|[-_])pwd|^(pass|otp|pin|jwt|sid|session)$|^x-(auth|session)|senha|credential|session[-_]?id|csrf|xsrf|^(cpf|cnpj|rg|cvv|cvc|e-?mail|telefone|celular|phone)$|card[-_]?number|numero[-_]?cartao/i
 
 const NAMES = 'token|secret|senha|password|passwd|passphrase|pwd|api[-_]?key|private[-_]?key|session[-_]?id|cpf|cnpj'
 const JSON_NAMES = `${NAMES}|authorization|cookie|e-?mail`
@@ -42,13 +42,46 @@ const PATTERNS: [RegExp, Replacement][] = [
   // <senha>valor</senha> em XML
   [new RegExp(`(<[\\w:.-]*(?:${JSON_NAMES})[\\w.-]*(?:\\s[^<>]*)?>)[^<]+(?=</)`, 'gi'), `$1${MASK}`],
   // Parâmetro de endereço
-  [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (SECRET_KEY.test(decodeURIComponentSafe(key!)) ? `${start}${key}=${MASK}` : all)],
+  [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (SECRET_KEY.test(decodeURIComponentSafe(key!)) || (key === 'code' && all.length > 22) ? `${start}${key}=${MASK}` : all)],
   // chave=valor em formulários e textos soltos
   [new RegExp(`(?<![\\w-])([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
 ]
 
 export function maskText(text: string): string {
-  return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), text)
+  return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), maskFields(text))
+}
+
+/** Campos com nome de segredo em um JSON cortado ou embutido em outro texto. O valor sai inteiro, também quando é uma lista ou um objeto. */
+function maskFields(text: string): string {
+  const key = /"([\w $.-]{1,80})"\s*:\s*/g
+  let out = ''
+  let from = 0
+  for (let found = key.exec(text); found; found = key.exec(text)) {
+    if (!SECRET_KEY.test(found[1]!)) continue
+    const start = key.lastIndex
+    const end = valueEnd(text, start)
+    if (end === start || /^(null|"")$/.test(text.slice(start, end))) continue
+    out += `${text.slice(from, start)}"${MASK}"`
+    key.lastIndex = from = end
+  }
+  return out + text.slice(from)
+}
+
+/** Onde termina o valor JSON que começa em `at`. Em um texto cortado, no fim dele. */
+function valueEnd(text: string, at: number): number {
+  let depth = 0
+  for (let index = at; index < text.length; index++) {
+    const char = text[index]!
+    if (char === '"') {
+      for (index++; index < text.length && text[index] !== '"'; index++) if (text[index] === '\\') index++
+      if (!depth) return Math.min(index + 1, text.length)
+    } else if (char === '[' || char === '{') depth++
+    else if (char === ']' || char === '}') {
+      if (depth <= 1) return depth ? index + 1 : index
+      depth--
+    } else if (!depth && /[,\s]/.test(char)) return index
+  }
+  return text.length
 }
 
 function maskValue(value: unknown, key = ''): unknown {

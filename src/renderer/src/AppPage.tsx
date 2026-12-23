@@ -8,6 +8,7 @@ import {
   House,
   LoaderCircle,
   MapPlus,
+  Network,
   PackageMinus,
   Power,
   RefreshCw,
@@ -31,7 +32,8 @@ import type { Bug, Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppInfo } from './AppInfo'
 import { AppPicker } from './AppPicker'
-import { isMac, messageOf, sentinel } from './bridge'
+import { ApiPanel, CallPicker } from './ApiPanel'
+import { isMac, messageOf, sentinel, useEvent } from './bridge'
 import { DeviceMirror } from './DeviceMirror'
 import { ElementPanel } from './ElementPanel'
 import { EmulatorOffer, EmulatorProgress, emulatorWorking, removeEmulator } from './EmulatorSetup'
@@ -67,16 +69,19 @@ const Waiting = ({ children }: { children: ReactNode }) => (
 )
 
 export function AppPage({ state, recording, onRecorded, draft, setDraft, settings, save, notify }: Props) {
-  const { devices, serial, link, app, map, problem, android, busy, picking, crash, emulator } = state
+  const { devices, serial, link, app, map, problem, android, busy, picking, crash, emulator, network } = state
+  const calls = useEvent('androidNetwork', [])
   const locked = handsOff(state)
   const [starting, setStarting] = useState(false)
   /** O mapa, a gravação ou um teste está com o celular. */
-  const taken = !!map?.running || busy !== null || starting
+  const taken = !!map?.running || busy !== null || starting || network.step === 'ligando'
   const [still, setStill] = useState<Still | null>(null)
   const [reading, setReading] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [selected, setSelected] = useState<AppElement | null>(null)
-  const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa'>(map ? 'mapa' : 'aplicativo')
+  const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa' | 'apis'>(
+    map?.running ? 'mapa' : network.step !== 'desligada' ? 'apis' : map ? 'mapa' : 'aplicativo',
+  )
   const [size, setSize] = useState('')
   const asked = useRef(0)
   const connected = link === 'conectado'
@@ -133,11 +138,12 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
     release()
     if (await act(sentinel.androidStartMap())) setPanel('mapa')
   }
-  const report = async (from: Parameters<typeof sentinel.androidReport>[0], element?: number) => {
+  const report = async (from: Parameters<typeof sentinel.androidReport>[0], element?: number, call?: number) => {
     setReporting(true)
     if (from === 'tela') release()
     try {
-      setDraft(await sentinel.androidReport(from, element))
+      const next = await sentinel.androidReport(from, element)
+      setDraft(call === undefined ? next : await sentinel.androidDraftCalls(next.id, [call]))
     } catch (error) {
       notify({ kind: 'erro', text: messageOf(error) })
     } finally {
@@ -172,9 +178,10 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
     if (yes) await act(sentinel.androidRemoveHelper())
   }
 
-  if (!connected && link !== 'caiu' && !recording) return <Connect state={state} act={act} />
+  // Preparar o emulador solta a ligação por instantes.
+  if (!connected && link !== 'caiu' && !recording && network.step !== 'ligando') return <Connect state={state} act={act} />
 
-  const showPicker = panel === 'escolher' || (!app && panel !== 'mapa')
+  const showPicker = panel === 'escolher' || (!app && panel !== 'mapa' && panel !== 'apis')
   return (
     <div className="column app-page">
       <div className="toolbar" role="toolbar" aria-label="Celular">
@@ -258,6 +265,11 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             <MapPlus size={15} aria-hidden /> <span className="label">Mapear telas</span>
           </button>
         )}
+        {!recording && (
+          <button aria-pressed={panel === 'apis'} disabled={!app} onClick={() => setPanel(panel === 'apis' ? 'aplicativo' : 'apis')}>
+            <Network size={15} aria-hidden /> <span className="label">Ver APIs</span>
+          </button>
+        )}
         <button
           className={taken ? undefined : 'primary'}
           aria-pressed={!!still || reading}
@@ -328,7 +340,9 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             onSaved={closeReport}
             onChange={setDraft}
             onDiscard={() => closeReport()}
-          />
+          >
+            {calls.length > 0 && draft.evidence.app?.package === network.app && <CallPicker draft={draft} calls={calls} onChange={setDraft} />}
+          </ReportPanel>
         ) : still && selected ? (
           <ElementPanel
             element={selected}
@@ -347,6 +361,20 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             save={save}
             notify={notify}
           />
+        ) : panel === 'apis' ? (
+          <ApiPanel
+            network={network}
+            calls={calls}
+            app={app?.package ?? null}
+            own={serial === EMULATOR && emulator.step === 'ligado'}
+            ready={connected && !taken}
+            settings={settings}
+            save={save}
+            act={act}
+            notify={notify}
+            report={connected && busy === null && !starting && !reporting ? (call) => void report('tela', undefined, call) : null}
+            close={() => setPanel(map ? 'mapa' : 'aplicativo')}
+          />
         ) : map && panel === 'mapa' ? (
           <MapPanel
             map={map}
@@ -363,6 +391,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
               hasMap={!!map}
               openMap={() => setPanel('mapa')}
               startMap={() => void startMap()}
+              openApis={() => setPanel('apis')}
               record={connected && !taken ? () => void record() : null}
             />
           )

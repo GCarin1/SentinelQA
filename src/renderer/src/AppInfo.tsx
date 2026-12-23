@@ -1,4 +1,4 @@
-import { CircleDot, MapPlus } from 'lucide-react'
+import { CircleDot, MapPlus, Network } from 'lucide-react'
 import type { AndroidApp } from '../../shared/android'
 
 interface Props {
@@ -6,11 +6,12 @@ interface Props {
   hasMap: boolean
   openMap: () => void
   startMap: () => void
+  openApis: () => void
   /** Null enquanto o celular está ocupado. */
   record: (() => void) | null
 }
 
-export function AppInfo({ app, hasMap, openMap, startMap, record }: Props) {
+export function AppInfo({ app, hasMap, openMap, startMap, openApis, record }: Props) {
   return (
     <aside className="report scroll" aria-label="Aplicativo">
       <header className="row">
@@ -53,10 +54,18 @@ export function AppInfo({ app, hasMap, openMap, startMap, record }: Props) {
           )}
         </div>
       </div>
+      <div className="suggestion">
+        <h3>Ver as chamadas de API</h3>
+        <p>Leia o que o aplicativo pede ao servidor e o que recebe, e leve as chamadas para o relato de um bug.</p>
+        <div className="row wrap">
+          <button onClick={openApis}>
+            <Network size={15} aria-hidden /> Ver APIs
+          </button>
+        </div>
+      </div>
       <details>
         <summary>O que não dá para ver aqui</summary>
         <div className="hint">
-          <p>As chamadas de API do aplicativo ainda não aparecem.</p>
           <p>Telas que o aplicativo protege ficam pretas.</p>
           <p>Dentro de páginas web do aplicativo, alguns elementos podem faltar.</p>
         </div>

@@ -68,7 +68,7 @@ export function exportProfile(store: Store): Uint8Array {
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento, os servidores de IA, os limites de gasto e os preços só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, project: _project, projects: _projects, ...preferences } = settings
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, appHosts: _appHosts, project: _project, projects: _projects, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
@@ -251,6 +251,7 @@ function importMethods(store: Store, methods: Method[]): Map<string, string> {
 const request = object({
   id: number, method: string, url: string, type: string, status: nullable(number), statusText: string, error: nullable(string),
   startedAt: string, durationMs: nullable(number), requestHeaders: map, requestBody: nullable(string), responseHeaders: map, responseBody: nullable(string),
+  requestCut: optional(boolean), responseCut: optional(boolean),
 })
 const baseEvidence = object({
   pageUrl: string,

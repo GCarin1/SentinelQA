@@ -1,5 +1,5 @@
 import { PenLine, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Bug, Draft, Settings } from '../../shared/types'
 import { sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
@@ -17,9 +17,11 @@ interface Props {
   onMarking?: (on: boolean) => void
   /** Falso na página do navegador, onde o site cobriria a imagem ampliada. */
   zoom?: boolean
+  /** O que mais a pessoa pode juntar ao relato. */
+  children?: ReactNode
 }
 
-export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChange, onMarking, zoom = false }: Props) {
+export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChange, onMarking, zoom = false, children }: Props) {
   const [marking, setMarking] = useState<Draft['images'][number] | null>(null)
   const mark = (image: typeof marking) => {
     setMarking(image)
@@ -48,6 +50,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
         ))}
       </div>
       {draft.evidence.app?.notice && <p className="warning-text">{draft.evidence.app.notice}</p>}
+      {children}
       <BugForm
         initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? 'media' }}
         settings={settings}

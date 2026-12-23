@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
+import { getCACertificates } from 'node:tls'
 import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
@@ -13,7 +14,9 @@ import { checkPrices, checkSpendLimits } from '../shared/spending'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
+import { Authority } from './android/network'
 import { AppCapture } from './android/capture'
+import { proxyOf } from './android/proxy'
 import { helperFiles, lacksFiles, REINSTALL } from './installed'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
@@ -226,6 +229,7 @@ async function createWindow(): Promise<void> {
     })
     notification.show()
   }
+  let authorities: string[] | null = null
   const android = new Android({
     folder: join(app.getPath('userData'), 'android'),
     // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
@@ -246,6 +250,14 @@ async function createWindow(): Promise<void> {
     onState: (state) => emit('android', state),
     onFrame: (frame) => emit('androidFrame', frame),
     onNotice: (text) => emit('notice', { ok: false, text }),
+    network: {
+      authority: new Authority({ get: () => vault.get('aplicativo'), set: (text) => vault.set('aplicativo', text) }),
+      hosts: (name) => store.settings().appHosts[name] ?? [],
+      // A mesma saída que o Windows usa: proxy da empresa e certificados instalados.
+      route: async (url) => proxyOf(await session.defaultSession.resolveProxy(url)),
+      trusted: () => (authorities ??= [...new Set([...getCACertificates('default'), ...getCACertificates('system')])]),
+      onCalls: (calls) => emit('androidNetwork', calls),
+    },
   })
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
   const openBrowsers = new OpenBrowsers((state) => emit('openBrowsers', state))
@@ -414,10 +426,21 @@ async function createWindow(): Promise<void> {
   }
 
   /** Requisição como ela pode sair do aplicativo. */
-  const visibleRequest = (id: number): NetworkDetail => {
-    const request = browser.detail(id)
+  const visibleRequest = (id: number, from: Pick<typeof browser, 'detail'> = browser): NetworkDetail => {
+    const request = from.detail(id)
     if (!request) throw new Error('Esta requisição não está mais na lista.')
     return store.settings().mask ? maskRequest(request) : request
+  }
+  const saveHar = async (ids: number[], from: Pick<typeof browser, 'detail'> = browser): Promise<string | null> => {
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: 'Exportar requisições',
+      defaultPath: join(app.getPath('documents'), `requisicoes-${new Date().toLocaleDateString('sv')}.har`),
+      filters: [{ name: 'Registro HTTP', extensions: ['har'] }],
+    })
+    if (canceled || !filePath) return null
+    writeFileSync(filePath, toHar(ids.filter((id) => from.detail(id)).map((id) => visibleRequest(id, from)), app.getVersion()))
+    shell.showItemInFolder(filePath)
+    return filePath
   }
 
   const api: Api = {
@@ -484,6 +507,48 @@ async function createWindow(): Promise<void> {
       return `Aplicativo do bug ${bugId} aberto, com os dados como estavam. ${version === app.version ? `A versão é a mesma do relato, ${version}.` : `A versão instalada é ${version || 'desconhecida'}, e o relato foi feito na ${app.version || 'desconhecida'}.`} Confira e marque o status na página Bugs.`
     },
     androidDismissCrash: async () => android.crashes.dismiss(),
+    androidNetworkStart: () => android.startNetwork(),
+    androidNetworkStop: () => android.stopNetwork(),
+    async androidNetworkChoose(host, on) {
+      const { app } = android.network.state
+      const name = String(host).toLowerCase()
+      if (!app || !/^[\w.:-]{1,253}$/.test(name)) throw new Error('Endereço inválido.')
+      const { appHosts } = store.settings()
+      const others = (appHosts[app] ?? []).filter((item) => item !== name)
+      store.saveSettings({ appHosts: { ...appHosts, [app]: on ? [...others, name].slice(-100) : others } })
+      android.network.choose(name)
+    },
+    androidNetworkClear: async () => android.network.clear(),
+    androidRequest: async (id) => android.network.detail(id),
+    async androidCopyCurl(id) {
+      clipboard.writeText(toCurl(visibleRequest(id, android.network)))
+    },
+    androidExportHar: (ids) => saveHar(ids, android.network),
+    async androidNetworkConfig() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: 'Escolha onde salvar os arquivos', buttonLabel: 'Salvar aqui', properties: ['openDirectory', 'createDirectory'] })
+      if (canceled || !filePaths[0]) return null
+      const folder = android.network.exportConfig(filePaths[0])
+      shell.showItemInFolder(folder)
+      return folder
+    },
+    async androidDraftCalls(draftId, ids) {
+      const draft = draftById(draftId)
+      if (!draft.evidence.app || draft.evidence.app.package !== android.network.state.app) throw new Error('As chamadas são de outro aplicativo.')
+      const clean = automation.withoutSecrets()
+      const cleanMap = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([name, value]) => [name, clean(value)]))
+      const calls = [...new Set(ids)].slice(0, 20).flatMap((id) => android.network.detail(id) ?? []).map((call) => ({
+        ...call,
+        url: clean(call.url),
+        requestHeaders: cleanMap(call.requestHeaders),
+        requestBody: call.requestBody && clean(call.requestBody),
+        responseHeaders: cleanMap(call.responseHeaders),
+        responseBody: call.responseBody && clean(call.responseBody),
+      }))
+      const { apis: _old, ...evidence } = draft.evidence
+      const next: Draft = { ...draft, evidence: { ...evidence, ...(calls.length && { apis: calls }) } }
+      drafts.set(draftId, next)
+      return next
+    },
     androidStartMap: () => android.startMap(),
     androidStopMap: async () => android.stopMap(),
     androidMapNow: () => android.mapNow(),
@@ -548,17 +613,7 @@ async function createWindow(): Promise<void> {
     async copyCurl(id) {
       clipboard.writeText(toCurl(visibleRequest(id)))
     },
-    async exportHar(ids) {
-      const { canceled, filePath } = await dialog.showSaveDialog(window, {
-        title: 'Exportar requisições',
-        defaultPath: join(app.getPath('documents'), `requisicoes-${new Date().toLocaleDateString('sv')}.har`),
-        filters: [{ name: 'Registro HTTP', extensions: ['har'] }],
-      })
-      if (canceled || !filePath) return null
-      writeFileSync(filePath, toHar(ids.filter((id) => browser.detail(id)).map(visibleRequest), app.getVersion()))
-      shell.showItemInFolder(filePath)
-      return filePath
-    },
+    exportHar: (ids) => saveHar(ids),
     async testFromRequest(id) {
       const request = browser.detail(id)
       if (!request) throw new Error('Esta requisição não está mais na lista.')

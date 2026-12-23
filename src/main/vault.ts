@@ -8,6 +8,9 @@ export interface Cipher {
   decryptString(data: Buffer): string
 }
 
+/** A autoridade das chamadas de aplicativo não é uma chave de API: não aparece nas telas nem aceita troca pela pessoa. */
+type VaultId = SecretId | 'aplicativo'
+
 /** Guarda as chaves de API em arquivo próprio, fora do banco, para que nunca acompanhem um perfil exportado. */
 export class Vault {
   constructor(
@@ -15,7 +18,7 @@ export class Vault {
     private cipher: Cipher,
   ) {}
 
-  private read(): Partial<Record<SecretId, string>> {
+  private read(): Partial<Record<VaultId, string>> {
     if (!existsSync(this.file)) return {}
     try {
       const saved: unknown = JSON.parse(readFileSync(this.file, 'utf8'))
@@ -25,11 +28,11 @@ export class Vault {
     }
   }
 
-  has(id: SecretId): boolean {
+  has(id: VaultId): boolean {
     return id in this.read()
   }
 
-  get(id: SecretId): string | null {
+  get(id: VaultId): string | null {
     const saved = this.read()[id]
     if (!saved) return null
     try {
@@ -40,7 +43,7 @@ export class Vault {
   }
 
   /** Grava a chave, ou apaga quando o texto é vazio. */
-  set(id: SecretId, key: string): void {
+  set(id: VaultId, key: string): void {
     const { [id]: _old, ...others } = this.read()
     // Uma chave copiada de uma página pode trazer quebras de linha e caracteres invisíveis.
     const text = key.replace(/[\s\u00ad\u200b-\u200f\u2060\ufeff]/g, '')

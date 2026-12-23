@@ -189,7 +189,7 @@ export function EvidenceFacts({ evidence, only }: { evidence: Evidence; only?: '
     }
     for (const api of apis) {
       facts.push([
-        'API acionada',
+        app ? 'Chamada de API' : 'API acionada',
         [
           `${api.method} ${api.url}`,
           api.status === null ? (api.error ?? 'Sem resposta') : `${api.status} ${api.statusText}`.trim(),

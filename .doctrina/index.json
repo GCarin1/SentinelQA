@@ -12,6 +12,22 @@
     },
     "specs": [
       {
+        "id": "apis-do-aplicativo",
+        "path": ".doctrina/specs/apis-do-aplicativo/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-23",
+        "implementation": "verified — e2e em Linux com celular simulado e emulador; falta uso em Windows",
+        "realizes": [
+          "SC1",
+          "SC7"
+        ],
+        "depends_on": [
+          "aplicativo-android",
+          "captura-de-bugs"
+        ]
+      },
+      {
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
@@ -386,7 +402,7 @@
         "id": "0020",
         "path": ".doctrina/decisions/0020-proxy-local-proprio-para-as-chamadas-do-aplicativo-android.md",
         "title": "Proxy local próprio para as chamadas do aplicativo Android",
-        "status": "proposed",
+        "status": "accepted",
         "date": "2026-12-23",
         "summary": "O SentinelQA tem um proxy próprio, no processo principal, que escuta só em 127.0.0.1 e recebe o celular por `adb reverse`."
       }
@@ -398,14 +414,6 @@
         "path": ".doctrina/changes/0001-release-e-atualizacao",
         "status": "proposed",
         "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0060-chamadas-de-api-do-aplicativo",
-        "title": "Chamadas de API do aplicativo",
-        "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
         "lane": "product"
       },
       {
@@ -1342,6 +1350,20 @@
           {
             "capability": "aplicativo-android",
             "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0060-chamadas-de-api-do-aplicativo",
+        "title": "Chamadas de API do aplicativo",
+        "path": ".doctrina/changes/archive/2026-12-23-0060-chamadas-de-api-do-aplicativo",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "apis-do-aplicativo",
+            "operation": "ADDED"
           }
         ],
         "lane": "product"

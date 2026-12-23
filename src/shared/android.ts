@@ -101,6 +101,22 @@ export interface EmulatorState {
 
 export const NO_EMULATOR: EmulatorState = { step: 'ausente', percent: 0, problem: null, virtualization: false }
 
+export interface AppNetworkState {
+  step: 'desligada' | 'ligando' | 'ligada'
+  /** Aplicativo da captura, dono da escolha de endereços. */
+  app: string
+  /** O emulador do SentinelQA, em que o certificado entra sozinho. */
+  own: boolean
+  since: string | null
+  hosts: { host: string; calls: number; chosen: boolean }[]
+  problem: string | null
+}
+
+export const NO_NETWORK: AppNetworkState = { step: 'desligada', app: '', own: false, since: null, hosts: [], problem: null }
+
+/** Serviços do próprio Android, que qualquer celular chama o tempo todo. */
+export const isSystemHost = (host: string): boolean => /(^|\.)(google|googleapis|gstatic|googleusercontent|googlevideo|youtube|ytimg|android|gvt1|gvt2|doubleclick)\.com$/.test(host)
+
 export interface AndroidState {
   tool: 'ausente' | 'baixando' | 'pronta'
   percent: number
@@ -123,9 +139,10 @@ export interface AndroidState {
   /** O aplicativo escolhido fechou por um erro, e o relato ainda pode ser feito. */
   crash: { package: string; at: string } | null
   emulator: EmulatorState
+  network: AppNetworkState
 }
 
-export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false, crash: null, emulator: NO_EMULATOR }
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false, crash: null, emulator: NO_EMULATOR, network: NO_NETWORK }
 
 /** Um teste ou um agente toca na tela agora, e a pessoa só olha. */
 export const handsOff = ({ busy, attending }: Pick<AndroidState, 'busy' | 'attending'>): boolean => busy === 'teste' || (busy === 'agente' && !attending)

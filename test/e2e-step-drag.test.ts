@@ -186,7 +186,8 @@ it('os passos de um fluxo se arrastam do mesmo jeito', async () => {
   const steps = ui.locator('.step-editor ol > li')
   const labels = () => steps.locator('label').evaluateAll((items) => items.map((item) => item.firstChild!.textContent))
   expect(await labels()).toEqual(['Abrir o endereço', 'Texto que aparece'])
-  await ui.waitForTimeout(400)
+  // Medir com a página ainda entrando daria a posição errada da alça.
+  await expect.poll(() => ui.evaluate(() => document.getAnimations().filter(({ playState }) => playState === 'running').length)).toBe(0)
   const from = (await steps.nth(1).boundingBox())!
   const grip = (await button('Arrastar passo 1').boundingBox())!
   await ui.mouse.move(grip.x + 12, grip.y + 16)

@@ -72,3 +72,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0071-agentes-lado-a-lado — Agentes lado a lado (specs: modo-agente MODIFIED)
 - 2026-12-23 — 0072-depurar-e-editar-um-teste-ao-vivo — Depurar e editar um teste ao vivo (specs: testes MODIFIED)
 - 2026-12-23 — 0073-arrastar-passos-com-animacao — Arrastar passos com animação (specs: testes MODIFIED)
+- 2026-12-23 — 0060-chamadas-de-api-do-aplicativo — Chamadas de API do aplicativo (specs: apis-do-aplicativo ADDED)
