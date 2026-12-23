@@ -9,9 +9,9 @@
       "ok": true,
       "exit": 0,
       "timedOut": false,
-      "durationMs": 3630,
-      "fingerprint": "341554c25cca53a0d65cbabc67b7c592e542ca14b33444a7d8b4325a21d52553",
-      "at": "2026-12-23T14:12:27.977Z",
+      "durationMs": 3531,
+      "fingerprint": "071215dc14fed20a3a91f42249fa51543be6dd11845aaf3c28ca6e7f50f4ee81",
+      "at": "2026-12-23T14:38:31.179Z",
       "runs": 1
     },
     "2": {
@@ -22,15 +22,15 @@
       "ok": true,
       "exit": 0,
       "timedOut": false,
-      "durationMs": 762,
-      "fingerprint": "341554c25cca53a0d65cbabc67b7c592e542ca14b33444a7d8b4325a21d52553",
-      "at": "2026-12-23T14:12:32.126Z",
+      "durationMs": 686,
+      "fingerprint": "071215dc14fed20a3a91f42249fa51543be6dd11845aaf3c28ca6e7f50f4ee81",
+      "at": "2026-12-23T14:38:31.878Z",
       "runs": 1
     }
   },
   "findings": {
     "file": "0fd4313258499334308f0500b60e030805884a3c2878ef8cfd4de05bbc210cb0",
     "confirmed": 0,
-    "at": "2026-12-23T14:26:56.982Z"
+    "at": "2026-12-23T14:38:27.598Z"
   }
 }

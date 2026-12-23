@@ -61,3 +61,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0042-analise-de-seguranca-passiva — Análise de segurança passiva (specs: seguranca ADDED)
 - 2026-12-23 — 0061-teto-de-gasto-da-ia — Teto de gasto da IA (specs: modo-agente MODIFIED, observabilidade MODIFIED)
 - 2026-12-23 — 0063-novidades-da-versao — Novidades da versão (specs: distribuicao MODIFIED)
+- 2026-12-23 — 0062-sentinelqa-para-mac — SentinelQA para Mac (specs: distribuicao MODIFIED)

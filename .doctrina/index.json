@@ -67,7 +67,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -404,14 +404,6 @@
         "id": "0060-chamadas-de-api-do-aplicativo",
         "title": "Chamadas de API do aplicativo",
         "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
-        "lane": "product"
-      },
-      {
-        "id": "0062-sentinelqa-para-mac",
-        "title": "SentinelQA para Mac",
-        "path": ".doctrina/changes/0062-sentinelqa-para-mac",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
@@ -1323,6 +1315,20 @@
           },
           {
             "capability": "observabilidade",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0062-sentinelqa-para-mac",
+        "title": "SentinelQA para Mac",
+        "path": ".doctrina/changes/archive/2026-12-23-0062-sentinelqa-para-mac",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
             "operation": "MODIFIED"
           }
         ],

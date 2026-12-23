@@ -1,6 +1,7 @@
 # Change 0062-sentinelqa-para-mac — SentinelQA para Mac
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product
@@ -53,3 +54,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/distribuicao/delta.md=3b17ffd2,dba53b01,c9062ba5,6ceba842,ef5fcf9a,a70098a1,cb2a5791,b0968650,f40c8487,80f885fb,d90b5a5b -->

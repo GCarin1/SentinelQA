@@ -1,0 +1,87 @@
+{
+  "change": "0062-sentinelqa-para-mac",
+  "title": "SentinelQA para Mac",
+  "lane": "product",
+  "why": "Gerar e publicar o SentinelQA também para Mac (Apple Silicon e Intel), com instalação pelo Terminal ou pelo dmg e atualização pelo aplicativo",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando o usuário executa o comando de instalação no Terminal do Mac, o sistema deve baixar a versão do canal escolhido, conferir o SHA256 e instalar sem administrador."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a versão nova é aplicada no Mac, o sistema deve trocar o aplicativo só depois de ele fechar e voltar à versão anterior se a troca falhar."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema não deve oferecer uma versão que não tem instalador para o sistema e o processador do usuário."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema não deve instalar no Mac um download cujo SHA256 não confere com o publicado."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "A troca no Mac espera o aplicativo fechar, recusa um download adulterado e desfaz uma troca que falhou",
+      "proof": "test/mac-update.test.ts"
+    },
+    {
+      "capability": "distribuicao",
+      "criterion": "O comando do Terminal escolhe a versão mais nova do canal e recusa um download adulterado",
+      "proof": "test/mac.test.ts"
+    },
+    {
+      "capability": "distribuicao",
+      "criterion": "Cada sistema e processador só recebe uma versão que tem o instalador dele",
+      "proof": "test/updates.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Atualização, caminhos e menu do Mac",
+      "kind": "run",
+      "command": "npx vitest run test/mac.test.ts test/mac-update.test.ts test/updates.test.ts test/updater.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Instaladores, comando do Terminal, workflow e README",
+      "kind": "run",
+      "command": "npx vitest run test/release.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/mac.test.ts",
+      "test/mac-update.test.ts",
+      "test/updates.test.ts",
+      "scripts/**",
+      ".github/workflows/release.yml",
+      "electron-builder.yml",
+      "package.json",
+      "README.md",
+      "test/release.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
