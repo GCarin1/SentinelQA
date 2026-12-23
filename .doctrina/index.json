@@ -92,7 +92,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.11.0",
+        "version": "0.12.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -121,7 +121,7 @@
         "id": "observabilidade",
         "path": ".doctrina/specs/observabilidade/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -388,14 +388,6 @@
         "id": "0060-chamadas-de-api-do-aplicativo",
         "title": "Chamadas de API do aplicativo",
         "path": ".doctrina/changes/0060-chamadas-de-api-do-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
-        "lane": "product"
-      },
-      {
-        "id": "0061-teto-de-gasto-da-ia",
-        "title": "Teto de gasto da IA",
-        "path": ".doctrina/changes/0061-teto-de-gasto-da-ia",
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
@@ -1281,6 +1273,24 @@
           },
           {
             "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0061-teto-de-gasto-da-ia",
+        "title": "Teto de gasto da IA",
+        "path": ".doctrina/changes/archive/2026-12-23-0061-teto-de-gasto-da-ia",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "observabilidade",
             "operation": "MODIFIED"
           }
         ],

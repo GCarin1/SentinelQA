@@ -32,6 +32,7 @@ import { messageOf, sentinel } from './bridge'
 import { AiSelect, aiName, usualAi } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
 import { ProfileOption } from './ProfileOption'
+import { SpendPause, SpendProgress, SpendWarnings, StartMoney, useStartMoney } from './AgentSpending'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
 
@@ -64,6 +65,9 @@ interface Props {
   agent: AgentState | null
   select: (id: number) => void
   settings: Settings
+  /** Relê as preferências depois de mudar um limite. */
+  reload: () => Promise<unknown>
+  openSettings: () => void
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
   openDoubts: () => void
@@ -80,6 +84,8 @@ export function AgentPanel({
   agent,
   select,
   settings,
+  reload,
+  openSettings,
   notify,
   openTest,
   openDoubts,
@@ -91,7 +97,7 @@ export function AgentPanel({
   useEffect(() => void (goal && setCreating(true)), [goal])
 
   return (
-    <aside className="report agent">
+    <aside className={agent?.paused && !showForm ? 'report agent paused' : 'report agent'}>
       <header className="row">
         <h2>Agentes</h2>
         {!showForm && (
@@ -158,6 +164,7 @@ export function AgentPanel({
           android={android}
           aim={aim}
           settings={settings}
+          openSettings={openSettings}
           notify={notify}
           cancel={agent ? () => setCreating(false) : null}
           started={(id) => {
@@ -166,28 +173,41 @@ export function AgentPanel({
           }}
         />
       ) : (
-        <Conversation key={agent.id} agent={agent} notify={notify} openTest={openTest} openDoubts={openDoubts} openBugs={openBugs} />
+        <Conversation
+          key={agent.id}
+          agent={agent}
+          reload={reload}
+          openSettings={openSettings}
+          notify={notify}
+          openTest={openTest}
+          openDoubts={openDoubts}
+          openBugs={openBugs}
+        />
       )}
     </aside>
   )
 }
 
-interface NewAgentProps extends Pick<Props, 'settings' | 'notify' | 'android' | 'aim'> {
+interface NewAgentProps extends Pick<Props, 'settings' | 'openSettings' | 'notify' | 'android' | 'aim'> {
   request: Props['goal']
   taken: () => void
   cancel: (() => void) | null
   started: (id: number) => void
 }
 
-function NewAgent({ request, taken, android, aim, settings, notify, cancel, started }: NewAgentProps) {
-  const [goal, setGoal] = useState('')
+/** Pedido ainda não enviado. Sobrevive à ida até Configurações. */
+const unsent = { goal: '', context: '' }
+
+function NewAgent({ request, taken, android, aim, settings, openSettings, notify, cancel, started }: NewAgentProps) {
+  const [goal, setGoal] = useState(unsent.goal)
   useEffect(() => {
     if (!request) return
     // O que a pessoa já escreveu continua.
     setGoal((text) => (text.trim() ? `${text.trim()}\n${request.text}` : request.text))
     taken()
   }, [request])
-  const [context, setContext] = useState('')
+  const [context, setContext] = useState(unsent.context)
+  useEffect(() => void Object.assign(unsent, { goal, context }), [goal, context])
   const [docs, setDocs] = useState<KnowledgeDoc[]>([])
   const [chosen, setChosen] = useState<number[]>([])
   const [mode, setMode] = useState<AgentMode>('teste')
@@ -200,6 +220,7 @@ function NewAgent({ request, taken, android, aim, settings, notify, cancel, star
   const [useProfile, setUseProfile] = useState(false)
   const onProfile = useProfile && keepsProfile(browser)
   const [ai, setAi] = useState<AiChoice>(usualAi(settings))
+  const money = useStartMoney(ai, settings)
   const [duration, setDuration] = useState<AgentDuration>('normal')
   const [target, setTarget] = useState<'site' | 'aplicativo'>('site')
   const [apps, setApps] = useState<string[]>([])
@@ -231,7 +252,7 @@ function NewAgent({ request, taken, android, aim, settings, notify, cancel, star
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
   const start = () => {
-    if (!ready) return
+    if (!ready || money.blocked) return
     sentinel
       .startAgent({
         app: onApp ? { package: app, clear: clearApp } : null,
@@ -248,7 +269,10 @@ function NewAgent({ request, taken, android, aim, settings, notify, cancel, star
         ai,
         duration,
       })
-      .then(started)
+      .then((id) => {
+        Object.assign(unsent, { goal: '', context: '' })
+        started(id)
+      })
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   }
 
@@ -471,12 +495,19 @@ function NewAgent({ request, taken, android, aim, settings, notify, cancel, star
           : 'Sem endereço no pedido, o agente testa o site aberto na aba Navegador. '}
         O pedido e o contexto vão à IA ({aiName(ai)}) como você escreveu, sem mascaramento.
       </p>
+      <StartMoney money={money} openSettings={openSettings} />
       <div className="row wrap">
-        <button className="primary" disabled={!ready}>
+        <button className="primary" disabled={!ready || money.blocked}>
           Iniciar agente
         </button>
         {cancel && (
-          <button type="button" onClick={cancel}>
+          <button
+            type="button"
+            onClick={() => {
+              Object.assign(unsent, { goal: '', context: '' })
+              cancel()
+            }}
+          >
             Cancelar
           </button>
         )}
@@ -487,11 +518,13 @@ function NewAgent({ request, taken, android, aim, settings, notify, cancel, star
 
 function Conversation({
   agent,
+  reload,
+  openSettings,
   notify,
   openTest,
   openDoubts,
   openBugs,
-}: { agent: AgentState } & Pick<Props, 'notify' | 'openTest' | 'openDoubts' | 'openBugs'>) {
+}: { agent: AgentState } & Pick<Props, 'reload' | 'openSettings' | 'notify' | 'openTest' | 'openDoubts' | 'openBugs'>) {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -512,7 +545,9 @@ function Conversation({
   return (
     <>
       <Progress agent={agent} openBugs={openBugs} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
-      {agent.waiting && (
+      {agent.paused && <SpendPause key={agent.paused} agent={agent} reload={reload} />}
+      {!agent.paused && <SpendWarnings agent={agent} openSettings={openSettings} />}
+      {agent.waiting && !agent.paused && (
         <section className="agent-waiting" role="alert" aria-label="O agente espera você">
           <strong>{agent.waiting}</strong>
           <p className="hint">
@@ -601,7 +636,8 @@ function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: 
         </span>
         <small>{aiName(agent)}</small>
       </div>
-      {running && <progress aria-label="Rodadas" max={turns} value={turn} />}
+      {running && !agent.paused && <progress aria-label="Rodadas" max={turns} value={turn} />}
+      <SpendProgress agent={agent} />
       <div className="row">
         <small>
           {agent.mode !== 'tarefa' &&
@@ -610,7 +646,7 @@ function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: 
               : `${count(testIds.length, 'teste salvo', 'testes salvos')}${agent.app ? '' : ', '}`)}
           {!agent.app && count(bugs, 'bug', 'bugs')}
         </small>
-        {running && (
+        {running && !agent.paused && (
           <button disabled={concluding} title="Fecha o cenário atual e termina com o que já salvou" onClick={conclude}>
             <Flag size={13} aria-hidden /> {concluding ? 'Concluindo' : 'Concluir agora'}
           </button>

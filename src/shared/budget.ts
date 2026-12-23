@@ -1,4 +1,4 @@
-import type { ConnectorId } from './connectors'
+import { isLocal, type ConnectorId } from './connectors'
 
 /** Português dá menos caracteres por token que o inglês. O valor é prudente: superestimar corta um pouco mais, subestimar estoura o teto. */
 const CHARS_PER_TOKEN = 3
@@ -16,7 +16,7 @@ export interface ContextLimits {
 }
 export const DEFAULT_LIMITS: ContextLimits = { remote: 15_000, local: 10_000 }
 
-export const limitFor = ({ remote, local }: ContextLimits, connector: ConnectorId): number => (connector === 'ollama' || connector === 'lmstudio' ? local : remote)
+export const limitFor = ({ remote, local }: ContextLimits, connector: ConnectorId): number => (isLocal(connector) ? local : remote)
 
 export function checkLimits(limits: ContextLimits): ContextLimits {
   for (const value of [limits.remote, limits.local])

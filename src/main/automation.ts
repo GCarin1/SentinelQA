@@ -38,6 +38,8 @@ import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
 import { Cancelled, Driver, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
+import { Spending } from './spending'
+import { checkSpendLimits, isOver, pauseText, stoppedText, usd, type SpendChoice, type SpendGauge, type SpendKind } from '../shared/spending'
 import type { PendingScreen, Store } from './store'
 
 /** Pausa entre os passos de um teste que a pessoa está vendo. */
@@ -82,6 +84,14 @@ interface Session {
   inbox: string[]
   /** Termina a espera pela pessoa. */
   resume: (() => void) | null
+  /** Conexão que o agente paga. Null quando quem conduz é a IDE. */
+  connector: Pick<Connector, 'id' | 'name'> | null
+  /** Tetos que a pessoa dispensou nesta execução. */
+  waived: Set<SpendKind>
+  /** Grava a execução no histórico, uma vez só. */
+  record?: ((failure: string | null) => void) | undefined
+  /** A pessoa preferiu parar no teto. */
+  stopped: boolean
 }
 
 /** O que uma rodada de agente precisa ter à mão. */
@@ -123,6 +133,7 @@ export class Automation {
   private embeddedBusy = false
   private batch: { queues: number[][]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
+  readonly spending: Spending
 
   /** Telas guardadas, de onde vêm os elementos dos testes. */
   readonly screens: SiteScreens
@@ -138,6 +149,7 @@ export class Automation {
     private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
+    this.spending = new Spending(store, () => this.measureAll())
   }
 
   /** O que um reinício do aplicativo interromperia agora. */
@@ -163,6 +175,12 @@ export class Automation {
 
   stopAll(): void {
     for (const { controller } of [...this.sessions, ...this.tests.values()]) controller.abort(new Cancelled())
+  }
+
+  /** O aplicativo está fechando: grava no histórico o que ainda estava em andamento, antes de o banco fechar. */
+  close(): void {
+    this.stopAll()
+    for (const { record } of this.sessions) record?.('O aplicativo foi fechado.')
   }
 
   /** Um teste, um agente ou uma gravação está com o navegador embutido. */
@@ -564,6 +582,13 @@ export class Automation {
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
   proposeRepair(id: number): Promise<Repair> {
     if (this.isApp(id)) return Promise.reject(new Error('A correção por IA ainda não funciona em testes de aplicativo.'))
+    const { connector, model } = this.model()
+    // Recusado aqui, antes de abrir o navegador.
+    try {
+      this.spending.check(connector)
+    } catch (error) {
+      return Promise.reject(error)
+    }
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { signal } = controller
       const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
@@ -579,9 +604,31 @@ export class Automation {
       if (!('target' in step)) throw new Error('A falha não é de elemento: o comportamento do sistema mudou ou há um defeito.')
       const { step: stepIndex, part } = test.from[failedStep]!
       const called = test.saved.steps[stepIndex]!
-      const { connector, model } = this.model()
       const prompt = buildRepairPrompt(describeStep(step), step.target, page, this.store.settings().mask)
-      const answer = await connector.ask(prompt, model, signal)
+      // O teste levou um tempo, e outro trabalho pode ter chegado ao limite.
+      this.spending.check(connector)
+      const started = Date.now()
+      const record = (message: string | null, spent: Partial<Omit<Answer, 'text'>>) =>
+        this.store.addRun({
+          kind: 'texto',
+          title: `Correção do teste ${test.name}`.slice(0, 200),
+          startedAt: new Date(started).toISOString(),
+          durationMs: Date.now() - started,
+          ok: message === null,
+          message,
+          connector: connector.name,
+          model: spent.model ?? (model || null),
+          costUsd: this.spending.add(randomUUID(), connector, model, { costUsd: spent.costUsd ?? null, ...(spent.usage && { usage: spent.usage }) }),
+          ...(spent.estimatedTokens !== undefined && { estimatedTokens: spent.estimatedTokens }),
+          ...(spent.usage && { usage: spent.usage }),
+          browser: null,
+          actions: [],
+        })
+      const answer = await connector.ask(prompt, model, signal).catch((error) => {
+        record((error as Error).message, spentOn(error))
+        throw error
+      })
+      record(null, answer)
       const match = /"ref"\s*:\s*(\d+)/.exec(answer.text)
       const element = match && page.elements[Number(match[1])]
       if (!element) throw new Error('A IA não encontrou um elemento equivalente. Pode ser um defeito no sistema.')
@@ -631,6 +678,9 @@ export class Automation {
       controller: new AbortController(),
       inbox: [],
       resume: null,
+      connector: null,
+      waived: new Set(),
+      stopped: false,
       state: {
         id: this.nextId++,
         run,
@@ -648,6 +698,10 @@ export class Automation {
         viewport: viewport ?? this.embedded.viewport,
         running: true,
         waiting: null,
+        paused: null,
+        costUsd: null,
+        unpriced: 0,
+        gauges: [],
         entries: [],
         testIds: [],
         doubts: 0,
@@ -666,17 +720,21 @@ export class Automation {
     const site = app || hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
     const { connector, model } = this.model(options.ai)
+    this.spending.check(connector)
     const use: ContextUse = { limit: limitFor(this.store.settings().contextLimits, connector.id), calls: 0, largest: 0, parts: {} }
     // Um pedido que não cabe é recusado aqui, antes de abrir o navegador.
     buildAgentPrompt({ ...this.known(`${goal} ${context}`, options.docs, new Set(), app?.package), app: app?.package ?? null, goal, mode: options.mode, context, site, history: [], page: null, failures: [], consoleErrors: [], turnsLeft: 1, limit: use.limit })
     const session = this.open(options, { connector: connector.id, model, turns: AGENT_TURNS[options.mode][options.duration ?? 'normal'] })
-    let cost: number | null = null
+    session.connector = connector
+    this.measure(session)
     let tokens: number | undefined
     let usage: TokenUse | undefined
     let used = model || null
     const ask = async (prompt: string, fixed: number): Promise<Answer> => {
       const count = (answer: Pick<Answer, 'costUsd' | 'usage'>) => {
-        if (answer.costUsd !== null) cost = (cost ?? 0) + answer.costUsd
+        const cost = this.spending.add(session.state.run, connector, model, answer)
+        this.patch(session, cost === null ? { unpriced: session.state.unpriced + 1 } : { costUsd: (session.state.costUsd ?? 0) + cost })
+        this.measure(session)
         usage = addUse(usage, answer.usage)
       }
       const answer = await connector.ask(prompt, model, session.controller.signal, fixed).catch((error) => {
@@ -689,7 +747,7 @@ export class Automation {
       return answer
     }
     const target = { browser: options.browser, viewport: session.state.viewport, visible: options.showWindow, position, login: options.useLogin, profile: options.useProfile === true, app }
-    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: cost, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
+    void this.run(session, target, () => ({ connector: connector.name, model: used, costUsd: session.state.costUsd, ...(tokens !== undefined && { estimatedTokens: tokens }), ...(usage && { usage }), ...(use.calls && { context: use }) }), (work) => this.loop(work, ask, use, { ...options, site }))
     return session.state.id
   }
 
@@ -775,12 +833,14 @@ export class Automation {
     if (!session.state.running || session.state.concluding) return
     if (session.state.turns === null) throw new Error('Quem conduz este agente é a IDE. Peça para concluir no chat dela, ou interrompa aqui.')
     this.patch(session, { concluding: true })
-    session.resume?.()
+    // No teto de gasto, a última rodada também custa: a decisão continua com a pessoa.
+    if (!session.state.paused) session.resume?.()
   }
 
   /** A pessoa terminou o que só ela podia fazer. */
   resume(id: number): void {
-    this.session(id).resume?.()
+    const session = this.session(id)
+    if (!session.state.paused) session.resume?.()
   }
 
   instruct(id: number, text: string): void {
@@ -788,8 +848,76 @@ export class Automation {
     if (!session.state.running) throw new Error('Este agente já terminou. Inicie outro.')
     session.inbox.push(text)
     this.add(session, 'pedido', text)
-    // Quem responde a um agente parado quer que ele siga.
+    // Quem responde a um agente parado quer que ele siga. No teto de gasto, seguir é outra decisão.
+    if (!session.state.paused) session.resume?.()
+  }
+
+  // ---- Teto de gasto ----
+
+  private gauges({ state, connector, waived }: Session): SpendGauge[] {
+    if (!connector) return []
+    const { run } = this.store.settings().spendLimits
+    const month = this.spending.monthGauge(connector)
+    const all: SpendGauge[] = [...(run !== null && state.costUsd !== null ? [{ kind: 'execucao' as const, spent: state.costUsd, limit: run }] : []), ...(month ? [month] : [])]
+    return all.filter(({ kind }) => !waived.has(kind))
+  }
+
+  private measure(session: Session): void {
+    this.patch(session, { gauges: this.gauges(session) })
+  }
+
+  private measureAll(): void {
+    for (const session of this.sessions) if (session.state.running && session.connector) this.measure(session)
+  }
+
+  /** Os tetos ou os preços mudaram: quem estava parado confere de novo. */
+  limitsChanged(): void {
+    this.measureAll()
+    for (const { state, resume } of this.sessions) if (state.paused) resume?.()
+  }
+
+  /** Decisão da pessoa sobre um agente parado no teto. */
+  continue(id: number, choice: SpendChoice): void {
+    const session = this.session(id)
+    this.measure(session)
+    const { paused, gauges } = session.state
+    if (!paused || !session.state.running) throw new Error('Este agente não está parado no limite de gasto.')
+    if (choice.way === 'aumentar') {
+      const { spent = 0 } = gauges.find(({ kind }) => kind === paused) ?? {}
+      const limits = checkSpendLimits({ ...this.store.settings().spendLimits, [paused === 'mes' ? 'month' : 'run']: choice.limit })
+      if (isOver({ spent, limit: choice.limit })) throw new Error(`Escreva um valor maior que ${usd(spent)}, o que já foi gasto.`)
+      this.store.saveSettings({ spendLimits: limits })
+      return this.limitsChanged()
+    }
+    if (choice.way === 'so-esta') session.waived.add(paused)
+    else session.stopped = true
+    this.measure(session)
     session.resume?.()
+  }
+
+  /** Para antes da próxima rodada enquanto houver um teto estourado. */
+  private async waitForMoney(session: Session, signal: AbortSignal): Promise<void> {
+    for (;;) {
+      this.measure(session)
+      const over = session.state.gauges.find(isOver)
+      if (!over) break
+      const news = session.state.paused !== over.kind
+      // O mês pode virar com o agente parado.
+      const turn = setInterval(() => this.gauges(session).some(isOver) || session.resume?.(), 30_000)
+      await new Promise<void>((resolve) => {
+        session.resume = resolve
+        if (signal.aborted) return resolve()
+        signal.addEventListener('abort', () => resolve(), { once: true })
+        this.patch(session, { paused: over.kind, waiting: pauseText(over) })
+        if (news) this.onWaiting(session.state)
+      })
+      clearInterval(turn)
+      session.resume = null
+      if (signal.aborted || session.stopped) this.patch(session, { paused: null, waiting: null })
+      if (signal.aborted) throw signal.reason
+      if (session.stopped) throw new Error(stoppedText(session.state.testIds.length))
+    }
+    if (session.state.paused) this.patch(session, { paused: null, waiting: null })
   }
 
   remove(id: number): void {
@@ -811,6 +939,21 @@ export class Automation {
     const actions: Context['actions'] = []
     const history: string[] = []
     let failure: string | null = null
+    session.record = (message) => {
+      session.record = undefined
+      this.store.addRun({
+        kind: 'agente',
+        title: goal.slice(0, 200),
+        startedAt: new Date(started).toISOString(),
+        durationMs: Date.now() - started,
+        ok: message === null,
+        message,
+        ...source(),
+        browser: target.app ? null : target.browser,
+        ...(session.state.device && { device: session.state.device }),
+        actions,
+      })
+    }
     try {
       const begin = (port: AgentPort, driver: AgentDriver) => work({ session, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false })
       const { app } = target
@@ -832,18 +975,7 @@ export class Automation {
       this.add(session, 'erro', failure)
     } finally {
       this.patch(session, { running: false })
-      this.store.addRun({
-        kind: 'agente',
-        title: goal.slice(0, 200),
-        startedAt: new Date(started).toISOString(),
-        durationMs: Date.now() - started,
-        ok: failure === null,
-        message: failure,
-        ...source(),
-        browser: target.app ? null : target.browser,
-        ...(session.state.device && { device: session.state.device }),
-        actions,
-      })
+      session.record?.(failure)
     }
   }
 
@@ -865,6 +997,7 @@ export class Automation {
     for (let turn = 0; turn < turns; turn++) {
       if (signal.aborted) throw new Cancelled()
       if (closing) return askedToEnd
+      await this.waitForMoney(session, signal)
       closing = session.state.concluding
       if (closing) history.push('O usuário pediu para concluir agora. Não faça mais ações. Se o cenário atual já foi verificado, envie "teste" com o nome dele. Responda com "concluido": true.')
       this.patch(session, { turn: turn + 1 })

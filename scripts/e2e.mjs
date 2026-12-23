@@ -1,5 +1,5 @@
 // Roda todos os testes de ponta a ponta. No Linux, em três partes ao mesmo tempo, cada uma com a sua tela virtual:
-// na mesma tela, as janelas disputam o foco e tudo fica mais lento. Nos outros sistemas, um arquivo por vez.
+// na mesma tela, as janelas disputam o foco e tudo fica mais lento. Com mais de dois aplicativos por parte, os testes de agentes em paralelo perdem o prazo. Nos outros sistemas, um arquivo por vez.
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -9,7 +9,7 @@ const parts = process.platform === 'linux' ? 3 : 1
 
 const run = (part) =>
   new Promise((resolve) => {
-    const args = [vitest, 'run', 'test/e2e', `--shard=${part}/${parts}`]
+    const args = [vitest, 'run', 'test/e2e', `--shard=${part}/${parts}`, ...(parts > 1 ? ['--maxWorkers=2'] : [])]
     const child = parts > 1 ? spawn('xvfb-run', ['-a', process.execPath, ...args]) : spawn(process.execPath, args)
     const output = []
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => output.push(chunk))

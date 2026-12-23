@@ -46,6 +46,7 @@ deleted and the capability is recorded in the change archive only.
 ```ops
 append-requirement event: Quando a conexão informa só o consumo e o usuário informou o preço do modelo, o sistema deve calcular o custo por eles e apresentá-lo como estimativa.
 append-requirement event: Quando o usuário consulta o gasto do mês, o sistema deve mostrar o total, o limite e o valor de cada conexão, com as execuções de custo desconhecido.
-append-criterion [verified] O gasto do mês soma as execuções terminadas e as que estão em andamento, sem contar uma duas vezes — verified by `test/spending.test.ts`
+append-requirement event: Quando a IA responde, o sistema deve gravar o custo da resposta na hora.
+append-criterion [verified] O gasto do mês soma cada resposta uma vez e continua certo depois de fechar o aplicativo e na virada do mês — verified by `test/spending.test.ts`
 bump-version minor
 ```

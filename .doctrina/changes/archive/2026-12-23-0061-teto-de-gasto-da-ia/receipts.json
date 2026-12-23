@@ -1,0 +1,36 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Regras dos limites, custo pelo preço informado, soma do mês e parada do agente",
+      "kind": "run",
+      "command": "npx vitest run test/spending.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 85259,
+      "fingerprint": "3a2896f1d66e8cf5c68098f3435ae14099a53105661bab7e02a29d1f033b2f3c",
+      "at": "2026-12-23T13:51:11.249Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Limites e preços em Configurações, avisos e decisão no painel do agente, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-spending.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 38467,
+      "fingerprint": "3a2896f1d66e8cf5c68098f3435ae14099a53105661bab7e02a29d1f033b2f3c",
+      "at": "2026-12-23T13:51:49.732Z",
+      "runs": 1
+    }
+  },
+  "findings": {
+    "file": "16bd535b2b8cde2ec753b7836fa8824c9a21c35546ca115e5a90696b0018c328",
+    "confirmed": 0,
+    "at": "2026-12-23T13:49:45.927Z"
+  }
+}

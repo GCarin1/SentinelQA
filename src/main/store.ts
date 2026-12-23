@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { SpendSource } from '../shared/spending'
 import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
@@ -131,6 +132,13 @@ export class Store {
       );
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
+    // Cada resposta da IA entra aqui na hora: fechar o aplicativo ou virar o mês não perde o gasto.
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'spending'").get())
+      this.db.exec(`
+        CREATE TABLE spending (at TEXT NOT NULL, work TEXT NOT NULL, connector TEXT NOT NULL, cost REAL);
+        INSERT INTO spending SELECT started_at, 'antes-' || id, json_extract(data, '$.connector'), json_extract(data, '$.costUsd')
+          FROM runs WHERE json_extract(data, '$.connector') IS NOT NULL;
+      `)
     // Banco criado antes da exportação para Jira e Businessmap.
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('bugs') WHERE name = 'links'").get()) {
       this.db.exec("ALTER TABLE bugs ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
@@ -161,6 +169,10 @@ export class Store {
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
+  }
+
+  get isOpen(): boolean {
+    return this.db.isOpen
   }
 
   close(): void {
@@ -661,6 +673,27 @@ export class Store {
 
   addRun(run: Omit<Run, 'id'>): void {
     this.db.prepare('INSERT INTO runs (started_at, data) VALUES (?, ?)').run(run.startedAt, JSON.stringify(run))
+  }
+
+  /** Anota uma resposta da IA. O custo null é desconhecido. */
+  addSpending(work: string, connector: string, cost: number | null): void {
+    this.db.prepare('INSERT INTO spending (at, work, connector, cost) VALUES (?, ?, ?, ?)').run(new Date().toISOString(), work, connector, cost)
+  }
+
+  /** Dólares que a IA custou desde uma data, só das respostas com custo conhecido. */
+  spentSince(since: string): number {
+    return (this.db.prepare('SELECT TOTAL(cost) AS spent FROM spending WHERE at >= ?').get(since) as { spent: number }).spent
+  }
+
+  /** Gasto de cada conexão desde uma data. `unpriced` conta as execuções com alguma resposta sem custo conhecido. */
+  spendingSince(since: string): SpendSource[] {
+    return this.db
+      .prepare(
+        `SELECT connector AS name, COUNT(DISTINCT work) AS runs, SUM(cost) AS costUsd, COUNT(DISTINCT CASE WHEN cost IS NULL THEN work END) AS unpriced
+         FROM spending WHERE at >= ? GROUP BY connector ORDER BY costUsd IS NULL, costUsd DESC`,
+      )
+      .all(since)
+      .map((row) => ({ ...row })) as unknown as SpendSource[]
   }
 
   runs(since: string): Run[] {

@@ -10,6 +10,7 @@ import { toProblems } from '../shared/security'
 import { hasSecretPath, safeUrl } from '../shared/security-rules'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
+import { checkPrices, checkSpendLimits } from '../shared/spending'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
@@ -353,6 +354,7 @@ async function createWindow(): Promise<void> {
   }
   const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
     const { connector, model } = selected(ai)
+    automation.spending.check(connector)
     const started = Date.now()
     const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> & Partial<Pick<Run, 'context'>> = {}) =>
       store.addRun({
@@ -364,7 +366,7 @@ async function createWindow(): Promise<void> {
         message,
         connector: connector.name,
         model: answer.model ?? (model || null),
-        costUsd: answer.costUsd ?? null,
+        costUsd: automation.spending.add(randomUUID(), connector, model, { costUsd: answer.costUsd ?? null, ...(answer.usage && { usage: answer.usage }) }),
         ...(answer.estimatedTokens !== undefined && { estimatedTokens: answer.estimatedTokens }),
         ...(answer.usage && { usage: answer.usage }),
         ...(answer.context && { context: answer.context }),
@@ -719,6 +721,8 @@ async function createWindow(): Promise<void> {
     },
     concludeAgent: async (id) => automation.conclude(id),
     resumeAgent: async (id) => automation.resume(id),
+    continueAgent: async (id, choice) => automation.continue(id, choice),
+    spending: async () => automation.spending.view(),
     async stopAgent(id) {
       const agent = automation.agents.find((item) => item.id === id)
       automation.stopAgent(id)
@@ -1066,10 +1070,17 @@ async function createWindow(): Promise<void> {
           if (modelLabel(client, choice) !== modelLabel(client, before[client] ?? NO_IDE_MODEL)) haltIde(client)
         }
       }
-      if (!patch.environments) return applySettings(patch)
+      if (patch.spendLimits) patch = { ...patch, spendLimits: checkSpendLimits(patch.spendLimits) }
+      if (patch.prices) patch = { ...patch, prices: checkPrices(patch.prices) }
+      const apply = (next: Partial<Settings>): Settings => {
+        const saved = applySettings(next)
+        if (next.spendLimits || next.prices) automation.limitsChanged()
+        return saved
+      }
+      if (!patch.environments) return apply(patch)
       const environments = checkEnvironments(patch.environments)
       const chosen = patch.environment ?? store.settings().environment
-      return applySettings({ ...patch, environments, environment: environments.some(({ name }) => name === chosen) ? chosen : '' })
+      return apply({ ...patch, environments, environment: environments.some(({ name }) => name === chosen) ? chosen : '' })
     },
     version: async () => app.getVersion(),
     checkUpdate: () => updater.check(),
@@ -1103,7 +1114,7 @@ async function createWindow(): Promise<void> {
     scheduler.stop()
     ide.stop()
     desk.stop()
-    automation.stopAll()
+    automation.close()
     browser.view.webContents?.close()
     store.close()
     // O auxiliar não fica aberto no celular. Um cabo solto não pode prender o encerramento.

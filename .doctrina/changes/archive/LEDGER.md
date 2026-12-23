@@ -59,3 +59,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0041-versionamento-e-linhagem — Versionamento e linhagem (specs: versionamento ADDED)
 - 2026-12-23 — 0043-acessibilidade-nos-testes — Acessibilidade nos testes (specs: testes MODIFIED)
 - 2026-12-23 — 0042-analise-de-seguranca-passiva — Análise de segurança passiva (specs: seguranca ADDED)
+- 2026-12-23 — 0061-teto-de-gasto-da-ia — Teto de gasto da IA (specs: modo-agente MODIFIED, observabilidade MODIFIED)

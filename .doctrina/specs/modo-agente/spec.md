@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 ## Purpose
 
@@ -46,6 +46,10 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando a pessoa entra no sistema durante a espera, o sistema deve manter esse login nos cenários seguintes da mesma execução, sem gravá-lo em disco.
 - Quando o usuário escolhe um aplicativo Android em vez de um site, o sistema deve permitir que o agente o use no celular conectado e salve um teste por cenário.
 - Quando o agente observa um defeito em um aplicativo, o sistema deve anotá-lo na conversa, com a severidade, sem criar um bug.
+- Quando o usuário define um limite de gasto por execução ou por mês, o sistema deve avisar no agente quando 80% dele for usado.
+- Quando um limite de gasto é alcançado, o agente deve parar antes do próximo pedido à IA e esperar que o usuário escolha entre aumentar o limite, continuar só aquela execução ou parar com o que já foi salvo.
+- Quando o limite do mês foi alcançado, o sistema deve recusar com o motivo um novo pedido a uma conexão cobrada e permitir o uso de um modelo local.
+- Quando o mês vira com um agente parado no limite do mês, o agente deve seguir sem a ação do usuário.
 
 ### State-driven
 
@@ -64,6 +68,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O sistema não deve ler a página enquanto a pessoa entra, nem enviar à IA o que ela digitou ou as chamadas que falharam nesse período.
 - O agente não deve abrir um aplicativo diferente do escolhido, nem enviar à IA o que aparece em outros aplicativos do celular.
 - O sistema não deve enviar à IA o que está escrito em um campo de senha do aplicativo.
+- O sistema não deve retomar um agente parado no limite de gasto por uma orientação ou por um pedido para concluir.
+- O sistema não deve tratar um custo desconhecido como zero; deve dizer que ele não conta no limite.
 
 ## Acceptance criteria
 
@@ -96,6 +102,9 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 27. [verified] O elemento achado depois de rolar entra no teste com a rolagem até ele — verified by `test/e2e-android-agent.test.ts`
 28. [verified] Abrir outro aplicativo é recusado com o motivo — verified by `test/e2e-android-agent.test.ts`
 29. [verified] A senha e o conteúdo de outros aplicativos ficam fora do pedido à IA — verified by `test/app-agent.test.ts`, `test/e2e-android-agent.test.ts`
+30. [verified] No limite, nenhum pedido a mais chega à IA até o usuário decidir, e cada escolha tem o efeito descrito — verified by `test/spending.test.ts`
+31. [verified] O usuário define os limites na tela, vê o aviso de 80%, a parada e continua o agente — verified by `test/e2e-spending.test.ts`
+32. [verified] Com o mês esgotado, agente, texto de bug e correção por IA são recusados, e o modelo local passa — verified by `test/spending.test.ts` and `test/e2e-spending.test.ts`
 
 ## Maturity
 

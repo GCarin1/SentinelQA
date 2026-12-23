@@ -1,0 +1,108 @@
+{
+  "change": "0061-teto-de-gasto-da-ia",
+  "title": "Teto de gasto da IA",
+  "lane": "product",
+  "why": "Teto de gasto da IA por execução e por mês, em dólares: avisa em 80% e pausa perguntando em 100%",
+  "requirements": [
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o usuário define um limite de gasto por execução ou por mês, o sistema deve avisar no agente quando 80% dele for usado."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando um limite de gasto é alcançado, o agente deve parar antes do próximo pedido à IA e esperar que o usuário escolha entre aumentar o limite, continuar só aquela execução ou parar com o que já foi salvo."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o limite do mês foi alcançado, o sistema deve recusar com o motivo um novo pedido a uma conexão cobrada e permitir o uso de um modelo local."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve retomar um agente parado no limite de gasto por uma orientação ou por um pedido para concluir."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve tratar um custo desconhecido como zero; deve dizer que ele não conta no limite."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o mês vira com um agente parado no limite do mês, o agente deve seguir sem a ação do usuário."
+    },
+    {
+      "capability": "observabilidade",
+      "requirement": "Quando a conexão informa só o consumo e o usuário informou o preço do modelo, o sistema deve calcular o custo por eles e apresentá-lo como estimativa."
+    },
+    {
+      "capability": "observabilidade",
+      "requirement": "Quando o usuário consulta o gasto do mês, o sistema deve mostrar o total, o limite e o valor de cada conexão, com as execuções de custo desconhecido."
+    },
+    {
+      "capability": "observabilidade",
+      "requirement": "Quando a IA responde, o sistema deve gravar o custo da resposta na hora."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "modo-agente",
+      "criterion": "No limite, nenhum pedido a mais chega à IA até o usuário decidir, e cada escolha tem o efeito descrito",
+      "proof": "test/spending.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O usuário define os limites na tela, vê o aviso de 80%, a parada e continua o agente",
+      "proof": "test/e2e-spending.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Com o mês esgotado, agente, texto de bug e correção por IA são recusados, e o modelo local passa",
+      "proof": "test/spending.test.ts"
+    },
+    {
+      "capability": "observabilidade",
+      "criterion": "O gasto do mês soma cada resposta uma vez e continua certo depois de fechar o aplicativo e na virada do mês",
+      "proof": "test/spending.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Regras dos limites, custo pelo preço informado, soma do mês e parada do agente",
+      "kind": "run",
+      "command": "npx vitest run test/spending.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Limites e preços em Configurações, avisos e decisão no painel do agente, e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-spending.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "test/**",
+      "src/renderer/src/**",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

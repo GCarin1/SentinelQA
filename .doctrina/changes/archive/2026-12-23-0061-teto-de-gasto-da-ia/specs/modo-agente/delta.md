@@ -49,8 +49,9 @@ append-requirement event: Quando um limite de gasto é alcançado, o agente deve
 append-requirement event: Quando o limite do mês foi alcançado, o sistema deve recusar com o motivo um novo pedido a uma conexão cobrada e permitir o uso de um modelo local.
 append-requirement unwanted: O sistema não deve retomar um agente parado no limite de gasto por uma orientação ou por um pedido para concluir.
 append-requirement unwanted: O sistema não deve tratar um custo desconhecido como zero; deve dizer que ele não conta no limite.
+append-requirement event: Quando o mês vira com um agente parado no limite do mês, o agente deve seguir sem a ação do usuário.
 append-criterion [verified] No limite, nenhum pedido a mais chega à IA até o usuário decidir, e cada escolha tem o efeito descrito — verified by `test/spending.test.ts`
 append-criterion [verified] O usuário define os limites na tela, vê o aviso de 80%, a parada e continua o agente — verified by `test/e2e-spending.test.ts`
-append-criterion [verified] Com o mês esgotado, agente, texto de bug e correção por IA são recusados, e o modelo local passa — verified by `test/spending.test.ts`
+append-criterion [verified] Com o mês esgotado, agente, texto de bug e correção por IA são recusados, e o modelo local passa — verified by `test/spending.test.ts` and `test/e2e-spending.test.ts`
 bump-version minor
 ```

@@ -17,6 +17,7 @@ import { ContextSettings } from './ContextSettings'
 import { checkConnectors } from './AiSelect'
 import { IdeSettings } from './IdeSettings'
 import { UpdateButton } from './UpdateBar'
+import { PriceForm, SpendSettings } from './SpendSettings'
 import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 import { Badge, type Tone } from './ui/Badge'
@@ -156,6 +157,7 @@ export function SettingsPage({ openData, settings, save, reload, update, notify 
             </select>
           </label>
         )}
+        {needsKey(id) && model && <PriceForm key={model} connector={id} model={model} settings={settings} reload={reload} />}
       </div>
     )
   }
@@ -185,6 +187,7 @@ export function SettingsPage({ openData, settings, save, reload, update, notify 
                 <RefreshCw size={14} className={connectors ? undefined : 'spin'} aria-hidden /> Verificar de novo
               </button>
             </div>
+            <SpendSettings settings={settings} reload={reload} notify={notify} round={round} />
             <IdeSettings settings={settings} save={save} reload={reload} round={round} changed={check} notify={notify} />
             {(settings.ideOnly ? [] : CONNECTOR_GROUPS).map(({ title, hint, ids }) => (
               <div key={title} className="connector-group">

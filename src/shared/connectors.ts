@@ -37,6 +37,9 @@ export const CONNECTOR_GROUPS: { title: string; hint: string; ids: Exclude<Conne
   },
 ]
 
+/** Roda no computador ou na rede da pessoa, sem cobrança por uso. */
+export const isLocal = (id: ConnectorId): boolean => id === 'ollama' || id === 'lmstudio'
+
 export const needsKey = (id: ConnectorId): id is KeyId => id === 'anthropic' || id === 'openai'
 /** Conexões em que o endereço do servidor pode mudar. */
 export const hasEndpoint = (id: ConnectorId): id is Exclude<ApiConnectorId, 'anthropic'> =>

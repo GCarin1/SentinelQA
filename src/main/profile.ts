@@ -67,8 +67,8 @@ export function exportProfile(store: Store): Uint8Array {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
-  // A pasta do cofre, a última página, o agendamento e os servidores de IA só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, project: _project, projects: _projects, ...preferences } = settings
+  // A pasta do cofre, a última página, o agendamento, os servidores de IA, os limites de gasto e os preços só valem neste computador.
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, project: _project, projects: _projects, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),

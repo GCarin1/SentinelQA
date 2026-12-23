@@ -1,3 +1,4 @@
+import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
 import type { ItemChange } from './changes'
 import type { BranchView, Change, Choice, Commit, Discarded, PublishPreview, TestLineage, VersionsView } from './versions'
 import type { AndroidApp, AndroidFrame, AndroidInput, AndroidState, AppScreen } from './android'
@@ -196,6 +197,10 @@ export interface Settings {
   ideModels: Record<string, IdeModel>
   /** Teto de tokens de cada pedido de IA. */
   contextLimits: ContextLimits
+  /** Tetos de gasto com IA, em dólar. */
+  spendLimits: SpendLimits
+  /** Preço de cada modelo por chave de API, por `priceKey`. */
+  prices: Record<string, Price>
   /** Última resposta do Claude Code sobre a conexão: consultar de novo abriria o programa dele. */
   claudeConnected: boolean
   /** Endereço do servidor de cada conexão por API ou modelo local. */
@@ -250,6 +255,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ideOnly: false,
   ideModels: {},
   contextLimits: DEFAULT_LIMITS,
+  spendLimits: NO_SPEND_LIMITS,
+  prices: {},
   claudeConnected: false,
   endpoints: DEFAULT_ENDPOINTS,
   viewport: null,
@@ -405,6 +412,14 @@ export interface AgentState {
   running: boolean
   /** O que a pessoa precisa fazer no navegador para o agente continuar. */
   waiting: string | null
+  /** O teto de gasto que parou o agente, quando é isso que ele espera. */
+  paused: SpendKind | null
+  /** Quanto a IA já custou nesta execução. Null é desconhecido. */
+  costUsd: number | null
+  /** Pedidos à IA sem custo conhecido, que não contam no limite. */
+  unpriced: number
+  /** Tetos que valem para este agente. */
+  gauges: SpendGauge[]
   entries: AgentEntry[]
   /** Testes que este agente salvou. */
   testIds: number[]
@@ -592,6 +607,10 @@ export interface Api {
   concludeAgent(id: number): Promise<void>
   /** A pessoa terminou o que o agente pediu, e ele continua. */
   resumeAgent(id: number): Promise<void>
+  /** Decide o que fazer com um agente parado no teto de gasto. */
+  continueAgent(id: number, choice: SpendChoice): Promise<void>
+  /** Gasto com IA deste mês. */
+  spending(): Promise<SpendingView>
   stopAgent(id: number): Promise<void>
   removeAgent(id: number): Promise<void>
   /** O que o formulário de um projeto novo sugere. */
