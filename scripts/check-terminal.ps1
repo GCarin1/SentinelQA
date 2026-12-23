@@ -30,3 +30,10 @@ Invoke-Expression $script
 & node (Join-Path $PSScriptRoot 'check-install.mjs') $Version $program
 if ($LASTEXITCODE -ne 0) { throw 'A versão instalada pelo terminal não abriu.' }
 Write-Host 'O terminal instalou a versão publicada.'
+
+# Quem desinstala e instala logo em seguida: o desinstalador ainda está apagando quando o comando começa.
+Start-Process (Join-Path (Split-Path $program) 'Uninstall SentinelQA.exe') -ArgumentList '/S'
+Invoke-Expression $script
+& node (Join-Path $PSScriptRoot 'check-install.mjs') $Version $program
+if ($LASTEXITCODE -ne 0) { throw 'A versão reinstalada logo depois de desinstalar não abriu.' }
+Write-Host 'O terminal reinstalou durante a desinstalação.'

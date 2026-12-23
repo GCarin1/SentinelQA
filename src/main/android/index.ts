@@ -39,7 +39,7 @@ interface Options {
   folder: string
   /** Null enquanto o emulador próprio não é oferecido (mudança 0059, em pausa). */
   emulatorFolder: string | null
-  files: HelperFiles
+  files: () => HelperFiles
   request: Request
   /** Reduz a captura para mostrar na janela. */
   toFrame: (png: Buffer) => AndroidFrame
@@ -355,8 +355,8 @@ export class Android {
     const adb = this.adb!
     if (serial !== this.state.serial) this.forget()
     this.update({ serial, link: 'conectando', problem: null })
-    const helper = new Helper(adb, serial, this.options.files)
     try {
+      const helper = new Helper(adb, serial, this.options.files())
       // O encerramento do auxiliar anterior não pode alcançar o novo.
       await this.stopping
       const [sdk, release] = (await adb.run(['-s', serial, 'shell', 'getprop ro.build.version.sdk; getprop ro.build.version.release'])).split(/\r?\n/)

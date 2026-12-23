@@ -5,7 +5,7 @@
 **Implementation:** planned — especificado antes do código
 **Realizes:** SC6
 **Last updated:** 2026-12-22
-**Version:** 0.6.0
+**Version:** 0.7.0
 
 ## Purpose
 
@@ -35,6 +35,8 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 - Quando o usuário executa o comando de instalação no Terminal do Mac, o sistema deve baixar a versão do canal escolhido, conferir o SHA256 e instalar sem administrador.
 - Quando a versão nova é aplicada no Mac, o sistema deve trocar o aplicativo só depois de ele fechar e voltar à versão anterior se a troca falhar.
 - Quando a versão traz um instalador de Apple Silicon que não foi aberto em um Mac com esse processador, as notas devem dizer isso.
+- Quando o usuário instala pelo terminal do Windows com uma desinstalação em andamento, o sistema deve esperar que ela termine antes de instalar.
+- Quando a instalação pelo terminal do Windows termina, o sistema deve conferir os arquivos essenciais e informar o que falta.
 
 ### Unwanted-behavior (must-not)
 
@@ -43,6 +45,7 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 - O sistema não deve reiniciar para atualizar sem o pedido do usuário nem com um agente ou teste em execução.
 - O sistema não deve oferecer uma versão que não tem instalador para o sistema e o processador do usuário.
 - O sistema não deve instalar no Mac um download cujo SHA256 não confere com o publicado.
+- O sistema não deve deixar de abrir porque faltam os arquivos usados só no Android.
 
 ## Acceptance criteria
 
@@ -60,6 +63,8 @@ Publica versões do SentinelQA no GitHub e as entrega ao usuário dentro do apli
 12. [verified] Cada sistema e processador só recebe uma versão que tem o instalador dele — verified by `test/updates.test.ts`
 13. [unverified] Antes de cada publicação, o aplicativo instala e abre em um Mac com Intel, e o instalador de Apple Silicon tem a assinatura, o processador e a versão conferidos.
 14. [verified] As notas dizem que o instalador de Apple Silicon não foi aberto antes de publicar — verified by `test/release.test.ts`
+15. [unverified] No Windows, o comando de instalação executado logo depois de desinstalar deixa um aplicativo que abre.
+16. [verified] Sem os arquivos de fora do pacote, o aplicativo pede para instalar de novo em vez de mostrar o erro do arquivo — verified by `test/installed.test.ts`
 
 ## Maturity
 

@@ -47,14 +47,48 @@ function Install-SentinelQA {
             Write-Host 'SHA256 conferido'
         }
 
-        Write-Host 'Instalando'
-        $process = Start-Process $file -ArgumentList '/S' -PassThru -Wait
-        if ($process.ExitCode -ne 0) { throw "O instalador terminou com o código $($process.ExitCode)." }
+        $folder = Join-Path $env:LOCALAPPDATA 'Programs\SentinelQA'
+        for ($attempt = 1; ; $attempt++) {
+            Wait-Uninstall $folder
+            Write-Host 'Instalando'
+            $process = Start-Process $file -ArgumentList '/S' -PassThru -Wait
+            if ($process.ExitCode -ne 0) { throw "O instalador terminou com o código $($process.ExitCode)." }
+            Wait-Uninstall $folder
+            $missing = Get-MissingFile $folder
+            if (-not $missing) { break }
+            if ($attempt -ge 2) { throw "A instalação ficou incompleta: falta $missing. Confira se o antivírus bloqueou o SentinelQA e repita o comando." }
+            Write-Host 'Faltaram arquivos. Instalando de novo'
+        }
         Write-Host "SentinelQA $version instalado. Abra pelo menu Iniciar."
     }
     finally {
         Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+# O desinstalador do Windows responde antes de terminar e continua apagando a pasta, por uma cópia dele na pasta temporária.
+function Wait-Uninstall([string]$Folder) {
+    for ($second = 0; $second -lt 120; $second++) {
+        try {
+            $running = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+                ($_.CommandLine -and $_.CommandLine.IndexOf("_?=$Folder", [StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+                $_.ExecutablePath -eq (Join-Path $Folder 'Uninstall SentinelQA.exe')
+            })
+        }
+        catch { return } # Sem permissão para ver os processos: a conferência dos arquivos continua valendo.
+        if ($running.Count -eq 0) { return }
+        if ($second -eq 0) { Write-Host 'Esperando a desinstalação terminar. Se houver uma janela dela aberta, responda.' }
+        Start-Sleep -Seconds 1
+    }
+    throw 'A desinstalação do SentinelQA ainda está aberta. Termine ou cancele e repita o comando.'
+}
+
+# Devolve o primeiro arquivo essencial que falta, ou nada.
+function Get-MissingFile([string]$Folder) {
+    $modules = Join-Path $Folder 'resources\app.asar.unpacked\node_modules'
+    $needed = @((Join-Path $Folder 'SentinelQA.exe'), (Join-Path $Folder 'resources\app.asar'), $modules)
+    if (Test-Path $modules) { $needed += Get-ChildItem $modules -Directory | ForEach-Object { Join-Path $_.FullName 'package.json' } }
+    $needed | Where-Object { -not (Test-Path $_) } | Select-Object -First 1
 }
 
 function Invoke-Tool([string]$Name, [string[]]$Arguments) {

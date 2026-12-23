@@ -1,0 +1,69 @@
+{
+  "change": "0066-reinstalar-terminal-logo-depois",
+  "title": "Reinstalar pelo terminal logo depois de desinstalar",
+  "lane": "product",
+  "why": "Reinstalar pelo terminal logo depois de desinstalar deixa o SentinelQA sem arquivos e ele não abre: o instalador precisa esperar a desinstalação e conferir os arquivos, e a falta do componente do Android não pode impedir a abertura",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando o usuário instala pelo terminal do Windows com uma desinstalação em andamento, o sistema deve esperar que ela termine antes de instalar."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando a instalação pelo terminal do Windows termina, o sistema deve conferir os arquivos essenciais e informar o que falta."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "O sistema não deve deixar de abrir porque faltam os arquivos usados só no Android."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "Sem os arquivos de fora do pacote, o aplicativo pede para instalar de novo em vez de mostrar o erro do arquivo",
+      "proof": "test/installed.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Aplicativo abre sem o auxiliar do Android e pede para reinstalar",
+      "kind": "run",
+      "command": "npx vitest run test/installed.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Instalador do terminal espera a desinstalação e confere os arquivos",
+      "kind": "run",
+      "command": "npx vitest run test/release.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/installed.ts",
+      "src/main/index.ts",
+      "src/main/android/index.ts",
+      "test/installed.test.ts",
+      "scripts/install.ps1",
+      "scripts/check-terminal.ps1"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

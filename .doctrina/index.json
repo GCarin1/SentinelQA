@@ -67,7 +67,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -1380,6 +1380,20 @@
         "id": "0065-gerar-instalador-mac-apple",
         "title": "Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub",
         "path": ".doctrina/changes/archive/2026-12-23-0065-gerar-instalador-mac-apple",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0066-reinstalar-terminal-logo-depois",
+        "title": "Reinstalar pelo terminal logo depois de desinstalar",
+        "path": ".doctrina/changes/archive/2026-12-23-0066-reinstalar-terminal-logo-depois",
         "status": "applied",
         "applied": "2026-12-23",
         "specs_affected": [

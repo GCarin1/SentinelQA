@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
@@ -15,7 +14,7 @@ import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugTex
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
 import { AppCapture } from './android/capture'
-import type { HelperFiles } from './android/helper'
+import { helperFiles, lacksFiles, REINSTALL } from './installed'
 import { createApiConnectors } from './agents/api'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
@@ -84,15 +83,6 @@ const secretOwners = ({ endpoints, jira, businessmap }: Settings): Record<Secret
   jira: `${siteOrigin(jira.site)} ${jira.email}`,
   businessmap: siteOrigin(businessmap.site),
 })
-
-/** O adb precisa de arquivos de verdade, fora do pacote do aplicativo. */
-function helperFiles(): HelperFiles {
-  const require = createRequire(__filename)
-  const manifest = require.resolve('appium-uiautomator2-server/package.json')
-  const { version } = require(manifest) as { version: string }
-  const folder = join(dirname(manifest).replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked'), 'apks')
-  return { version, server: join(folder, `appium-uiautomator2-server-v${version}.apk`), test: join(folder, 'appium-uiautomator2-server-debug-androidTest.apk') }
-}
 
 /** Captura do celular no tamanho da janela. Uma tela protegida chega toda preta, e não vira imagem. */
 function toFrame(png: Buffer): AndroidFrame {
@@ -240,7 +230,7 @@ async function createWindow(): Promise<void> {
     folder: join(app.getPath('userData'), 'android'),
     // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
     emulatorFolder: process.env['SENTINELQA_EMULADOR'] ? join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador') : null,
-    files: helperFiles(),
+    files: () => helperFiles(__filename),
     request,
     toFrame,
     toJpeg: (png) => nativeImage.createFromBuffer(png).toJPEG(90),
@@ -1251,7 +1241,7 @@ if (!app.requestSingleInstanceLock()) {
       return createWindow()
     })
     .catch((error: Error) => {
-      dialog.showErrorBox('O SentinelQA não conseguiu iniciar', error.message)
+      dialog.showErrorBox('O SentinelQA não conseguiu iniciar', lacksFiles(error) ? `${REINSTALL}\n\n${error.message}` : error.message)
       app.exit(1)
     })
 }
