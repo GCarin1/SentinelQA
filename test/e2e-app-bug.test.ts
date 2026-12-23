@@ -120,6 +120,13 @@ it('com outro aplicativo ou as notificações na frente, sai sem imagem e diz o 
   expect(await report().locator('.shots img').count()).toBe(0)
   await discard()
   phone.shade = false
+  // Tela dividida: o foco é do aplicativo, mas a captura traria o outro.
+  phone.beside = 'exemplo.agenda'
+  await reportScreen()
+  await report().getByText(NO_IMAGE.outro).waitFor()
+  expect(await report().locator('.shots img').count()).toBe(0)
+  await discard()
+  phone.beside = ''
 })
 
 it('uma tela protegida sai sem imagem, com o motivo', async () => {
@@ -133,9 +140,9 @@ it('uma tela protegida sai sem imagem, com o motivo', async () => {
 
 it('avisa que o aplicativo fechou e relata com a última tela e o registro dele', async () => {
   phone.screen = 'carrinho'
-  const looks = () => phone.commands.filter((line) => line.endsWith('grep mCurrentFocus; true')).length
+  const looks = () => phone.commands.filter((line) => line.includes('mCurrentFocus') && line.includes('tail')).length
   const start = looks()
-  await until(() => expect(looks()).toBeGreaterThan(start + 1))
+  await until(() => expect(looks()).toBeGreaterThan(start + 4))
   const stored = () => readdirSync(sentinel.dir, { recursive: true }).filter((name) => /tela\.png$/.test(String(name))).length
   const before = stored()
   phone.crash('dado da agenda', 'exemplo.agenda')
@@ -220,6 +227,7 @@ it('um teste que falhou abre o relato com a tela, os passos e o aparelho, sem a 
       { action: 'ver-elemento', target: target('Conta', 'conta') },
     ],
   })
+  phone.leaky = true
   await button('Testes').click()
   await sentinel.openItem('Entra na conta')
   await ui.locator('.detail-head').getByRole('button', { name: 'Executar', exact: true }).click()
@@ -228,10 +236,22 @@ it('um teste que falhou abre o relato com a tela, os passos e o aparelho, sem a 
   await button('Relatar bug').click()
   await report().waitFor()
   const text = await report().innerText()
-  for (const part of ['Entra na conta', 'E preencho "Senha" com a senha de teste', 'Nimbo X2, Android 15', 'exemplo.loja.CarrinhoActivity', '3.5.0']) expect(text).toContain(part)
+  for (const part of ['Entra na conta', 'E preencho "Senha" com a senha de teste', 'Nimbo X2, Android 15', 'exemplo.loja.CarrinhoActivity', '3.5.0', 'senha a senha de teste recusada']) expect(text).toContain(part)
   expect(await measure((await report().locator('.shots img').first().getAttribute('src'))!)).toMatchObject({ width: WIDTH, height: HEIGHT })
   await button('Salvar bug').click()
   await ui.getByText(/Bug 3 salvo/).waitFor()
-  expect(JSON.stringify(await bugs())).not.toContain(hidden)
+  // No relato manual, a senha escrita na tela também sai do título e dos dados.
+  await button('Aplicativo').click()
+  phone.screen = 'carrinho'
+  await button('Inspecionar elemento').click()
+  await ui.getByText(/Imagem parada às/).waitFor()
+  await tap(100, 360)
+  await panel('Elemento').getByRole('button', { name: 'Relatar bug' }).click()
+  await report().waitFor()
+  expect(await report().getByLabel('Título').inputValue()).toBe('Problema em Senha a senha de teste recusada')
+  await button('Salvar bug').click()
+  await ui.getByText(/Bug 4 salvo/).waitFor()
+  expect(await bugs()).toHaveLength(4)
+  expect(JSON.stringify([await bugs(), await api('listTests')]).split(hidden)).toHaveLength(1 + [...JSON.stringify((await api<any[]>('listTests')).map(({ steps }) => steps)).matchAll(new RegExp(hidden, 'g'))].length)
   expect(sentinel.errors).toEqual([])
 }, 60_000)

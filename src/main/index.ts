@@ -244,6 +244,7 @@ async function createWindow(): Promise<void> {
     request,
     toFrame,
     toJpeg: (png) => nativeImage.createFromBuffer(png).toJPEG(90),
+    clean: (text) => automation.withoutSecrets()(text),
     crop(png, box) {
       const image = nativeImage.createFromBuffer(png)
       const size = image.getSize()

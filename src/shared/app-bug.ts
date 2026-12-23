@@ -9,6 +9,7 @@ export const APP_ELEMENT_IMAGE = 'elemento.png'
 export const NO_IMAGE = {
   outro: 'Sem imagem: o aplicativo não estava na frente, e a tela de outro não é guardada.',
   protegida: 'Sem imagem: o aplicativo protege esta tela contra captura.',
+  incerta: 'Sem imagem: não deu para confirmar que só o aplicativo estava na tela.',
   falhou: 'Sem imagem: o celular não devolveu a captura.',
   fechou: 'Sem imagem: o aplicativo fechou antes de o SentinelQA confirmar uma tela dele.',
   antiga: 'Sem imagem: esta execução é de uma versão anterior. Execute o teste de novo para incluir a tela.',
@@ -41,17 +42,61 @@ export function readFront(output: string, app: string): Front {
   }
 }
 
-/**
- * A tela é do aplicativo em teste, ou uma janela do Android sobre ele. Uma permissão pedida por outro aplicativo
- * e o aviso de erro de outro não servem. `crashed` diz se há um registro recente do fechamento dele.
- */
-export function ownScreen(screen: AppScreen, front: Front, app: string, crashed: boolean): boolean {
-  if (screen.package === app) return true
-  if (PERMISSION_WINDOW.test(screen.package)) return front.inTask
-  if (screen.package !== 'android') return false
-  const notice = crashNotice(screen)
-  return notice === 'fechou' ? crashed : notice === 'travou' && front.package === app
+interface Window {
+  title: string
+  owner: string
+  type: string
+  visible: boolean
 }
+
+/** Depois de um travamento, `dumpsys window` repete por horas as janelas daquele momento. Só valem as de agora. */
+export const nowOnScreen = (output: string): string => output.replace(/^WINDOW MANAGER LAST ANR[\s\S]*?(?=^WINDOW MANAGER )/gm, '')
+
+/** Lê as janelas de `dumpsys window`. Cada campo vale na primeira vez em que aparece no bloco da janela. */
+function readWindows(output: string): Window[] {
+  return nowOnScreen(output)
+    .split(/^\s*Window #\d+ (?=Window\{)/m)
+    .slice(1)
+    .map((block) => ({
+      title: /^Window\{\S+ u\d+ (.*?)\}?:?\s*$/m.exec(block)?.[1] ?? '',
+      owner: /\bpackage=([\w.]+)/.exec(block)?.[1] ?? '',
+      type: /\bty=(\w+)/.exec(block)?.[1] ?? '',
+      visible: (/\bisVisible=(\w+)/.exec(block) ?? /\bisReadyForDisplay\(\)=(\w+)/.exec(block))?.[1] === 'true',
+    }))
+}
+
+/** Telas, janelas flutuantes e avisos rápidos de aplicativos. O Android 8 usa os números. */
+const APP_WINDOW = /^(BASE_APPLICATION|APPLICATION|APPLICATION_STARTING|APPLICATION_OVERLAY|TOAST|PHONE|PRIORITY_PHONE|SYSTEM_ALERT|SYSTEM_OVERLAY|SYSTEM_ERROR|[123]|2002|2003|2005|2006|2007|2010|2038)$/
+/** O que o próprio Android desenha. */
+const NEUTRAL = /^android$|^com\.android\.systemui$|^io\.appium\./
+
+/**
+ * Por que a tela não pode entrar no relato, ou null quando nela só há o aplicativo em teste e as janelas do Android sobre ele.
+ * A captura pega a tela inteira: em tela dividida ou com uma janela flutuante, o outro aplicativo sairia junto.
+ */
+export function foreign(screen: AppScreen, front: Front, windows: string, app: string): 'outro' | 'incerta' | null {
+  const visible = readWindows(windows).filter((item) => item.visible)
+  if (!visible.length) return 'incerta'
+  // A tela inicial aparece atrás de um aviso de erro.
+  const home = /^HOME=([\w.]+)\//m.exec(windows)?.[1]
+  if (visible.some(({ owner, type }) => owner !== app && owner !== home && APP_WINDOW.test(type) && !NEUTRAL.test(owner) && !PERMISSION_WINDOW.test(owner))) return 'outro'
+  if (screen.package === app) return null
+  if (PERMISSION_WINDOW.test(screen.package)) return front.inTask ? null : 'outro'
+  // O título da janela de erro traz o processo que fechou ou travou.
+  const mine = visible.some(({ title }) => /^Application (?:Error|Not Responding): (\S+)$/.exec(title)?.[1]?.split(':')[0] === app)
+  return screen.package === 'android' && crashNotice(screen) && mine ? null : 'outro'
+}
+
+/** Corta em um espaço ou quebra de linha, para não deixar metade de um dado que o mascaramento reconheceria inteiro. */
+function shorten(text: string, size: number): string {
+  if (text.length <= size) return text
+  const part = text.slice(0, size)
+  const end = Math.max(part.lastIndexOf('\n'), part.lastIndexOf(' '))
+  return part.slice(0, end > size / 2 ? end : size).trimEnd()
+}
+
+/** Título de um relato. As senhas saem antes do corte. */
+export const elementTitle = ({ label, kind }: AppElement, clean: (text: string) => string): string => `Problema em ${shorten(clean(label || kind).replace(/\s+/g, ' '), 50)}`
 
 export function appElementInfo(element: AppElement): AppElementInfo {
   const { kind, label, className, resourceId, description, text, xpath, box } = element
@@ -62,12 +107,12 @@ export function appElementInfo(element: AppElement): AppElementInfo {
  * O fechamento mais recente do aplicativo, dos últimos 10 minutos. `log` vem de `logcat -b crash -v epoch`, e `now`,
  * do relógio do celular, em segundos. O que é de outro aplicativo é descartado aqui.
  */
-export function crashRecord(log: string, now: number, app: string, age = CRASH_AGE): { at: number; text: string } | null {
+export function crashRecord(log: string, now: number, app: string, age = CRASH_AGE, clean = (text: string) => text): { at: number; text: string } | null {
   interface Block { at: number; owner: string | null; lines: string[] }
   const open = new Map<string, Block>()
   const blocks: Block[] = []
   for (const row of log.split(/\r?\n/)) {
-    const [, seconds, pid, thread, tag, text = ''] = /^\s*(\d+)\.\d+\s+(\d+)\s+(\d+)\s+[A-Z]\s+(AndroidRuntime|DEBUG)\s*: ?(.*)$/.exec(row) ?? []
+    const [, seconds, pid, thread, tag, text = ''] = /^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+[A-Z]\s+(AndroidRuntime|DEBUG)\s*: ?(.*)$/.exec(row) ?? []
     if (!tag) continue
     // Dois aplicativos podem fechar juntos, com as linhas misturadas.
     const key = `${tag} ${pid} ${thread}`
@@ -90,8 +135,8 @@ export function crashRecord(log: string, now: number, app: string, age = CRASH_A
   const mine = blocks.filter(({ at, owner }) => owner === app && at >= now - Math.min(age, CRASH_AGE) && at <= now + 5)
   const last = mine.reduce<Block | null>((best, block) => (!best || block.at >= best.at ? block : best), null)
   if (!last) return null
-  const text = last.lines.join('\n').trim()
-  return { at: last.at, text: text.length > CRASH_LIMIT ? `${text.slice(0, CRASH_LIMIT - 10)}\n[cortado]` : text }
+  const text = clean(last.lines.join('\n').trim())
+  return { at: last.at, text: text.length > CRASH_LIMIT ? `${shorten(text, CRASH_LIMIT - 10)}\n[cortado]` : text }
 }
 
 /** Página, elemento e requisição não existem em um aplicativo: os dados dele ficam em `app`. */

@@ -1,0 +1,186 @@
+{
+  "change": "0058-relatar-bug-partir-aplicativo",
+  "title": "Relatar bug a partir do aplicativo Android",
+  "lane": "product",
+  "why": "Relatar bug a partir do aplicativo Android",
+  "requirements": [
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o aplicativo em uso fecha por um erro enquanto a página está aberta, o sistema deve avisar e oferecer o relato com a última tela dele."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "O sistema não deve gravar em disco a última tela do aplicativo antes de a pessoa salvar um bug."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário relata um bug da tela do aplicativo Android, o sistema deve preencher o relato com a captura, o aplicativo, a versão, a tela, o aparelho e a versão do Android."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário relata um bug a partir de um elemento inspecionado, o sistema deve usar a imagem parada da inspeção e incluir a imagem do elemento, o localizador, a posição e o tamanho."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o aplicativo em teste fechou por um erro, o sistema deve incluir no relato o registro desse fechamento."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o agente relata um defeito em um aplicativo, o sistema deve criar o bug com a tela, os dados do aparelho e os passos do cenário até ali."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve guardar no bug a tela, os elementos ou o registro de outro aplicativo do celular."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve incluir nos passos nem nos dados técnicos do relato o que foi digitado em um campo de senha do aplicativo."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve enviar à IA a captura da tela do celular."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O fechamento por erro aparece na página, e o relato aberto por ele traz a última tela e o registro",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O relato da tela e o do elemento inspecionado abrem com captura, aplicativo, versão, tela, aparelho e localizador, e só a confirmação salva o bug",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "A captura do bug tem a resolução do celular, e a do elemento tem o tamanho dele",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Com outro aplicativo na frente, o relato sai sem imagem e sem elementos, com o motivo",
+      "proof": "test/app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Uma tela protegida contra captura gera o relato sem imagem, com o motivo",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O registro do fechamento traz só o aplicativo em teste e cabe no limite de tamanho",
+      "proof": "test/app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Com o mascaramento ativo, nenhum segredo dos passos, do elemento ou do registro aparece na exportação, no pedido à IA nem no perfil",
+      "proof": "test/app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Um teste de aplicativo que falhou abre o relato com a tela, os passos e o aparelho, sem a senha usada",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "A área coberta na captura do celular sai opaca no arquivo salvo e na exportação",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O reteste abre o aplicativo sem limpar os dados e avisa quando a versão mudou",
+      "proof": "test/e2e-app-bug.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Bugs de navegador continuam com o mesmo texto na exportação e no pedido à IA",
+      "proof": "test/app-bug.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "O agente usa o aplicativo no celular, cria o bug do defeito e salva um teste que passa sem chamar a IA",
+      "proof": "test/e2e-android-agent.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Evidência de aplicativo: dados, texto, mascaramento, passos e registro do fechamento",
+      "kind": "run",
+      "command": "npx vitest run test/app-bug.test.ts test/report.test.ts test/test-bug.test.ts test/bug-list.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Captura no celular, última tela, aviso de fechamento e bug criado pelo agente",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-agent.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Telas de relato, detalhe do bug, reteste no aplicativo e README",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-app-bug.test.ts test/e2e-android-tests.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 4,
+      "text": "Revisão adversarial de privacidade por outro modelo, com os achados resolvidos em findings.md",
+      "kind": "run",
+      "command": "npx vitest run test/app-bug.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 2
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/types.ts",
+      "src/shared/markdown.ts",
+      "src/shared/mask.ts",
+      "src/shared/bug-list.ts",
+      "src/shared/bug-groups.ts",
+      "src/shared/test-bug.ts",
+      "src/shared/app-bug.ts",
+      "src/shared/android.ts",
+      "test/app-bug.test.ts",
+      "src/main/android/**",
+      "src/main/automation.ts",
+      "src/main/index.ts",
+      "src/preload/index.ts",
+      "test/fake-android.ts",
+      "test/e2e-android-agent.test.ts",
+      "src/renderer/src/**",
+      "test/e2e-app-bug.test.ts",
+      "test/e2e-android-tests.test.ts",
+      "README.md",
+      ".doctrina/changes/0058-relatar-bug-partir-aplicativo/findings.md",
+      "src/**",
+      "test/**"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-23T15:48:40.585Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

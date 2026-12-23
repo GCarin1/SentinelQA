@@ -64,3 +64,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0062-sentinelqa-para-mac — SentinelQA para Mac (specs: distribuicao MODIFIED)
 - 2026-12-23 — 0064-navegador-ja-aberto — Navegador já aberto (specs: navegador MODIFIED)
 - 2026-12-23 — 0065-gerar-instalador-mac-apple — Gerar o instalador do Mac Apple Silicon na máquina Intel, sem depender da fila do GitHub (specs: distribuicao MODIFIED)
+- 2026-12-23 — 0058-relatar-bug-partir-aplicativo — Relatar bug a partir do aplicativo Android (specs: aplicativo-android MODIFIED, captura-de-bugs MODIFIED, modo-agente MODIFIED)

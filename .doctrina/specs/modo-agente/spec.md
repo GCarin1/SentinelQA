@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.12.0
+**Version:** 0.13.0
 
 ## Purpose
 
@@ -45,7 +45,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o sistema testado exige um login que só a pessoa pode fazer, o agente deve parar, dizer o que falta e continuar quando ela avisar que terminou.
 - Quando a pessoa entra no sistema durante a espera, o sistema deve manter esse login nos cenários seguintes da mesma execução, sem gravá-lo em disco.
 - Quando o usuário escolhe um aplicativo Android em vez de um site, o sistema deve permitir que o agente o use no celular conectado e salve um teste por cenário.
-- Quando o agente observa um defeito em um aplicativo, o sistema deve anotá-lo na conversa, com a severidade, sem criar um bug.
+- Quando o agente observa um defeito em um aplicativo, o sistema deve criar um bug ligado à execução, uma vez por defeito.
 - Quando o usuário define um limite de gasto por execução ou por mês, o sistema deve avisar no agente quando 80% dele for usado.
 - Quando um limite de gasto é alcançado, o agente deve parar antes do próximo pedido à IA e esperar que o usuário escolha entre aumentar o limite, continuar só aquela execução ou parar com o que já foi salvo.
 - Quando o limite do mês foi alcançado, o sistema deve recusar com o motivo um novo pedido a uma conexão cobrada e permitir o uso de um modelo local.
@@ -98,7 +98,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 23. [verified] O usuário muda o limite na tela, e o agente avisa o que ficou de fora — verified by `test/e2e-lessons.test.ts`
 24. [verified] O agente espera a pessoa entrar, continua no mesmo login e a IA não recebe o que ela digitou — verified by `test/e2e-login-wait.test.ts`
 25. [verified] Com a janela oculta, o agente explica o motivo em vez de esperar — verified by `test/e2e-login-wait.test.ts`
-26. [verified] O agente usa o aplicativo no celular, anota o defeito e salva um teste que passa sem chamar a IA — verified by `test/e2e-android-agent.test.ts`
+26. [verified] O agente usa o aplicativo no celular, cria o bug do defeito e salva um teste que passa sem chamar a IA — verified by `test/e2e-android-agent.test.ts`
 27. [verified] O elemento achado depois de rolar entra no teste com a rolagem até ele — verified by `test/e2e-android-agent.test.ts`
 28. [verified] Abrir outro aplicativo é recusado com o motivo — verified by `test/e2e-android-agent.test.ts`
 29. [verified] A senha e o conteúdo de outros aplicativos ficam fora do pedido à IA — verified by `test/app-agent.test.ts`, `test/e2e-android-agent.test.ts`

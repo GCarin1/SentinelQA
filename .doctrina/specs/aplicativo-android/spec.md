@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -85,6 +85,7 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - Quando o aplicativo fecha sozinho ou para de responder durante um passo, o sistema deve dizer isso no motivo da falha.
 - Quando não há aparelho para os testes de aplicativo de um grupo, o sistema deve informar quantos não foram executados, sem contá-los como falha.
 - Quando o celular é desconectado durante o trabalho de um agente, o sistema deve encerrar o agente com o motivo.
+- Quando o aplicativo em uso fecha por um erro enquanto a página está aberta, o sistema deve avisar e oferecer o relato com a última tela dele.
 
 ### State-driven
 
@@ -97,6 +98,7 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - O sistema não deve limpar os dados do aplicativo antes de um teste ou de uma gravação sem que a pessoa ligue essa opção.
 - O sistema não deve aceitar toques da pessoa na imagem do celular enquanto um teste o usa.
 - O sistema não deve mostrar, nos passos gravados, a senha digitada em um campo de senha.
+- O sistema não deve gravar em disco a última tela do aplicativo antes de a pessoa salvar um bug.
 
 ### Optional
 
@@ -155,6 +157,7 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 17. [verified] A senha gravada não aparece nos passos e fica fora da exportação — verified by `test/e2e-android-tests.test.ts`
 18. [verified] A imagem não aceita toques enquanto o agente trabalha e volta a aceitar quando ele espera a pessoa — verified by `test/e2e-android-agent.test.ts`
 19. [verified] A desconexão encerra o agente com o motivo — verified by `test/e2e-android-agent.test.ts`
+20. [verified] O fechamento por erro aparece na página, e o relato aberto por ele traz a última tela e o registro — verified by `test/e2e-app-bug.test.ts`
 
 ## Maturity
 

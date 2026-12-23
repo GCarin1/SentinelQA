@@ -6,7 +6,7 @@
 **Realizes:** SC1
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.8.0
+**Version:** 0.9.0
 **Risk:** high
 
 ## Purpose
@@ -33,7 +33,7 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário marca uma captura, o sistema deve desenhar caixas e setas sobre ela e permitir desfazer antes de aplicar.
 - Quando o usuário cobre uma área da captura, o sistema deve substituir os pixels da área por uma cor opaca na imagem salva, exportada e enviada.
 - Quando o usuário pede para retestar um bug ligado a um teste, o sistema deve executar o teste e sugerir o status pelo resultado.
-- Quando o usuário pede para retestar um bug sem teste ligado, o sistema deve abrir no navegador a página em que ele foi relatado.
+- Quando o usuário pede para retestar um bug sem teste ligado, o sistema deve abrir no navegador a página em que ele foi relatado ou, em um bug de aplicativo, abrir o aplicativo no celular conectado sem limpar os dados e informar quando a versão instalada é outra.
 - Quando um bug novo é salvo, o sistema deve mostrar na barra lateral a quantidade de bugs ainda não vistos.
 - Quando o usuário abre um bug novo ou marca os novos como vistos, o sistema deve considerá-los vistos.
 - Quando o usuário exclui os bugs selecionados, o sistema deve informar a quantidade e apagar todos depois de uma confirmação.
@@ -47,6 +47,10 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário abre um bug da lista, o sistema deve exibir o detalhe para leitura ao lado dela e devolver a largura à lista quando ele é fechado.
 - Quando o usuário seleciona bugs, o sistema deve permitir mudar o status e a severidade, exportar e excluir todos juntos.
 - Quando o agente relata um defeito em um elemento da tela, o sistema deve guardar a página com o elemento contornado e a imagem só dele.
+- Quando o usuário relata um bug da tela do aplicativo Android, o sistema deve preencher o relato com a captura, o aplicativo, a versão, a tela, o aparelho e a versão do Android.
+- Quando o usuário relata um bug a partir de um elemento inspecionado, o sistema deve usar a imagem parada da inspeção e incluir a imagem do elemento, o localizador, a posição e o tamanho.
+- Quando o aplicativo em teste fechou por um erro, o sistema deve incluir no relato o registro desse fechamento.
+- Quando o agente relata um defeito em um aplicativo, o sistema deve criar o bug com a tela, os dados do aparelho e os passos do cenário até ali.
 
 ### State-driven
 
@@ -63,6 +67,9 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema não deve mudar o status de um bug sem a confirmação do usuário.
 - O sistema não deve clicar no elemento sozinho para descobrir as APIs que ele aciona.
 - O sistema não deve mostrar na lista de bugs os parâmetros do endereço da página ou da API.
+- O sistema não deve guardar no bug a tela, os elementos ou o registro de outro aplicativo do celular.
+- O sistema não deve incluir nos passos nem nos dados técnicos do relato o que foi digitado em um campo de senha do aplicativo.
+- O sistema não deve enviar à IA a captura da tela do celular.
 
 ## Acceptance criteria
 
@@ -98,6 +105,16 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 30. [verified] A lista mostra a miniatura do bug de tela e o método e status do bug de API, sem os parâmetros do endereço — verified by `test/e2e-bugs.test.ts`
 31. [verified] Mudar o status de vários bugs de uma vez muda só os selecionados — verified by `test/bug-list.test.ts`
 32. [verified] Fechar o detalhe devolve a largura à lista e o foco à linha — verified by `test/e2e-bugs.test.ts`
+33. [verified] O relato da tela e o do elemento inspecionado abrem com captura, aplicativo, versão, tela, aparelho e localizador, e só a confirmação salva o bug — verified by `test/e2e-app-bug.test.ts`
+34. [verified] A captura do bug tem a resolução do celular, e a do elemento tem o tamanho dele — verified by `test/e2e-app-bug.test.ts`
+35. [verified] Com outro aplicativo na frente, o relato sai sem imagem e sem elementos, com o motivo — verified by `test/app-bug.test.ts`, `test/e2e-app-bug.test.ts`
+36. [verified] Uma tela protegida contra captura gera o relato sem imagem, com o motivo — verified by `test/e2e-app-bug.test.ts`
+37. [verified] O registro do fechamento traz só o aplicativo em teste e cabe no limite de tamanho — verified by `test/app-bug.test.ts`
+38. [verified] Com o mascaramento ativo, nenhum segredo dos passos, do elemento ou do registro aparece na exportação, no pedido à IA nem no perfil — verified by `test/app-bug.test.ts`
+39. [verified] Um teste de aplicativo que falhou abre o relato com a tela, os passos e o aparelho, sem a senha usada — verified by `test/e2e-app-bug.test.ts`
+40. [verified] A área coberta na captura do celular sai opaca no arquivo salvo e na exportação — verified by `test/e2e-app-bug.test.ts`
+41. [verified] O reteste abre o aplicativo sem limpar os dados e avisa quando a versão mudou — verified by `test/e2e-app-bug.test.ts`
+42. [verified] Bugs de navegador continuam com o mesmo texto na exportação e no pedido à IA — verified by `test/app-bug.test.ts`
 
 ## Maturity
 

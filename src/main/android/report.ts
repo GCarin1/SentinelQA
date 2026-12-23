@@ -1,12 +1,24 @@
 import { isPackage, type AndroidApp, type AndroidFrame, type AppElement, type AppScreen, type Box } from '../../shared/android'
-import { APP_ELEMENT_IMAGE, APP_IMAGE, appElementInfo, appEvidence, crashRecord, NO_IMAGE, ownScreen, readFront } from '../../shared/app-bug'
+import { APP_ELEMENT_IMAGE, APP_IMAGE, appElementInfo, appEvidence, crashRecord, elementTitle, foreign, nowOnScreen, NO_IMAGE, readFront } from '../../shared/app-bug'
 import type { AppEvidence, Draft, Viewport } from '../../shared/types'
 
-/** Tela e imagem do mesmo momento, com o que estava na frente antes e depois. */
+interface Look {
+  screen: AppScreen
+  /** Telas abertas, de `dumpsys activity`. */
+  front: string
+  /** Janelas visíveis, de `dumpsys window`. */
+  windows: string
+}
+
+/** O que basta de `dumpsys window` para saber de quem é cada janela visível, e qual aplicativo é a tela inicial. */
+export const WINDOWS =
+  "dumpsys window | grep -E '^WINDOW MANAGER|mCurrentFocus|Window #|package=|ty=|isVisible=|isReadyForDisplay'; echo HOME=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1)"
+
+/** Tela e imagem do mesmo momento, com o que estava à vista antes e depois. */
 export interface Taken {
   png: Buffer | null
-  before: { screen: AppScreen; front: string }
-  after: { screen: AppScreen; front: string }
+  before: Look
+  after: Look
   at: string
 }
 
@@ -28,6 +40,8 @@ interface Phone {
   device(): string
   toFrame(png: Buffer): AndroidFrame
   crop(png: Buffer, box: Box): string | null
+  /** Tira as senhas de teste. Vem antes de qualquer corte, que deixaria metade de uma. */
+  clean(text: string): string
 }
 
 /** O sistema não separa as telas por aplicativo: cada captura é conferida antes de entrar em um relato. */
@@ -49,9 +63,9 @@ export class AppReporter {
   /** O fechamento por erro mais recente, no relógio do celular. `age`, em segundos, deixa de fora o que é de antes. */
   async crash(name: string, age?: number): Promise<{ at: number; text: string } | null> {
     if (!isPackage(name)) return null
-    const output = await this.phone.shell('date +%s; logcat -b crash -d -v epoch || true').catch(() => '')
+    const output = await this.phone.shell('date +%s; logcat -b crash -d -v epoch || true')
     const end = output.indexOf('\n')
-    return crashRecord(output.slice(end + 1), Number(output.slice(0, end)), name, age)
+    return crashRecord(output.slice(end + 1), Number(output.slice(0, end)), name, age, (text) => this.phone.clean(text))
   }
 
   /** Aplicativo do relato: o escolhido ou, sem escolha, o que está na frente. */
@@ -64,12 +78,12 @@ export class AppReporter {
 
   async check(taken: Taken, wanted?: string, age?: number): Promise<AppShot> {
     const name = wanted ?? this.subject(taken)
-    const [{ version }, crash] = await Promise.all([this.phone.describe(name), this.crash(name, age)])
-    const fronts = [taken.before, taken.after].map(({ screen, front }) => ({ screen, front: readFront(front, name) }))
-    const own = fronts.every(({ screen, front }) => ownScreen(screen, front, name, crash !== null))
-    const { front } = fronts[1]!
+    // Sem a versão ou o registro, o relato ainda serve.
+    const [version, crash] = await Promise.all([this.phone.describe(name).then((app) => app.version, () => ''), this.crash(name, age).catch(() => null)])
+    const problem = [taken.before, taken.after].map(({ screen, front, windows }) => foreign(screen, readFront(front, name), windows, name)).find(Boolean)
+    const front = readFront(taken.after.front, name)
     const { screen } = taken.after
-    const frame = own && taken.png ? this.phone.toFrame(taken.png) : null
+    const frame = !problem && taken.png ? this.phone.toFrame(taken.png) : null
     return {
       app: {
         package: name,
@@ -79,12 +93,23 @@ export class AppReporter {
         element: null,
         steps: [],
         crash: crash?.text ?? null,
-        notice: !own ? NO_IMAGE.outro : !frame?.width ? NO_IMAGE.falhou : !frame.dataUrl ? NO_IMAGE.protegida : null,
+        notice: problem ? NO_IMAGE[problem] : !frame?.width ? NO_IMAGE.falhou : !frame.dataUrl ? NO_IMAGE.protegida : null,
       },
       viewport: frame?.width ? { width: frame.width, height: frame.height } : { width: screen.width, height: screen.height },
       at: taken.at,
       png: frame?.dataUrl ? taken.png : null,
-      screen: own ? screen : null,
+      screen: problem ? null : screen,
+    }
+  }
+
+  /** O celular não respondeu na hora do relato: vale o que já se sabe. */
+  unseen(name: string): AppShot {
+    return {
+      app: { package: name, version: '', activity: '', device: this.phone.device(), element: null, steps: [], crash: null, notice: NO_IMAGE.falhou },
+      viewport: { width: 0, height: 0 },
+      at: new Date().toISOString(),
+      png: null,
+      screen: null,
     }
   }
 
@@ -92,7 +117,7 @@ export class AppReporter {
     const info = element && appElementInfo(element)
     const crop = png && info ? this.phone.crop(png, info.box) : null
     return {
-      title: title ?? (info ? `Problema em ${(info.label || info.kind).replace(/\s+/g, ' ').slice(0, 50)}` : `Problema na tela ${app.activity.split('.').at(-1) || app.package}`),
+      title: title ?? (element ? elementTitle(element, (text) => this.phone.clean(text)) : `Problema na tela ${app.activity.split('.').at(-1) || app.package}`),
       evidence: appEvidence({ ...app, element: info }, viewport, at),
       images: [
         ...(png ? [{ name: APP_IMAGE, label: 'Tela do celular', dataUrl: `data:image/png;base64,${png.toString('base64')}` }] : []),
@@ -101,6 +126,9 @@ export class AppReporter {
     }
   }
 }
+
+/** A última tela só explica o fechamento que veio logo depois dela. */
+const FRESH = 15_000
 
 interface Seen {
   png: Buffer
@@ -148,6 +176,11 @@ export class CrashWatch {
     this.dismiss()
   }
 
+  /** Ninguém está olhando: a última tela não fica guardada. */
+  pause(): void {
+    this.last = null
+  }
+
   dismiss(): void {
     if (!this.closed) return
     this.closed = null
@@ -162,19 +195,23 @@ export class CrashWatch {
       this.name = name
     }
     const pattern = name.replaceAll('.', '\\.')
+    // Os `:` e `,` depois do nome deixam de fora aplicativos de nome parecido.
+    const marks = `logcat -b crash -d -v epoch | grep -E 'Process: ${pattern}[,:]|>>> ${pattern}(:[^ ]*)? <<<' | tail -n 1`
     // Só a linha que identifica o fechamento sai do celular aqui. O registro inteiro é lido quando há um novo.
-    const output = await this.phone.shell(`date +%s; dumpsys window | grep mCurrentFocus; logcat -b crash -d -v epoch | grep -E 'Process: ${pattern}[,:]|>>> ${pattern}(:[^ ]*)? <<<' | tail -n 1; true`)
+    const output = await this.phone.shell(`date +%s; ${WINDOWS}; ${marks}; true`)
     if (!current() || this.name !== name) return
     const now = Number(/^\d+/.exec(output)?.[0])
     if (!now) return
     this.since ??= now
-    const mark = output.split(/\r?\n/).find((line) => /(AndroidRuntime|DEBUG)\s*:/.test(line)) ?? ''
-    if (mark && mark !== this.mark) {
+    const mark = markOf(output)
+    if (mark !== this.mark && Number(/\d+/.exec(mark)?.[0]) >= this.since) {
       const found = await this.reporter.crash(name)
       if (!current() || this.name !== name) return
       this.mark = mark
       if (found && found.at >= this.since) {
-        this.closed = { package: name, at: new Date(Date.now() - (now - found.at) * 1000).toISOString(), text: found.text, last: this.last }
+        const at = Date.now() - (now - found.at) * 1000
+        const { last } = this
+        this.closed = { package: name, at: new Date(at).toISOString(), text: found.text, last: last && at - Date.parse(last.at) < FRESH ? last : null }
         this.last = null
         this.onChange()
         return
@@ -183,14 +220,18 @@ export class CrashWatch {
     const activity = focused(output, name)
     if (!activity) return
     const png = await this.phone.png()
-    const after = focused(await this.phone.shell('dumpsys window | grep mCurrentFocus; true'), name)
-    if (png && after === activity && current() && this.name === name) this.last = { png, activity, at: new Date().toISOString() }
+    const later = await this.phone.shell(`${WINDOWS}; ${marks}; true`)
+    // Um aplicativo que fechou e reabriu nesse meio-tempo já mostra outra tela.
+    if (png && focused(later, name) === activity && markOf(later) === mark && current() && this.name === name) this.last = { png, activity, at: new Date().toISOString() }
   }
 }
 
-/** Tela com o foco, quando é do aplicativo. As notificações abertas tiram o foco dele. */
+const markOf = (output: string) => output.split(/\r?\n/).find((line) => /(AndroidRuntime|DEBUG)\s*:/.test(line)) ?? ''
+
+/** Tela com o foco, quando só há o aplicativo à vista. As notificações abertas tiram o foco dele. */
 function focused(output: string, name: string): string | null {
-  const line = output.split(/\r?\n/).find((item) => /mCurrentFocus=(?!null)/.test(item)) ?? ''
+  const line = nowOnScreen(output).split(/\r?\n/).find((item) => /mCurrentFocus=(?!null)/.test(item)) ?? ''
   const [, owner, activity] = /\s([\w.]+)\/([\w.$]+)\}?\s*$/.exec(line) ?? []
-  return owner === name ? (activity!.startsWith('.') ? owner + activity : activity!) : null
+  if (owner !== name || foreign({ package: name } as AppScreen, { package: name, activity: '', inTask: true }, output, name)) return null
+  return activity!.startsWith('.') ? owner + activity : activity!
 }

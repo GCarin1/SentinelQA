@@ -68,11 +68,35 @@ export class FakeAndroid {
   crashes: string[] = []
   /** Mostra o aviso do Android de que o aplicativo fechou. */
   notice = false
+  /** Outro aplicativo à vista ao lado ou sobre o que está na frente. */
+  beside = ''
+  /** Processo citado no aviso de erro. */
+  failed = 'exemplo.loja'
+  /** Escreve a senha digitada na tela e no registro de fechamentos. */
+  leaky = false
   /** Notificações abertas por cima do aplicativo. */
   shade = false
   installReply: string[] = []
   private server!: Server
   private runners = new Set<ServerResponse>()
+
+  private windows(focus: string): string[] {
+    const window = (index: number, title: string, owner: string, type: string) => [`  Window #${index} Window{a${index} u0 ${title}}:`, `    mOwnerUid=10${index} package=${owner} appop=NONE`, `    mAttrs={(0,0)(fillxfill) ty=${type} fmt=TRANSLUCENT}`, '    isVisible=true']
+    return [
+      // Sobra de um travamento de outra hora, com outro aplicativo.
+      'WINDOW MANAGER LAST ANR (dumpsys window lastanr)',
+      ...window(0, 'exemplo.banco/.Saldo', 'exemplo.banco', 'BASE_APPLICATION'),
+      '  mCurrentFocus=Window{f0 u0 exemplo.banco/exemplo.banco.Saldo}',
+      'WINDOW MANAGER POLICY STATE (dumpsys window policy)',
+      `  mCurrentFocus=Window{a1b2 u0 ${focus}}`,
+      'WINDOW MANAGER WINDOWS (dumpsys window windows)',
+      ...window(4, 'StatusBar', 'com.android.systemui', 'STATUS_BAR'),
+      ...(this.notice ? window(3, focus, 'android', 'SYSTEM_ALERT') : []),
+      ...(this.beside ? window(2, `${this.beside}/.Janela`, this.beside, 'BASE_APPLICATION') : []),
+      ...window(1, `${this.front}/.${this.activity}`, this.front, 'BASE_APPLICATION'),
+      'HOME=launcher.exemplo/.Inicio',
+    ]
+  }
 
   private get activity(): string {
     return this.screen === 'inicio' ? 'InicioActivity' : 'CarrinhoActivity'
@@ -229,11 +253,11 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
     }
     if (shell?.startsWith('pidof')) return void reply(this.front === 'exemplo.loja' ? '4321\n' : '')
     if (shell?.startsWith('date +%s') || shell?.startsWith('dumpsys window')) {
-      const focus = this.notice ? 'Application Error: exemplo.loja' : this.shade ? 'NotificationShade' : `${this.front}/${this.front}.${this.activity}`
+      const focus = this.notice ? `Application Error: ${this.failed}` : this.shade ? 'NotificationShade' : `${this.front}/${this.front}.${this.activity}`
       const mark = this.crashes.filter((line) => /Process: exemplo\.loja[,:]/.test(line)).at(-1)
       return void reply([
         ...(shell.startsWith('date') ? [Math.floor(Date.now() / 1000)] : []),
-        ...(shell.includes('mCurrentFocus') ? [`  mCurrentFocus=Window{a1b2 u0 ${focus}}`] : []),
+        ...(shell.includes('mCurrentFocus') ? this.windows(focus) : []),
         ...(shell.includes('| tail') ? [mark ?? ''] : shell.includes('logcat') ? ['--------- beginning of crash', ...this.crashes] : []),
       ].join('\n') + '\n')
     }
@@ -272,7 +296,15 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
     if (command !== '/source') this.calls.push({ path: command, body: data })
     if (command === '/source') return void value(this.xml())
     if (command === '/element/active') return void value({ ELEMENT: 'campo' })
-    if (command === '/element/campo/value') this.write(() => data.text)
+    if (command === '/element/campo/value') {
+      this.write(() => data.text)
+      if (this.leaky && this.password) {
+        this.applied = `Senha ${this.password} recusada`
+        const { front, notice } = this
+        this.crash(`senha ${this.password} recusada`)
+        Object.assign(this, { front, notice })
+      }
+    }
     if (command === '/appium/gestures/click') this.touch(data.offset.y)
     value(null)
   }

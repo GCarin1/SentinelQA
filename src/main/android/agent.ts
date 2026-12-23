@@ -26,7 +26,8 @@ export function agentPhone(android: Pick<Android, 'phone' | 'attend' | 'shoot' |
     detail: () => null,
     async draft(title, _request, place) {
       const { reporter } = android
-      const shot = await reporter.check(await android.shoot(), app, (Date.now() - started) / 1000)
+      // Um celular que não responde agora não encerra o agente: o bug sai sem imagem.
+      const shot = await android.shoot().then((taken) => reporter.check(taken, app, (Date.now() - started) / 1000)).catch(() => reporter.unseen(app))
       const [element = null] = shot.screen && place ? matchApp(shot.screen, [place].flat()) : []
       return { id: '', ...reporter.draft(shot, element, title) }
     },

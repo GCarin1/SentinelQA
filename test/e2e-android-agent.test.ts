@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -120,6 +121,26 @@ it('o que ele achou rolando entra no teste com a rolagem, e a limpeza é só a p
   expect(phone.cleared).toBe(1)
   await button('Abrir o teste salvo').click()
   expect(await ui.locator('.steps').innerText()).toMatch(/rolo até "Item 9"[\s\S]*vejo o texto "Item 9"/)
+})
+
+it('a senha que o aplicativo escreve no registro não entra no bug do agente', async () => {
+  const hidden = randomUUID().slice(0, 12)
+  await ui.evaluate((value) => (window as any).sentinel.saveTest({
+    id: null, feature: 'Conta', name: 'Entra', folder: '', tags: [], covers: [], examples: null,
+    steps: [{ action: 'abrir-app', app: 'exemplo.loja' }, { action: 'preencher', target: { label: 'Senha', selectors: ['app-id=exemplo.loja:id/senha'] }, value, secret: true }],
+  }), hidden)
+  await button('Agente').click()
+  await start('confira o cupom no carrinho')
+  await ui.getByText('O agente está usando este aparelho.').waitFor()
+  const { front, notice } = phone
+  phone.crash(`senha ${hidden} recusada`)
+  Object.assign(phone, { front, notice })
+  await ended()
+  const bugs = await ui.evaluate(() => (window as any).sentinel.listBugs())
+  const crashed = bugs.filter((item: any) => item.evidence.app.crash)
+  expect(crashed).toHaveLength(1)
+  expect(crashed[0].evidence.app.crash).toContain('senha a senha de teste recusada')
+  expect(JSON.stringify(bugs)).not.toContain(hidden)
 })
 
 it('espera a pessoa usar o celular e só então aceita os toques dela', async () => {

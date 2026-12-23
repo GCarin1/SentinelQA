@@ -42,7 +42,7 @@ export function evidenceToMarkdown(e: Evidence): string {
           `- Aplicativo: ${line(`${app.package} ${app.version}`)}`,
           ...(app.activity ? [`- Tela: ${line(app.activity)}`] : []),
           `- Aparelho: ${line(app.device)}`,
-          `- Tamanho da tela: ${e.viewport.width} x ${e.viewport.height}`,
+          ...(e.viewport.width ? [`- Tamanho da tela: ${e.viewport.width} x ${e.viewport.height}`] : []),
         ]
       : [`- Página: ${line(e.pageUrl)}`, `- Viewport: ${e.viewport.width} x ${e.viewport.height}`, `- Navegador: ${e.userAgent}`]),
     `- Capturado em: ${e.capturedAt}`,

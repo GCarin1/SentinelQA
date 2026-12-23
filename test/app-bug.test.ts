@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { buildPrompt } from '../src/main/agents/organize'
 import { exportProfile, importProfile } from '../src/main/profile'
 import { Store } from '../src/main/store'
-import { crashRecord, ownScreen, readFront, appElementInfo, appEvidence, NO_IMAGE } from '../src/shared/app-bug'
+import { AppReporter, CrashWatch } from '../src/main/android/report'
+import { crashRecord, elementTitle, foreign, readFront, appElementInfo, appEvidence, NO_IMAGE } from '../src/shared/app-bug'
+import { secretCleaner } from '../src/shared/data'
 import { readScreen } from '../src/shared/android'
 import { filterBugs, markedBox, PENDING, placeOf } from '../src/shared/bug-list'
 import { groupBugs } from '../src/shared/bug-groups'
@@ -39,7 +41,7 @@ it('traz só o fechamento mais recente do aplicativo em teste', () => {
     ...java(now - 40, 40, 'exemplo.loja2', 'parecido'),
   ].join('\n')
   const found = crashRecord(log, now, 'exemplo.loja')!
-  expect(found.at).toBe(now - 100)
+  expect(found.at).toBeCloseTo(now - 100 + 0.123, 3)
   expect(found.text).toContain('novo')
   expect(found.text).toContain('C.java:10')
   for (const other of ['antigo', 'agenda', 'parecido', 'loja2']) expect(found.text).not.toContain(other)
@@ -73,21 +75,140 @@ it('separa fechamentos simultâneos, lê o de código nativo e respeita o limite
   expect(long.text).toMatch(/\[cortado\]$/)
 })
 
+const windowsOf = (...items: [title: string, owner: string, type: string, visible?: boolean][]) =>
+  items.map(([title, owner, type, visible = true], index) => `  Window #${index} Window{a${index} u0 ${title}}:\r\n    mOwnerUid=1 package=${owner} appop=NONE\r\n    mAttrs={(0,0)(fillxfill) ty=${type} fmt=OPAQUE}\r\n    isVisible=${visible}\r\n`).join('')
+const LOJA: [string, string, string] = ['exemplo.loja/.Inicio', 'exemplo.loja', 'BASE_APPLICATION']
+
 it('só aceita a tela do aplicativo e as janelas do Android que são dele', () => {
   const front = (name: string, inTask = false) => ({ package: name, activity: '', inTask })
   const screen = (name: string, id = '') => readScreen(tree(id ? [{ tag: 'android.widget.Button', at: { 'resource-id': `android:id/${id}` }, box: [0, 0, 10, 10] }] : [], name))
-  const own = (name: string, at: ReturnType<typeof front>, crashed = false, id = '') => ownScreen(screen(name, id), at, 'exemplo.loja', crashed)
-  expect(own('exemplo.loja', front('exemplo.loja'))).toBe(true)
-  expect(own('exemplo.agenda', front('exemplo.agenda'))).toBe(false)
-  expect(own('com.android.systemui', front('exemplo.loja', true))).toBe(false)
-  expect(own('com.android.permissioncontroller', front('com.android.permissioncontroller', true))).toBe(true)
-  expect(own('com.android.permissioncontroller', front('com.android.permissioncontroller'))).toBe(false)
-  expect(own('android', front('launcher'), true, 'aerr_close')).toBe(true)
-  expect(own('android', front('launcher'), false, 'aerr_close')).toBe(false)
-  expect(own('android', front('exemplo.loja'), false, 'aerr_wait')).toBe(true)
-  expect(own('android', front('exemplo.agenda'), true, 'aerr_wait')).toBe(false)
-  // A escolha de aplicativo para compartilhar também é do pacote "android".
-  expect(own('android', front('android', true), true)).toBe(false)
+  const loja = front('exemplo.loja', true)
+  const why = (name: string, at: ReturnType<typeof front>, windows: string, id = '') => foreign(screen(name, id), at, windows, 'exemplo.loja')
+  expect(why('exemplo.loja', loja, windowsOf(['StatusBar', 'com.android.systemui', 'STATUS_BAR'], ['InputMethod', 'com.teclado', 'INPUT_METHOD'], LOJA))).toBeNull()
+  expect(why('exemplo.agenda', front('exemplo.agenda'), windowsOf(['a', 'exemplo.agenda', 'BASE_APPLICATION']))).toBe('outro')
+  expect(why('com.android.systemui', loja, windowsOf(LOJA))).toBe('outro')
+  const permission: [string, string, string] = ['p', 'com.android.permissioncontroller', 'BASE_APPLICATION']
+  expect(why(permission[1], front(permission[1], true), windowsOf(permission, LOJA))).toBeNull()
+  expect(why(permission[1], front(permission[1]), windowsOf(permission))).toBe('outro')
+  // Tela dividida, janela flutuante e aviso rápido saem na captura mesmo com o foco no aplicativo.
+  for (const type of ['BASE_APPLICATION', 'APPLICATION_OVERLAY', 'TOAST', 'SYSTEM_ERROR', '1', '2006', '2038']) expect(why('exemplo.loja', loja, windowsOf(LOJA, ['a', 'exemplo.agenda', type]))).toBe('outro')
+  expect(why('exemplo.loja', loja, windowsOf(LOJA, ['a', 'exemplo.agenda', 'BASE_APPLICATION', false]))).toBeNull()
+  // Um nome com "launcher" não basta: só a tela inicial de verdade é aceita.
+  expect(why('exemplo.loja', loja, windowsOf(LOJA, ['a', 'com.exemplo.launcher', 'BASE_APPLICATION']))).toBe('outro')
+  // As janelas de um travamento antigo não contam.
+  const old = `WINDOW MANAGER LAST ANR (dumpsys window lastanr)\r\n${windowsOf(['a', 'exemplo.agenda', 'BASE_APPLICATION'])}WINDOW MANAGER POLICY STATE (dumpsys window policy)\r\n`
+  expect(why('exemplo.loja', loja, old + windowsOf(LOJA))).toBeNull()
+  // No Android 8, a visibilidade vem só neste outro campo.
+  expect(why('exemplo.loja', loja, windowsOf(LOJA).replace('isVisible=true', 'mHasSurface=true isReadyForDisplay()=true hasSavedSurface()=false'))).toBeNull()
+  // Sem saber o que está à vista, a imagem não entra.
+  expect(why('exemplo.loja', loja, '')).toBe('incerta')
+})
+
+it('o aviso de erro só vale quando é do aplicativo em teste', () => {
+  const view = (id: string) => readScreen(tree([{ tag: 'android.widget.Button', at: { 'resource-id': `android:id/${id}` }, box: [0, 0, 10, 10] }], 'android'))
+  const why = (id: string, title: string, behind: string) =>
+    foreign(view(id), { package: behind, activity: '', inTask: false }, `${windowsOf([title, 'android', 'SYSTEM_ALERT'], ['x', behind, 'BASE_APPLICATION'])}HOME=com.exemplo.inicio/.Tela\r\n`, 'exemplo.loja')
+  expect(why('aerr_close', 'Application Error: exemplo.loja', 'com.exemplo.inicio')).toBeNull()
+  expect(why('aerr_close', 'Application Error: exemplo.loja:remoto', 'com.exemplo.inicio')).toBeNull()
+  expect(why('aerr_wait', 'Application Not Responding: exemplo.loja', 'exemplo.loja')).toBeNull()
+  expect(why('aerr_close', 'Application Error: exemplo.agenda', 'com.exemplo.inicio')).toBe('outro')
+  expect(why('aerr_close', 'Application Error: exemplo.loja', 'exemplo.agenda')).toBe('outro')
+  expect(why('outro_botao', 'ResolverActivity', 'com.exemplo.inicio')).toBe('outro')
+})
+
+it('tira a senha guardada em tabela de exemplos e antes de cortar o texto', () => {
+  const secret = ['Xy9', 'valor', 'longo'].join('#')
+  const steps: TestCase['steps'] = [{ action: 'preencher', target: { label: 'Senha', selectors: ['x'] }, value: '<senha>', secret: true }]
+  const clean = secretCleaner([{ steps, examples: { columns: ['senha'], rows: [[secret]] } }], [])
+  expect(clean(`erro ${secret}`)).toBe('erro a senha de teste')
+  const element = readScreen(tree([{ tag: 'android.widget.TextView', at: { text: `${'x'.repeat(44)} ${secret}` }, box: [0, 0, 9, 9] }])).elements.at(-1)!
+  expect(elementTitle(element, clean)).not.toContain('Xy9')
+  const log = java(100, 1, 'exemplo.loja', `${'y'.repeat(7_880)} ${secret}`).join('\n')
+  expect(crashRecord(log, 100, 'exemplo.loja', undefined, clean)!.text).not.toContain('Xy9')
+  // Um e-mail no corte sairia pela metade, e o mascaramento não o reconheceria.
+  const cut = crashRecord(java(100, 1, 'exemplo.loja', `${'y'.repeat(7_880)} ana.maria.silva@empresa.com.br`).join('\n'), 100, 'exemplo.loja')!
+  expect(cut.text).not.toContain('ana.')
+})
+
+/** Celular que só responde ao que o acompanhamento pergunta. */
+function watched() {
+  const phone = { now: 1000, log: [] as string[], fail: false, shots: 0, windows: windowsOf(LOJA), onShot: () => {} }
+  const shell = async (command: string) => {
+    if (command === 'date +%s') return `${phone.now}\n`
+    if (!command.includes('grep') && phone.fail) throw new Error('caiu')
+    const marks = phone.log.filter((line) => line.includes('Process: exemplo.loja,'))
+    return [
+      ...(command.startsWith('date') ? [phone.now] : []),
+      ...(command.includes('mCurrentFocus') ? [`mCurrentFocus=Window{a u0 exemplo.loja/.Inicio}\n${phone.windows}`] : []),
+      ...(command.includes('tail') ? marks.slice(-1) : phone.log),
+    ].join('\n')
+  }
+  const png = async () => (phone.shots++, phone.onShot(), Buffer.from('x'))
+  const reporter = new AppReporter({ shell, clean: (text) => text, describe: async (name) => ({ package: name, version: '' }), chosen: () => null, device: () => '', toFrame: () => ({ dataUrl: 'x', width: 1, height: 1 }), crop: () => null })
+  return { phone, watch: new CrashWatch({ shell, png }, reporter, () => {}) }
+}
+const always = () => true
+
+it('percebe o fechamento uma vez, mesmo que a primeira leitura do registro falhe', async () => {
+  const { phone, watch } = watched()
+  phone.log = java(900, 1, 'exemplo.loja', 'de antes')
+  await watch.begin('exemplo.loja')
+  await watch.tick('exemplo.loja', always)
+  expect(watch.closed).toBeNull()
+  phone.log.push(...java(1001, 2, 'exemplo.loja', 'agora'))
+  phone.now = 1002
+  phone.fail = true
+  await watch.tick('exemplo.loja', always).catch(() => {})
+  expect(watch.closed).toBeNull()
+  phone.fail = false
+  await watch.tick('exemplo.loja', always)
+  expect(watch.closed).toMatchObject({ package: 'exemplo.loja', last: { activity: 'exemplo.loja.Inicio' } })
+  expect(watch.closed!.text).toContain('agora')
+  watch.dismiss()
+  await watch.tick('exemplo.loja', always)
+  expect(watch.closed).toBeNull()
+})
+
+it('não oferece uma tela antiga, de depois do erro ou com outro aplicativo ao lado', async () => {
+  const { phone, watch } = watched()
+  const close = async () => {
+    phone.log.push(...java(phone.now, phone.now, 'exemplo.loja', 'x'))
+    await watch.tick('exemplo.loja', always)
+    return watch.closed!
+  }
+  await watch.begin('exemplo.loja')
+  await watch.tick('exemplo.loja', always)
+  vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] })
+  phone.now += 60
+  expect((await close()).last).toBeNull()
+  vi.useRealTimers()
+
+  await watch.begin('exemplo.loja')
+  phone.windows = windowsOf(LOJA, ['a', 'exemplo.agenda', 'BASE_APPLICATION'])
+  await watch.tick('exemplo.loja', always)
+  expect((await close()).last).toBeNull()
+
+  phone.windows = windowsOf(LOJA)
+  phone.now += 5
+  await watch.begin('exemplo.loja')
+  // Fecha e reabre entre a leitura e a captura.
+  phone.onShot = () => void phone.log.push(...java(phone.now, 77, 'exemplo.loja', 'reabriu'))
+  phone.now += 5
+  await watch.tick('exemplo.loja', always)
+  phone.onShot = () => {}
+  await watch.tick('exemplo.loja', always)
+  expect(watch.closed!.text).toContain('reabriu')
+  expect(watch.closed!.last).toBeNull()
+})
+
+it('sair da página descarta a última tela', async () => {
+  const { phone, watch } = watched()
+  await watch.begin('exemplo.loja')
+  await watch.tick('exemplo.loja', always)
+  watch.pause()
+  phone.log.push(...java(1000, 3, 'exemplo.loja', 'x'))
+  await watch.tick('exemplo.loja', always)
+  expect(watch.closed!.last).toBeNull()
 })
 
 it('lê o que está na frente e se o aplicativo está na mesma tarefa', () => {
@@ -290,4 +411,18 @@ it('a falha de um teste de aplicativo leva o aparelho e os passos, sem a senha',
   expect(JSON.stringify(evidence)).not.toContain('Forte-123')
   const { failedApp: _, ...old } = test.lastRun!
   expect(bugFromFailure({ ...test, lastRun: old }, [], { width: 1, height: 1 }).evidence.app).toMatchObject({ package: 'exemplo.loja', notice: NO_IMAGE.antiga })
+})
+
+it('se o celular não responde na hora do relato, o bug sai com o motivo e sem inventar o tamanho da tela', () => {
+  const reporter = new AppReporter({ shell: async () => '', clean: (text) => text, describe: async (name) => ({ package: name, version: '' }), chosen: () => null, device: () => 'Nimbo X2', toFrame: () => ({ dataUrl: '', width: 0, height: 0 }), crop: () => null })
+  const shot = reporter.unseen('exemplo.loja')
+  const text = evidenceToMarkdown(appEvidence(shot.app, shot.viewport, shot.at))
+  expect(text).toContain(NO_IMAGE.falhou)
+  expect(text).not.toContain('Tamanho da tela')
+})
+
+it('um fechamento no mesmo segundo em que o teste começou entra no relato', () => {
+  const log = java(100, 1, 'exemplo.loja', 'x').join('\n').replace(/^(\s*)100\.\d+/gm, '$1100.900')
+  // Começou em 100,5 e terminou em 104,2: o celular informa 104.
+  expect(crashRecord(log, 104, 'exemplo.loja', 3.7)).not.toBeNull()
 })

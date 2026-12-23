@@ -141,7 +141,7 @@ export function EvidenceFacts({ evidence, only }: { evidence: Evidence; only?: '
         ['Aplicativo', `${app.package} ${app.version}`],
         ...(app.activity ? [['Tela', app.activity] as [string, string]] : []),
         ['Aparelho', app.device],
-        ['Tamanho da tela', `${viewport.width} x ${viewport.height} px`],
+        ...(viewport.width ? [['Tamanho da tela', `${viewport.width} x ${viewport.height} px`] as [string, string]] : []),
       )
     } else facts.push(['Página', evidence.pageUrl], ['Viewport', `${viewport.width} x ${viewport.height}`])
     if (test) {

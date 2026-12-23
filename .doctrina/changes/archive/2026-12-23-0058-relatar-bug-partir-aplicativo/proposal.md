@@ -1,6 +1,7 @@
 # Change 0058-relatar-bug-partir-aplicativo — Relatar bug a partir do aplicativo Android
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product
@@ -84,9 +85,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/aplicativo-android/delta.md=a65ce685,bc320639,1b375cbf,d90b5a5b specs/captura-de-bugs/delta.md=d2e96df2,cce020ab,83968f42,39f1a562,18e45dfd,a6292a75,fabd2301,298103e8,531e5c7b,5087d0a4,0e93354f,339c3770,b8b50a59,4f74f0ab,2ab6d484,73a6dcc2,9aaaecbb,ef368b40,d90b5a5b specs/modo-agente/delta.md=25595050,80502fb7,d90b5a5b -->

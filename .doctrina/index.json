@@ -15,7 +15,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -42,7 +42,7 @@
         "id": "captura-de-bugs",
         "path": ".doctrina/specs/captura-de-bugs/spec.md",
         "status": "active",
-        "version": "0.8.0",
+        "version": "0.9.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -92,7 +92,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.12.0",
+        "version": "0.13.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -390,14 +390,6 @@
         "path": ".doctrina/changes/0001-release-e-atualizacao",
         "status": "proposed",
         "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0058-relatar-bug-partir-aplicativo",
-        "title": "Relatar bug a partir do aplicativo Android",
-        "path": ".doctrina/changes/0058-relatar-bug-partir-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
         "lane": "product"
       },
       {
@@ -1293,6 +1285,28 @@
         "specs_affected": [
           {
             "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0058-relatar-bug-partir-aplicativo",
+        "title": "Relatar bug a partir do aplicativo Android",
+        "path": ".doctrina/changes/archive/2026-12-23-0058-relatar-bug-partir-aplicativo",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "captura-de-bugs",
             "operation": "MODIFIED"
           },
           {

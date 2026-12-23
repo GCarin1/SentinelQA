@@ -228,6 +228,18 @@ export function redact(message: string, test: Pick<TestCase, 'steps' | 'examples
   return secrets.length ? message.replace(new RegExp(secrets.map(anyForm).join('|'), 'gu'), 'a senha de teste') : message
 }
 
+/** Tira de um texto as senhas de tudo o que está salvo: passos, tabelas de exemplos e dados dos ambientes. */
+export function secretCleaner(items: { steps: Step[]; examples?: Examples | null | undefined }[], data: Datum[]): (text: string) => string {
+  const cells = items.flatMap(({ steps, examples }) => {
+    if (!examples) return []
+    const hidden = secretColumns({ steps, examples } as Pick<TestCase, 'steps' | 'examples'>)
+    return examples.rows.flatMap((row) => row.filter((_, index) => hidden.includes(examples.columns[index]!)))
+  })
+  const all = [...data, ...cells.map((value) => ({ name: '', value, secret: true }))]
+  const steps = items.flatMap((item) => item.steps)
+  return (text) => redact(text, { steps, examples: null }, all)
+}
+
 /**
  * Transforma um caminho percorrido em Esquema do Cenário: os valores da primeira linha, usados nos passos, dão lugar ao nome da coluna.
  * Lança o motivo quando a tabela não combina com os passos.

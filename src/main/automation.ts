@@ -6,7 +6,7 @@ import { cleanApp } from '../shared/app-bug'
 import { MASK, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
-import { allData, checkExamples, dataIn, type Datum, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
+import { allData, checkExamples, dataIn, type Datum, redact, resolveSteps, secretCleaner, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
 import type { Lesson, LessonText } from '../shared/lessons'
 import { type DoubtText } from '../shared/doubts'
@@ -441,8 +441,7 @@ export class Automation {
             const { failedStep, message } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
             if (controller.signal.aborted) throw controller.signal.reason
             if (failedStep !== null) {
-              const seen = await android.failure(appOf(steps)!, (Date.now() - started) / 1000).catch(() => null)
-              failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', image: seen?.image ?? null, ...(seen && { shot: seen.shot }) })
+              failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', ...(await android.failure(appOf(steps)!, (Date.now() - started) / 1000)) })
             }
           }
         })
@@ -1156,9 +1155,7 @@ export class Automation {
 
   /** Tira as senhas dos testes salvos, dos ambientes e destes passos. */
   withoutSecrets(steps: Step[] = []): (text: string) => string {
-    const data = allData(this.store.settings())
-    const all = [...steps, ...[...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)]
-    return (text) => redact(text, { steps: all, examples: null }, data)
+    return secretCleaner([{ steps }, ...this.store.tests(), ...this.store.methods()], allData(this.store.settings()))
   }
 
   /** Guarda na pasta o que o agente aprendeu. Senhas usadas nos testes e nos ambientes saem do texto. */

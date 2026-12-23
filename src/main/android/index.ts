@@ -29,7 +29,7 @@ import type { Phone } from './driver'
 import type { Draft } from '../../shared/types'
 import type { Request } from './package'
 import { Helper, installProblem, type HelperFiles } from './helper'
-import { AppReporter, CrashWatch, type AppShot, type Closed, type Taken } from './report'
+import { AppReporter, CrashWatch, type AppShot, WINDOWS, type Closed, type Taken } from './report'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 const LAUNCHER = 'android.intent.category.LAUNCHER'
@@ -47,6 +47,8 @@ interface Options {
   toJpeg: (png: Buffer) => Buffer
   /** Só o elemento, em PNG. */
   crop: (png: Buffer, box: Box) => string | null
+  /** Tira de um texto as senhas de teste salvas. */
+  clean: (text: string) => string
   masked: () => boolean
   onState: (state: AndroidState) => void
   onFrame: (frame: AndroidFrame) => void
@@ -85,6 +87,7 @@ export class Android {
     device: () => this.deviceName,
     toFrame: (png) => this.options.toFrame(png),
     crop: (png, box) => this.options.crop(png, box),
+    clean: (text) => this.options.clean(text),
   })
   readonly crashes = new CrashWatch({ shell: (command) => this.shell(command), png: () => this.png() }, this.reporter, () => {
     const { closed } = this.crashes
@@ -161,7 +164,10 @@ export class Android {
       void this.poll()
       if (this.connected) void this.mirror(this.epoch)
       if (this.connected) void this.guard(this.epoch)
-    } else this.leave()
+    } else {
+      this.crashes.pause()
+      this.leave()
+    }
   }
 
   private get wanted(): boolean {
@@ -260,12 +266,10 @@ export class Android {
     process: async (name) => (await this.shell(`pidof ${name} || true`)).trim(),
   }
 
-  /** A falha de um teste: a imagem do momento e, se a tela é mesmo do aplicativo, o que ela permite relatar. */
+  /** A falha de um teste. A imagem só vem quando a tela é mesmo do aplicativo. */
   async failure(app: string, age: number): Promise<{ image: Buffer | null; shot: AppShot }> {
-    const taken = await this.shoot()
-    const { png } = taken
-    const image = png && this.options.toFrame(png).dataUrl ? this.options.toJpeg(png) : null
-    return { image, shot: await this.reporter.check(taken, app, age) }
+    const shot = await this.shoot().then((taken) => this.reporter.check(taken, app, age)).catch(() => this.reporter.unseen(app))
+    return { image: shot.png && this.options.toJpeg(shot.png), shot }
   }
 
   private async launch(name: string, clear: boolean): Promise<void> {
@@ -413,13 +417,15 @@ export class Android {
   }
 
   private guarded = 0
+  /** Um aplicativo está sendo aberto, e o estado ainda mostra o anterior. */
+  private opening = false
   /** Percebe quando o aplicativo em uso fecha por um erro. Durante um teste, um agente ou uma gravação, quem responde são eles. */
   private async guard(epoch: number): Promise<void> {
     const turn = ++this.guarded
     const going = () => this.watching && this.connected && epoch === this.epoch && turn === this.guarded
     while (going()) {
       const name = this.state.app?.package
-      const free = () => going() && this.state.busy === null && this.state.app?.package === name
+      const free = () => going() && this.state.busy === null && !this.opening && this.state.app?.package === name
       if (name && free()) await this.crashes.tick(name, free).catch(() => {})
       await sleep(1500)
     }
@@ -446,7 +452,7 @@ export class Android {
   }
 
   async shoot(): Promise<Taken> {
-    const look = async () => ({ screen: await this.read(), front: await this.fronts() })
+    const look = async () => ({ screen: await this.read(), front: await this.fronts(), windows: await this.shell(WINDOWS) })
     for (let attempt = 0; ; attempt++) {
       const before = await look()
       const png = await this.png()
@@ -517,11 +523,16 @@ export class Android {
     if (!this.state.map?.running) this.free()
     const entry = await this.entry(name)
     this.reporter.hold(null)
-    await this.crashes.begin(name)
-    await this.begin(entry)
-    const app = await this.describe(name)
-    this.update({ app })
-    return app
+    this.opening = true
+    try {
+      await this.crashes.begin(name)
+      await this.begin(entry)
+      const app = await this.describe(name)
+      this.update({ app })
+      return app
+    } finally {
+      this.opening = false
+    }
   }
 
   private async entry(name: string): Promise<string> {

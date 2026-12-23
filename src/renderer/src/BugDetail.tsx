@@ -320,7 +320,7 @@ export function BugDetail({
             {[
               app?.element?.locator ?? evidence.element?.selector,
               app?.crash && 'registro do fechamento',
-              `${evidence.viewport.width} x ${evidence.viewport.height} px`,
+              evidence.viewport.width > 0 && `${evidence.viewport.width} x ${evidence.viewport.height} px`,
               evidence.consoleErrors.length > 0 &&
                 (evidence.consoleErrors.length === 1 ? '1 erro no console' : `${evidence.consoleErrors.length} erros no console`),
             ]

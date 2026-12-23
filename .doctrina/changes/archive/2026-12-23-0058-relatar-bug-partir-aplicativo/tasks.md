@@ -16,6 +16,6 @@ archives the change and updates the index, so those are not boxes here.
 - [x] Telas de relato, detalhe do bug, reteste no aplicativo e README
   Files: src/renderer/src/**, src/main/index.ts, test/e2e-app-bug.test.ts, test/e2e-android-tests.test.ts, README.md
   Verify: npm run build && xvfb-run -a npx vitest run test/e2e-app-bug.test.ts test/e2e-android-tests.test.ts
-- [ ] Revisão adversarial de privacidade por outro modelo, com os achados resolvidos em findings.md
+- [x] Revisão adversarial de privacidade por outro modelo, com os achados resolvidos em findings.md
   Files: .doctrina/changes/0058-relatar-bug-partir-aplicativo/findings.md, src/**, test/**
   Verify: npx vitest run test/app-bug.test.ts
