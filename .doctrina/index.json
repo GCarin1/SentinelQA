@@ -365,6 +365,14 @@
         "status": "accepted",
         "date": "2026-12-23",
         "summary": "Publicar para Apple Silicon e Intel com assinatura local, sem conta da Apple."
+      },
+      {
+        "id": "0018",
+        "path": ".doctrina/decisions/0018-ligacao-consentida-ao-navegador-aberto-da-pessoa.md",
+        "title": "Ligação consentida ao navegador aberto da pessoa",
+        "status": "proposed",
+        "date": "2026-12-23",
+        "summary": "Ligar ao navegador aberto por esse caminho oficial, com o playwright-core que o aplicativo já usa."
       }
     ],
     "changes": [
@@ -415,6 +423,14 @@
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product (confident; signals: opens with \"mostrar\")"
+      },
+      {
+        "id": "0064-navegador-ja-aberto",
+        "title": "Navegador já aberto",
+        "path": ".doctrina/changes/0064-navegador-ja-aberto",
+        "status": "proposed",
+        "opened": "2026-12-23",
+        "lane": "product"
       }
     ],
     "changes_archive": [
