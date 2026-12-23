@@ -1,7 +1,48 @@
 {
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Evidência de aplicativo: dados, texto, mascaramento, passos e registro do fechamento",
+      "kind": "run",
+      "command": "npx vitest run test/app-bug.test.ts test/report.test.ts test/test-bug.test.ts test/bug-list.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 898,
+      "fingerprint": "6fd418ed2b75e5cb6c5559767ac24c70a59bdb9578cc6d2bcb416c3632805d41",
+      "at": "2026-12-23T16:28:25.938Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Captura no celular, última tela, aviso de fechamento e bug criado pelo agente",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-agent.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 17245,
+      "fingerprint": "6fd418ed2b75e5cb6c5559767ac24c70a59bdb9578cc6d2bcb416c3632805d41",
+      "at": "2026-12-23T16:28:27.221Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas de relato, detalhe do bug, reteste no aplicativo e README",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-app-bug.test.ts test/e2e-android-tests.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 26838,
+      "fingerprint": "6fd418ed2b75e5cb6c5559767ac24c70a59bdb9578cc6d2bcb416c3632805d41",
+      "at": "2026-12-23T16:28:44.842Z",
+      "runs": 1
+    }
+  },
   "approval": {
     "fingerprint": "e76a0d50e35f29b65495a01bdf33c2716be435749e0aef6c7dee549237d870d2",
     "at": "2026-12-23T15:48:40.585Z"
-  },
-  "tasks": {}
+  }
 }

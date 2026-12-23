@@ -1,3 +1,4 @@
+import { appPlace } from './app-bug'
 import { withoutParameters } from './bug-list'
 import { SEVERITIES, SEVERITY_LABEL, type Bug } from './types'
 
@@ -29,7 +30,7 @@ function runOf({ origin, evidence: { test }, createdAt }: Bug): [key: string, ti
 function groupOf(bug: Bug, by: Grouping): [key: string, title: string] {
   if (by === 'execucao') return runOf(bug)
   if (by === 'severidade') return [bug.severity, SEVERITY_LABEL[bug.severity]]
-  const name = by === 'data' ? dayOf(bug.createdAt) : pageOf(bug.evidence.pageUrl)
+  const name = by === 'data' ? dayOf(bug.createdAt) : bug.evidence.app ? appPlace(bug.evidence.app) : pageOf(bug.evidence.pageUrl)
   return [name, name]
 }
 

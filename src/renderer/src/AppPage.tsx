@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Bug as BugIcon,
   ChevronDown,
   CircleDot,
   Download,
@@ -26,7 +27,7 @@ import {
 } from '../../shared/android'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
-import type { Settings } from '../../shared/types'
+import type { Bug, Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppInfo } from './AppInfo'
 import { AppPicker } from './AppPicker'
@@ -36,6 +37,7 @@ import { ElementPanel } from './ElementPanel'
 import { EmulatorOffer, EmulatorProgress, emulatorWorking, removeEmulator } from './EmulatorSetup'
 import { MapPanel } from './MapPanel'
 import { RecordPanel } from './RecordPanel'
+import { ReportPanel } from './ReportPanel'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
 import { Menu, MenuItem } from './ui/Menu'
@@ -44,6 +46,9 @@ interface Props {
   state: AndroidState
   recording: Recording | null
   onRecorded: (test: TestCase) => void
+  /** Fica no aplicativo: sair da página não perde o relato. */
+  draft: Draft | null
+  setDraft: (draft: Draft | null) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
@@ -61,14 +66,15 @@ const Waiting = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
-export function AppPage({ state, recording, onRecorded, settings, save, notify }: Props) {
-  const { devices, serial, link, app, map, problem, android, busy, picking, emulator } = state
+export function AppPage({ state, recording, onRecorded, draft, setDraft, settings, save, notify }: Props) {
+  const { devices, serial, link, app, map, problem, android, busy, picking, crash, emulator } = state
   const locked = handsOff(state)
   const [starting, setStarting] = useState(false)
   /** O mapa, a gravação ou um teste está com o celular. */
   const taken = !!map?.running || busy !== null || starting
   const [still, setStill] = useState<Still | null>(null)
   const [reading, setReading] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [selected, setSelected] = useState<AppElement | null>(null)
   const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa'>(map ? 'mapa' : 'aplicativo')
   const [size, setSize] = useState('')
@@ -126,6 +132,22 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
       return
     release()
     if (await act(sentinel.androidStartMap())) setPanel('mapa')
+  }
+  const report = async (from: Parameters<typeof sentinel.androidReport>[0], element?: number) => {
+    setReporting(true)
+    if (from === 'tela') release()
+    try {
+      setDraft(await sentinel.androidReport(from, element))
+    } catch (error) {
+      notify({ kind: 'erro', text: messageOf(error) })
+    } finally {
+      setReporting(false)
+    }
+  }
+  const closeReport = (saved?: Bug) => {
+    if (saved) notify({ kind: 'ok', text: `Bug ${saved.id} salvo.` })
+    else if (draft) void sentinel.discardDraft(draft.id)
+    setDraft(null)
   }
   const record = async () => {
     release()
@@ -196,6 +218,9 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
         </button>
         <span className="spacer" />
         <Menu label="Mais">
+          <MenuItem icon={<BugIcon size={15} />} disabled={!connected || busy !== null || starting || reporting || draft !== null} onClick={() => void report('tela')}>
+            Relatar bug desta tela
+          </MenuItem>
           <MenuItem icon={<PackageMinus size={15} />} disabled={!connected || taken} onClick={() => void removeHelper()}>
             Remover o auxiliar do celular
           </MenuItem>
@@ -243,6 +268,19 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           <span className="label">{still || reading ? 'Parar de inspecionar' : 'Inspecionar elemento'}</span>
         </button>
       </div>
+      {crash && (
+        <div className="crash-strip" role="alert">
+          <span>
+            O aplicativo {crash.package} fechou por um erro às {new Date(crash.at).toLocaleTimeString('pt-BR')}.
+          </span>
+          <button disabled={reporting || busy !== null || draft !== null} onClick={() => void report('fechamento')}>
+            <BugIcon size={14} aria-hidden /> Relatar bug
+          </button>
+          <button className="link" onClick={() => void act(sentinel.androidDismissCrash())}>
+            Dispensar
+          </button>
+        </div>
+      )}
       <div className="browser">
         <div className="column">
           <DeviceMirror
@@ -257,7 +295,9 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           />
           <div className="statusbar">
             <span role="status">
-              {reading ? (
+              {reporting ? (
+                'Capturando a tela para o relato'
+              ) : reading ? (
                 'Lendo os elementos da tela'
               ) : still ? (
                 <>
@@ -278,8 +318,26 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
         </div>
         {recording ? (
           <RecordPanel recording={recording} picking={picking} notify={notify} onSaved={onRecorded} />
+        ) : draft ? (
+          <ReportPanel
+            key={draft.id}
+            draft={draft}
+            settings={settings}
+            save={save}
+            zoom
+            onSaved={closeReport}
+            onChange={setDraft}
+            onDiscard={() => closeReport()}
+          />
         ) : still && selected ? (
-          <ElementPanel element={selected} screen={still.screen} select={setSelected} close={() => setSelected(null)} notify={notify} />
+          <ElementPanel
+            element={selected}
+            screen={still.screen}
+            select={setSelected}
+            close={() => setSelected(null)}
+            report={reporting ? null : () => void report('elemento', selected.id)}
+            notify={notify}
+          />
         ) : showPicker ? (
           <AppPicker
             current={app}

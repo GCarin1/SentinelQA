@@ -45,6 +45,7 @@ import { isAppTest, openMethods, reuseMethods } from '../shared/methods'
 import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
 import { requestToTest, toCurl, toHar } from '../shared/network'
+import { cleanApp } from '../shared/app-bug'
 import { maskRequest } from '../shared/mask'
 import { checkSimulation } from '../shared/simulate'
 import { SESSION_LABEL } from '../shared/session'
@@ -242,6 +243,14 @@ async function createWindow(): Promise<void> {
     files: helperFiles(),
     request,
     toFrame,
+    toJpeg: (png) => nativeImage.createFromBuffer(png).toJPEG(90),
+    crop(png, box) {
+      const image = nativeImage.createFromBuffer(png)
+      const size = image.getSize()
+      const [x, y] = [Math.max(0, box.x), Math.max(0, box.y)]
+      const [width, height] = [Math.min(size.width, box.x + box.width) - x, Math.min(size.height, box.y + box.height) - y]
+      return width > 0 && height > 0 ? image.crop({ x, y, width, height }).toDataURL() : null
+    },
     masked: () => store.settings().mask,
     onState: (state) => emit('android', state),
     onFrame: (frame) => emit('androidFrame', frame),
@@ -449,6 +458,41 @@ async function createWindow(): Promise<void> {
     androidRemoveHelper: () => android.removeHelper(),
     androidInput: (input) => android.input(input),
     androidInspect: () => android.inspect(),
+    async androidReport(from, element) {
+      if (android.state.busy) throw new Error('O celular está ocupado. Espere terminar para relatar.')
+      const { reporter, crashes } = android
+      let report: Omit<Draft, 'id'>
+      if (from === 'fechamento') {
+        const { closed } = crashes
+        if (!closed) throw new Error('Este fechamento não está mais disponível.')
+        report = await android.reportCrash(closed)
+        crashes.dismiss()
+      } else {
+        const taken = from === 'elemento' ? reporter.still : await android.shoot()
+        const shot = await reporter.check(taken)
+        const chosen = from === 'elemento' ? shot.screen?.elements[Number(element)] : undefined
+        report = reporter.draft(shot, chosen ?? null)
+      }
+      const { evidence } = report
+      const draft: Draft = { id: randomUUID(), ...report, evidence: { ...evidence, app: cleanApp(evidence.app!, automation.withoutSecrets()) } }
+      draft.title = automation.withoutSecrets()(draft.title)
+      drafts.set(draft.id, draft)
+      return draft
+    },
+    async androidReopen(bugId) {
+      const { app } = store.bug(bugId).evidence
+      if (!app) throw new Error('Este bug não é de um aplicativo.')
+      const wait = new AbortController()
+      const timer = setTimeout(() => wait.abort(new Error('O celular não conectou. Veja a página Aplicativo.')), 30_000)
+      try {
+        await android.ready(wait.signal)
+      } finally {
+        clearTimeout(timer)
+      }
+      const { version } = await android.open(app.package)
+      return `Aplicativo do bug ${bugId} aberto, com os dados como estavam. ${version === app.version ? `A versão é a mesma do relato, ${version}.` : `A versão instalada é ${version || 'desconhecida'}, e o relato foi feito na ${app.version || 'desconhecida'}.`} Confira e marque o status na página Bugs.`
+    },
+    androidDismissCrash: async () => android.crashes.dismiss(),
     androidStartMap: () => android.startMap(),
     androidStopMap: async () => android.stopMap(),
     androidMapNow: () => android.mapNow(),
@@ -855,14 +899,14 @@ async function createWindow(): Promise<void> {
     hasVideoRecorder: async () => hasVideoRecorder(),
     downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
     async reportTest(id) {
-      if (isAppTest(store.test(id), store.methods())) throw new Error('O relato de bug a partir de um aplicativo ainda não está disponível.')
       const { environments, viewport, data } = store.settings()
       const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport, data)
       const image = store.failureImage(id)
       const draft: Draft = {
         id: randomUUID(),
         ...report,
-        images: failureImages(image),
+        // A tela de outro aplicativo fica só no resultado do teste.
+        images: report.evidence.app?.notice ? [] : failureImages(image),
       }
       drafts.set(draft.id, draft)
       return draft

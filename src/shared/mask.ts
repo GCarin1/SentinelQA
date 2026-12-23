@@ -1,3 +1,4 @@
+import { cleanApp } from './app-bug'
 import { isCnpj, isCpf } from './documents'
 import type { Evidence, NetworkDetail } from './types'
 
@@ -97,7 +98,7 @@ export const maskRequest = (request: NetworkDetail): NetworkDetail => ({
 })
 
 export function maskEvidence(evidence: Evidence): Evidence {
-  const { element, request, apis } = evidence
+  const { element, request, apis, app } = evidence
   return {
     ...evidence,
     pageUrl: maskText(evidence.pageUrl),
@@ -117,5 +118,6 @@ export function maskEvidence(evidence: Evidence): Evidence {
     element: element && { ...element, selector: maskText(element.selector), text: maskText(element.text), html: maskText(element.html) },
     request: request && maskRequest(request),
     ...(apis && { apis: apis.map(maskRequest) }),
+    ...(app && { app: cleanApp(app, maskText) }),
   }
 }

@@ -47,6 +47,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
           </figure>
         ))}
       </div>
+      {draft.evidence.app?.notice && <p className="warning-text">{draft.evidence.app.notice}</p>}
       <BugForm
         initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? 'media' }}
         settings={settings}

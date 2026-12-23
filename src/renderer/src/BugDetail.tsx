@@ -1,4 +1,4 @@
-import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react'
+import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Smartphone, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiOf, originText, placeOf } from '../../shared/bug-list'
 import { placeOf as whereRan } from '../../shared/browsers'
@@ -43,8 +43,9 @@ interface Props {
   testing: boolean
   browserBusy: boolean
   openPage: (url: string, notice: string) => void
+  openApp: (bugId: number) => void
   openTest: (id: number) => void
-  createTest: (goal: string) => void
+  createTest: (goal: string, app?: string) => void
   /** Mostra só os bugs da mesma execução. */
   showRun: () => void
   change: (change: BugChange) => Promise<void>
@@ -67,6 +68,7 @@ export function BugDetail({
   testing,
   browserBusy,
   openPage,
+  openApp,
   openTest,
   createTest,
   showRun,
@@ -78,6 +80,7 @@ export function BugDetail({
 }: Props) {
   const [editing, setEditing] = useState(false)
   const { evidence } = bug
+  const { app } = evidence
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const send = async (target: TrackerId) => {
     const previous = bug.links.findLast((link) => link.target === target)
@@ -170,6 +173,14 @@ export function BugDetail({
             >
               <RotateCcw size={14} aria-hidden /> Retestar
             </button>
+          ) : app ? (
+            <button
+              className="primary"
+              title="Abre no celular conectado o aplicativo em que o bug foi relatado, sem limpar os dados"
+              onClick={() => void canLeave().then((yes) => yes && openApp(bug.id))}
+            >
+              <Smartphone size={14} aria-hidden /> Abrir aplicativo
+            </button>
           ) : (
             <button
               className="primary"
@@ -198,7 +209,8 @@ export function BugDetail({
               title="Leva o pedido pronto para a página Agente. Você confere antes de iniciar."
               onClick={() =>
                 createTest(
-                  `Crie um teste que reproduza o bug ${bug.id}, "${bug.title}", em ${evidence.pageUrl.split(/[?#]/)[0]}\n\n${bug.description}`,
+                  `Crie um teste que reproduza o bug ${bug.id}, "${bug.title}", ${app ? `no aplicativo ${placeOf(bug)}` : `em ${evidence.pageUrl.split(/[?#]/)[0]}`}\n\n${bug.description}`,
+                  app?.package,
                 )
               }
             >
@@ -263,6 +275,7 @@ export function BugDetail({
         )}
       </header>
       {!editing && shots}
+      {!editing && app?.notice && <p className="hint">{app.notice}</p>}
       {editing ? (
         <BugForm
           initial={bug}
@@ -305,7 +318,8 @@ export function BugDetail({
           <ChevronRight size={14} aria-hidden /> <span>Dados técnicos</span>{' '}
           <small>
             {[
-              evidence.element?.selector,
+              app?.element?.locator ?? evidence.element?.selector,
+              app?.crash && 'registro do fechamento',
               `${evidence.viewport.width} x ${evidence.viewport.height} px`,
               evidence.consoleErrors.length > 0 &&
                 (evidence.consoleErrors.length === 1 ? '1 erro no console' : `${evidence.consoleErrors.length} erros no console`),

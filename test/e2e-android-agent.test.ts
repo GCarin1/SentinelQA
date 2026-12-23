@@ -77,7 +77,7 @@ it('quem começa a escutar tarde ainda recebe o estado do celular', async () => 
   expect(tool).toBe('pronta')
 })
 
-it('o agente usa o aplicativo, anota o defeito e salva o teste', async () => {
+it('o agente usa o aplicativo, cria o bug do defeito e salva o teste', async () => {
   await button('Agente').click()
   await ui.getByRole('group', { name: 'O que testar' }).getByRole('button', { name: 'Aplicativo' }).click()
   await ui.locator('.device img').waitFor()
@@ -88,8 +88,15 @@ it('o agente usa o aplicativo, anota o defeito e salva o teste', async () => {
   expect(refused).toContain('Um agente está usando o celular.')
   await ended()
   const text = await log()
-  expect(text).toContain('Defeito observado, severidade média: O desconto não aparece')
-  expect(text).toContain('Deixou 1 teste, 1 defeito anotado aqui e 0 dúvidas.')
+  expect(text).toMatch(/Bug \d+ criado: O desconto não aparece/)
+  expect(text).toContain('Deixou 1 teste, 1 bug e 0 dúvidas.')
+  const bugs = await ui.evaluate(() => (window as any).sentinel.listBugs())
+  expect(bugs).toHaveLength(1)
+  expect(bugs[0]).toMatchObject({
+    unseen: true, severity: 'media', origin: { name: 'confira o cupom no carrinho' }, images: [{ name: 'tela.png' }],
+    evidence: { viewport: { width: WIDTH, height: HEIGHT }, app: { package: 'exemplo.loja', version: '3.4.1', activity: 'exemplo.loja.CarrinhoActivity', device: 'Nimbo X2, Android 15', crash: null, notice: null } },
+  })
+  expect(bugs[0].evidence.app.steps).toEqual(['Dado que abro o aplicativo "exemplo.loja"', 'Quando toco em "Ver carrinho"'])
   expect(await ui.locator('.agent-list').innerText()).toContain('Concluído, Nimbo X2, Android 15, exemplo.loja')
   expect(phone.cleared).toBe(0)
   await sentinel.uiShot('android-agente')

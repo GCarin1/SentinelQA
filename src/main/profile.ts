@@ -265,10 +265,14 @@ const baseEvidence = object({
   consoleErrors: array(string),
 })
 const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string), rule: optional(string) })
+const appEvidence = object({
+  package: string, version: string, activity: string, device: string, steps: array(string), crash: nullable(string), notice: nullable(string),
+  element: nullable(object({ kind: string, label: string, className: string, resourceId: string, description: string, text: string, locator: string, xpath: string, box: object({ x: number, y: number, width: number, height: number }) })),
+})
 const evidence: Check<Evidence> = (value, where) => {
-  const { test, apis } = record(value, where)
+  const { test, apis, app } = record(value, where)
   // O teste importado recebe outro número, então o relato não aponta para ele.
-  return { ...baseEvidence(value, where), ...(apis === undefined ? {} : { apis: array(request)(apis, where) }), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }) }
+  return { ...baseEvidence(value, where), ...(apis === undefined ? {} : { apis: array(request)(apis, where) }), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }), ...(app === undefined ? {} : { app: appEvidence(app, where) }) }
 }
 
 const bug = object({

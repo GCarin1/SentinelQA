@@ -63,9 +63,20 @@ export class FakeAndroid {
   /** Dá um erro ao abrir o carrinho. */
   broken = false
   cleared = 0
+  version = '3.4.1'
+  /** Registro de fechamentos, em linhas do logcat. */
+  crashes: string[] = []
+  /** Mostra o aviso do Android de que o aplicativo fechou. */
+  notice = false
+  /** Notificações abertas por cima do aplicativo. */
+  shade = false
   installReply: string[] = []
   private server!: Server
   private runners = new Set<ServerResponse>()
+
+  private get activity(): string {
+    return this.screen === 'inicio' ? 'InicioActivity' : 'CarrinhoActivity'
+  }
 
   get running(): boolean {
     return this.runners.size > 0
@@ -132,7 +143,17 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
     this.runners.clear()
   }
 
+  /** O aplicativo fecha por um erro, e o Android mostra o aviso. */
+  crash(message: string, name = 'exemplo.loja'): void {
+    const at = (Date.now() / 1000).toFixed(3)
+    const pid = name === 'exemplo.loja' ? 4321 : 5432
+    this.crashes.push(...['FATAL EXCEPTION: main', `Process: ${name}, PID: ${pid}`, `java.lang.IllegalStateException: ${message}`, '\tat exemplo.loja.Carrinho.abrir(Carrinho.java:42)'].map((text) => `  ${at}  ${pid}  ${pid} E AndroidRuntime: ${text}`))
+    if (name === 'exemplo.loja') Object.assign(this, { front: 'launcher.exemplo', notice: true })
+  }
+
   xml(): string {
+    if (this.notice) return tree([{ tag: 'android.widget.TextView', at: { text: 'Loja parou' }, box: [20, 300, 200, 40] }, { tag: 'android.widget.Button', at: { 'resource-id': 'android:id/aerr_close', text: 'Fechar app', clickable: 'true' }, box: [20, 350, 200, 40] }], 'android')
+    if (this.shade) return tree([{ tag: 'android.widget.TextView', at: { text: 'Mensagem particular' }, box: [0, 40, 200, 40] }], 'com.android.systemui')
     if (this.front !== 'exemplo.loja') return tree([{ tag: 'android.widget.TextView', at: { text: 'Atalhos' }, box: [0, 40, 200, 40] }], this.front)
     if (this.screen === 'carrinho')
       return tree([
@@ -201,12 +222,21 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
       return
     }
     if (shell?.startsWith('am force-stop io.appium')) this.stopRunners()
-    if (shell?.startsWith('am start')) this.front = 'exemplo.loja'
+    if (shell?.startsWith('am start')) Object.assign(this, { front: 'exemplo.loja', notice: false })
     if (shell === 'am force-stop exemplo.loja' || shell === 'pm clear exemplo.loja') {
       Object.assign(this, { screen: 'inicio', typed: '', password: '', applied: '', scrolled: 0, focus: 'cupom', keyboard: false })
       if (shell.startsWith('pm')) this.cleared++
     }
     if (shell?.startsWith('pidof')) return void reply(this.front === 'exemplo.loja' ? '4321\n' : '')
+    if (shell?.startsWith('date +%s') || shell?.startsWith('dumpsys window')) {
+      const focus = this.notice ? 'Application Error: exemplo.loja' : this.shade ? 'NotificationShade' : `${this.front}/${this.front}.${this.activity}`
+      const mark = this.crashes.filter((line) => /Process: exemplo\.loja[,:]/.test(line)).at(-1)
+      return void reply([
+        ...(shell.startsWith('date') ? [Math.floor(Date.now() / 1000)] : []),
+        ...(shell.includes('mCurrentFocus') ? [`  mCurrentFocus=Window{a1b2 u0 ${focus}}`] : []),
+        ...(shell.includes('| tail') ? [mark ?? ''] : shell.includes('logcat') ? ['--------- beginning of crash', ...this.crashes] : []),
+      ].join('\n') + '\n')
+    }
     if (shell?.startsWith('dumpsys input_method')) return void reply(`    mInputShown=${this.keyboard}\n`)
     if (shell === 'input keyevent 4' && this.keyboard) {
       this.keyboard = false
@@ -225,8 +255,8 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
     }
     if (shell?.startsWith('getprop')) return void reply('35\n15\n')
     if (shell?.startsWith('dumpsys package io.appium')) return void reply('    versionName=11.7.23\n')
-    if (shell?.startsWith('dumpsys package')) return void reply('    versionName=3.4.1\n')
-    if (shell?.startsWith('dumpsys activity')) return void reply(`  topResumedActivity=ActivityRecord{1 u0 ${this.front}/.${this.screen === 'inicio' ? 'Inicio' : 'Carrinho'}Activity t6}\n`)
+    if (shell?.startsWith('dumpsys package')) return void reply(`    versionName=${this.version}\n`)
+    if (shell?.startsWith('dumpsys activity')) return void reply(`  topResumedActivity=ActivityRecord{1 u0 ${this.front}/.${this.activity} t6}\n`)
     if (shell?.startsWith('pm list')) return void reply('package:io.appium.uiautomator2.server\npackage:exemplo.loja\npackage:exemplo.agenda\n')
     if (shell?.startsWith('cmd package resolve-activity')) return void reply('priority=0\nexemplo.loja/.InicioActivity\n')
     reply('Success\n')

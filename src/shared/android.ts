@@ -120,10 +120,12 @@ export interface AndroidState {
   attending: boolean
   /** A gravação espera a pessoa escolher o que conferir. */
   picking: boolean
+  /** O aplicativo escolhido fechou por um erro, e o relato ainda pode ser feito. */
+  crash: { package: string; at: string } | null
   emulator: EmulatorState
 }
 
-export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false, emulator: NO_EMULATOR }
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false, crash: null, emulator: NO_EMULATOR }
 
 /** Um teste ou um agente toca na tela agora, e a pessoa só olha. */
 export const handsOff = ({ busy, attending }: Pick<AndroidState, 'busy' | 'attending'>): boolean => busy === 'teste' || (busy === 'agente' && !attending)
@@ -369,6 +371,9 @@ export function appTarget(screen: AppScreen, x: number, y: number): { target: Ta
 
 const short = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 80)
 const nameOf = ({ resourceId, kind }: AppElement) => resourceId.split('/').at(-1)!.replace(/_/g, ' ') || kind
+
+/** Janela em que o Android pede uma permissão para o aplicativo que está embaixo dela. */
+export const PERMISSION_WINDOW = /^com\.(google\.)?android\.(permissioncontroller|packageinstaller)$/
 
 /** O Android avisa que um aplicativo fechou por erro ou travou com uma janela dele. */
 export function crashNotice({ elements }: AppScreen): 'fechou' | 'travou' | null {

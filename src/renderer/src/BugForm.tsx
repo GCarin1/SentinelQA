@@ -133,14 +133,21 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
 
 /** `only` separa as chamadas de API do resto. */
 export function EvidenceFacts({ evidence, only }: { evidence: Evidence; only?: 'api' | 'tecnico' }) {
-  const { element, request, viewport, test, apis = [] } = evidence
+  const { element, request, viewport, test, app, apis = [] } = evidence
   const facts: [string, string][] = []
   if (only !== 'api') {
-    facts.push(['Página', evidence.pageUrl], ['Viewport', `${viewport.width} x ${viewport.height}`])
+    if (app) {
+      facts.push(
+        ['Aplicativo', `${app.package} ${app.version}`],
+        ...(app.activity ? [['Tela', app.activity] as [string, string]] : []),
+        ['Aparelho', app.device],
+        ['Tamanho da tela', `${viewport.width} x ${viewport.height} px`],
+      )
+    } else facts.push(['Página', evidence.pageUrl], ['Viewport', `${viewport.width} x ${viewport.height}`])
     if (test) {
       facts.push(
         ['Teste', test.name],
-        ['Navegador', evidence.userAgent],
+        ...(app ? [] : [['Navegador', evidence.userAgent] as [string, string]]),
         ...(test.environment ? [['Ambiente', test.environment] as [string, string]] : []),
         ...(test.example ? [['Exemplo', test.example] as [string, string]] : []),
         ['Falha', test.message],
@@ -155,6 +162,19 @@ export function EvidenceFacts({ evidence, only }: { evidence: Evidence; only?: '
         ...Object.entries(element.styles),
       )
     }
+    if (app?.steps.length) facts.push(['Passos', app.steps.join('\n')])
+    if (app?.element) {
+      const { label, kind, locator, resourceId, description, text, className, box } = app.element
+      facts.push(
+        ['Elemento', [label, kind].filter(Boolean).join(', ')],
+        ['Localizador', locator],
+        ...([['Identificador', resourceId], ['Descrição', description], ['Texto', text]] as [string, string][]).filter(([, value]) => value),
+        ['Classe', className],
+        ['Dimensões', `${box.width} x ${box.height} px`],
+        ['Posição', `x ${box.x}, y ${box.y}`],
+      )
+    }
+    if (app?.crash) facts.push(['Registro do fechamento', app.crash])
     if (evidence.consoleErrors.length) facts.push(['Console', evidence.consoleErrors.join('\n')])
   }
   if (only !== 'tecnico') {

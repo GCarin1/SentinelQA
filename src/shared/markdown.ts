@@ -33,13 +33,20 @@ function langOf(body: string): string {
 }
 
 export function evidenceToMarkdown(e: Evidence): string {
+  const { app } = e
   const out: string[] = [
     '## Ambiente',
     '',
-    `- Página: ${line(e.pageUrl)}`,
-    `- Viewport: ${e.viewport.width} x ${e.viewport.height}`,
-    `- Navegador: ${e.userAgent}`,
+    ...(app
+      ? [
+          `- Aplicativo: ${line(`${app.package} ${app.version}`)}`,
+          ...(app.activity ? [`- Tela: ${line(app.activity)}`] : []),
+          `- Aparelho: ${line(app.device)}`,
+          `- Tamanho da tela: ${e.viewport.width} x ${e.viewport.height}`,
+        ]
+      : [`- Página: ${line(e.pageUrl)}`, `- Viewport: ${e.viewport.width} x ${e.viewport.height}`, `- Navegador: ${e.userAgent}`]),
     `- Capturado em: ${e.capturedAt}`,
+    ...(app?.notice ? [`- Captura: ${line(app.notice)}`] : []),
   ]
   if (e.test) {
     const { name, feature, steps, message, environment, example } = e.test
@@ -71,6 +78,25 @@ export function evidenceToMarkdown(e: Evidence): string {
       ...(html ? ['', fence(html, 'html')] : []),
     )
   }
+  if (app?.steps.length) out.push('', '## Passos até o defeito', '', fence(app.steps.join('\n'), 'gherkin'))
+  if (app?.element) {
+    const { kind, label, className, resourceId, description, text, locator, xpath, box } = app.element
+    out.push(
+      '',
+      '## Elemento',
+      '',
+      `- Elemento: ${line(`${label ? `${label}, ` : ''}${kind}`)}`,
+      `- Localizador: ${code(line(locator))}`,
+      ...(resourceId ? [`- Identificador: ${code(line(resourceId))}`] : []),
+      ...(description ? [`- Descrição: ${line(description)}`] : []),
+      ...(text ? [`- Texto: ${line(text)}`] : []),
+      `- Classe: ${line(className)}`,
+      `- XPath: ${code(line(xpath))}`,
+      `- Dimensões: ${box.width} x ${box.height} px`,
+      `- Posição na tela: x ${box.x}, y ${box.y}`,
+    )
+  }
+  if (app?.crash) out.push('', '## Registro do fechamento', '', fence(app.crash))
   const call = (r: NetworkDetail, level: string) => {
     out.push(
       '',

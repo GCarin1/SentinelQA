@@ -111,9 +111,13 @@ O texto digitado nos campos não entra na lista de elementos, mas pode aparecer 
 
 O teste fica em **Testes**, com os outros, e roda no celular conectado, um por vez. Sem celular, o resumo informa quantos não rodaram. A opção **Limpar os dados do aplicativo**, em **Como executar**, apaga logins e tudo o que o aplicativo salvou no celular antes de cada gravação e de cada teste; ela começa desligada. A exportação é só em Gherkin, sem código Playwright.
 
-Em **Agente**, a opção **Aplicativo** faz a IA usar o aplicativo no celular conectado e salvar um teste por cenário, que depois roda sem IA. Ela recebe o nome e o texto do que aparece na tela, sem imagem e sem o que foi digitado em campos de senha. O agente não abre outros aplicativos, e o que aparece neles não é enviado. Enquanto ele trabalha, a imagem não aceita toques. Quando só você pode fazer um login, ele para e espera. Os defeitos que ele achar ficam anotados na conversa. A limpeza dos dados antes de cada cenário também começa desligada, e o celular atende um agente ou teste por vez.
+Em **Agente**, a opção **Aplicativo** faz a IA usar o aplicativo no celular conectado e salvar um teste por cenário, que depois roda sem IA. Ela recebe o nome e o texto do que aparece na tela, sem imagem e sem o que foi digitado em campos de senha. O agente não abre outros aplicativos, e o que aparece neles não é enviado. Enquanto ele trabalha, a imagem não aceita toques. Quando só você pode fazer um login, ele para e espera. Cada defeito que ele achar vira um bug, com a imagem da tela e os passos até ali. A limpeza dos dados antes de cada cenário também começa desligada, e o celular atende um agente ou teste por vez.
 
-Ainda não há relato de bug, vídeo da falha nem chamadas de API para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
+Para **relatar um bug do aplicativo**, use **Mais > Relatar bug desta tela**, **Relatar bug** em um elemento inspecionado ou o mesmo botão em um teste que falhou. O relato leva a imagem na resolução do celular, o aplicativo, a versão, a tela e o aparelho, e nada é salvo sem a sua confirmação. Se o aplicativo fechar por um erro com a página aberta, ela avisa e oferece o relato com a última tela e o registro do Android. O bug do agente é salvo sem revisão: confira a imagem, onde uma notificação pode aparecer.
+
+O SentinelQA só guarda a tela do aplicativo em teste. Com outro na frente, ou com uma tela protegida, o relato sai sem imagem e diz o motivo. A IA recebe só o texto. O registro do fechamento pode trazer dados digitados: o mascaramento cobre os formatos conhecidos, e vale conferir antes de enviar. No bug salvo, **Abrir aplicativo** o abre no celular sem limpar os dados e avisa quando a versão é outra.
+
+Ainda não há vídeo da falha nem chamadas de API para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em um emulador com Android 9, e falta conferir em celulares reais.
 
 ## Conectar a IA
 

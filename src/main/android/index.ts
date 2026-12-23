@@ -19,13 +19,17 @@ import {
   type AndroidInput,
   type AndroidState,
   type AppScreen,
+  type Box,
 } from '../../shared/android'
+import { NO_IMAGE, readFront } from '../../shared/app-bug'
 import { Adb, downloadTool, findTool, shellQuote } from './adb'
 import { apkPackage } from './apk'
 import { Emulator } from './emulator'
 import type { Phone } from './driver'
+import type { Draft } from '../../shared/types'
 import type { Request } from './package'
 import { Helper, installProblem, type HelperFiles } from './helper'
+import { AppReporter, CrashWatch, type AppShot, type Closed, type Taken } from './report'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 const LAUNCHER = 'android.intent.category.LAUNCHER'
@@ -39,6 +43,10 @@ interface Options {
   request: Request
   /** Reduz a captura para mostrar na janela. */
   toFrame: (png: Buffer) => AndroidFrame
+  /** A imagem inteira, sem reduzir, no formato da tela guardada em um teste. */
+  toJpeg: (png: Buffer) => Buffer
+  /** Só o elemento, em PNG. */
+  crop: (png: Buffer, box: Box) => string | null
   masked: () => boolean
   onState: (state: AndroidState) => void
   onFrame: (frame: AndroidFrame) => void
@@ -70,6 +78,18 @@ export class Android {
   private written = new Set<string>()
   private looks = 0
   private onLost: () => void = () => {}
+  readonly reporter = new AppReporter({
+    shell: (command) => this.shell(command),
+    describe: (name) => this.describe(name),
+    chosen: () => this.state.app?.package ?? null,
+    device: () => this.deviceName,
+    toFrame: (png) => this.options.toFrame(png),
+    crop: (png, box) => this.options.crop(png, box),
+  })
+  readonly crashes = new CrashWatch({ shell: (command) => this.shell(command), png: () => this.png() }, this.reporter, () => {
+    const { closed } = this.crashes
+    this.update({ crash: closed && { package: closed.package, at: closed.at } })
+  })
   /** Vê cada ação da pessoa antes e depois de ela acontecer. */
   intercept: ((input: AndroidInput, act: () => Promise<void>) => Promise<void>) | null = null
 
@@ -126,6 +146,7 @@ export class Android {
     if (this.state.serial === EMULATOR) {
       this.free()
       this.release()
+      this.forget()
       this.update({ serial: null, app: null, problem: null })
     }
     await (remove ? this.emulator.remove(this.stopping) : this.emulator.turnOff(this.stopping))
@@ -139,6 +160,7 @@ export class Android {
       this.options.onState(this.state)
       void this.poll()
       if (this.connected) void this.mirror(this.epoch)
+      if (this.connected) void this.guard(this.epoch)
     } else this.leave()
   }
 
@@ -156,6 +178,7 @@ export class Android {
   /** Um teste ou uma gravação por vez usa o celular. Devolve como liberar. */
   use(busy: NonNullable<AndroidState['busy']>, onLost: () => void): () => void {
     this.free()
+    this.forget()
     this.onLost = onLost
     this.update({ busy, attending: false })
     return () => {
@@ -204,6 +227,12 @@ export class Android {
     return `${devices.find((device) => device.serial === serial)?.model ?? 'Android'}, Android ${android}`
   }
 
+  /** Nada do que foi visto no celular fica para um relato. */
+  private forget(): void {
+    this.reporter.hold(null)
+    this.crashes.forget()
+  }
+
   setPicking(picking: boolean): void {
     if (this.state.picking !== picking) this.update({ picking })
   }
@@ -231,9 +260,12 @@ export class Android {
     process: async (name) => (await this.shell(`pidof ${name} || true`)).trim(),
   }
 
-  async screenshot(): Promise<Buffer | null> {
-    const { dataUrl } = await this.frame()
-    return dataUrl ? Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64') : null
+  /** A falha de um teste: a imagem do momento e, se a tela é mesmo do aplicativo, o que ela permite relatar. */
+  async failure(app: string, age: number): Promise<{ image: Buffer | null; shot: AppShot }> {
+    const taken = await this.shoot()
+    const { png } = taken
+    const image = png && this.options.toFrame(png).dataUrl ? this.options.toJpeg(png) : null
+    return { image, shot: await this.reporter.check(taken, app, age) }
   }
 
   private async launch(name: string, clear: boolean): Promise<void> {
@@ -317,6 +349,7 @@ export class Android {
     this.release()
     const epoch = ++this.epoch
     const adb = this.adb!
+    if (serial !== this.state.serial) this.forget()
     this.update({ serial, link: 'conectando', problem: null })
     const helper = new Helper(adb, serial, this.options.files)
     try {
@@ -338,6 +371,7 @@ export class Android {
       return
     }
     if (this.watching) void this.mirror(epoch)
+    if (this.watching) void this.guard(epoch)
     if (this.state.map?.running) void this.follow(epoch)
   }
 
@@ -378,17 +412,47 @@ export class Android {
     }
   }
 
+  private guarded = 0
+  /** Percebe quando o aplicativo em uso fecha por um erro. Durante um teste, um agente ou uma gravação, quem responde são eles. */
+  private async guard(epoch: number): Promise<void> {
+    const turn = ++this.guarded
+    const going = () => this.watching && this.connected && epoch === this.epoch && turn === this.guarded
+    while (going()) {
+      const name = this.state.app?.package
+      const free = () => going() && this.state.busy === null && this.state.app?.package === name
+      if (name && free()) await this.crashes.tick(name, free).catch(() => {})
+      await sleep(1500)
+    }
+  }
+
   private async read(): Promise<AppScreen> {
     return readScreen(await this.need().helper.source())
   }
 
   /** Imagem e elementos do mesmo momento. */
   async inspect(): Promise<{ frame: AndroidFrame; screen: AppScreen }> {
+    this.reporter.hold(null)
+    const taken = await this.shoot()
+    this.reporter.hold(taken)
+    return { frame: taken.png ? this.options.toFrame(taken.png) : { dataUrl: null, width: 0, height: 0 }, screen: taken.after.screen }
+  }
+
+  /** O relato de um fechamento, com a última tela confirmada antes dele. */
+  async reportCrash({ package: name, at, text, last }: Closed): Promise<Omit<Draft, 'id'>> {
+    const { version } = await this.describe(name)
+    const frame = last && this.options.toFrame(last.png)
+    const app = { package: name, version, activity: last?.activity ?? '', device: this.deviceName, element: null, steps: [], crash: text, notice: !frame ? NO_IMAGE.fechou : frame.dataUrl ? null : NO_IMAGE.protegida }
+    return this.reporter.draft({ app, viewport: { width: frame?.width ?? 0, height: frame?.height ?? 0 }, at, png: frame?.dataUrl ? last!.png : null, screen: null }, null, 'O aplicativo fechou por um erro')
+  }
+
+  async shoot(): Promise<Taken> {
+    const look = async () => ({ screen: await this.read(), front: await this.fronts() })
     for (let attempt = 0; ; attempt++) {
-      const before = await this.read()
-      const frame = await this.frame()
-      const screen = await this.read()
-      if (attempt === 2 || shape(before) === shape(screen)) return { frame, screen }
+      const before = await look()
+      const png = await this.png()
+      const at = new Date().toISOString()
+      const after = await look()
+      if (attempt === 2 || shape(before.screen) === shape(after.screen)) return { png, before, after, at }
     }
   }
 
@@ -451,7 +515,10 @@ export class Android {
   async open(name: string): Promise<AndroidApp> {
     if (this.state.map?.running && this.state.map.package !== name) throw new Error('Termine o mapa antes de trocar de aplicativo.')
     if (!this.state.map?.running) this.free()
-    await this.begin(await this.entry(name))
+    const entry = await this.entry(name)
+    this.reporter.hold(null)
+    await this.crashes.begin(name)
+    await this.begin(entry)
     const app = await this.describe(name)
     this.update({ app })
     return app
@@ -521,9 +588,12 @@ export class Android {
   // ---- Mapa ----
 
   private async activity(): Promise<{ package: string; name: string }> {
-    const output = await this.shell("dumpsys activity activities | grep -E 'ResumedActivity'")
-    const [, name = '', activity = ''] = /\s([\w.]+)\/([\w.$]+)/.exec(output) ?? []
-    return { package: name, name: activity.startsWith('.') ? name + activity : activity }
+    const { package: name, activity } = readFront(await this.fronts(), '')
+    return { package: name, name: activity }
+  }
+
+  private fronts(): Promise<string> {
+    return this.shell("dumpsys activity activities | grep -E 'ResumedActivity|Hist'")
   }
 
   async startMap(): Promise<void> {

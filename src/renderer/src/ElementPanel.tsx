@@ -1,4 +1,4 @@
-import { Copy, CornerLeftUp, X } from 'lucide-react'
+import { Bug, Copy, CornerLeftUp, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { AppElement, AppScreen } from '../../shared/android'
 import type { Notice } from './App'
@@ -9,12 +9,14 @@ interface Props {
   screen: AppScreen
   select: (element: AppElement) => void
   close: () => void
+  /** Null enquanto um relato é preparado. */
+  report: (() => void) | null
   notify: (notice: Notice | null) => void
 }
 
 const FOUND = { id: 'único nesta tela pelo identificador', descricao: 'único nesta tela pela descrição', xpath: 'localizado pelo XPath' }
 
-export function ElementPanel({ element, screen, select, close, notify }: Props) {
+export function ElementPanel({ element, screen, select, close, report, notify }: Props) {
   const { kind, label, resourceId, description, text, className, xpath, box, best, fragile, password } = element
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => title.current?.focus(), [])
@@ -76,6 +78,9 @@ export function ElementPanel({ element, screen, select, close, notify }: Props) 
         ))}
       </dl>
       <div className="row wrap">
+        <button className="primary" disabled={!report} onClick={() => report?.()}>
+          <Bug size={14} aria-hidden /> Relatar bug
+        </button>
         <button
           onClick={() =>
             copy(

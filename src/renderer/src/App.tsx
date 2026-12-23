@@ -94,7 +94,8 @@ export function App() {
   const apiCapture = useEvent('apiCapture', null)
   const [measures, setMeasures] = useState<ElementMeasures | null>(null)
   const [testDraft, setTestDraft] = useState<TestDraft | null>(null)
-  const [agentGoal, setAgentGoal] = useState<{ text: string } | null>(null)
+  const [agentGoal, setAgentGoal] = useState<{ text: string; app?: string } | null>(null)
+  const [appDraft, setAppDraft] = useState<Draft | null>(null)
   const update = useEvent('update')
   /** Onde as Configurações abrem. Cada pedido recomeça a página, mesmo com ela já aberta. */
   const [settingsAt, setSettingsAt] = useState<{ section: SettingsSection; round: number }>({ section: 'ia', round: 0 })
@@ -466,7 +467,16 @@ export function App() {
           notify={setNotice}
         />
         {page === 'aplicativo' && (
-          <AppPage state={android} recording={appRecording} onRecorded={openRecorded} settings={settings} save={save} notify={setNotice} />
+          <AppPage
+            state={android}
+            recording={appRecording}
+            onRecorded={openRecorded}
+            draft={appDraft}
+            setDraft={setAppDraft}
+            settings={settings}
+            save={save}
+            notify={setNotice}
+          />
         )}
         {page === 'testes' && (
           <TestsPage
@@ -526,8 +536,15 @@ export function App() {
               setOpenTest(id)
               setPage('testes')
             }}
-            createTest={(text) => {
-              setAgentGoal({ text })
+            openApp={(id) => {
+              setPage('aplicativo')
+              void sentinel.androidReopen(id).then(
+                (text) => setNotice({ kind: 'ok', text }),
+                (error) => setNotice({ kind: 'erro', text: messageOf(error) }),
+              )
+            }}
+            createTest={(text, app) => {
+              setAgentGoal({ text, ...(app && { app }) })
               setPage('agente')
             }}
             selected={openBug}

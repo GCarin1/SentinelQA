@@ -137,7 +137,8 @@ it('o aplicativo que fecha sozinho aparece como motivo da falha', async () => {
   phone.broken = true
   await run('Aplica o cupom', 'Falhou')
   await ui.locator('.steps').getByText('O aplicativo fechou sozinho neste passo.').waitFor()
-  expect(await button(/^Relatar/).count()).toBe(0)
+  expect(await button('Relatar bug').count()).toBe(1)
+  expect(await button('Propor correção com IA').count()).toBe(0)
   await sentinel.uiShot('android-falha')
   phone.broken = false
 })

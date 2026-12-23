@@ -12,7 +12,7 @@ const METHODS = [
   'proposeRepair', 'applyRepair', 'exportTest', 'listMethods', 'saveMethod', 'dissolveMethod', 'listScreens', 'saveScreen', 'deleteScreen', 'proposeScreens', 'confirmScreens', 'pageElements', 'checkScreen', 'showElement', 'listDoubts', 'answerDoubt', 'deleteDoubt',
   'listKnowledge', 'saveKnowledge', 'importKnowledge', 'deleteKnowledge', 'listLessons', 'saveLesson', 'deleteLesson', 'openLessons',
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'cancelIdeRequest',
-  'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect',
+  'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect', 'androidReport', 'androidDismissCrash', 'androidReopen',
   'androidStartMap', 'androidStopMap', 'androidMapNow', 'androidScreenImage', 'androidRenameScreen', 'androidRemoveScreen', 'androidSaveMap',
   'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update', 'releaseNotes',
 ] as const satisfies (keyof Api)[]

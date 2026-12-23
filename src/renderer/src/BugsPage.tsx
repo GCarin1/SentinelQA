@@ -72,8 +72,9 @@ interface Props {
   testing: boolean
   browserBusy: boolean
   openPage: (url: string, notice: string) => void
+  openApp: (bugId: number) => void
   openTest: (id: number) => void
-  createTest: (goal: string) => void
+  createTest: (goal: string, app?: string) => void
   notify: (notice: Notice | null) => void
 }
 
@@ -90,6 +91,7 @@ export function BugsPage({
   testing,
   browserBusy,
   openPage,
+  openApp,
   openTest,
   createTest,
   notify,
@@ -469,8 +471,9 @@ export function BugsPage({
             testing={testing}
             browserBusy={browserBusy}
             openPage={openPage}
+            openApp={openApp}
             openTest={(id) => void canLeave().then((yes) => yes && openTest(id))}
-            createTest={(goal) => void canLeave().then((yes) => yes && createTest(goal))}
+            createTest={(goal, app) => void canLeave().then((yes) => yes && createTest(goal, app))}
             showRun={() => {
               setFilter(NO_FILTER)
               if (bug.origin) showRun({ id: bug.origin.run, name: bug.origin.name })

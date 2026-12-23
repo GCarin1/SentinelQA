@@ -1,4 +1,4 @@
-import { appSelectors, crashNotice, type AppElement, type AppScreen } from '../../shared/android'
+import { appSelectors, crashNotice, matchApp, PERMISSION_WINDOW, type AppElement, type AppScreen } from '../../shared/android'
 import type { BrowserPort } from '../browsers/port'
 import type { Driver, PageElement, PageSnapshot } from '../driver'
 import { AppDriver, listOf } from './driver'
@@ -12,18 +12,24 @@ export type AgentDriver = Pick<Driver, 'perform' | 'snapshot' | 'stopSimulating'
 }
 
 /** Janelas do Android que fazem parte do uso de qualquer aplicativo: permissões e avisos de erro. */
-const SYSTEM = /^(android|com\.(google\.)?android\.(permissioncontroller|packageinstaller))$/
+const isSystem = (name: string) => name === 'android' || PERMISSION_WINDOW.test(name)
 
 /** O celular nas mãos de um agente. `clear` apaga os dados do aplicativo no começo de cada cenário. */
-export function agentPhone(android: Pick<Android, 'phone' | 'attend'>, app: string, clear: boolean, signal: AbortSignal): { port: AgentPort; driver: AgentDriver } {
+export function agentPhone(android: Pick<Android, 'phone' | 'attend' | 'shoot' | 'reporter'>, app: string, clear: boolean, signal: AbortSignal): { port: AgentPort; driver: AgentDriver } {
   const phone = new AppDriver(android.phone, clear)
+  const started = Date.now()
   const port: AgentPort = {
     url: app,
     hosts: new Set([app]),
     failures: () => [],
     consoleErrors: () => [],
     detail: () => null,
-    draft: () => Promise.reject(new Error('O relato de bug a partir de um aplicativo ainda não está disponível.')),
+    async draft(title, _request, place) {
+      const { reporter } = android
+      const shot = await reporter.check(await android.shoot(), app, (Date.now() - started) / 1000)
+      const [element = null] = shot.screen && place ? matchApp(shot.screen, [place].flat()) : []
+      return { id: '', ...reporter.draft(shot, element, title) }
+    },
     preview: () => Promise.reject(new Error('A tela do celular já aparece ao vivo.')),
     reset: clear ? async () => phone.restart() : undefined,
     async keepSession() {
@@ -46,10 +52,10 @@ export function agentPhone(android: Pick<Android, 'phone' | 'attend'>, app: stri
 /** A tela como a IA a lê. O que é de outros aplicativos do celular não sai dele. */
 export function describeApp(screen: AppScreen, app: string): PageSnapshot {
   const page = { url: app, title: '', app: true }
-  if (screen.package !== app && !SYSTEM.test(screen.package)) {
+  if (screen.package !== app && !isSystem(screen.package)) {
     return { ...page, elements: [], text: 'O aplicativo não está na frente. Use "abrir-app" para abri-lo do começo.' }
   }
-  const mine = screen.elements.filter((item) => item.package === app || SYSTEM.test(item.package))
+  const mine = screen.elements.filter((item) => item.package === app || isSystem(item.package))
   const notice = crashNotice(screen)
   return {
     ...page,

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { cleanApp } from '../shared/app-bug'
 import { MASK, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
@@ -18,9 +19,10 @@ import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
-import { findsProblems, appOf, describeStep, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
+import { findsProblems, appOf, describeStep, gherkinLines, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
 import { isPackage } from '../shared/android'
 import { AppDriver } from './android/driver'
+import type { AppShot } from './android/report'
 import { agentPhone, type AgentDriver, type AgentPort } from './android/agent'
 import { PhoneUnavailable, type Android } from './android'
 import { checkAccepted, localDay, mergeProblems, sameAccepted, spotsOf, type Accepted, type Problem, type ProblemKind } from '../shared/problems'
@@ -29,7 +31,7 @@ import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
-import { AGENT_TURNS, SEVERITY_LABEL, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
+import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, Events, Rect, Repair, Run, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal } from './agents/protocol'
 import type { SiteBrowser } from './browsers/embedded'
@@ -148,7 +150,7 @@ export class Automation {
     private place: (slot: number) => Position | null = () => null,
     private profiles: ProfileFolders | null = null,
     private openBrowsers: Pick<OpenBrowsers, 'work'> | null = null,
-    private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'screenshot' | 'deviceName'> | null = null,
+    private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'failure' | 'shoot' | 'reporter' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
     this.spending = new Spending(store, () => this.measureAll())
@@ -425,7 +427,7 @@ export class Automation {
       const checked = new Map<number, { kind: ProblemKind; url: string; base?: string }>()
       const app = this.isApp(id)
       let device: string | undefined
-      const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null }[] = []
+      const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null; shot?: AppShot }[] = []
       const onStep = async (example: number, step: number) => {
         Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
         this.emitProgress()
@@ -438,7 +440,10 @@ export class Automation {
             const driver = new AppDriver(android.phone, this.store.settings().appClear)
             const { failedStep, message } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
             if (controller.signal.aborted) throw controller.signal.reason
-            if (failedStep !== null) failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', image: await android.screenshot().catch(() => null) })
+            if (failedStep !== null) {
+              const seen = await android.failure(appOf(steps)!, (Date.now() - started) / 1000).catch(() => null)
+              failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', image: seen?.image ?? null, ...(seen && { shot: seen.shot }) })
+            }
           }
         })
       if (app) await runInApp()
@@ -472,6 +477,7 @@ export class Automation {
       const inside = called?.action === 'usar' ? `No passo ${origin!.part! + 1} do fluxo "${called.method}", ${describeStep(test.steps[failedStep!]!)}: ` : ''
       const detail = first && redact(inside + first.message, test, data)
       const message = !first ? null : test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail!
+      const shot = first?.shot
       const run = {
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
@@ -493,6 +499,7 @@ export class Automation {
               checked: [...checked].map(([step, { url, ...rest }]) => ({ ...rest, ...test.from[step]!, url: redact(url.replace(/[?#].*$/s, ''), test, data) })),
             }
           : {}),
+        ...(shot && { failedApp: { package: shot.app.package, version: shot.app.version, activity: shot.app.activity, notice: shot.app.notice, viewport: shot.viewport, crash: shot.app.crash && redact(shot.app.crash, test, data) } }),
         ...(first && !app ? { failedPage: { url: redact(test.steps[failedStep!]!.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } } : {}),
       }
       this.store.addRun({
@@ -975,8 +982,7 @@ export class Automation {
         : this.withBrowser(target, session.controller, (port) => begin(port, new Driver(port))))
       const { testIds, bugs, doubts, turns } = session.state
       const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
-      const noted = history.filter((line) => line.startsWith('Defeito relatado')).length
-      const left = [count(testIds.length, 'teste', 'testes'), target.app ? count(noted, 'defeito anotado aqui', 'defeitos anotados aqui') : count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
+      const left = [count(testIds.length, 'teste', 'testes'), count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
       this.add(session, 'fim', turns === null ? 'Concluído.' : `Concluído. ${reason}\nDeixou ${left.slice(0, 2).join(', ')} e ${left[2]}.`)
     } catch (error) {
       failure = signal.aborted ? abortMessage(signal) : (error as Error).message
@@ -1148,11 +1154,17 @@ export class Automation {
       .map(({ name, value, secret }) => `<${name}>: ${secret ? 'valor secreto, só para campo de senha' : value}`)
   }
 
+  /** Tira as senhas dos testes salvos, dos ambientes e destes passos. */
+  withoutSecrets(steps: Step[] = []): (text: string) => string {
+    const data = allData(this.store.settings())
+    const all = [...steps, ...[...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)]
+    return (text) => redact(text, { steps: all, examples: null }, data)
+  }
+
   /** Guarda na pasta o que o agente aprendeu. Senhas usadas nos testes e nos ambientes saem do texto. */
   takeNote({ session, port, history }: Pick<Context, 'session' | 'port' | 'history'>, lesson: LessonText): string {
-    const data = allData(this.store.settings())
-    const steps = [...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)
-    const safe = (text: string) => maskText(redact(text, { steps, examples: null }, data))
+    const clean = this.withoutSecrets()
+    const safe = (text: string) => maskText(clean(text))
     const text = { title: safe(lesson.title), content: safe(lesson.content) }
     const result = this.store.lessons.learn(text, systemOf(port))
     if (result === 'nova' || result === 'atualizada') this.add(session, 'mensagem', `${result === 'nova' ? 'Anotei' : 'Atualizei a anotação'}: ${text.title}.`)
@@ -1433,17 +1445,15 @@ export class Automation {
     }
   }
 
-  private async reportBug({ session, port, history }: Context, text: BugText, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
+  private async reportBug({ session, port, history, steps, start }: Context, text: BugText, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
     if (history.includes(`Defeito relatado: ${text.title}`)) return null
-    // O relato de bug ainda depende de um navegador. No celular, o defeito fica na conversa.
-    if (session.state.app) {
-      history.push(`Defeito relatado: ${text.title}`)
-      this.add(session, 'mensagem', `Defeito observado, severidade ${SEVERITY_LABEL[text.severity].toLowerCase()}: ${text.title}${text.description && `\n${text.description}`}`)
-      return null
-    }
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
-    const bug = this.store.addBug(await port.draft(title, known, place), { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
+    const draft = await port.draft(title, known, place)
+    const { app } = draft.evidence
+    // Os passos dizem "a senha de teste", mas a tela e o registro do fechamento podem repetir o que foi digitado.
+    if (app) draft.evidence.app = cleanApp({ ...app, steps: gherkinLines(steps.slice(start)) }, this.withoutSecrets(steps))
+    const bug = this.store.addBug(draft, { title, description, severity }, { origin: { run: session.run, name: session.state.goal.slice(0, 200) } })
     history.push(`Defeito relatado: ${title}`)
     this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)

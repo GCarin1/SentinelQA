@@ -1,9 +1,10 @@
+import { appEvidence, cleanApp, NO_IMAGE } from './app-bug'
 import { placeOf } from './browsers'
 import { allData, redact, secretColumns, type Datum } from './data'
 import { inEnvironment, type Environment } from './environments'
 import { expandSteps, openMethods, type Method } from './methods'
 import { BUG_SEVERITY, problemBugText } from './problems'
-import { gherkinLines, type TestCase, type TestRun } from './steps'
+import { appOf, gherkinLines, type TestCase, type TestRun } from './steps'
 import type { Draft, Evidence, Viewport } from './types'
 
 /** Nome da captura que vem da tela guardada no teste. */
@@ -56,10 +57,22 @@ function report(test: TestCase, run: TestRun, failedStep: number, reason: string
   )
   const message = clean(reason)
 
+  const failure = {
+    id: test.id,
+    name: clean(test.name),
+    feature: clean(test.feature),
+    steps: lines,
+    message,
+    environment,
+    example: row && values ? `${line! + 1} (${values.join(', ')})` : null,
+  }
+  const app = appOf(test.steps)
+  const { viewport: size, ...at } = run.failedApp ?? { package: app ?? '', version: '', activity: '', crash: null, notice: NO_IMAGE.antiga, viewport: { width: 0, height: 0 } }
+
   return {
     title: `Falha no teste ${clean(test.name)}`,
     description: `Resultado atual: ${message}\n\nResultado esperado: ${expected}`,
-    evidence: {
+    evidence: app ? { ...appEvidence(cleanApp({ ...at, device: placeOf(run), element: null, steps: [] }, clean), size, run.startedAt), test: failure } : {
       pageUrl: clean(page || (opened?.action === 'abrir' ? opened.url : '')),
       pageTitle: '',
       viewport: run.failedPage?.viewport ?? test.viewport ?? defaultViewport,
@@ -68,15 +81,7 @@ function report(test: TestCase, run: TestRun, failedStep: number, reason: string
       element: null,
       request: null,
       consoleErrors: [],
-      test: {
-        id: test.id,
-        name: clean(test.name),
-        feature: clean(test.feature),
-        steps: lines,
-        message,
-        environment,
-        example: row && values ? `${line! + 1} (${values.join(', ')})` : null,
-      },
+      test: failure,
     },
   }
 }

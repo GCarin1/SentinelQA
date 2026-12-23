@@ -57,7 +57,8 @@ export function agentStatus({ running, concluding, waiting, entries }: AgentStat
 
 interface Props {
   /** Pedido trazido de um elemento do site. */
-  goal: { text: string } | null
+  /** Com `app`, o pedido é para um aplicativo do celular. */
+  goal: { text: string; app?: string } | null
   goalTaken: () => void
   android: AndroidState
   /** Avisa o que o agente em preparo vai testar, para a tela ao lado acompanhar. */
@@ -205,6 +206,10 @@ function NewAgent({ request, taken, android, aim, settings, openSettings, notify
     if (!request) return
     // O que a pessoa já escreveu continua.
     setGoal((text) => (text.trim() ? `${text.trim()}\n${request.text}` : request.text))
+    if (request.app) {
+      setTarget('aplicativo')
+      setApp(request.app)
+    }
     taken()
   }, [request])
   const [context, setContext] = useState(unsent.context)
@@ -494,7 +499,7 @@ function NewAgent({ request, taken, android, aim, settings, openSettings, notify
       )}
       <p className="hint">
         {onApp
-          ? 'O nome e o texto do que aparece no aplicativo vão à IA, e os defeitos que ela achar ficam nesta conversa. '
+          ? 'O nome e o texto do que aparece no aplicativo vão à IA. Cada defeito vira um bug com a imagem da tela, sem a sua revisão: a barra de status e uma notificação podem aparecer nela. Confira em Bugs, onde dá para cobrir uma área. '
           : 'Sem endereço no pedido, o agente testa o site aberto na aba Navegador. '}
         O pedido e o contexto vão à IA ({aiName(ai)}) como você escreveu, sem mascaramento.
       </p>

@@ -259,9 +259,7 @@ export function TestDetail({
       {lastRun && !lastRun.ok && !running && (
         <section className="failure" aria-label="Falha">
           <FailureView key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} notify={notify} />
-          {findsProblems(failed) && lastRun.problems?.some(({ step, part, state }) => state === 'falha' && step === lastRun.failedStep && part === lastRun.failedPart) ? null : onApp ? (
-            <p className="hint">Relatar bug e propor correção com IA ainda não funcionam em testes de aplicativo.</p>
-          ) : (
+          {findsProblems(failed) && lastRun.problems?.some(({ step, part, state }) => state === 'falha' && step === lastRun.failedStep && part === lastRun.failedPart) ? null : (
             <div className="failure-actions">
               <h3>O que fazer com esta falha</h3>
               <p className="hint">Se é um defeito do sistema, relate como bug. Nada é salvo antes da sua revisão.</p>
@@ -278,7 +276,7 @@ export function TestDetail({
                   ))}
                 </p>
               )}
-              {failed && 'target' in failed && !repair && !code && (
+              {failed && 'target' in failed && !repair && !code && !onApp && (
                 <>
                   <p className="hint">Se a tela mudou de propósito, a IA procura o elemento novo e você aprova a troca.</p>
                   <button

@@ -1,3 +1,4 @@
+import { APP_IMAGE, appPlace } from './app-bug'
 import { SEVERITIES, type Bug, type BugStatus, type NetworkDetail, type Severity } from './types'
 
 /** O que ainda pede trabalho é o que a página mostra primeiro. */
@@ -34,11 +35,13 @@ export const withoutParameters = (text: string) => text.replace(/(https?:\/\/[^\
 const pathOf = (url: string) => (URL.canParse(url) ? new URL(url).pathname : url.split(/[?#]/)[0]!)
 
 /** Onde o elemento está na primeira captura. Quando ela já é só o elemento, a posição na página não serve. */
-export const markedBox = ({ images, evidence }: Pick<Bug, 'images' | 'evidence'>) => (images[0]?.name === 'pagina.png' ? (evidence.element?.box ?? null) : null)
+export const markedBox = ({ images, evidence }: Pick<Bug, 'images' | 'evidence'>) =>
+  images[0]?.name === 'pagina.png' ? (evidence.element?.box ?? null) : images[0]?.name === APP_IMAGE ? (evidence.app?.element?.box ?? null) : null
 
-/** Página ou API, sem os parâmetros do endereço. */
+/** Página, tela do aplicativo ou API, sem os parâmetros do endereço. */
 export function placeOf(bug: Pick<Bug, 'evidence'>): string {
   const api = apiOf(bug)
+  if (bug.evidence.app) return appPlace(bug.evidence.app)
   return api ? `${api.method} ${pathOf(api.url)}` : pathOf(bug.evidence.pageUrl) || 'Sem página'
 }
 

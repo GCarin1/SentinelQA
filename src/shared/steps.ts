@@ -10,7 +10,7 @@ import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
 import { SECURITY_IMPORT, securityOptions, usesSecurity, type SecurityCheck } from './security'
 import type { TestSession } from './session'
-import type { Viewport } from './types'
+import type { AppEvidence, Viewport } from './types'
 
 /** Elemento alvo: um nome para pessoas e seletores em ordem de preferência para o motor. */
 export interface Target {
@@ -150,6 +150,8 @@ export interface TestRun {
   failedExamples?: number[]
   /** Página aberta no momento da falha. Ausente em execuções de versões anteriores. */
   failedPage?: { url: string; viewport: Viewport }
+  /** O mesmo, em um teste de aplicativo. */
+  failedApp?: Pick<AppEvidence, 'package' | 'version' | 'activity' | 'crash' | 'notice'> & { viewport: Viewport }
   /** O que as verificações do teste encontraram, também quando ele passou. */
   problems?: Problem[]
   /** Endereço em que cada verificação rodou, sem os parâmetros, pelo passo. */

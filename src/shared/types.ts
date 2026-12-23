@@ -97,6 +97,35 @@ export interface TestEvidence {
   rule?: string
 }
 
+/** Elemento da tela de um aplicativo. O que foi digitado em um campo não entra. */
+export interface AppElementInfo {
+  kind: string
+  label: string
+  className: string
+  resourceId: string
+  description: string
+  text: string
+  locator: string
+  xpath: string
+  box: { x: number; y: number; width: number; height: number }
+}
+
+/** Relato feito em um aplicativo Android. */
+export interface AppEvidence {
+  package: string
+  version: string
+  activity: string
+  /** Modelo e versão do Android. */
+  device: string
+  element: AppElementInfo | null
+  /** Passos do agente até o defeito. Os de um teste ficam em `test`. */
+  steps: string[]
+  /** Registro do Android quando o aplicativo fechou por um erro. */
+  crash: string | null
+  /** Por que não há captura. */
+  notice: string | null
+}
+
 export interface Evidence {
   pageUrl: string
   pageTitle: string
@@ -110,6 +139,8 @@ export interface Evidence {
   apis?: NetworkDetail[]
   /** Só em relatos criados a partir de um teste. */
   test?: TestEvidence
+  /** Só em relatos de aplicativo. */
+  app?: AppEvidence
 }
 
 export type Severity = 'baixa' | 'media' | 'alta' | 'critica'
@@ -497,6 +528,11 @@ export interface Api {
   androidRemoveHelper(): Promise<void>
   androidInput(input: AndroidInput): Promise<void>
   androidInspect(): Promise<{ frame: AndroidFrame; screen: AppScreen }>
+  /** `elemento` usa a imagem parada da inspeção, e `fechamento`, a última tela antes do erro. */
+  androidReport(from: 'tela' | 'elemento' | 'fechamento', element?: number): Promise<Draft>
+  androidDismissCrash(): Promise<void>
+  /** Abre, sem limpar os dados, o aplicativo em que o bug foi relatado. Devolve o que dizer à pessoa. */
+  androidReopen(bugId: number): Promise<string>
   androidStartMap(): Promise<void>
   androidStopMap(): Promise<void>
   androidMapNow(): Promise<void>
