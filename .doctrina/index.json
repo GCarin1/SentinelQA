@@ -303,6 +303,14 @@
         "date": "2026-12-22",
         "landed": "2026-12-22 — `src/main/android/index.ts`, `test/e2e-android.test.ts`",
         "summary": "Falar com o celular pelo adb oficial do Google e pelo UiAutomator2 server do projeto Appium (Apache-2.0), instalado no aparelho como auxiliar."
+      },
+      {
+        "id": "0016",
+        "path": ".doctrina/decisions/0016-emulador-oficial-do-google-baixado-sob-demanda.md",
+        "title": "Emulador oficial do Google baixado sob demanda",
+        "status": "accepted",
+        "date": "2026-12-23",
+        "summary": "O SentinelQA não leva o emulador no instalador."
       }
     ],
     "changes": [

@@ -8,12 +8,22 @@ import {
   LoaderCircle,
   MapPlus,
   PackageMinus,
+  Power,
   RefreshCw,
   Smartphone,
   SquareMousePointer,
+  Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { handsOff, type AndroidFrame, type AndroidInput, type AndroidState, type AppElement, type AppScreen } from '../../shared/android'
+import {
+  EMULATOR,
+  handsOff,
+  type AndroidFrame,
+  type AndroidInput,
+  type AndroidState,
+  type AppElement,
+  type AppScreen,
+} from '../../shared/android'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
 import type { Settings } from '../../shared/types'
@@ -23,6 +33,7 @@ import { AppPicker } from './AppPicker'
 import { messageOf, sentinel } from './bridge'
 import { DeviceMirror } from './DeviceMirror'
 import { ElementPanel } from './ElementPanel'
+import { EmulatorOffer, EmulatorProgress, emulatorWorking, removeEmulator } from './EmulatorSetup'
 import { MapPanel } from './MapPanel'
 import { RecordPanel } from './RecordPanel'
 import { confirmAction } from './ui/Dialog'
@@ -51,7 +62,7 @@ const Waiting = ({ children }: { children: ReactNode }) => (
 )
 
 export function AppPage({ state, recording, onRecorded, settings, save, notify }: Props) {
-  const { devices, serial, link, app, map, problem, android, busy, picking } = state
+  const { devices, serial, link, app, map, problem, android, busy, picking, emulator } = state
   const locked = handsOff(state)
   const [starting, setStarting] = useState(false)
   /** O mapa, a gravação ou um teste está com o celular. */
@@ -191,6 +202,25 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
           <MenuItem icon={<Eraser size={15} />} danger disabled={!connected || !app || taken} onClick={() => void clear()}>
             Limpar os dados do aplicativo
           </MenuItem>
+          {emulator.step === 'desligado' && (
+            <MenuItem icon={<Power size={15} />} disabled={taken} onClick={() => void act(sentinel.emulatorTurnOn())}>
+              Ligar o emulador
+            </MenuItem>
+          )}
+          {emulator.step === 'ligado' && (
+            <MenuItem
+              icon={<Power size={15} />}
+              disabled={serial === EMULATOR && taken}
+              onClick={() => void act(sentinel.emulatorTurnOff())}
+            >
+              Desligar o emulador
+            </MenuItem>
+          )}
+          {(emulator.step === 'ligado' || emulator.step === 'desligado') && (
+            <MenuItem icon={<Trash2 size={15} />} danger disabled={serial === EMULATOR && taken} onClick={() => void removeEmulator(act)}>
+              Remover o emulador
+            </MenuItem>
+          )}
         </Menu>
         {!map?.running && !recording && (
           <button disabled={!connected || !app || taken} onClick={() => void record()}>
@@ -291,7 +321,7 @@ export function AppPage({ state, recording, onRecorded, settings, save, notify }
 
 /** O que falta para usar o celular, uma etapa por vez. */
 function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unknown>) => Promise<boolean> }) {
-  const { tool, percent, devices, link, problem, serial } = state
+  const { tool, percent, devices, link, problem, serial, emulator } = state
   const waiting = devices.find((device) => device.state === 'sem-autorizacao')
   const ready =
     devices.find((device) => device.serial === serial && device.state === 'pronto') ?? devices.find((device) => device.state === 'pronto')
@@ -324,6 +354,13 @@ function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unkn
       </div>
     )
   }
+  if (emulatorWorking(emulator)) {
+    return (
+      <div className="stage scroll">
+        <EmulatorProgress emulator={emulator} act={act} />
+      </div>
+    )
+  }
   if (link === 'conectando') {
     return (
       <div className="stage scroll">
@@ -348,6 +385,7 @@ function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unkn
           ) : (
             <Waiting>Procurando aparelhos</Waiting>
           )}
+          <EmulatorOffer emulator={emulator} act={act} />
         </EmptyState>
       </div>
     )
@@ -376,11 +414,7 @@ function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unkn
   }
   return (
     <div className="stage scroll">
-      <EmptyState
-        Icon={Smartphone}
-        title="Conecte um celular"
-        text="Use um celular com Android 8 ou mais novo e a depuração USB ligada, ou abra um emulador neste computador."
-      >
+      <EmptyState Icon={Smartphone} title="Conecte um celular" text="Use um celular com Android 8 ou mais novo e a depuração USB ligada.">
         <ol className="guide">
           <li>No celular, abra Configurações, Sobre o telefone, e toque sete vezes em Número da versão.</li>
           <li>Em Opções do desenvolvedor, ligue a Depuração USB.</li>
@@ -394,6 +428,7 @@ function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unkn
             Windows o driver USB do fabricante.
           </p>
         </details>
+        <EmulatorOffer emulator={emulator} act={act} />
       </EmptyState>
     </div>
   )

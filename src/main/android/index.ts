@@ -7,11 +7,14 @@ import {
   handsOff,
   isPackage,
   mapFiles,
+  EMULATOR,
+  EMULATOR_NAME,
   NO_ANDROID,
   readScreen,
   screenFile,
   ScreenMapper,
   type AndroidApp,
+  type AndroidDevice,
   type AndroidFrame,
   type AndroidInput,
   type AndroidState,
@@ -19,7 +22,9 @@ import {
 } from '../../shared/android'
 import { Adb, downloadTool, findTool, shellQuote } from './adb'
 import { apkPackage } from './apk'
+import { Emulator } from './emulator'
 import type { Phone } from './driver'
+import type { Request } from './package'
 import { Helper, installProblem, type HelperFiles } from './helper'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
@@ -28,8 +33,9 @@ const LAUNCHER = 'android.intent.category.LAUNCHER'
 interface Options {
   /** Onde a ferramenta baixada fica. */
   folder: string
+  emulatorFolder: string
   files: HelperFiles
-  request: (url: string) => Promise<Response>
+  request: Request
   /** Reduz a captura para mostrar na janela. */
   toFrame: (png: Buffer) => AndroidFrame
   masked: () => boolean
@@ -45,6 +51,7 @@ export type InstallResult = { app: AndroidApp } | { conflict: string }
 
 /** Celular Android ligado ao computador: conexão, tela espelhada, toque, inspeção e mapa das telas. */
 export class Android {
+  readonly emulator: Emulator
   state: AndroidState = NO_ANDROID
   private adb: Adb | null
   private helper: Helper | null = null
@@ -68,7 +75,8 @@ export class Android {
   constructor(private options: Options) {
     const path = findTool(options.folder)
     this.adb = path ? new Adb(path) : null
-    if (path) this.state = { ...NO_ANDROID, tool: 'pronta' }
+    this.emulator = new Emulator({ folder: options.emulatorFolder, request: options.request, adb: () => this.adb, onState: (emulator) => this.update({ emulator }) })
+    this.state = { ...NO_ANDROID, tool: path ? 'pronta' : 'ausente', emulator: this.emulator.state }
   }
 
   private update(patch: Partial<AndroidState>): void {
@@ -103,6 +111,23 @@ export class Android {
       throw error
     }
     if (this.watching) void this.poll()
+  }
+
+  /** Liga o emulador e passa a usá-lo, se ninguém estiver com o celular. */
+  async openEmulator(): Promise<void> {
+    if (!(await this.emulator.turnOn())) return
+    if (this.state.busy || this.state.map?.running) return
+    await this.connect(EMULATOR)
+    if (!this.watching) this.leave()
+  }
+
+  async closeEmulator(remove = false): Promise<void> {
+    if (this.state.serial === EMULATOR) {
+      this.free()
+      this.release()
+      this.update({ serial: null, app: null, problem: null })
+    }
+    await (remove ? this.emulator.remove(this.stopping) : this.emulator.turnOff(this.stopping))
   }
 
   /** A página do aplicativo está à vista. Fora dela, a conexão é solta depois de um tempo. */
@@ -237,18 +262,21 @@ export class Android {
   }
 
   private async look(): Promise<void> {
-    const devices = await this.adb!.devices()
+    const devices = (await this.adb!.devices()).map((device) => (device.serial === EMULATOR ? { ...device, model: EMULATOR_NAME } : device))
+    if (devices.some(({ serial, state }) => serial === EMULATOR && state === 'pronto')) this.emulator.adopt()
     if (JSON.stringify(devices) !== JSON.stringify(this.state.devices)) this.update({ devices })
     const { serial, link } = this.state
-    const mine = devices.find((device) => device.serial === serial)
+    // O emulador aparece para o adb bem antes de o Android dele responder.
+    const usable = (device: AndroidDevice) => device.state === 'pronto' && (device.serial !== EMULATOR || this.emulator.state.step === 'ligado')
+    const mine = devices.find((device) => device.serial === serial && usable(device))
     if (serial && (link === 'conectado' || link === 'conectando')) {
-      if (mine?.state !== 'pronto') this.drop()
+      if (!mine) this.drop()
       return
     }
-    if (link === 'caiu' && mine?.state === 'pronto') return void (await this.connect(serial!))
+    if (link === 'caiu' && mine) return void (await this.connect(serial!))
     // Depois de uma falha, só tenta de novo quando a pessoa pede.
     if (link !== 'nenhum' || this.state.problem) return
-    const first = (mine?.state === 'pronto' ? mine : null) ?? devices.find((device) => device.state === 'pronto')
+    const first = mine ?? devices.find(usable)
     if (first) await this.connect(first.serial)
   }
 
@@ -633,6 +661,7 @@ export class Android {
   }
 
   async stop(): Promise<void> {
+    this.emulator.leave()
     clearTimeout(this.leaving)
     this.watching = false
     this.stopMap()

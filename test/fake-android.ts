@@ -75,7 +75,7 @@ export class FakeAndroid {
     this.server = createServer((request, response) => {
       let body = ''
       request.on('data', (part) => (body += part))
-      request.on('end', () => (request.url === '/adb' ? this.command(JSON.parse(body), response) : this.automation(request.url!, body, response)))
+      request.on('end', () => (request.url === '/emulador' ? this.boot(JSON.parse(body), response) : request.url === '/adb' ? this.command(JSON.parse(body), response) : this.automation(request.url!, body, response)))
     })
     await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve))
     writeFileSync(
@@ -108,6 +108,24 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
     this.devices = ''
     this.stopRunners()
   }
+
+  /** Pasta de um emulador de mentira, que aparece ligado quando `booted` vira true. */
+  booted = false
+  private emulator: ServerResponse | null = null
+  get emulatorOn(): boolean {
+    return !!this.emulator
+  }
+  /** O programa do emulador, para pôr no lugar do verdadeiro. A aceleração falta enquanto existir o arquivo `sem-aceleracao`. */
+  get emulatorProgram(): string {
+    return `#!/usr/bin/env node
+if (process.argv.includes('-accel-check')) process.exit(require('node:fs').existsSync(${JSON.stringify(join(this.dir, 'sem-aceleracao'))}) ? 3 : 0)
+const request = require('node:http').request({ host: '127.0.0.1', port: ${this.port}, path: '/emulador', method: 'POST' }, (response) => {
+  response.on('error', () => {})
+  response.resume().on('end', () => process.exit(0))
+})
+request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDROID_AVD_HOME }))`
+  }
+  started: { args: string[]; home: string } | null = null
 
   private stopRunners(): void {
     for (const response of this.runners) response.end()
@@ -155,13 +173,27 @@ request.end(JSON.stringify(process.argv.slice(2)))`,
     if (inside(200)) this.applied = `Cupom ${this.typed} aplicado`
   }
 
+  private boot(started: { args: string[]; home: string }, response: ServerResponse): void {
+    this.started = started
+    response.writeHead(200).write('\n')
+    this.emulator = response
+    this.devices = 'emulator-5580          device product:sdk model:sdk_gphone64_x86_64 device:emu64x transport_id:2'
+  }
+
   private command(args: string[], response: ServerResponse): void {
     const line = args.join(' ')
     this.commands.push(line)
     const reply = (text: string | Buffer, exit = 0) => response.writeHead(200, { 'x-exit': String(exit) }).end(text)
-    const shell = line.startsWith('-s NX2-4471 shell ') ? line.slice(18) : null
+    const shell = / shell /.test(line) ? line.slice(line.indexOf(' shell ') + 7) : null
     if (line === 'devices -l') return void reply(`List of devices attached\n${this.devices}\n\n`)
     if (!this.devices && args[0] === '-s') return void reply('error: device not found', 1)
+    if (line === '-s emulator-5580 emu kill') {
+      this.unplug()
+      this.emulator?.end()
+      this.emulator = null
+      return void reply('OK: killing emulator, bye bye\n')
+    }
+    if (shell === 'getprop sys.boot_completed') return void reply(this.booted ? '1\n' : '\n')
     if (shell?.startsWith('am instrument')) {
       response.writeHead(200, { 'x-exit': '0' }).write('\n')
       this.runners.add(response)

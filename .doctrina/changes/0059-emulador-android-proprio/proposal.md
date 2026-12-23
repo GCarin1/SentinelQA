@@ -23,15 +23,17 @@ reason is the declaration.
 
 ## Why
 
-Emulador Android baixado e aberto pelo SentinelQA
+O dono do produto pediu um emulador dentro do aplicativo, para testar um APK sem ter um celular por perto.
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+A página Aplicativo oferece o emulador oficial do Google. O SentinelQA baixa, confere, instala, liga, mostra a tela dele no lugar da de um celular, desliga e remove.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Um emulador só, com Android 13. Outras versões e vários ao mesmo tempo ficam para depois.
+- Um teste não liga o emulador sozinho.
+- Ver as chamadas de API é a mudança `0060`.
 
 ## Verification
 
@@ -48,4 +50,4 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

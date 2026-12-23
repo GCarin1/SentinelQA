@@ -42,3 +42,17 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando a pessoa pede o emulador, o sistema deve baixar a versão oficial do Google, conferi-la antes do uso e continuar um download interrompido de onde parou.
+append-requirement event: Quando a pessoa liga o emulador, o sistema deve esperar o Android dele responder e mostrar a tela como a de um celular.
+append-requirement event: Quando falta a virtualização do Windows, o sistema deve avisar antes de baixar o arquivo maior e mostrar como ligá-la.
+append-requirement event: Quando a pessoa remove o emulador, o sistema deve apagar tudo o que ele ocupa no disco, depois de confirmar.
+append-requirement event: Quando o SentinelQA fecha, o sistema deve desligar o emulador que ele abriu.
+append-requirement unwanted: O sistema não deve começar o download do emulador sem espaço livre suficiente no disco.
+append-criterion [verified] O emulador é baixado, conferido, instalado e removido por inteiro, e um arquivo diferente do oficial é descartado — verified by `test/emulator.test.ts`
+append-criterion [verified] Um download interrompido continua de onde parou — verified by `test/emulator.test.ts`
+append-criterion [verified] A falta de virtualização ou de espaço aparece antes do arquivo maior, com a orientação — verified by `test/emulator.test.ts`, `test/e2e-emulator.test.ts`
+append-criterion [verified] O emulador liga, abre a tela sozinho, desliga pelo menu e fecha com o SentinelQA — verified by `test/e2e-emulator.test.ts`
+bump-version minor
+```

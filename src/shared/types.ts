@@ -445,6 +445,13 @@ export interface Api {
   /** Abre a licença da ferramenta do Google no navegador da pessoa. */
   androidTerms(): Promise<void>
   androidSelect(serial: string): Promise<void>
+  emulatorInstall(): Promise<void>
+  emulatorCancel(): Promise<void>
+  emulatorTurnOn(): Promise<void>
+  emulatorTurnOff(): Promise<void>
+  emulatorRemove(): Promise<void>
+  /** Abre a janela do Windows em que a virtualização é ligada. */
+  emulatorFeatures(): Promise<void>
   androidApps(): Promise<string[]>
   /** Pede o APK e instala. Com `replace`, desinstala antes e usa o último arquivo escolhido. Null quando a pessoa desiste. */
   androidInstall(replace: boolean): Promise<{ app: AndroidApp } | { conflict: string } | null>

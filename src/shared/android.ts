@@ -87,6 +87,20 @@ export interface AppMap {
   screens: MappedScreen[]
 }
 
+/** Endereço fixo do emulador do SentinelQA, para distingui-lo de outros abertos no computador. */
+export const EMULATOR = 'emulator-5580'
+export const EMULATOR_NAME = 'Emulador do SentinelQA'
+
+export interface EmulatorState {
+  step: 'indisponivel' | 'ausente' | 'baixando' | 'instalando' | 'desligado' | 'ligando' | 'ligado' | 'desligando'
+  percent: number
+  problem: string | null
+  /** Falta ligar a virtualização no computador. */
+  virtualization: boolean
+}
+
+export const NO_EMULATOR: EmulatorState = { step: 'ausente', percent: 0, problem: null, virtualization: false }
+
 export interface AndroidState {
   tool: 'ausente' | 'baixando' | 'pronta'
   percent: number
@@ -106,9 +120,10 @@ export interface AndroidState {
   attending: boolean
   /** A gravação espera a pessoa escolher o que conferir. */
   picking: boolean
+  emulator: EmulatorState
 }
 
-export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false }
+export const NO_ANDROID: AndroidState = { tool: 'ausente', percent: 0, devices: [], serial: null, link: 'nenhum', problem: null, android: '', app: null, map: null, mapFolder: null, busy: null, attending: false, picking: false, emulator: NO_EMULATOR }
 
 /** Um teste ou um agente toca na tela agora, e a pessoa só olha. */
 export const handsOff = ({ busy, attending }: Pick<AndroidState, 'busy' | 'attending'>): boolean => busy === 'teste' || (busy === 'agente' && !attending)

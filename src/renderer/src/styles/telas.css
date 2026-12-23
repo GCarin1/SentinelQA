@@ -664,3 +664,6 @@ select.severity.critica { border-left-color: var(--error); }
 .mapped-body code { flex: 1; min-width: 0; font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
 .mapped-body .icon { width: 28px; min-height: 22px; }
 .statusbar .link { min-height: 0; }
+
+.emulator-offer { display: grid; justify-items: center; gap: 10px; width: 100%; margin-top: 16px; padding-top: 20px; border-top: 1px solid var(--line); }
+.emulator-offer h3 { color: var(--text); font-size: 15px; }

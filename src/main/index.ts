@@ -222,6 +222,8 @@ async function createWindow(): Promise<void> {
   }
   const android = new Android({
     folder: join(app.getPath('userData'), 'android'),
+    // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
+    emulatorFolder: join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador'),
     files: helperFiles(),
     request,
     toFrame,
@@ -360,6 +362,15 @@ async function createWindow(): Promise<void> {
     androidDownload: () => android.download(),
     androidTerms: () => shell.openExternal('https://developer.android.com/studio/terms'),
     androidSelect: (serial) => android.select(serial),
+    emulatorInstall: () => android.emulator.install(),
+    emulatorCancel: async () => android.emulator.cancel(),
+    emulatorTurnOn: () => android.openEmulator(),
+    emulatorTurnOff: () => android.closeEmulator(),
+    emulatorRemove: () => android.closeEmulator(true),
+    async emulatorFeatures() {
+      const failed = await shell.openPath(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'OptionalFeatures.exe'))
+      if (failed) throw new Error('O Windows não abriu a janela. Procure por Recursos do Windows no menu Iniciar.')
+    },
     androidApps: () => android.apps(),
     async androidInstall(replace) {
       if (replace === true) return android.install(null, true)

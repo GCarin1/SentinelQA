@@ -133,12 +133,17 @@ export class Adb {
     return spawn(this.path, args, { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
   }
 
+  /** Manda um comando que termina mesmo que o SentinelQA feche antes. */
+  send(args: string[]): void {
+    spawn(this.path, args, { stdio: 'ignore', windowsHide: true, detached: true }).once('error', () => {}).unref()
+  }
+
   async devices(): Promise<AndroidDevice[]> {
     return parseDevices(await this.run(['devices', '-l'], 10_000))
   }
 
   stop(): void {
-    if (this.ours) spawn(this.path, ['kill-server'], { stdio: 'ignore', windowsHide: true, detached: true }).unref()
+    if (this.ours) this.send(['kill-server'])
     this.ours = false
     this.started = null
   }
