@@ -8,6 +8,16 @@ Var pid
 
 !define KEPT_EXECUTABLE "SentinelQA.anterior.exe"
 
+; O FIND_PROCESS do electron-builder usa .Count sem @(): no PowerShell 5.1, um processo só conta como nenhum.
+!macro findRunning _RETURN
+  ${if} $IsPowerShellAvailable == 0
+    nsExec::Exec `"$PowerShellPath" -NoProfile -NonInteractive -C "if (@(Get-CimInstance -ClassName Win32_Process | ? {$$_.Path -and $$_.Path.StartsWith('$INSTDIR', 'CurrentCultureIgnoreCase')}).Count -gt 0) { exit 0 } else { exit 1 }"`
+    Pop ${_RETURN}
+  ${else}
+    !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" ${_RETURN}
+  ${endIf}
+!macroend
+
 !macro holdExecutable
   ${if} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
   ${andIfNot} ${FileExists} "$INSTDIR\${KEPT_EXECUTABLE}"
@@ -38,7 +48,7 @@ Var pid
       ; O aplicativo ainda pode estar fechando sozinho.
       Sleep 300
     ${endIf}
-    !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" $R0
+    !insertmacro findRunning $R0
     ${if} $R0 == 0
       ${ifNot} ${isUpdated}
         MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK stopProcess
@@ -54,7 +64,7 @@ Var pid
         !insertmacro holdExecutable
         !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 1
         Sleep 500
-        !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" $R0
+        !insertmacro findRunning $R0
         ${if} $R0 == 0
           ${if} $R1 < 5
             Goto stopLoop
