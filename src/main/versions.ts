@@ -161,7 +161,10 @@ export class Versions {
         reason: `O projeto está dentro de outro repositório, em ${top}. Nesse caso, use o Git por fora do SentinelQA.`,
       }
 
-    const undone = await this.recover()
+    const danger = await git.runsPrograms()
+    if (danger) return { ...base, state: 'fora', reason: hostile(danger) }
+
+    const interrupted = await this.recover()
     const [name, author, email, operation, remotes] = await Promise.all([
       git.ask(['symbolic-ref', '--quiet', '--short', 'HEAD']),
       git.ask(['config', 'user.name']),
@@ -181,7 +184,16 @@ export class Versions {
           : []),
       ],
     }
-    if (undone) view.notes.push('Uma junção não terminou quando o aplicativo fechou, e o projeto voltou ao que era antes dela.')
+    if (interrupted === 'desfeita')
+      view.notes.push(
+        'Uma junção não terminou, e o projeto voltou ao que era antes dela. O que havia de diferente na pasta está em Descartadas.',
+      )
+    if (interrupted === 'presa')
+      return {
+        ...view,
+        state: 'ocupado',
+        reason: 'Uma junção não terminou e ainda não pôde ser desfeita. Feche outros programas que usam a pasta do projeto e verifique de novo.',
+      }
     if (operation)
       return {
         ...view,
@@ -192,6 +204,7 @@ export class Versions {
       return {
         ...view,
         state: 'ocupado',
+        changes: (await this.changed()).changes.length,
         reason: 'O repositório está em uma versão antiga, fora de uma branch. Escolha uma branch para continuar.',
       }
     const { ahead, behind, published } = await this.distance(name)
@@ -568,24 +581,59 @@ export class Versions {
     return chosen
   }
 
-  private refuseSecrets(files: string[], message: string): void {
+  /** Lança o motivo quando um texto tem senha, token ou chave. */
+  private secretCheck(): (where: string, text: string, hint: string) => void {
     const project = this.options.project()
-    const { dir } = this.ready()
     const { environments, data } = project?.content ?? { environments: [], data: [] }
     const own = [...data, ...environments.flatMap((item) => item.data ?? [])].filter(({ secret, value }) => secret && value.length >= 6)
-    const check = (where: string, text: string) => {
+    // No JSON e no código, aspas e barras aparecem com outra escrita.
+    const written = own.map(({ name, value }) => ({ name, forms: [value, JSON.stringify(value).slice(1, -1)] }))
+    return (where, text, hint) => {
       const found = secretIn(text)
-      if (found) throw new Error(`${where} tem ${found.what}, na linha ${found.line}. Tire o valor de lá antes de salvar a versão.`)
-      const datum = own.find(({ value }) => text.includes(value))
-      if (datum) throw new Error(`${where} tem o valor de ${datum.name}, que é secreto. Use <${datum.name}> no lugar dele.`)
+      if (found) throw new Error(`${where} tem ${found.what}, na linha ${found.line}. ${hint}`)
+      const datum = written.find(({ forms }) => forms.some((form) => text.includes(form)))
+      if (datum) throw new Error(`${where} tem o valor de ${datum.name}, que é secreto. ${hint}`)
     }
-    check('A mensagem', message)
+  }
+
+  private refuseSecrets(files: string[], message: string): void {
+    const { dir } = this.ready()
+    const check = this.secretCheck()
+    const hint = 'Tire o valor de lá antes de salvar a versão.'
+    check('A mensagem', message, hint)
     for (const file of files) {
       const path = join(dir, file)
       const reason = existsSync(path) ? secretFile(file) : null
       if (reason) throw new Error(`${file} ${reason} e não pode entrar em uma versão.`)
       if (!existsSync(path) || !statSync(path).isFile()) continue
-      check(file, readFileSync(path, 'utf8'))
+      check(file, textOf(readFileSync(path)), hint)
+    }
+  }
+
+  /** Uma versão pode ter sido salva fora daqui: nada vai para o repositório sem a mesma conferência. */
+  private async refuseSecretsSent(branch: string): Promise<void> {
+    const git = this.ready()
+    const unsent = [`refs/heads/${branch}`, '--not', `--remotes=${REMOTE}`]
+    const check = this.secretCheck()
+    const hint = 'Nada foi enviado. Apagar agora não basta, porque o valor continua nessa versão: desfaça-a com o Git e troque a senha ou o token.'
+    for (const text of (await git.run(['log', '-z', '--format=%H %B', ...unsent])).split('\0').filter(Boolean))
+      check(`A mensagem da versão ${text.slice(0, 7)}`, text.slice(text.indexOf(' ') + 1), hint)
+    const objects = (await git.run(['rev-list', '--objects', ...unsent])).split('\n').flatMap((line) => {
+      const [id, file] = [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]
+      return line.includes(' ') && file ? [{ id, file }] : []
+    })
+    if (!objects.length) return
+    const about = await git.run(['cat-file', '--batch-check=%(objecttype) %(objectsize)'], { input: objects.map(({ id }) => `${id}\n`).join('') })
+    const kinds = about.split('\n')
+    const files = objects.filter((_, index) => /^blob /.test(kinds[index]!) && Number(kinds[index]!.slice(5)) <= 5 * 1024 * 1024)
+    for (const { file } of files) {
+      const reason = secretFile(file)
+      if (reason) throw new Error(`${file} ${reason} e está em uma versão a enviar. ${hint}`)
+    }
+    for (let at = 0; at < files.length; at += 500) {
+      const part = files.slice(at, at + 500)
+      const contents = await git.blobs(part.map(({ id }) => id))
+      contents.forEach((content, index) => content && check(part[index]!.file, textOf(content), hint))
     }
   }
 
@@ -596,20 +644,11 @@ export class Versions {
       const chosen = this.pick(work, keys, 'descartar')
       const files = new Set(chosen.flatMap(({ key }) => work.files.get(key) ?? []))
       if (chosen.some(({ kind }) => kind === 'tela' || kind === 'fluxo')) work.derived.forEach((file) => files.add(file))
-      const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}`
-      const copy = join(this.copies(), id)
-      const known = new Set(
-        await git.list(['ls-tree', '-r', '-z', '--name-only', '--full-tree', (await this.head()) ?? (await this.empty())]),
-      )
-      const list = [...files].map((file) => ({ file, there: existsSync(join(git.dir, file)) }))
-      for (const { file, there } of list) {
-        if (!there) continue
-        mkdirSync(dirname(join(copy, 'arquivos', file)), { recursive: true })
-        writeFileSync(join(copy, 'arquivos', file), readFileSync(join(git.dir, file)))
-      }
-      mkdirSync(copy, { recursive: true })
-      const about = { at: new Date().toISOString(), branch: await this.current(), names: chosen.map(({ name }) => name), files: list }
-      writeFileSync(join(copy, 'descarte.json'), JSON.stringify(about))
+      const head = await this.head()
+      if (!head) throw new Error('Ainda não há uma versão para a qual voltar. Salve a primeira antes de descartar.')
+      const known = await this.names(head)
+      if (files.has(ROOT_FILE) && !known.has(ROOT_FILE)) throw new Error('Sem a base do projeto, ele não abre mais. Salve uma versão dela.')
+      const id = this.keep([...files], chosen.map(({ name }) => name), await this.current())
       const back = [...files].filter((file) => known.has(file))
       const input = (names: string[]) => names.map((file) => `${file}\0`).join('')
       if (back.length) await git.run(['checkout', 'HEAD', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: input(back) })
@@ -623,8 +662,36 @@ export class Versions {
     })
   }
 
-  private async empty(): Promise<string> {
-    return this.ready().run(['hash-object', '-w', '-t', 'tree', '--stdin'], { input: '' })
+  /** Copia arquivos para Descartadas, de onde voltam por 30 dias. */
+  private keep(files: string[], names: string[], branch: string): string {
+    const { dir } = this.ready()
+    const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 4)}`
+    const copy = join(this.copies(), id)
+    const list = files.map((file) => ({ file, there: existsSync(join(dir, file)) }))
+    for (const { file, there } of list) {
+      if (!there) continue
+      mkdirSync(dirname(join(copy, 'arquivos', file)), { recursive: true })
+      writeFileSync(join(copy, 'arquivos', file), readFileSync(join(dir, file)))
+    }
+    mkdirSync(copy, { recursive: true })
+    writeFileSync(join(copy, 'descarte.json'), JSON.stringify({ at: new Date().toISOString(), branch, names, files: list }))
+    return id
+  }
+
+  /** Guarda a mudança de um teste que ainda não foi salva, antes de outra passar por cima. */
+  async keepTest(id: number): Promise<void> {
+    const uid = this.options.project()?.uidOf(id)
+    await this.turn(async () => {
+      if (this.view?.state !== 'pronto' || !uid) return
+      const { changes, files } = await this.changed()
+      const change = changes.find(({ key }) => key === keyOf('teste', uid))
+      if (change) this.keep(files.get(change.key) ?? [], [change.name], await this.current())
+    })
+  }
+
+  /** Os arquivos de uma versão. */
+  private async names(revision: string): Promise<Set<string>> {
+    return new Set(await this.ready().list(['ls-tree', '-r', '-z', '--name-only', '--full-tree', revision]))
   }
 
   private copies(): string {
@@ -692,7 +759,7 @@ export class Versions {
   private async fetch(login: boolean): Promise<void> {
     this.checked.tried = Date.now()
     try {
-      await this.ready().run(['fetch', '--prune', '--quiet', REMOTE], { login, timeout: login ? 5 * 60_000 : 30_000 })
+      await this.ready().run(['fetch', '--prune', '--quiet', REMOTE], { login, network: true, timeout: login ? 5 * 60_000 : 30_000 })
       this.checked = { ...this.checked, at: new Date().toISOString(), problem: null }
     } catch (error) {
       this.checked.problem = error instanceof Error ? error.message : String(error)
@@ -747,8 +814,10 @@ export class Versions {
   private async push(branch: string): Promise<void> {
     if (!(await this.remote()).remote) throw new Error('Este projeto ainda não está ligado a um repositório.')
     if (!(await this.head())) throw new Error('Salve uma versão antes de enviar.')
+    await this.refuseSecretsSent(branch)
     await this.ready().run(['push', '--quiet', '--set-upstream', REMOTE, `refs/heads/${branch}:refs/heads/${branch}`], {
       login: true,
+      network: true,
       timeout: 5 * 60_000,
     })
     this.checked = { ...this.checked, at: new Date().toISOString(), problem: null }
@@ -762,7 +831,10 @@ export class Versions {
     const base = await git.ask(['merge-base', mine, theirs])
     if (!base) throw new Error('As duas histórias não têm nenhuma versão em comum, e o SentinelQA não as junta.')
     if (base === theirs) return 'pronto'
+    const reason = this.options.busy()
+    if (reason) throw new Error(reason)
     this.sameProject(await this.at(theirs))
+    await this.refuseOverwrite(theirs)
     if (base === mine) {
       await git.run(['merge', '--ff-only', '--quiet', theirs])
       return 'pronto'
@@ -786,6 +858,22 @@ export class Versions {
     if (view.conflicts.length) return 'conflito'
     await this.finish(new Map())
     return 'pronto'
+  }
+
+  /**
+   * O que chega não passa por cima de um arquivo que só existe neste computador, como um .env que o Git ignora,
+   * nem traz um atalho que levaria a gravação para fora da pasta.
+   */
+  private async refuseOverwrite(theirs: string): Promise<void> {
+    const git = this.ready()
+    const links = (await git.list(['ls-tree', '-r', '-z', '--full-tree', theirs])).filter((line) => line.startsWith('120000 '))
+    const link = links.map((line) => line.slice(line.indexOf('\t') + 1)).find((file) => PROJECT_DIRS.includes(file.split('/')[0]!))
+    if (link) throw new Error(`${link} é um atalho para outro lugar, e o SentinelQA não o recebe. Nada mudou aqui.`)
+    // O Windows não distingue maiúsculas: um nome que só muda nisso é o mesmo arquivo.
+    const mine = new Set([...((await this.head()) ? await this.names('HEAD') : [])].map((file) => file.toLowerCase()))
+    const file = [...(await this.names(theirs))].find((name) => !mine.has(name.toLowerCase()) && existsSync(join(git.dir, name)))
+    if (file)
+      throw new Error(`${file} existe só neste computador, e outro com o mesmo nome chegaria por cima. Mude o nome ou o lugar do seu e tente de novo.`)
   }
 
   private sameProject({ parsed }: { parsed: Parsed }): void {
@@ -881,7 +969,7 @@ export class Versions {
     const { files, generated } = merge.resolve(choices)
     const before = new Set((await this.status()).map(({ file }) => file))
     const mark = await this.inside(MARK)
-    writeFileSync(mark, JSON.stringify({ mine, before: [...before] }))
+    writeFileSync(mark, JSON.stringify({ mine, theirs, before: [...before] }))
     try {
       await git.run(['merge', '--no-commit', '--no-ff', '--quiet', theirs], { accept: [0, 1] })
       if (!existsSync(await this.inside('MERGE_HEAD'))) throw new Error('O Git não começou a junção.')
@@ -912,11 +1000,11 @@ export class Versions {
         from === (await this.current()) ? `Junta as mudanças recebidas de ${from}` : `Traz as mudanças de ${from}`,
       ])
     } catch (error) {
-      await this.undoMerge(before)
-      throw error
-    } finally {
+      await this.undoMerge(before, theirs)
       rmSync(mark, { force: true })
+      throw error
     }
+    rmSync(mark, { force: true })
     this.pending = null
   }
 
@@ -928,30 +1016,57 @@ export class Versions {
       })
   }
 
-  /** Antes da junção não havia mudança a salvar: tudo o que difere veio dela. */
-  private async undoMerge(before: Set<string>): Promise<void> {
+  /** Antes da junção não havia mudança a salvar: o que difere em um arquivo do projeto veio dela. */
+  private async undoMerge(before: Set<string>, theirs: string): Promise<void> {
     if (!existsSync(await this.inside('MERGE_HEAD'))) return
-    await this.stage(before)
+    const known = new Set([...(await this.names('HEAD')), ...(await this.names(theirs))])
+    const strange = (await this.status()).filter(({ file }) => !known.has(file) && !PROJECT_DIRS.includes(file.split('/')[0]!))
+    await this.stage(new Set([...before, ...strange.map(({ file }) => file)]))
     await this.ready().run(['merge', '--abort'])
   }
 
-  /** Uma junção daqui que o fechamento do aplicativo interrompeu é desfeita. */
-  private async recover(): Promise<boolean> {
-    if (this.working) return false
+  /** Uma junção daqui que não terminou é desfeita. Null quando não há nenhuma. */
+  private async recover(): Promise<'desfeita' | 'presa' | null> {
+    if (this.working) return null
     const mark = await this.inside(MARK)
-    if (!existsSync(mark)) return false
-    let undone = false
+    if (!existsSync(mark)) return null
+    let saved: { mine: string; theirs: string; before: string[] } | null = null
     try {
-      const { mine, before } = JSON.parse(readFileSync(mark, 'utf8')) as { mine: string; before: string[] }
-      if ((await this.head()) === mine && existsSync(await this.inside('MERGE_HEAD'))) {
-        await this.undoMerge(new Set(before))
-        undone = true
-      }
-    } finally {
-      rmSync(mark, { force: true })
+      saved = JSON.parse(readFileSync(mark, 'utf8'))
+    } catch {
+      // O aplicativo fechou antes de terminar de escrever a marca: a junção nem começou.
     }
-    if (undone) this.options.reload()
-    return undone
+    if (!saved || (await this.head()) !== saved.mine || !existsSync(await this.inside('MERGE_HEAD'))) {
+      rmSync(mark, { force: true })
+      return null
+    }
+    try {
+      // Depois da queda, a pessoa pode ter mexido na pasta: nada é desfeito sem uma cópia.
+      const files = (await this.status()).map(({ file }) => file).filter((file) => !saved.before.includes(file))
+      const own = await this.touched(files, [saved.mine, saved.theirs])
+      if (own.length) this.keep(own, ['Junção interrompida'], (await this.ready().ask(['symbolic-ref', '--quiet', '--short', 'HEAD'])) ?? '')
+      await this.undoMerge(new Set(saved.before), saved.theirs)
+    } catch {
+      return 'presa'
+    }
+    rmSync(mark, { force: true })
+    this.options.reload()
+    return 'desfeita'
+  }
+
+  /** Dos arquivos, os que estão diferentes de todas estas versões. */
+  private async touched(files: string[], revisions: string[]): Promise<string[]> {
+    const git = this.ready()
+    const there = files.filter((file) => existsSync(join(git.dir, file)) && statSync(join(git.dir, file)).isFile())
+    const blobs = await git.blobs(revisions.flatMap((sha) => there.map((file) => `${sha}:${file}`)))
+    const plain = (content: Buffer) => content.toString('latin1').replace(/\r\n/g, '\n')
+    return there.filter((file, index) => {
+      const now = plain(readFileSync(join(git.dir, file)))
+      return revisions.every((_, side) => {
+        const blob = blobs[side * there.length + index]
+        return !blob || plain(blob) !== now
+      })
+    })
   }
 
   async switchTo(name: string, carry: boolean): Promise<void> {
@@ -961,7 +1076,9 @@ export class Versions {
         const branch = (await this.branchList()).find((item) => item.name === name)
         if (!branch) throw new Error(`A branch ${name} não existe mais.`)
         if (branch.current) return
-        this.sameProject(await this.at(await git.run(['rev-parse', this.ref(branch)])))
+        const there = await git.run(['rev-parse', this.ref(branch)])
+        this.sameProject(await this.at(there))
+        await this.refuseOverwrite(there)
         if (!carry && (await this.changed()).changes.length)
           throw new Error('Há mudanças a salvar. Salve uma versão ou leve as mudanças junto.')
         await git.run(
@@ -1022,16 +1139,17 @@ export class Versions {
     const url = this.remoteUrl(text)
     return this.act('Conferindo o repositório', async (git) => {
       if (!(await this.head())) throw new Error('Salve uma versão antes de publicar.')
-      if ((await git.run(['ls-remote', '--quiet', '--', url], { login: true, timeout: 5 * 60_000 })).trim())
+      if ((await git.run(['ls-remote', '--quiet', '--', url], { login: true, network: true, timeout: 5 * 60_000 })).trim())
         throw new Error('Este repositório já tem conteúdo. Crie um vazio, sem README, para não misturar os dois.')
       const { tests, methods, screens } = (await this.at(await this.head())).parsed.state.content
       return {
         url,
         branch: await this.current(),
         versions: Number(await git.run(['rev-list', '--count', 'HEAD'])),
-        tests: tests.length,
-        flows: methods.length,
-        screens: screens.length,
+        tests: tests.map(({ name }) => name),
+        flows: methods.map(({ name }) => name),
+        screens: screens.map(({ name }) => name),
+        others: [...(await this.names('HEAD'))].filter((file) => !PROJECT_DIRS.includes(file.split('/')[0]!) && !BASE.test(file)),
         unsaved: (await this.changed()).changes.length,
       }
     })
@@ -1172,6 +1290,11 @@ export class Versions {
 
   // ---- Base ----
 
+  /** Uma ação está mexendo na pasta ou falando com o repositório. */
+  get active(): boolean {
+    return this.working !== null
+  }
+
   cancel(): void {
     this.git?.cancel()
   }
@@ -1218,9 +1341,14 @@ export class Versions {
         throw new Error(`O projeto está dentro de outro repositório, em ${top}. Nesse caso, use o Git por fora do SentinelQA.`)
       if ((top === null) !== (place === 'fora'))
         throw new Error(top === null ? 'Este projeto ainda não guarda versões.' : 'Este projeto já guarda versões.')
+      const danger = top !== null && (await git.runsPrograms())
+      if (danger) throw new Error(hostile(danger))
       if (place === 'branch') await this.current()
       const operation = top !== null ? await this.operation() : null
       if (operation) throw new Error(`Há ${operation} em andamento neste repositório. Termine ou cancele antes de continuar.`)
+      // Um teste pode ter começado durante a conferência acima.
+      const late = this.options.busy()
+      if (late) throw new Error(late)
       git.allow()
       project.hold = 'Espere a operação de versões terminar.'
       this.say(label)
@@ -1234,6 +1362,16 @@ export class Versions {
       }
     })
   }
+}
+
+const hostile = (key: string) =>
+  `A configuração deste repositório manda executar um programa (${key}). Por segurança, o SentinelQA não mexe nele. Se foi você que configurou, passe para a configuração global do Git.`
+
+/** O texto de um arquivo, também quando o Windows o gravou em UTF-16. */
+function textOf(content: Buffer): string {
+  if (content[0] === 0xff && content[1] === 0xfe) return content.toString('utf16le')
+  if (content[0] === 0xfe && content[1] === 0xff) return Buffer.from(content.subarray(0, content.length & ~1)).swap16().toString('utf16le')
+  return content.toString('utf8')
 }
 
 /** Reparte os arquivos que mudaram pelos itens de que são. */

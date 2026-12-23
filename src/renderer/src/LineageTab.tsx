@@ -47,7 +47,7 @@ export function LineageTab({ test, bugs, view, notify, openTest, openBug, openVe
       unsaved.length > 0 &&
       !(await confirmAction({
         title: 'Trocar a mudança que ainda não foi salva?',
-        text: 'Este teste tem uma mudança fora de uma versão, e a versão antiga entra no lugar dela. Para não perdê-la, salve uma versão antes.',
+        text: 'Este teste tem uma mudança fora de uma versão, e a versão antiga entra no lugar dela. Uma cópia fica em Versões, em Descartadas, por 30 dias.',
         action: 'Trocar mesmo assim',
       }))
     )

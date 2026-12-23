@@ -81,10 +81,17 @@ function explain(detail: string): GitError {
   return new GitError(`O Git não concluiu: ${line.replace(/^(fatal|error): /, '') || 'sem detalhe'}`, 'outro', detail)
 }
 
+/** Configurações que mandam o Git executar um programa. Só servem quando vêm da pessoa, e não do repositório. */
+const RUNS =
+  /^(?:core\.(?:sshcommand|askpass|gitproxy|alternaterefscommand)|filter\..*\.(?:clean|smudge|process)|merge\..*\.driver|remote\..*\.(?:uploadpack|receivepack|vcs)|credential\.(?:.*\.)?helper|gpg\.(?:.*\.)?program|diff\.external|diff\..*\.(?:command|textconv))$/
+const LFS = /^git-lfs (?:clean|smudge|filter-process)\b/
+
 export interface RunOptions {
   input?: string | Buffer
   /** Pode abrir a janela de login do Git Credential Manager. */
   login?: boolean
+  /** Conversa com o repositório remoto: pode ser interrompido sem deixar nada pela metade. */
+  network?: boolean
   /** Códigos de saída que são uma resposta, e não uma falha. */
   accept?: number[]
   timeout?: number
@@ -95,17 +102,41 @@ export class Git {
   private running = new Set<ChildProcess>()
   private cancelled = false
 
+  /** Comando de SSH que a pessoa escolheu, ou null no padrão do Git. */
+  private ssh: Promise<string | null> | null = null
+
   constructor(
     readonly path: string,
     readonly dir: string,
   ) {}
 
-  async buffer(args: string[], { input, login = false, accept = [0], timeout = 60_000 }: RunOptions = {}): Promise<Buffer> {
+  /** Uma configuração deste repositório que executaria um programa aqui, ou null. */
+  async runsPrograms(): Promise<string | null> {
+    const list = await this.list(['config', '--show-scope', '--includes', '-z', '--list'])
+    for (let at = 0; at + 1 < list.length; at += 2) {
+      const [scope, entry] = [list[at]!, list[at + 1]!]
+      const [key = '', ...value] = entry.split('\n')
+      if ((scope === 'local' || scope === 'worktree') && RUNS.test(key) && !LFS.test(value.join('\n'))) return key
+    }
+    return null
+  }
+
+  /** O SSH sem perguntas, com o programa que a pessoa usa. O plink não tem essa opção. */
+  private async silentSsh(): Promise<Record<string, string>> {
+    this.ssh ??= this.ask(['config', 'core.sshCommand'])
+    const own = process.env['GIT_SSH_COMMAND'] || (await this.ssh) || 'ssh'
+    return /plink/i.test(own) || process.env['GIT_SSH'] ? {} : { GIT_SSH_COMMAND: `${own} -o BatchMode=yes` }
+  }
+
+  async buffer(args: string[], { input, login = false, network = false, accept = [0], timeout = 60_000 }: RunOptions = {}): Promise<Buffer> {
+    const quiet = network && !login ? await this.silentSsh() : {}
     return new Promise((resolve, reject) => {
       const child = execFile(
         this.path,
-        // O repositório pode vir de outra pessoa: a configuração dele não escolhe um programa para executar aqui.
+        // O repositório pode vir de outra pessoa: os hooks dele não rodam. O resto é recusado por `runsPrograms`.
         [
+          '-c',
+          'core.hooksPath=/dev/null',
           '-c',
           'core.fsmonitor=false',
           '-c',
@@ -143,7 +174,7 @@ export class Git {
                   GIT_ASKPASS: '',
                   SSH_ASKPASS: '',
                   SSH_ASKPASS_REQUIRE: 'never',
-                  GIT_SSH_COMMAND: 'ssh -o BatchMode=yes',
+                  ...quiet,
                 }),
           },
         },
@@ -151,12 +182,12 @@ export class Git {
           this.running.delete(child)
           const code = child.exitCode ?? -1
           if (!error || accept.includes(code)) return resolve(stdout)
-          if (this.cancelled) return reject(new GitError('Cancelado.', 'cancelado', ''))
+          if (network && this.cancelled) return reject(new GitError('Cancelado.', 'cancelado', ''))
           if (error.killed) return reject(new GitError('O repositório demorou demais para responder.', 'rede', ''))
           reject(explain(withoutCredentials(`${stderr.toString('utf8')}\n${stdout.toString('utf8').slice(0, 2000)}`)))
         },
       )
-      this.running.add(child)
+      if (network) this.running.add(child)
       child.stdin?.on('error', () => {})
       child.stdin?.end(input)
     })
@@ -179,6 +210,7 @@ export class Git {
     return (await this.buffer(args, options)).toString('utf8').split('\0').filter(Boolean)
   }
 
+  /** Só interrompe a rede: um comando que mexe na pasta termina. */
   cancel(): void {
     this.cancelled = true
     for (const child of this.running) child.kill()

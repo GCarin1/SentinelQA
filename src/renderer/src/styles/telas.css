@@ -1077,3 +1077,7 @@ select.severity.critica { border-left-color: var(--error); }
   .lineage-map > svg { transform: rotate(90deg); justify-self: center; }
   .lineage-columns { grid-template-columns: minmax(0, 1fr); }
 }
+.publish-steps details { width: 100%; }
+.publish-steps dl { display: grid; gap: 6px; max-height: 160px; margin: 6px 0; }
+.publish-steps dt { color: var(--text); }
+.publish-steps dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }

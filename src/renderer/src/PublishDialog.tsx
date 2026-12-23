@@ -1,4 +1,4 @@
-import { Check, ExternalLink } from 'lucide-react'
+import { ChevronRight, Check, ExternalLink } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { PublishPreview } from '../../shared/versions'
 import { messageOf, sentinel } from './bridge'
@@ -63,10 +63,39 @@ export function PublishDialog({ close, done }: { close: () => void; done: () => 
             <li>
               <strong>Confira o que vai</strong>
               <span>
-                A branch {preview.branch}, com {count(preview.versions, 'versão', 'versões')}: {count(preview.tests, 'teste', 'testes')},{' '}
-                {count(preview.flows, 'fluxo', 'fluxos')} e {count(preview.screens, 'tela', 'telas')}. Senhas, execuções, capturas e bugs
+                A branch {preview.branch}, com {count(preview.versions, 'versão', 'versões')}: {count(preview.tests.length, 'teste', 'testes')},{' '}
+                {count(preview.flows.length, 'fluxo', 'fluxos')} e {count(preview.screens.length, 'tela', 'telas')}. Senhas, execuções, capturas e bugs
                 não vão.
               </span>
+              <details>
+                <summary>
+                  <ChevronRight size={14} aria-hidden /> Ver a lista
+                </summary>
+                <dl className="scroll">
+                  {(
+                    [
+                      ['Testes', preview.tests],
+                      ['Fluxos', preview.flows],
+                      ['Telas', preview.screens],
+                      ['Arquivos que não são do SentinelQA', preview.others],
+                    ] as const
+                  ).map(
+                    ([title, names]) =>
+                      names.length > 0 && (
+                        <div key={title}>
+                          <dt>{title}</dt>
+                          <dd>{names.join(', ')}</dd>
+                        </div>
+                      ),
+                  )}
+                </dl>
+                <p className="hint">Vão também o código gerado e a base do projeto.</p>
+              </details>
+              {preview.others.length > 0 && (
+                <span className="warning-text">
+                  {count(preview.others.length, 'arquivo que não é', 'arquivos que não são')} do SentinelQA também vão. Confira a lista.
+                </span>
+              )}
               {preview.unsaved > 0 && (
                 <span className="warning-text">
                   {preview.unsaved === 1 ? '1 mudança ainda não salva fica' : `${preview.unsaved} mudanças ainda não salvas ficam`} de fora.

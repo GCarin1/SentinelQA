@@ -211,6 +211,6 @@ it('a linhagem do teste mostra versões, autores, cópia e as branches em que di
 it('um repositório remoto vazio aparece como destino do que será publicado', async () => {
   const who = await starter()
   const remote = bare()
-  expect(await who.versions.publishPreview(remote)).toMatchObject({ branch: 'main', versions: 1, tests: 2, flows: 1, screens: 1, unsaved: 0 })
+  expect(await who.versions.publishPreview(remote)).toMatchObject({ branch: 'main', versions: 1, tests: ['Aplica cupom', 'Vê o total'], flows: ['Aplicar cupom'], screens: ['Carrinho'], others: [], unsaved: 0 })
   expect(git(remote, 'for-each-ref')).toBe('')
 })

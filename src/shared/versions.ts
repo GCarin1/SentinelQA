@@ -129,9 +129,11 @@ export interface PublishPreview {
   url: string
   branch: string
   versions: number
-  tests: number
-  flows: number
-  screens: number
+  tests: string[]
+  flows: string[]
+  screens: string[]
+  /** Arquivos que vão junto e que o aplicativo não criou. */
+  others: string[]
   /** Mudanças fora de uma versão, que ficam de fora do envio. */
   unsaved: number
 }
@@ -173,6 +175,13 @@ export interface GraphCommit {
   at: number
 }
 
+/** Quantos bits estão ligados. */
+function ones(word: number): number {
+  let left = word - ((word >>> 1) & 0x55555555)
+  left = (left & 0x33333333) + ((left >>> 2) & 0x33333333)
+  return Math.imul((left + (left >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24
+}
+
 /**
  * Qual branch nasceu de qual. O Git não guarda isso: sem registro, vale a branch mais antiga
  * de que esta se separou por último.
@@ -185,15 +194,18 @@ export function branchTree(
   trunk?: string,
 ): Pick<BranchView, 'name' | 'parent' | 'sure' | 'ahead' | 'behind' | 'forkAt' | 'commits'>[] {
   const at = new Map(commits.map((commit, index) => [commit.sha, index]))
+  const above = commits.map(({ parents: list }) => list.flatMap((sha) => at.get(sha) ?? []))
+  // Um bit por versão: com centenas de branches, cada par é comparado de 32 em 32.
+  const has = (set: Uint32Array, index: number) => ((set[index >>> 5]! >>> (index & 31)) & 1) === 1
   const reach = new Map(
     branches.map(({ name, tip }) => {
-      const seen = new Uint8Array(commits.length)
-      const waiting = [tip]
+      const seen = new Uint32Array((commits.length >>> 5) + 1)
+      const waiting = [at.get(tip) ?? -1]
       while (waiting.length) {
-        const index = at.get(waiting.pop()!)
-        if (index === undefined || seen[index]) continue
-        seen[index] = 1
-        waiting.push(...commits[index]!.parents)
+        const index = waiting.pop()!
+        if (index < 0 || has(seen, index)) continue
+        seen[index >>> 5]! |= 1 << (index & 31)
+        waiting.push(...above[index]!)
       }
       return [name, seen] as const
     }),
@@ -201,12 +213,12 @@ export function branchTree(
   const own = (name: string, other: string) => {
     const [mine, theirs] = [reach.get(name)!, reach.get(other)!]
     let total = 0
-    for (let index = 0; index < mine.length; index++) if (mine[index] && !theirs[index]) total++
+    for (let word = 0; word < mine.length; word++) total += ones(mine[word]! & ~theirs[word]!)
     return total
   }
   const related = (a: string, b: string) => {
     const [mine, theirs] = [reach.get(a)!, reach.get(b)!]
-    return mine.some((seen, index) => seen === 1 && theirs[index] === 1)
+    return mine.some((word, index) => (word & theirs[index]!) !== 0)
   }
   const main = branches.find(({ name }) => name === trunk) ?? branches.find(({ name }) => TRUNKS.includes(name)) ?? null
   const rank = (name: string) =>
@@ -215,8 +227,9 @@ export function branchTree(
     branches.map(({ name, tip }) => {
       const base = main && name !== main.name ? reach.get(main.name)! : null
       let first = Infinity
-      reach.get(name)!.forEach((seen, index) => {
-        if (seen && !base?.[index]) first = Math.min(first, commits[index]!.at)
+      const mine = reach.get(name)!
+      commits.forEach((commit, index) => {
+        if (has(mine, index) && !(base && has(base, index))) first = Math.min(first, commit.at)
       })
       return [name, Number.isFinite(first) ? first : (commits[at.get(tip) ?? -1]?.at ?? 0)] as const
     }),
@@ -250,7 +263,7 @@ export function branchTree(
     const base = link && reach.get(link.parent)!
     const line: GraphCommit[] = []
     let next = at.get(tip)
-    while (next !== undefined && line.length < 40 && !base?.[next]) {
+    while (next !== undefined && line.length < 40 && !(base && has(base, next))) {
       line.push(commits[next]!)
       next = at.get(commits[next]!.parents[0] ?? '')
     }

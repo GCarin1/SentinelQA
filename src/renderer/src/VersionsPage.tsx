@@ -57,7 +57,10 @@ export function VersionsPage({ view, notify, openTest }: Props) {
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const ready = view?.state === 'pronto'
 
+  /** Fora de uma branch, só dá para escolher uma. */
+  const loose = view?.state === 'ocupado' && !view.branch
   useEffect(() => {
+    if (loose) sentinel.listBranches().then(setBranches, fail)
     if (!ready || view.working) return
     let current = true
     Promise.all([
@@ -143,7 +146,7 @@ export function VersionsPage({ view, notify, openTest }: Props) {
       {leaving && (
         <LeaveDialog
           name={leaving}
-          changes={changes ?? []}
+          changes={ready ? (changes ?? []) : null}
           close={() => setLeaving(null)}
           carry={() => {
             setLeaving(null)
@@ -181,7 +184,13 @@ export function VersionsPage({ view, notify, openTest }: Props) {
         {dialogs}
       </>
     )
-  if (!ready) return <NotReady view={view} act={act} pick={<BranchPicker view={view} branches={branches} switchTo={switchTo} />} />
+  if (!ready)
+    return (
+      <>
+        <NotReady view={view} act={act} pick={<BranchPicker view={view} branches={branches} switchTo={switchTo} />} />
+        {dialogs}
+      </>
+    )
 
   const server = view.remote?.github ? 'GitHub' : 'Repositório'
   const working = view.working !== null
@@ -343,7 +352,7 @@ export function VersionsPage({ view, notify, openTest }: Props) {
             )
           }
           discard={(keys) => void act(() => sentinel.discardChanges(keys), 'Mudança descartada. A cópia fica em Descartadas por 30 dias.')}
-          restore={(id) => void act(() => sentinel.restoreDiscarded(id), 'A mudança voltou.')}
+          restore={(id) => void act(() => sentinel.restoreDiscarded(id), 'A mudança voltou. Confira antes de salvar.')}
           openTest={openTest}
         />
       ) : (
@@ -566,12 +575,13 @@ function LeaveDialog({
   save,
 }: {
   name: string
-  changes: Change[]
+  /** O que está por salvar. Null quando não dá para salvar, por não haver uma branch. */
+  changes: Change[] | null
   close: () => void
   carry: () => void
   save: (message: string) => void
 }) {
-  const [message, setMessage] = useState(() => suggestMessage(changes))
+  const [message, setMessage] = useState(() => suggestMessage(changes ?? []))
   return (
     <Modal title={`Trocar para ${name}`} close={close}>
       <form
@@ -580,21 +590,36 @@ function LeaveDialog({
           save(message)
         }}
       >
-        <p className="hint">Há {plural(changes.length, 'mudança a salvar', 'mudanças a salvar')} nesta branch.</p>
-        <label>
-          O que mudou
-          <input value={message} onChange={({ target }) => setMessage(target.value)} />
-        </label>
+        {changes ? (
+          <>
+            <p className="hint">
+              Há {plural(changes.length, 'mudança a salvar', 'mudanças a salvar')} nesta branch:{' '}
+              {changes
+                .slice(0, 6)
+                .map((change) => change.name)
+                .join(', ')}
+              {changes.length > 6 && ` e mais ${changes.length - 6}`}.
+            </p>
+            <label>
+              O que mudou
+              <input value={message} onChange={({ target }) => setMessage(target.value)} />
+            </label>
+          </>
+        ) : (
+          <p className="hint">Há mudanças a salvar. Fora de uma branch, elas só podem ir junto.</p>
+        )}
         <div className="row wrap end">
           <button type="button" onClick={close}>
             Cancelar
           </button>
-          <button type="button" onClick={carry}>
+          <button type="button" className={changes ? undefined : 'primary'} onClick={carry}>
             Levar as mudanças
           </button>
-          <button className="primary" disabled={!message.trim()}>
-            Salvar versão e trocar
-          </button>
+          {changes && (
+            <button className="primary" disabled={!message.trim()}>
+              Salvar versão e trocar
+            </button>
+          )}
         </div>
       </form>
     </Modal>

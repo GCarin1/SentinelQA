@@ -300,6 +300,7 @@ async function createWindow(): Promise<void> {
     reload: () => projects.refresh(),
     onChange: (view) => emit('versions', view),
   })
+  automation.blocked = () => (versions.active ? 'Espere a operação de versões terminar.' : null)
   let reading: NodeJS.Timeout | undefined
   /** Uma edição grava vários arquivos: a leitura espera a última e só depois procura novidades. */
   function readVersions(): void {
@@ -452,10 +453,12 @@ async function createWindow(): Promise<void> {
     setInspecting: (on) => browser.setInspecting(on),
     async startRecording(into) {
       if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
+      if (versions.active) throw new Error('Espere a operação de versões terminar.')
       await siteRecorder.start(into)
     },
     async startAppRecording() {
       if (recorder().state) throw new Error('Já existe uma gravação em andamento.')
+      if (versions.active) throw new Error('Espere a operação de versões terminar.')
       if (android.state.link !== 'conectado') throw new Error('Nenhum celular conectado.')
       await appRecorder.start()
     },
@@ -742,8 +745,10 @@ async function createWindow(): Promise<void> {
     testLineage: (id) => versions.lineage(id),
     compareTestVersion: (id, sha) => versions.compareTest(id, sha),
     async restoreTestVersion(id, sha) {
-      if (automation.busy) throw new Error('Espere o teste ou o agente terminar.')
-      store.updateTest(id, await versions.testAt(id, sha))
+      if (automation.busy || recorder().state) throw new Error('Espere o teste, o agente ou a gravação terminar.')
+      const old = await versions.testAt(id, sha)
+      await versions.keepTest(id)
+      store.updateTest(id, old)
       projects.refresh()
       readVersions()
     },

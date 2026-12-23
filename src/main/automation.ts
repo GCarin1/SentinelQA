@@ -144,6 +144,14 @@ export class Automation {
     return this.sessions.some(({ state }) => state.running) ? 'Há um agente em execução.' : null
   }
 
+  /** O que impede começar um teste ou um agente agora, como uma troca de branch. */
+  blocked: () => string | null = () => null
+
+  private checkFree(): void {
+    const reason = this.blocked()
+    if (reason) throw new Error(reason)
+  }
+
   /** Avisa que um agente parou à espera da pessoa. */
   onWaiting: (agent: AgentState) => void = () => {}
 
@@ -243,6 +251,7 @@ export class Automation {
   /** `rounds` são os passos com os dados no lugar, um por linha de exemplo. Reserva o teste, para que ele não rode nem seja corrigido duas vezes ao mesmo tempo. */
   private async withTest<T>(id: number, work: (test: Expanded, rounds: LeafStep[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
+    this.checkFree()
     const saved = this.store.test(id)
     const { testBrowser, testWindow, testLogin, testProfile, environments, environment, data } = this.store.settings()
     // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
@@ -552,6 +561,7 @@ export class Automation {
     else if (browser === 'embutido' && this.embeddedBusy) {
       throw new Error('O navegador embutido já está em uso. Escolha outro navegador para este agente.')
     }
+    this.checkFree()
     const run = randomUUID()
     const session: Session = {
       run,
