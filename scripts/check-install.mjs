@@ -2,7 +2,7 @@
 //   node scripts/check-install.mjs <versão>             Windows ou Mac, com o instalador em dist/
 //   node scripts/check-install.mjs <versão> <programa>  só abre e confere um programa já empacotado
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -42,6 +42,22 @@ async function open(program) {
   } finally {
     await app.close()
   }
+}
+
+/** O que sobrou na pasta, quem ainda roda dela e o que está preso. */
+function explain(folder) {
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name)
+    let state = 'livre'
+    try {
+      renameSync(path, `${path}.x`)
+      renameSync(`${path}.x`, path)
+    } catch (error) {
+      state = error.code
+    }
+    console.log(`  ${name}: ${statSync(path).isDirectory() ? 'pasta' : statSync(path).size}, ${state}`)
+  }
+  spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Path -like '*SentinelQA*' -or $_.CommandLine -like '*SentinelQA*' } | Select-Object ProcessId, Name, CommandLine | Format-List"], { stdio: 'inherit' })
 }
 
 /** Como a IDE: mantém um processo do SentinelQA que prende o pacote dele, e o abre de novo sempre que cai. */
@@ -117,7 +133,10 @@ if (packaged) {
     // O instalador roda fora deste processo, para a IDE poder reagir enquanto ele troca os arquivos.
     const update = spawn(resolve('dist', `SentinelQA-Setup-${version}.exe`), ['--updated', '/S'], { stdio: 'inherit' })
     const code = await new Promise((done, failed) => update.once('error', failed).once('exit', done))
-    if (code !== 0) throw new Error(`A atualização com a IDE aberta terminou com o código ${code}.`)
+    if (code !== 0) {
+      explain(folder)
+      throw new Error(`A atualização com a IDE aberta terminou com o código ${code}.`)
+    }
   } finally {
     ide.close()
   }
