@@ -8,7 +8,7 @@ import { METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCa
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
 
-export function slug(text: string): string {
+export function slug(text: string, fallback = 'bug'): string {
   return (
     text
       .normalize('NFD')
@@ -17,7 +17,7 @@ export function slug(text: string): string {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 50)
-      .replace(/-$/, '') || 'bug'
+      .replace(/-$/, '') || fallback
   )
 }
 
@@ -74,8 +74,8 @@ export function visibleTest<T extends TestCase>(test: T, methods: Method[], data
 /** Grava o Gherkin e o código Playwright do teste, sem as senhas. Os métodos ficam em um arquivo comum a todos os testes da pasta. */
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
-  const { environments, mask } = store.settings()
-  const data = dataNames(environments)
+  const { environments, mask, data: general } = store.settings()
+  const data = dataNames(environments, general)
   const { test: safe, methods, names } = visibleTest(withoutSecrets(test, data), store.methods(), data, mask)
   const base = fileBase('teste', id, safe.name)
   let name = base

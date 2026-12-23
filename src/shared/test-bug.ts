@@ -1,5 +1,5 @@
 import { placeOf } from './browsers'
-import { redact, secretColumns } from './data'
+import { allData, redact, secretColumns, type Datum } from './data'
 import { inEnvironment, type Environment } from './environments'
 import { gherkinLines, type TestCase } from './steps'
 import type { Evidence, Viewport } from './types'
@@ -8,13 +8,13 @@ import type { Evidence, Viewport } from './types'
 export const FAILURE_IMAGE = 'falha.png'
 
 /** Relato preenchido com a última falha de um teste. As senhas usadas na execução ficam de fora. */
-export function bugFromFailure(test: TestCase, environments: Environment[], defaultViewport: Viewport): { title: string; description: string; evidence: Evidence } {
+export function bugFromFailure(test: TestCase, environments: Environment[], defaultViewport: Viewport, general: Datum[] = []): { title: string; description: string; evidence: Evidence } {
   const { lastRun: run, examples } = test
   if (!run || run.ok || run.failedStep === null) throw new Error('A última execução deste teste não falhou.')
   const environment = run.environment ?? ''
   const chosen = environments.find(({ name }) => name === environment)
   // O ambiente pode ter mudado de nome depois da execução: valem os segredos de todos.
-  const data = environments.flatMap((item) => item.data ?? [])
+  const data = allData({ environments, data: general })
   const clean = (text: string) => redact(text, test, data)
   // Um ambiente excluído depois da execução deixa os endereços gravados no teste.
   const steps = (chosen ? inEnvironment(test.steps, environments, environment) : test.steps).slice(0, run.failedStep + 1)

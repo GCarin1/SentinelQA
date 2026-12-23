@@ -8,9 +8,10 @@ import type { BrowserId, BrowserInfo } from './browsers'
 import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId } from './connectors'
 import type { AccessibilityIssue } from './accessibility'
 import type { Cover } from './coverage'
-import type { Examples } from './data'
+import type { Datum, Examples } from './data'
 import type { Doubt } from './doubts'
 import type { Environment } from './environments'
+import type { DamagedFile, EditedFile, ItemKind } from './project'
 import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeState } from './ide'
 import type { IdeModel } from './ide-model'
@@ -209,8 +210,14 @@ export interface Settings {
   /** Apaga os dados do aplicativo Android antes de cada gravação e de cada teste. */
   appClear: boolean
   environments: Environment[]
+  /** Dados que valem em qualquer ambiente. */
+  data: Datum[]
   /** Nome do ambiente das execuções. Vazio usa os endereços gravados em cada teste. */
   environment: string
+  /** Pasta do projeto aberto. Vazio usa os testes deste computador. */
+  project: string
+  /** Projetos já abertos neste computador, do mais recente para o mais antigo. */
+  projects: { name: string; dir: string }[]
   schedule: Schedule
   suites: Suite[]
   jira: JiraSettings
@@ -248,7 +255,10 @@ export const DEFAULT_SETTINGS: Settings = {
   testVideo: false,
   appClear: false,
   environments: [],
+  data: [],
   environment: '',
+  project: '',
+  projects: [],
   schedule: DEFAULT_SCHEDULE,
   suites: [],
   jira: { site: '', email: '', project: '', issueType: '' },
@@ -576,6 +586,21 @@ export interface Api {
   resumeAgent(id: number): Promise<void>
   stopAgent(id: number): Promise<void>
   removeAgent(id: number): Promise<void>
+  /** O que o formulário de um projeto novo sugere. */
+  projectDefaults(): Promise<ProjectDefaults>
+  /** Pasta em que o projeto será criado, ou null quando a pessoa desiste. */
+  chooseProjectPlace(): Promise<string | null>
+  createProject(options: NewProject): Promise<ProjectView>
+  /** Sem a pasta, pergunta qual abrir. */
+  openProject(dir: string | null): Promise<ProjectView | null>
+  closeProject(): Promise<void>
+  revealProject(): Promise<void>
+  /** Fluxo que entra no sistema antes dos testes, ou null. */
+  setProjectLogin(method: string | null): Promise<void>
+  /** O código alterado à mão passa a ser da pessoa, e o item sai da edição visual. */
+  keepProjectCode(kind: ItemKind, id: string): Promise<void>
+  /** Gera o código de novo e devolve a pasta com a cópia do que havia. */
+  regenerateProjectCode(kind: ItemKind, id: string): Promise<string>
   listTests(): Promise<TestCase[]>
   /** Últimas execuções por número do teste, da mais nova para a mais antiga. */
   testHistory(): Promise<Record<number, PastRun[]>>
@@ -710,7 +735,46 @@ export interface TestDraft {
   steps: Step[]
 }
 
+export interface NewProject {
+  name: string
+  /** Pasta nova ou vazia. */
+  dir: string
+  site: string
+  /** Copia os testes, telas, fluxos, suítes, ambientes e dados deste computador. */
+  copy: boolean
+  login: string | null
+  /** Inclui o arquivo que executa os testes no GitHub Actions da pessoa. */
+  workflow: boolean
+}
+
+export interface ProjectDefaults {
+  /** Pasta em que o projeto novo entra. */
+  parent: string
+  site: string
+  tests: number
+  /** Fluxos que podem entrar no sistema. */
+  logins: string[]
+  login: string | null
+}
+
+/** Item do projeto como a interface o conhece: o teste também tem o número deste computador. */
+export type ProjectItem = { kind: ItemKind; id: string; name: string; test: number | null }
+
+export interface ProjectView {
+  id: string
+  name: string
+  dir: string
+  login: string | null
+  /** Fluxos que podem entrar no sistema. */
+  logins: string[]
+  damaged: DamagedFile[]
+  edited: (EditedFile & ProjectItem)[]
+  /** Itens cujo código é mantido por uma pessoa. */
+  manual: ProjectItem[]
+}
+
 export interface Events {
+  project: ProjectView | null
   android: AndroidState
   androidFrame: AndroidFrame
   page: PageState

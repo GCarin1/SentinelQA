@@ -251,7 +251,7 @@ const SECRET = "process.env.SENHA_DE_TESTE ?? ''"
 const fromEnvironment = (data: string[]): Lookup => (name) => (data.includes(name) ? `(process.env[${JSON.stringify(name)}] ?? '')` : null)
 
 /** Texto do passo como expressão, com os dados no lugar dos nomes. */
-function expression(text: string, lookup: Lookup, json = false): string {
+export function expression(text: string, lookup: Lookup, json = false): string {
   const parts = text.split(/<([^<>]+)>/)
   if (!parts.some((part, index) => index % 2 === 1 && lookup(part) !== null)) return JSON.stringify(text)
   const code = parts.map((part, index) => {
@@ -368,7 +368,7 @@ const RESERVED =
   /^(?:page|expect|test|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
-function identifiers(texts: string[]): Map<string, string> {
+export function identifiers(texts: string[]): Map<string, string> {
   const taken = new Set<string>()
   return new Map(
     texts.map((text) => {

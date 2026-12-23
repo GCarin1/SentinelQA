@@ -7,10 +7,10 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Formato estruturado, geração do projeto em camadas e senhas trocadas por dados
+- [x] Formato estruturado, geração do projeto em camadas e senhas trocadas por dados
   Files: src/main/**, src/shared/**, src/preload/index.ts, test/**, package.json, package-lock.json
   Verify: npx vitest run test/project-files.test.ts
-- [ ] Projeto gerado compila e passa no Playwright Test
+- [x] Projeto gerado compila e passa no Playwright Test
   Files: src/shared/**, src/main/**, test/**, package.json, package-lock.json
   Verify: xvfb-run -a npx vitest run test/e2e-project-run.test.ts
 - [ ] Projeto como origem dos testes: abrir, salvar, acompanhar a pasta e tratar edição à mão, com a interface e o README

@@ -33,7 +33,8 @@ const typed = (value: string | undefined): value is string => value !== undefine
 
 type Protected = Pick<TestCase, 'steps' | 'examples'> & Partial<Pick<TestCase, 'name' | 'feature'>>
 
-function collect({ name, feature, steps, examples }: Protected): string[] {
+/** CPF e CNPJ de um teste ou de passos soltos. */
+export function documentsOf({ name, feature, steps, examples }: Protected): string[] {
   // Num campo de CPF ou CNPJ, o valor é um documento mesmo que os dígitos não confiram.
   const inFields = steps.flatMap((step) => {
     if (step.action === 'preencher') return DOCUMENT_FIELD.test([step.target.label, ...step.target.selectors].join(' ')) ? [step.value] : []
@@ -56,7 +57,7 @@ function collect({ name, feature, steps, examples }: Protected): string[] {
  */
 export function withoutDocuments<T extends Protected>(test: T, methods: Method[] = []): { test: T; methods: Method[]; names: string[] } {
   // Os métodos vêm antes: o arquivo comum usa os mesmos nomes em todos os testes.
-  const found = new Set([...methods.flatMap(({ steps }) => collect({ steps })), ...collect(test)])
+  const found = new Set([...methods.flatMap(({ steps }) => documentsOf({ steps })), ...documentsOf(test)])
   if (!found.size) return { test, methods, names: [] }
   const names = new Map<string, string>()
   for (const value of found) {

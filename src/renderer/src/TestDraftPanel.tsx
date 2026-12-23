@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dataIn } from '../../shared/data'
 import type { Method } from '../../shared/methods'
 import { isCheck, type TestCase } from '../../shared/steps'
 import type { Settings, TestDraft } from '../../shared/types'
@@ -23,7 +24,7 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
   const [leaving, setLeaving] = useState(false)
   useEffect(() => void sentinel.listMethods().then(setMethods, () => {}), [])
-  const data = settings.environments.find((item) => item.name === settings.environment)?.data ?? []
+  const data = dataIn(settings, settings.environment)
   const last = current.at(-1)
   return (
     <aside className="report scroll test-draft" aria-label="Novo teste">

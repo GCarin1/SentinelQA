@@ -11,12 +11,13 @@ import { checkSuites, SUITE_GOALS } from '../shared/suites'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
-import { checkEnvironments } from '../shared/environments'
+import { checkData, checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
+import { array, boolean, type Check, damaged, date, map, matching, method, nullable, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
 
@@ -42,7 +43,7 @@ export function exportProfile(store: Store): Uint8Array {
   // Uma captura que sumiu do disco não pode impedir a pessoa de levar o resto.
   const saved = store.bugs().map((bug) => ({ ...bug, images: bug.images.filter(({ name }) => store.hasImage(bug.id, name)) }))
   const bugs = settings.mask ? saved.map(maskBug) : saved
-  const names = dataNames(settings.environments)
+  const names = dataNames(settings.environments, settings.data)
   const tests = store.tests().map((test) => withoutSecrets(test, names))
   const files: Zippable = { 'LEIA-ME.txt': strToU8(README) }
   const methods = store.methods()
@@ -63,12 +64,13 @@ export function exportProfile(store: Store): Uint8Array {
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento e os servidores de IA só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, ...preferences } = settings
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, project: _project, projects: _projects, ...preferences } = settings
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
     preferencias: {
       ...preferences,
+      data: settings.data.map((datum) => (datum.secret ? { ...datum, value: '' } : datum)),
       environments: settings.environments.map((item) => ({
         ...item,
         data: (item.data ?? []).map((datum) => (datum.secret ? { ...datum, value: '' } : datum)),
@@ -132,9 +134,9 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   )
 
   const summary: ImportSummary = { tests: 0, knowledge: 0, bugs: 0 }
-  const { environments } = store.settings()
+  const { environments, data: general } = store.settings()
   const testKey = (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>) => {
-    const { steps, examples } = withoutSecrets(test, dataNames(environments))
+    const { steps, examples } = withoutSecrets(test, dataNames(environments, general))
     const table = examples ? [examples.columns, examples.rows] : null
     return JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], steps.map((step) => Object.entries(step).sort()), table])
   }
@@ -188,11 +190,13 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   // O arquivo não traz senhas: as que já estão neste computador continuam.
   const saved = (environment: string, datum: string) =>
     environments.find(({ name }) => name === environment)?.data?.find(({ name, secret }) => secret && name === datum)?.value ?? ''
-  const { suites = [], ...settings } = profile.settings
+  const { suites = [], data = [], ...settings } = profile.settings
   // Uma suíte deste computador vale mais que a do arquivo.
   const mine = store.settings().suites
   const newSuites = suites.filter(({ id, name }) => !mine.some((suite) => suite.id === id || suite.name === name))
   if (newSuites.length) store.saveSettings({ suites: [...mine, ...newSuites] })
+  const newData = data.filter(({ name }) => !general.some((item) => item.name === name))
+  if (newData.length) store.saveSettings({ data: [...general, ...newData] })
   return {
     summary,
     settings: settings.environments
@@ -240,165 +244,6 @@ function importMethods(store: Store, methods: Method[]): Map<string, string> {
   )
 }
 
-// ---- Validação ----
-// O arquivo pode ter sido editado ou vir de outra pessoa: só passa o que tem a forma esperada.
-
-const damaged = (where: string) => new Error(`O perfil está danificado (${where}). Nada foi importado.`)
-
-type Check<T> = (value: unknown, where: string) => T
-type Checked<S> = { [K in keyof S]: S[K] extends Check<infer T> ? T : never }
-
-const string: Check<string> = (value, where) => {
-  if (typeof value !== 'string') throw damaged(where)
-  return value
-}
-const number: Check<number> = (value, where) => {
-  if (typeof value !== 'number' || !Number.isFinite(value)) throw damaged(where)
-  return value
-}
-const date: Check<string> = (value, where) => {
-  if (Number.isNaN(Date.parse(string(value, where)))) throw damaged(where)
-  return value as string
-}
-const oneOf =
-  <T extends string>(options: readonly T[]): Check<T> =>
-  (value, where) => {
-    if (!options.includes(value as T)) throw damaged(where)
-    return value as T
-  }
-const matching =
-  (pattern: RegExp): Check<string> =>
-  (value, where) => {
-    if (!pattern.test(string(value, where))) throw damaged(where)
-    return value as string
-  }
-const nullable =
-  <T>(check: Check<T>): Check<T | null> =>
-  (value, where) =>
-    value === null ? null : check(value, where)
-const array =
-  <T>(check: Check<T>): Check<T[]> =>
-  (value, where) => {
-    if (!Array.isArray(value)) throw damaged(where)
-    return value.map((item, index) => check(item, `${where} ${index + 1}`))
-  }
-const record: Check<Record<string, unknown>> = (value, where) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw damaged(where)
-  return value as Record<string, unknown>
-}
-const map: Check<Record<string, string>> = (value, where) =>
-  Object.fromEntries(Object.entries(record(value, where)).map(([key, item]) => [key, string(item, where)]))
-const object =
-  <S extends Record<string, Check<any>>>(shape: S): Check<Checked<S>> =>
-  (value, where) => {
-    const source = record(value, where)
-    return Object.fromEntries(Object.entries(shape).map(([key, check]) => [key, check(source[key], `${where}, ${key}`)])) as Checked<S>
-  }
-
-const viewport = object({ width: number, height: number })
-const target: Check<Target> = (value, where) => {
-  const { element } = record(value, where)
-  return { ...object({ label: string, selectors: array(string) })(value, where), ...(element === undefined ? {} : { element: string(element, where) }) }
-}
-const webUrl = matching(/^https?:\/\//i)
-
-const fieldPath: Check<string> = (value, where) => {
-  if (!pathParts(string(value, where))) throw damaged(where)
-  return value as string
-}
-
-const leafStep: Check<LeafStep> = (value, where) => {
-  const source = record(value, where)
-  const action = source['action']
-  const text = (key: string) => string(source[key], where)
-  switch (action) {
-    case 'abrir':
-      return { action, url: webUrl(source['url'], where) }
-    case 'voltar':
-    case 'recarregar':
-      return { action }
-    case 'ver-estado':
-      return { action, target: target(source['target'], where), state: oneOf(STATES)(source['state'], where) }
-    case 'voltar-tela':
-      return { action }
-    case 'abrir-app':
-      return { action, app: text('app') }
-    case 'tocar':
-    case 'segurar':
-    case 'rolar-ate':
-    case 'clicar':
-    case 'ver-elemento':
-      return { action, target: target(source['target'], where) }
-    case 'preencher':
-      return { action, target: target(source['target'], where), value: text('value'), ...(source['secret'] === true ? { secret: true } : {}) }
-    case 'selecionar':
-    case 'ver-valor':
-      return { action, target: target(source['target'], where), value: text('value') }
-    case 'tecla':
-      return { action, value: oneOf(KEYS)(source['value'], where) }
-    case 'ver-texto':
-    case 'nao-ver-texto':
-    case 'ver-url':
-      return { action, value: text('value') }
-    case 'requisicao':
-      return {
-        action,
-        method: oneOf(METHODS)(source['method'], where),
-        url: text('url'),
-        status: number(source['status'], where),
-        ...(source['body'] === undefined ? {} : { body: text('body') }),
-        ...(source['contains'] === undefined ? {} : { contains: text('contains') }),
-        ...(source['headers'] === undefined ? {} : { headers: map(source['headers'], where) }),
-        ...(source['fields'] === undefined ? {} : { fields: array(object({ path: fieldPath, value: string }))(source['fields'], where) }),
-      }
-    case 'simular': {
-      const optional = <T>(key: string, check: Check<T>) => (source[key] === undefined ? {} : { [key]: check(source[key], where) })
-      try {
-        return { action, ...checkSimulation({ method: text('method'), url: text('url'), effect: oneOf(EFFECTS)(source['effect'], where), ...optional('status', number), ...optional('body', string), ...optional('seconds', number) }) }
-      } catch {
-        throw damaged(where)
-      }
-    }
-    case 'parar-simulacao':
-      return { action }
-    case 'ver-tela':
-      return { action, name: text('name'), tolerance: number(source['tolerance'], where), ...(source['ignore'] === undefined ? {} : { ignore: array(string)(source['ignore'], where) }) }
-    default:
-      throw damaged(where)
-  }
-}
-
-const method: Check<Method> = (value, where) => {
-  const read = object({ name: string, params: array(string), steps: array(leafStep) })(value, where)
-  try {
-    return editedMethod({ ...read, name: checkMethodName(read.name, []) }, read.steps)
-  } catch {
-    throw damaged(where)
-  }
-}
-
-const siteScreen: Check<SiteScreen> = (value, where) => {
-  const element = object({ id: string, name: string, kind: string, selectors: array(string), status: nullable(oneOf(ELEMENT_STATUS)), checkedAt: nullable(date) })
-  try {
-    return checkScreen(object({ id: string, name: string, url: string, elements: array(element) })(value, where), [])
-  } catch {
-    throw damaged(where)
-  }
-}
-
-const steps =
-  (methods: Method[]): Check<Step[]> =>
-  (value, where) =>
-    array<Step>((item, at) => {
-      const source = record(item, at)
-      if (source['action'] !== 'usar') return leafStep(item, at)
-      try {
-        return callMethod(methods, string(source['method'], at), map(source['values'], at))
-      } catch {
-        throw damaged(at)
-      }
-    })(value, where)
-
 const request = object({
   id: number, method: string, url: string, type: string, status: nullable(number), statusText: string, error: nullable(string),
   startedAt: string, durationMs: nullable(number), requestHeaders: map, requestBody: nullable(string), responseHeaders: map, responseBody: nullable(string),
@@ -437,26 +282,6 @@ const bug = object({
   createdAt: date,
 })
 
-const table = object({ columns: array(string), rows: array(array(string)) })
-const testCase = (methods: Method[]): Check<Pick<TestCase, 'feature' | 'name' | 'steps' | 'examples' | 'tags' | 'covers' | 'folder' | 'session' | 'viewport' | 'createdAt'>> => (value, where) => {
-  // Ausentes em perfis de versões anteriores.
-  const { examples, tags = [], covers = [], folder = '', session = '' } = record(value, where)
-  const test = {
-    ...object({ feature: string, name: string, steps: steps(methods), viewport: nullable(viewport), createdAt: date })(value, where),
-    tags: parseTags(array(string)(tags, where).join(' ')),
-    covers: array(object({ doc: string, rule: string }))(covers, where),
-    folder: parseFolder(string(folder, where)),
-    session: oneOf(['', 'limpa', 'atual'])(session, where) as TestSession,
-  }
-  if (examples === undefined || examples === null) return { ...test, examples: null }
-  const parsed = table(examples, where)
-  try {
-    return { ...test, examples: checkExamples(parsed, test.steps) }
-  } catch {
-    throw damaged(where)
-  }
-}
-
 function readData(file: Uint8Array | undefined) {
   let raw: unknown
   try {
@@ -486,10 +311,6 @@ function readData(file: Uint8Array | undefined) {
 function readSettings(value: unknown): Partial<Settings> {
   const source = record(value, 'preferências')
   const texts = <T extends object>(shape: T): Check<T> => object(Object.fromEntries(Object.keys(shape).map((key) => [key, string]))) as unknown as Check<T>
-  const boolean: Check<boolean> = (item, where) => {
-    if (typeof item !== 'boolean') throw damaged(where)
-    return item
-  }
   // `endpoints` fica de fora: um arquivo de outra pessoa não escolhe para onde vão as evidências.
   const checks: { [K in keyof Settings]?: Check<Settings[K]> } = {
     mask: boolean,
@@ -504,6 +325,7 @@ function readSettings(value: unknown): Partial<Settings> {
     testProfile: boolean,
     appClear: boolean,
     environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
+    data: (item, where) => checkData(array(object({ name: string, value: string, secret: boolean }))(item, where), ''),
     environment: string,
     suites: (item, where) => checkSuites(array(object({ id: string, name: string, goal: oneOf(SUITE_GOALS), tags: array(string) }))(item, where)),
     jira: texts(DEFAULT_SETTINGS.jira),

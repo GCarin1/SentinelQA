@@ -33,7 +33,7 @@ import { docxToText } from './docx'
 import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
 import { MAX_BODY, normalizeUrl } from './browsers/port'
-import { checkEnvironments } from '../shared/environments'
+import { checkData, checkEnvironments } from '../shared/environments'
 import { isAppTest, openMethods, reuseMethods } from '../shared/methods'
 import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
@@ -54,7 +54,8 @@ import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
-import { Vault } from './vault'
+import { ProjectSecrets, Vault } from './vault'
+import { Projects } from './projects'
 
 const DOCUMENTS = ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv']
 
@@ -278,6 +279,15 @@ async function createWindow(): Promise<void> {
     () => store.settings().updateChannel,
     () => automation.busy,
   )
+
+  const secrets = new ProjectSecrets(join(app.getPath('userData'), 'senhas-dos-projetos'), safeStorage)
+  const projects = new Projects(store, {
+    secrets: (project) => secrets.of(project),
+    copies: join(app.getPath('userData'), 'codigo-substituido'),
+    busy: () => (automation.busy || recorder().state ? 'Espere o teste, o agente ou a gravação terminar para trocar de projeto.' : null),
+    onChange: (view) => emit('project', view),
+    onProblem: (text) => emit('notice', { ok: false, text }),
+  })
 
   const ide = new IdeServer(
     handshakeFile,
@@ -599,7 +609,7 @@ async function createWindow(): Promise<void> {
         filters: [{ name: 'Perfil do SentinelQA', extensions: ['zip'] }],
       })
       if (canceled || !filePath) return null
-      writeFileSync(filePath, exportProfile(store))
+      writeFileSync(filePath, store.local(() => exportProfile(store)))
       shell.showItemInFolder(filePath)
       return filePath
     },
@@ -611,8 +621,12 @@ async function createWindow(): Promise<void> {
       })
       const file = canceled ? undefined : filePaths[0]
       if (!file) return null
-      const { summary, settings } = importProfile(store, readFileSync(file))
-      browser.setViewport(applySettings(settings).viewport)
+      // O perfil é deste computador: com um projeto aberto, nada dele vai para a pasta.
+      const { summary, viewport } = store.local(() => {
+        const { summary, settings } = importProfile(store, readFileSync(file))
+        return { summary, viewport: applySettings(settings).viewport }
+      })
+      browser.setViewport(viewport)
       return summary
     },
     askDraft: (draftId, note, ai) => ask(note, draftById(draftId).evidence, ai),
@@ -644,6 +658,24 @@ async function createWindow(): Promise<void> {
       if (agent?.connector === 'ide' && agent.model) haltIde(agent.model, id)
     },
     removeAgent: async (id) => automation.remove(id),
+    projectDefaults: async () => projects.defaults(app.getPath('documents')),
+    async chooseProjectPlace() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: 'Onde guardar o projeto', properties: ['openDirectory', 'createDirectory'] })
+      return canceled ? null : (filePaths[0] ?? null)
+    },
+    createProject: async (options) => projects.create(options),
+    async openProject(dir) {
+      if (dir) return projects.open(String(dir))
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: 'Abrir projeto', properties: ['openDirectory'] })
+      return canceled || !filePaths[0] ? null : projects.open(filePaths[0])
+    },
+    closeProject: async () => projects.close(),
+    async revealProject() {
+      if (store.project) shell.showItemInFolder(join(store.project.folder.dir, 'package.json'))
+    },
+    setProjectLogin: async (method) => projects.setLogin(method),
+    keepProjectCode: async (kind, id) => projects.keepCode(kind, id),
+    regenerateProjectCode: async (kind, id) => projects.regenerate(kind, id),
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
     testHistory: async () => store.testHistory(),
@@ -669,8 +701,8 @@ async function createWindow(): Promise<void> {
     downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
     async reportTest(id) {
       if (isAppTest(store.test(id), store.methods())) throw new Error('O relato de bug a partir de um aplicativo ainda não está disponível.')
-      const { environments, viewport } = store.settings()
-      const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport)
+      const { environments, viewport, data } = store.settings()
+      const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport, data)
       const image = store.failureImage(id)
       const draft: Draft = {
         id: randomUUID(),
@@ -891,6 +923,10 @@ async function createWindow(): Promise<void> {
         const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
         patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
       }
+      if (patch.data) patch = { ...patch, data: checkData(patch.data, '') }
+      // Só abrir e fechar um projeto muda qual está aberto.
+      const { project: _project, projects: _projects, ...allowed } = patch
+      patch = allowed
       if (patch.suites) patch = { ...patch, suites: checkSuites(patch.suites) }
       if (patch.contextLimits) patch = { ...patch, contextLimits: checkLimits(patch.contextLimits) }
       if (patch.ideModels) {
@@ -922,6 +958,7 @@ async function createWindow(): Promise<void> {
 
   window.webContents.on('did-finish-load', () => {
     browser.emitPage()
+    emit('project', projects.view)
     emit('update', updater.state)
     emit('agents', automation.agents)
     emit('recording', recorder().state)
@@ -942,8 +979,12 @@ async function createWindow(): Promise<void> {
     void Promise.race([android.stop(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.quit())
   })
 
+  // Quem volta ao aplicativo pode ter mexido na pasta, e nem todo disco avisa.
+  window.on('focus', () => projects.refresh())
   await browser.start()
   await ide.start()
+  const problem = projects.start()
+  if (problem) window.webContents.once('did-finish-load', () => emit('notice', { ok: false, text: problem }))
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) await window.loadURL(devUrl)
   else await window.loadFile(join(__dirname, '../renderer/index.html'))

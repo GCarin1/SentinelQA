@@ -56,8 +56,8 @@ export function createIdeSession(store: Store, automation: Automation, events: I
   let closed = false
   const clean = (text: string) => (store.settings().mask ? maskText(text) : text)
   const gherkin = (test: TestCase) => {
-    const { environments, mask } = store.settings()
-    const data = dataNames(environments)
+    const { environments, mask, data: general } = store.settings()
+    const data = dataNames(environments, general)
     return clean(toGherkin(visibleTest(withoutSecrets(test, data), [], data, mask).test))
   }
   const running = (): IdeAgent => {

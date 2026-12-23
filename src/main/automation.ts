@@ -5,12 +5,12 @@ import { join } from 'node:path'
 import { MASK, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
-import { checkExamples, dataNames, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
+import { allData, checkExamples, dataIn, type Datum, redact, resolveSteps, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
 import type { Lesson, LessonText } from '../shared/lessons'
 import { type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
-import { inEnvironment, type Environment } from '../shared/environments'
+import { inEnvironment } from '../shared/environments'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, isAppTest, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
 import { pathItem, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
@@ -244,11 +244,11 @@ export class Automation {
   private async withTest<T>(id: number, work: (test: Expanded, rounds: LeafStep[][], target: Target, controller: AbortController) => Promise<T>): Promise<T> {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     const saved = this.store.test(id)
-    const { testBrowser, testWindow, testLogin, testProfile, environments, environment } = this.store.settings()
+    const { testBrowser, testWindow, testLogin, testProfile, environments, environment, data } = this.store.settings()
     // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
     const open = expandSteps(saved.steps, this.store.methods())
     const test = { ...saved, steps: inEnvironment(open.steps, environments, environment) }
-    const rounds = resolveSteps(test, environments, environment)
+    const rounds = resolveSteps(test, environments, environment, data)
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
@@ -378,7 +378,8 @@ export class Automation {
 
   private recordRun(id: number, videoDir: string | undefined): Promise<TestCase> {
     return this.withTest(id, async (test, rounds, target, controller) => {
-      const { environments, environment, testWatch } = this.store.settings()
+      const settings = this.store.settings()
+      const { environment, testWatch } = settings
       const watching = testWatch && target.browser === 'embutido'
       const started = Date.now()
       let video: string | null = null
@@ -420,7 +421,7 @@ export class Automation {
       }
       const first = failures[0]
       const failedStep = first?.failedStep ?? null
-      const data = environments.find(({ name }) => name === environment)?.data ?? []
+      const data = dataIn(settings, environment)
       const origin = failedStep === null ? null : test.from[failedStep]!
       const called = origin && test.saved.steps[origin.step]!
       // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
@@ -927,15 +928,15 @@ export class Automation {
 
   /** Dados que a pessoa cadastrou no ambiente escolhido. O valor de um secreto nunca vai para a IA. */
   environmentData(): string[] {
-    const { environments, environment } = this.store.settings()
-    return (environments.find(({ name }) => name === environment)?.data ?? [])
+    const settings = this.store.settings()
+    return dataIn(settings, settings.environment)
       .filter(({ value }) => value)
       .map(({ name, value, secret }) => `<${name}>: ${secret ? 'valor secreto, só para campo de senha' : value}`)
   }
 
   /** Guarda na pasta o que o agente aprendeu. Senhas usadas nos testes e nos ambientes saem do texto. */
   takeNote({ session, port, history }: Pick<Context, 'session' | 'port' | 'history'>, lesson: LessonText): string {
-    const data = this.store.settings().environments.flatMap((item) => item.data ?? [])
+    const data = allData(this.store.settings())
     const steps = [...this.store.tests(), ...this.store.methods()].flatMap((item) => item.steps)
     const safe = (text: string) => maskText(redact(text, { steps, examples: null }, data))
     const text = { title: safe(lesson.title), content: safe(lesson.content) }
@@ -1022,8 +1023,8 @@ export class Automation {
     let { elements } = page
     /** Um passo de um teste salvo pode usar um dado do ambiente, que só entra na hora de executar. */
     const ready = (leaf: LeafStep): LeafStep => {
-      const { environments, environment } = this.store.settings()
-      return resolveSteps({ steps: [leaf] }, environments, environment)[0]![0]!
+      const { environments, environment, data } = this.store.settings()
+      return resolveSteps({ steps: [leaf] }, environments, environment, data)[0]![0]!
     }
     /** Executa um passo e o grava no caminho. Devolve false quando ele falhou. */
     const run = async (make: () => { step: Step; saved?: boolean }): Promise<boolean> => {
@@ -1041,7 +1042,7 @@ export class Automation {
           throw new Error(`Cada cenário começa abrindo ${app ? 'o aplicativo' : 'a página'}, para rodar sozinho depois.`)
         }
         for (const [part, leaf] of leaves.entries()) {
-          if (!saved) checkSecretUse(leaf, this.store.settings().environments)
+          if (!saved) checkSecretUse(leaf, allData(this.store.settings()))
           const actual = ready(leaf)
           if (app) checkApp(actual, app)
           else checkHost(actual, port, allowed)
@@ -1121,7 +1122,7 @@ export class Automation {
       }
       const ok = await run(() => {
         const step = toStep(raw, elements, methods, tests, app)
-        if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, dataNames(this.store.settings().environments))) return { step }
+        if (step.action !== 'preencher' || !step.secret || !isBlankPassword(step.value, allData(this.store.settings()).map(({ name }) => name))) return { step }
         return { step: { ...step, value: savedPassword(this.paths(app), step.target, this.pathSoFar(context), systemOf(port)) }, saved: true }
       })
       if (!ok) return true
@@ -1333,10 +1334,10 @@ export class Automation {
 const isBlankPassword = (value: string, data: string[]): boolean => !data.some((name) => value.trim() === `<${name}>`) && (!value.trim() || value.includes(MASK) || /^(<senha>|(a )?senha (de teste|salva|guardada))$/i.test(value.trim()))
 
 /** Um dado secreto digitado em um campo comum apareceria na tela e voltaria para a IA. */
-function checkSecretUse(step: LeafStep, environments: Environment[]): void {
+function checkSecretUse(step: LeafStep, data: Datum[]): void {
   if ((step.action === 'preencher' && step.secret) || step.action === 'requisicao') return
   const text = JSON.stringify(step)
-  const secret = environments.flatMap(({ data }) => data ?? []).find((item) => item.secret && text.includes(`<${item.name}>`))
+  const secret = data.find((item) => item.secret && text.includes(`<${item.name}>`))
   if (secret) throw new Error(`<${secret.name}> é secreto e só pode ir em um campo de senha.`)
 }
 

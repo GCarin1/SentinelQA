@@ -81,10 +81,17 @@ export function pasteCells({ columns, rows }: Examples, text: string, line: numb
   return { columns: grid[0]!, rows: grid.slice(1) }
 }
 
-/** Nomes que algum ambiente define. */
-export const dataNames = (environments: Environment[]): string[] => [
-  ...new Set(environments.flatMap(({ data }) => (data ?? []).map(({ name }) => name))),
-]
+/** Dados de todos os ambientes e os que valem em qualquer um. */
+export const allData = ({ environments, data }: { environments: Environment[]; data?: Datum[] }): Datum[] => [...(data ?? []), ...environments.flatMap((item) => item.data ?? [])]
+
+/** Dados que valem no ambiente escolhido. O do ambiente vence o geral de mesmo nome. */
+export const dataIn = ({ environments, data }: { environments: Environment[]; data?: Datum[] }, environment: string): Datum[] => {
+  const own = environments.find(({ name }) => name === environment)?.data ?? []
+  return [...(data ?? []).filter(({ name }) => !own.some((item) => item.name === name)), ...own]
+}
+
+/** Nomes que algum ambiente define, ou que valem em qualquer um. */
+export const dataNames = (environments: Environment[], data: Datum[] = []): string[] => [...new Set(allData({ environments, data }).map(({ name }) => name))]
 
 const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
 
@@ -114,19 +121,24 @@ export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: s
 }
 
 /** Passos prontos para executar, uma lista por linha de exemplo. Métodos já vêm abertos. */
-export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?: Examples | null }, environments: Environment[], environment: string): LeafStep[][] {
-  const known = new Set(dataNames(environments))
-  const data = new Map((environments.find(({ name }) => name === environment)?.data ?? []).map((item) => [item.name, item]))
+export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?: Examples | null }, environments: Environment[], environment: string, general: Datum[] = []): LeafStep[][] {
+  const known = new Set(dataNames(environments, general))
+  const data = new Map(dataIn({ environments, data: general }, environment).map((item) => [item.name, item]))
+  const valueOf = (name: string): string => {
+    const item = data.get(name)
+    if (!item && !environment) throw new Error(`Este teste usa o dado ${name}. Escolha um ambiente para executar.`)
+    if (item && item.secret && !item.value && general.includes(item)) throw new Error(`Preencha o dado ${name} em Testes, na parte Dados.`)
+    if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Configurações.`)
+    return item.value
+  }
   const fill = (row: Map<string, string>) => (text: string, encode: (value: string) => string = String) =>
     text.replace(PLACEHOLDER, (literal, name: string) => {
       const example = row.get(name)
-      if (example !== undefined) return encode(example)
+      // Uma célula pode trazer o nome de um dado, como o de uma senha.
+      if (example !== undefined) return encode(example.replace(PLACEHOLDER, (cell, inner: string) => (data.has(inner) ? valueOf(inner) : cell)))
       // Um texto como <script> faz parte do teste, não é um dado.
       if (!known.has(name)) return literal
-      if (!environment) throw new Error(`Este teste usa o dado ${name}. Escolha um ambiente para executar.`)
-      const item = data.get(name)
-      if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Configurações.`)
-      return encode(item.value)
+      return encode(valueOf(name))
     })
   return (examples?.rows ?? [[]]).map((row) => {
     const swap = fill(new Map((examples?.columns ?? []).map((name, index) => [name, row[index] ?? ''])))

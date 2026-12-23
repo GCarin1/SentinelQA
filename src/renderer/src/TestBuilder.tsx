@@ -79,7 +79,7 @@ export function TestBuilder({ building, change, close, saved, record, pick, test
   const app = isAppTest({ steps }, methods)
   const { items, open, examples } = building
   const at = placeOf(building)
-  const names = dataNames(settings.environments)
+  const names = dataNames(settings.environments, settings.data)
   const columns = (examples?.columns ?? []).filter(Boolean)
   const add = (step: Step) => change(insert(building, [step]))
   const flows = methods.filter((method) => method.steps.some(isAppStep) === app)

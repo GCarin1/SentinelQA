@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,6 +13,8 @@ import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
 import { FAILURE_IMAGE } from '../shared/test-bug'
 import { markedPng } from './png'
+import { OpenProject } from './project'
+import type { ProjectFolder } from './project-files'
 import type { BugLink } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugChange, BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
@@ -109,6 +112,7 @@ export class Store {
         url TEXT NOT NULL,
         elements TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS element_checks (id TEXT PRIMARY KEY, status TEXT NOT NULL, checked_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS doubts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
@@ -150,25 +154,64 @@ export class Store {
       }
     }
     // Banco criado antes das pastas e da sessão por teste.
-    const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"]]
+    const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"],
+      // Banco criado antes dos projetos em pasta. Vazio é um teste só deste computador.
+      ['tests', 'scope', "TEXT NOT NULL DEFAULT ''"], ['tests', 'uid', "TEXT NOT NULL DEFAULT ''"]]
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
   }
 
   close(): void {
+    this.project?.stop()
     this.db.close()
   }
 
+  // ---- Projeto em pasta ----
+
+  /** Com um projeto aberto, testes, telas, fluxos, suítes, ambientes e dados vêm da pasta dele. */
+  project: OpenProject | null = null
+
+  openProject(folder: ProjectFolder): OpenProject {
+    const next = new OpenProject(this.db, folder)
+    this.project?.stop()
+    return (this.project = next)
+  }
+
+  closeProject(): void {
+    this.project?.stop()
+    this.project = null
+  }
+
+  /** Usa os testes deste computador, mesmo com um projeto aberto. */
+  local<T>(work: () => T): T {
+    const { project } = this
+    this.project = null
+    try {
+      return work()
+    } finally {
+      this.project = project
+    }
+  }
+
+  private inTransaction = false
+
   /** Grava tudo ou nada. */
   transaction(work: () => void): void {
+    if (this.inTransaction) return work()
     this.db.exec('BEGIN')
+    this.inTransaction = true
     try {
-      work()
+      if (this.project) this.project.commit(work)
+      else work()
       this.db.exec('COMMIT')
     } catch (error) {
       this.db.exec('ROLLBACK')
+      // A numeração dos testes volta junto com o banco.
+      this.project?.adopt(this.project.state)
       throw error
+    } finally {
+      this.inTransaction = false
     }
   }
 
@@ -182,10 +225,26 @@ export class Store {
       endpoints: { ...DEFAULT_SETTINGS.endpoints, ...saved.endpoints },
       jira: { ...DEFAULT_SETTINGS.jira, ...saved.jira },
       businessmap: { ...DEFAULT_SETTINGS.businessmap, ...saved.businessmap },
+      ...(this.project && { ...this.project.settings(), environment: this.projectEnvironment(rows) }),
     }
   }
 
+  /** O ambiente escolhido é deste computador, um por projeto. */
+  private projectEnvironment(rows: { key: string; value: string }[]): string {
+    const { id, environments } = this.project!.content
+    const saved = rows.find(({ key }) => key === `ambiente:${id}`)
+    const name = saved ? (JSON.parse(saved.value) as string) : ''
+    return environments.some((item) => item.name === name) ? name : ''
+  }
+
   saveSettings(patch: Partial<Settings>): Settings {
+    if (this.project) {
+      const { environments, suites, data, environment, ...rest } = patch
+      const own = { ...(environments && { environments }), ...(suites && { suites }), ...(data && { data }) }
+      if (Object.keys(own).length) this.transaction(() => this.project!.change((content) => ({ ...content, ...own })))
+      if (environment !== undefined) this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(`ambiente:${this.project.content.id}`, JSON.stringify(environment))
+      patch = rest
+    }
     const put = this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
     for (const [key, value] of Object.entries(patch)) {
       if (key in DEFAULT_SETTINGS) put.run(key, JSON.stringify(value))
@@ -321,6 +380,17 @@ export class Store {
   // ---- Testes ----
 
   addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers' | 'folder' | 'session'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
+    if (this.project) {
+      const { project } = this
+      const uid = randomUUID()
+      const { feature, name, steps, viewport, examples = null, tags = [], covers = [], folder = '', session = '' } = test
+      let id = 0
+      this.transaction(() => {
+        id = project.reserve(uid, '', lastRun)
+        project.change((content) => ({ ...content, tests: [...content.tests, { uid, feature, name, steps, viewport, examples, tags, covers, folder, session, createdAt }] }))
+      })
+      return this.test(id)
+    }
     const { lastInsertRowid } = this.db
       .prepare('INSERT INTO tests (feature, name, steps, examples, tags, covers, folder, session, viewport, last_run, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
@@ -340,19 +410,29 @@ export class Store {
   }
 
   test(id: number): TestCase {
+    if (this.project) {
+      const test = this.project.tests().find((item) => item.id === id)
+      if (!test) throw new Error(`Teste ${id} não encontrado.`)
+      return test
+    }
     const row = this.db.prepare('SELECT * FROM tests WHERE id = ?').get(id) as TestRow | undefined
     if (!row) throw new Error(`Teste ${id} não encontrado.`)
     return toTest(row)
   }
 
   tests(): TestCase[] {
-    return (this.db.prepare('SELECT * FROM tests ORDER BY id DESC').all() as unknown as TestRow[]).map(toTest)
+    if (this.project) return this.project.tests()
+    return (this.db.prepare("SELECT * FROM tests WHERE scope = '' ORDER BY id DESC").all() as unknown as TestRow[]).map(toTest)
   }
 
   /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. */
   updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; folder?: string; session?: TestSession; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
-    this.db
+    const { lastRun, ...content } = patch
+    if (this.project) {
+      if (Object.keys(content).length) this.transaction(() => this.project!.editTest(this.project!.uidOf(id)!, (test) => ({ ...test, ...content })))
+      if (lastRun !== undefined) this.project.setRun(id, lastRun)
+    } else this.db
       .prepare('UPDATE tests SET feature = ?, name = ?, steps = ?, examples = ?, tags = ?, covers = ?, folder = ?, session = ?, last_run = ? WHERE id = ?')
       .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.tags ?? []), JSON.stringify(next.covers ?? []), next.folder ?? '', next.session ?? '', JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
@@ -366,15 +446,24 @@ export class Store {
         rmSync(this.videoFile(id), { force: true })
       }
     }
-    return next
+    // No projeto, uma senha escrita no passo volta como o nome de um dado.
+    return this.project ? this.test(id) : next
   }
 
   /** Troca os passos por outros que fazem o mesmo. O resultado, a captura e o vídeo continuam valendo. */
   rewriteSteps({ id, steps, lastRun }: Pick<TestCase, 'id' | 'steps' | 'lastRun'>): void {
+    if (this.project) {
+      this.transaction(() => this.project!.editTest(this.project!.uidOf(id)!, (test) => ({ ...test, steps })))
+      return this.project.setRun(id, lastRun)
+    }
     this.db.prepare('UPDATE tests SET steps = ?, last_run = ? WHERE id = ?').run(JSON.stringify(steps), JSON.stringify(lastRun), id)
   }
 
   deleteTest(id: number): void {
+    if (this.project) {
+      const uid = this.project.uidOf(id)
+      this.transaction(() => this.project!.change((content) => ({ ...content, tests: content.tests.filter((test) => test.uid !== uid) })))
+    }
     this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
     this.clearFailure(id)
     rmSync(this.screenDir(id), { recursive: true, force: true })
@@ -464,36 +553,65 @@ export class Store {
   // ---- Métodos ----
 
   methods(): Method[] {
+    if (this.project) return this.project.methods()
     const rows = this.db.prepare('SELECT name, params, steps FROM methods ORDER BY id').all() as { name: string; params: string; steps: string }[]
     return rows.map(({ name, params, steps }) => ({ name, params: JSON.parse(params), steps: JSON.parse(steps) }))
   }
 
   addMethod({ name, params, steps }: Method): void {
+    if (this.project) return this.transaction(() => this.project!.change((content) => ({ ...content, methods: [...content.methods, { uid: randomUUID(), name, params, steps }] })))
     this.db.prepare('INSERT INTO methods (name, params, steps) VALUES (?, ?, ?)').run(name, JSON.stringify(params), JSON.stringify(steps))
   }
 
   updateMethod(name: string, next: Method): void {
+    if (this.project) {
+      return this.transaction(() =>
+        this.project!.change((content) => ({
+          ...content,
+          methods: content.methods.map((method) => (method.name === name ? { ...method, name: next.name, params: next.params, steps: next.steps } : method)),
+          login: content.login?.method === name ? { ...content.login, method: next.name } : content.login,
+        })),
+      )
+    }
     this.db.prepare('UPDATE methods SET name = ?, params = ?, steps = ? WHERE name = ?').run(next.name, JSON.stringify(next.params), JSON.stringify(next.steps), name)
   }
 
   deleteMethod(name: string): void {
+    if (this.project) {
+      return this.transaction(() =>
+        this.project!.change((content) => ({ ...content, methods: content.methods.filter((method) => method.name !== name), login: content.login?.method === name ? null : content.login })),
+      )
+    }
     this.db.prepare('DELETE FROM methods WHERE name = ?').run(name)
   }
 
   // ---- Telas do sistema testado ----
 
   siteScreens(): SiteScreen[] {
+    if (this.project) return this.project.screens()
     const rows = this.db.prepare('SELECT id, name, url, elements FROM site_screens ORDER BY position').all() as { id: string; name: string; url: string; elements: string }[]
     return rows.map(({ id, name, url, elements }) => ({ id, name, url, elements: JSON.parse(elements) }))
   }
 
   saveSiteScreen({ id, name, url, elements }: SiteScreen): void {
+    if (this.project) {
+      const screen = { id, name, url, elements }
+      return this.transaction(() => {
+        this.project!.saveChecks(screen)
+        const clean = { ...screen, elements: elements.map((element) => ({ ...element, status: null, checkedAt: null })) }
+        this.project!.change((content) => ({
+          ...content,
+          screens: content.screens.some((item) => item.id === id) ? content.screens.map((item) => (item.id === id ? { ...item, ...clean } : item)) : [...content.screens, clean],
+        }))
+      })
+    }
     this.db
       .prepare('INSERT INTO site_screens (id, name, url, elements) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, url = excluded.url, elements = excluded.elements')
       .run(id, name, url, JSON.stringify(elements))
   }
 
   deleteSiteScreen(id: string): void {
+    if (this.project) return this.transaction(() => this.project!.change((content) => ({ ...content, screens: content.screens.filter((screen) => screen.id !== id) })))
     this.db.prepare('DELETE FROM site_screens WHERE id = ?').run(id)
   }
 

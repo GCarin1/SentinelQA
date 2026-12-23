@@ -89,7 +89,7 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
   const [name, setName] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [showCode, setShowCode] = useState(false)
-  const names = dataNames(settings.environments)
+  const names = dataNames(settings.environments, settings.data)
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O método guarda e usa o valor real.
   const { methods, names: documents } = settings.mask ? withoutDocuments({ steps: [] }, [method]) : { methods: [method], names: [] }
   const shown = methods[0]!

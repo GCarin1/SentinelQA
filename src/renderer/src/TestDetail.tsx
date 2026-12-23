@@ -96,7 +96,7 @@ export function TestDetail({
   const running = current !== undefined && !repairing
   const busy = current !== undefined || repairing
   const { lastRun, examples } = test
-  const names = dataNames(settings.environments)
+  const names = dataNames(settings.environments, settings.data)
   const hidden = secretColumns(test)
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O teste guarda e usa o valor real.
   const view = settings.mask ? withoutDocuments(test, methods) : { test, methods, names: [] }

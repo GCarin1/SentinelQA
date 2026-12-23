@@ -52,3 +52,40 @@ export class Vault {
     writeFileSync(this.file, JSON.stringify(next), { mode: 0o600 })
   }
 }
+
+/** Guarda, com a mesma criptografia, as senhas dos dados de um projeto. Elas nunca vão para a pasta dele. */
+export class ProjectSecrets {
+  private values: Record<string, string>
+
+  constructor(
+    private file: string,
+    private cipher: Cipher,
+  ) {
+    this.values = this.load()
+  }
+
+  /** Os valores de um projeto só. */
+  of(project: string): { get(key: string): string; set(key: string, value: string): void } {
+    const full = (key: string) => `${project}/${key}`
+    return {
+      get: (key) => this.values[full(key)] ?? '',
+      set: (key, value) => {
+        const { [full(key)]: _old, ...others } = this.values
+        const next = value ? { ...others, [full(key)]: value } : others
+        if (value && !this.cipher.isEncryptionAvailable()) throw new Error('O sistema não oferece um cofre de credenciais, e a senha não será guardada sem criptografia.')
+        const text = JSON.stringify(next)
+        writeFileSync(this.file, this.cipher.isEncryptionAvailable() ? this.cipher.encryptString(text) : '', { mode: 0o600 })
+        this.values = next
+      },
+    }
+  }
+
+  private load(): Record<string, string> {
+    try {
+      const saved: unknown = JSON.parse(this.cipher.decryptString(readFileSync(this.file)))
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, string>) : {}
+    } catch {
+      return {} // Ainda não existe, ou veio de outro computador: a pessoa preenche de novo.
+    }
+  }
+}

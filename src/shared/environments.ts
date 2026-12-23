@@ -19,11 +19,12 @@ function origin(address: string, where: string): string {
   return url.origin
 }
 
-function checkData(data: Datum[], environment: string): Datum[] {
+/** Confere uma lista de dados. Sem ambiente, são os que valem em qualquer um. */
+export function checkData(data: Datum[], environment: string): Datum[] {
   const names = new Set<string>()
   return data.map((item) => {
     const name = checkName(item.name)
-    if (names.has(name)) throw new Error(`${environment} já tem o dado ${name}.`)
+    if (names.has(name)) throw new Error(environment ? `${environment} já tem o dado ${name}.` : `Já existe um dado chamado ${name}.`)
     names.add(name)
     return { ...item, name }
   })
