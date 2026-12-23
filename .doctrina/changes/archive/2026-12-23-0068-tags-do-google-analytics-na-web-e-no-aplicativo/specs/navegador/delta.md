@@ -1,7 +1,7 @@
-# Spec Delta — capability: aplicativo-android
+# Spec Delta — capability: navegador
 
 **Operation:** MODIFIED
-**Target spec on apply:** `.doctrina/specs/aplicativo-android/spec.md`
+**Target spec on apply:** `.doctrina/specs/navegador/spec.md`
 
 <!--
 For ADDED: include the full new spec body below. On apply, the body is
@@ -42,3 +42,11 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando a página envia um evento ao Google Analytics 4, o sistema deve mostrar o nome, os parâmetros, os itens, o consentimento e o ID de medição, sem alterar o envio.
+append-requirement event: Quando o usuário busca um evento que não foi enviado, o sistema deve permitir relatar a falta dele como bug.
+append-criterion [verified] A aba Tags mostra os eventos enviados por sendBeacon e fetch, agrupados ou por um servidor próprio, com o consentimento — verified by `test/e2e-tags.test.ts`
+append-criterion [verified] Um evento que falta vira relato com os eventos que saíram — verified by `test/e2e-tags.test.ts`
+bump-version minor
+```

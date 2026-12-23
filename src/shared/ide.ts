@@ -108,7 +108,7 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'ver-seguranca', 'requisicao', 'simular', 'parar-simulacao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'ver-seguranca', 'ver-evento', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
             ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento, ver-valor e ver-estado. Opcional em ver-acessibilidade'),
@@ -117,6 +117,7 @@ export const IDE_TOOLS = [
             gravidade: text('critico, serio, moderado ou leve, em ver-acessibilidade e ver-seguranca'),
             url: text('Endereço, em abrir e requisicao, ou trecho do endereço da API, em simular'),
             metodo: text(`${METHODS.join(', ')}, em requisicao e simular, ou o nome do método, em usar-metodo`),
+            evento: text('Nome do evento do Google Analytics, em ver-evento. Os parâmetros vão em campos, e * aceita qualquer valor'),
             valores: { type: 'object', additionalProperties: { type: 'string' }, description: 'Valor de cada parâmetro, em usar-metodo' },
             teste: integer('Número do teste salvo a repetir, em usar-passos. A senha guardada nele é usada sem aparecer'),
             do_passo: integer('Primeiro passo a repetir, em usar-passos. Padrão: 1'),
@@ -125,7 +126,7 @@ export const IDE_TOOLS = [
             status: integer('Status esperado da requisição ou da resposta simulada'),
             contem: text('Trecho esperado na resposta da requisição'),
             cabecalhos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Cabeçalhos da requisição' },
-            campos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Campos do JSON da resposta e o valor esperado, como {"pedido.itens[0].nome": "Caneta"}, em requisicao' },
+            campos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Campos do JSON da resposta e o valor esperado, como {"pedido.itens[0].nome": "Caneta"}, em requisicao, ou parâmetros do evento, em ver-evento' },
             efeito: { type: 'string', enum: [...EFFECTS], description: 'Em simular, o que a página recebe das APIs que ela chama, até parar-simulacao' },
             segundos: integer('Demora, em simular com efeito lenta'),
           },

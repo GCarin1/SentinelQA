@@ -1,7 +1,7 @@
-# Spec Delta — capability: navegador
+# Spec Delta — capability: aplicativo-android
 
 **Operation:** MODIFIED
-**Target spec on apply:** `.doctrina/specs/navegador/spec.md`
+**Target spec on apply:** `.doctrina/specs/aplicativo-android/spec.md`
 
 <!--
 For ADDED: include the full new spec body below. On apply, the body is
@@ -42,3 +42,12 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando o usuário verifica a acessibilidade do aplicativo, o sistema deve listar por gravidade os problemas da tela aberta, mostrar cada elemento nela e permitir relatar um bug com a imagem.
+append-requirement unwanted: Se a imagem da tela não puder ser lida, então o sistema deve avisar que o contraste não foi medido.
+append-criterion [verified] Um problema da tela é destacado no celular e vira bug com o que corrigir — verified by `test/e2e-app-accessibility.test.ts`
+append-criterion [verified] Nome, rótulo, área de toque na densidade do aparelho, nome repetido e contraste são conferidos sem acusar item cortado, desligado ou de outro aplicativo — verified by `test/app-accessibility.test.ts`
+append-criterion [verified] Uma tela protegida mostra o aviso e as outras regras continuam valendo — verified by `test/e2e-app-accessibility.test.ts`
+bump-version minor
+```

@@ -80,6 +80,16 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
         ...(fields.length ? { fields } : {}),
       }
     }
+    case 'ver-evento': {
+      const event = step.event.trim()
+      if (!/^[A-Za-z][\w-]{0,99}$/.test(event)) throw fail('informe o nome do evento, como purchase.')
+      const params = (step.params ?? []).map(({ path, value }) => ({ path: path.trim(), value: value.trim() }))
+      for (const { path, value } of params) {
+        if (!/^(?:items\[\d+\]\.|user\.)?[\w.-]+$/.test(path)) throw fail(`o parâmetro ${path || 'sem nome'} não é válido. Escreva como currency ou items[0].item_name.`)
+        if (!value) throw fail(`informe o valor de ${path}, ou * para aceitar qualquer um.`)
+      }
+      return { action: 'ver-evento', event, ...(params.length ? { params } : {}) }
+    }
     case 'simular':
       try {
         return { action: 'simular', ...checkSimulation(step) }

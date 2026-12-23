@@ -12,8 +12,11 @@ import {
   PackageMinus,
   Power,
   RefreshCw,
+  ScanEye,
+  ScanSearch,
   Smartphone,
   SquareMousePointer,
+  Tags,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -26,10 +29,13 @@ import {
   type AppElement,
   type AppScreen,
 } from '../../shared/android'
+import type { AppCheck } from '../../shared/app-accessibility'
+import { NO_APP_TAGS } from '../../shared/analytics'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
 import type { Bug, Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
+import { AppAccessibility } from './AppAccessibility'
 import { AppInfo } from './AppInfo'
 import { AppPicker } from './AppPicker'
 import { ApiPanel, CallPicker } from './ApiPanel'
@@ -40,6 +46,7 @@ import { EmulatorOffer, EmulatorProgress, emulatorWorking, removeEmulator } from
 import { MapPanel } from './MapPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
+import { AppTagsPanel } from './TagList'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
 import { Menu, MenuItem } from './ui/Menu'
@@ -60,6 +67,8 @@ export interface Still {
   frame: AndroidFrame
   screen: AppScreen
   at: Date
+  /** Quando a tela parou para verificar a acessibilidade. */
+  check?: AppCheck
 }
 
 const Waiting = ({ children }: { children: ReactNode }) => (
@@ -71,6 +80,7 @@ const Waiting = ({ children }: { children: ReactNode }) => (
 export function AppPage({ state, recording, onRecorded, draft, setDraft, settings, save, notify }: Props) {
   const { devices, serial, link, app, map, problem, android, busy, picking, crash, emulator, network } = state
   const calls = useEvent('androidNetwork', [])
+  const tags = useEvent('androidTags', NO_APP_TAGS)
   const locked = handsOff(state)
   const [starting, setStarting] = useState(false)
   /** O mapa, a gravação ou um teste está com o celular. */
@@ -79,7 +89,9 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
   const [reading, setReading] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [selected, setSelected] = useState<AppElement | null>(null)
-  const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa' | 'apis'>(
+  /** Elemento de um problema de acessibilidade, só destacado na tela. */
+  const [pointed, setPointed] = useState<AppElement | null>(null)
+  const [panel, setPanel] = useState<'aplicativo' | 'escolher' | 'mapa' | 'apis' | 'tags' | 'acessibilidade'>(
     map?.running ? 'mapa' : network.step !== 'desligada' ? 'apis' : map ? 'mapa' : 'aplicativo',
   )
   const [size, setSize] = useState('')
@@ -95,6 +107,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
     setReading(false)
     setStill(null)
     setSelected(null)
+    setPointed(null)
   }
   useEffect(() => {
     if (!connected || locked) release()
@@ -110,13 +123,15 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
     }
   }
   const send = (input: AndroidInput) => void act(sentinel.androidInput(input))
-  const inspect = async () => {
+  const inspect = async (verify = false) => {
     const turn = ++asked.current
     setReading(true)
     setSelected(null)
+    setPointed(null)
     try {
-      const next = await sentinel.androidInspect()
-      if (turn === asked.current) setStill({ ...next, at: new Date() })
+      const check = verify ? await sentinel.androidAccessibility() : undefined
+      const { frame, screen } = check ?? (await sentinel.androidInspect())
+      if (turn === asked.current) setStill({ frame, screen, at: new Date(), ...(check && { check }) })
     } catch (error) {
       if (turn === asked.current) notify({ kind: 'erro', text: messageOf(error) })
     } finally {
@@ -150,6 +165,17 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
       setReporting(false)
     }
   }
+  const reportTag = async (event: string, id?: number) => {
+    setReporting(true)
+    release()
+    await act(sentinel.reportTag('aplicativo', event, id).then(setDraft))
+    setReporting(false)
+  }
+  const reportIssue = async (...issue: Parameters<typeof sentinel.androidReportIssue>) => {
+    setReporting(true)
+    await act(sentinel.androidReportIssue(...issue).then(setDraft))
+    setReporting(false)
+  }
   const closeReport = (saved?: Bug) => {
     if (saved) notify({ kind: 'ok', text: `Bug ${saved.id} salvo.` })
     else if (draft) void sentinel.discardDraft(draft.id)
@@ -181,7 +207,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
   // Preparar o emulador solta a ligação por instantes.
   if (!connected && link !== 'caiu' && !recording && network.step !== 'ligando') return <Connect state={state} act={act} />
 
-  const showPicker = panel === 'escolher' || (!app && panel !== 'mapa' && panel !== 'apis')
+  const showPicker = panel === 'escolher' || (!app && panel !== 'mapa' && panel !== 'apis' && panel !== 'tags' && panel !== 'acessibilidade')
   return (
     <div className="column app-page">
       <div className="toolbar" role="toolbar" aria-label="Celular">
@@ -265,10 +291,18 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             <MapPlus size={15} aria-hidden /> <span className="label">Mapear telas</span>
           </button>
         )}
-        {!recording && (
-          <button aria-pressed={panel === 'apis'} disabled={!app} onClick={() => setPanel(panel === 'apis' ? 'aplicativo' : 'apis')}>
-            <Network size={15} aria-hidden /> <span className="label">Ver APIs</span>
-          </button>
+        {!recording && app && (
+          <Menu label="Analisar" icon={<ScanSearch size={15} aria-hidden />}>
+            <MenuItem icon={<Network size={15} />} onClick={() => setPanel('apis')}>
+              Ver APIs
+            </MenuItem>
+            <MenuItem icon={<Tags size={15} />} onClick={() => setPanel('tags')}>
+              Ver tags do Analytics
+            </MenuItem>
+            <MenuItem icon={<ScanEye size={15} />} onClick={() => setPanel('acessibilidade')}>
+              Verificar acessibilidade
+            </MenuItem>
+          </Menu>
         )}
         <button
           className={taken ? undefined : 'primary'}
@@ -299,7 +333,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             still={still}
             lost={!connected}
             locked={locked ? busy : null}
-            selected={selected}
+            selected={selected ?? pointed}
             select={setSelected}
             stop={release}
             send={send}
@@ -315,7 +349,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
                 <>
                   Imagem parada às {still.at.toLocaleTimeString('pt-BR')} para inspecionar.{' '}
                   {still.screen.webview && 'Parte desta tela é uma página web. Alguns elementos podem faltar. '}
-                  <button className="link" onClick={() => void inspect()}>
+                  <button className="link" onClick={() => void inspect(!!still.check)}>
                     <RefreshCw size={12} aria-hidden /> Atualizar
                   </button>
                 </>
@@ -375,6 +409,26 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             report={connected && busy === null && !starting && !reporting ? (call) => void report('tela', undefined, call) : null}
             close={() => setPanel(map ? 'mapa' : 'aplicativo')}
           />
+        ) : panel === 'acessibilidade' ? (
+          <AppAccessibility
+            check={still?.check ?? null}
+            checking={reading}
+            ready={connected && !!app && busy === null && !starting}
+            verify={() => void inspect(true)}
+            show={({ selector }) => setPointed(still?.screen.elements[Number(selector)] ?? null)}
+            report={reporting ? null : (issue, index) => void reportIssue(issue, index)}
+            close={() => setPanel(map ? 'mapa' : 'aplicativo')}
+          />
+        ) : panel === 'tags' ? (
+          <AppTagsPanel
+            tags={tags}
+            app={app?.package ?? null}
+            ready={connected && !taken}
+            act={act}
+            test={(event, params) => void act(sentinel.testTag('aplicativo', event, params).then(onRecorded))}
+            report={connected && busy === null && !starting && !reporting ? (event, id) => void reportTag(event, id) : null}
+            close={() => setPanel(map ? 'mapa' : 'aplicativo')}
+          />
         ) : map && panel === 'mapa' ? (
           <MapPanel
             map={map}
@@ -391,7 +445,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
               hasMap={!!map}
               openMap={() => setPanel('mapa')}
               startMap={() => void startMap()}
-              openApis={() => setPanel('apis')}
+              open={setPanel}
               record={connected && !taken ? () => void record() : null}
             />
           )

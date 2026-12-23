@@ -31,7 +31,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.7.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -126,7 +126,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.10.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.23.0",
+        "version": "0.24.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -414,22 +414,6 @@
         "path": ".doctrina/changes/0001-release-e-atualizacao",
         "status": "proposed",
         "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0068-tags-do-google-analytics-na-web-e-no-aplicativo",
-        "title": "Tags do Google Analytics na web e no aplicativo",
-        "path": ".doctrina/changes/0068-tags-do-google-analytics-na-web-e-no-aplicativo",
-        "status": "proposed",
-        "opened": "2026-12-23",
-        "lane": "product"
-      },
-      {
-        "id": "0069-acessibilidade-no-aplicativo-android",
-        "title": "Acessibilidade no aplicativo Android",
-        "path": ".doctrina/changes/0069-acessibilidade-no-aplicativo-android",
-        "status": "proposed",
-        "opened": "2026-12-23",
         "lane": "product"
       }
     ],
@@ -1465,6 +1449,42 @@
         "specs_affected": [
           {
             "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0068-tags-do-google-analytics-na-web-e-no-aplicativo",
+        "title": "Tags do Google Analytics na web e no aplicativo",
+        "path": ".doctrina/changes/archive/2026-12-23-0068-tags-do-google-analytics-na-web-e-no-aplicativo",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0069-acessibilidade-no-aplicativo-android",
+        "title": "Acessibilidade no aplicativo Android",
+        "path": ".doctrina/changes/archive/2026-12-23-0069-acessibilidade-no-aplicativo-android",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
             "operation": "MODIFIED"
           }
         ],

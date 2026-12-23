@@ -2,11 +2,16 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { getCACertificates } from 'node:tls'
+import { issueText } from '../shared/accessibility'
 import { markedBox } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { BUG_SEVERITY, problemBugText } from '../shared/problems'
 import { toProblems } from '../shared/security'
+import type { FieldCheck } from '../shared/response'
+import type { LeafStep } from '../shared/steps'
+import { tagBugText } from '../shared/analytics'
+import { checkLeaf } from '../shared/editing'
 import { hasSecretPath, safeUrl } from '../shared/security-rules'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
@@ -237,6 +242,10 @@ async function createWindow(): Promise<void> {
     files: () => helperFiles(__filename),
     request,
     toFrame,
+    toPixels(png) {
+      const image = nativeImage.createFromBuffer(png)
+      return { data: image.toBitmap(), ...image.getSize() }
+    },
     toJpeg: (png) => nativeImage.createFromBuffer(png).toJPEG(90),
     clean: (text) => automation.withoutSecrets()(text),
     crop(png, box) {
@@ -258,6 +267,7 @@ async function createWindow(): Promise<void> {
       trusted: () => (authorities ??= [...new Set([...getCACertificates('default'), ...getCACertificates('system')])]),
       onCalls: (calls) => emit('androidNetwork', calls),
     },
+    onTags: (state) => emit('androidTags', state),
   })
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
   const openBrowsers = new OpenBrowsers((state) => emit('openBrowsers', state))
@@ -443,6 +453,7 @@ async function createWindow(): Promise<void> {
     return filePath
   }
 
+  const tagStep = (event: string, params: FieldCheck[]): LeafStep => checkLeaf({ action: 'ver-evento', event, params }, 0)
   const api: Api = {
     androidWatch: async (on) => android.watch(on === true),
     androidDownload: () => android.download(),
@@ -472,6 +483,18 @@ async function createWindow(): Promise<void> {
     androidRemoveHelper: () => android.removeHelper(),
     androidInput: (input) => android.input(input),
     androidInspect: () => android.inspect(),
+    async androidAccessibility() {
+      if (android.state.busy) throw new Error('O celular está ocupado. Espere terminar para verificar.')
+      return android.checkAccessibility()
+    },
+    async androidReportIssue(issue, index) {
+      const node = issue.nodes[index]
+      if (!node) throw new Error('Este elemento não está mais na lista. Verifique de novo.')
+      const draft = await api.androidReport('elemento', Number(node.selector))
+      const report: Draft = { ...draft, title: automation.withoutSecrets()(issue.title), description: automation.withoutSecrets()(issueText(issue, node)) }
+      drafts.set(report.id, report)
+      return report
+    },
     async androidReport(from, element) {
       if (android.state.busy) throw new Error('O celular está ocupado. Espere terminar para relatar.')
       const { reporter, crashes } = android
@@ -519,6 +542,9 @@ async function createWindow(): Promise<void> {
       android.network.choose(name)
     },
     androidNetworkClear: async () => android.network.clear(),
+    androidTagsStart: () => android.startTags(),
+    androidTagsStop: () => android.tags.stop(),
+    androidTagsClear: async () => android.tags.clear(),
     androidRequest: async (id) => android.network.detail(id),
     async androidCopyCurl(id) {
       clipboard.writeText(toCurl(visibleRequest(id, android.network)))
@@ -665,6 +691,39 @@ async function createWindow(): Promise<void> {
         evidence: { ...draft.evidence, pageUrl: safeUrl(draft.evidence.pageUrl), consoleErrors: [] },
         description: problemBugText({ ...toProblems([finding])[0]!, step: 0, state: 'falha', total: finding.elements.length }),
       }
+      drafts.set(report.id, report)
+      return report
+    },
+    recordTag: async (event, params) => recorder().add(tagStep(event, params)),
+    async testTag(from, event, params) {
+      const step = tagStep(event, params)
+      const site = from === 'site'
+      const place = site ? browser.url : android.state.app?.package
+      if (!place) throw new Error(site ? 'Abra uma página antes de criar o teste.' : 'Escolha o aplicativo antes de criar o teste.')
+      if (site && hasSecretPath(place)) throw new Error('O endereço desta página traz um código ou dado pessoal, que ficaria escrito no teste. Crie o teste a partir de outra página.')
+      const { origin = '', pathname = '', hostname = place } = site ? new URL(place) : {}
+      return store.addTest({
+        feature: hostname,
+        name: `Evento ${event}${site ? ` em ${pathname}` : ''}`,
+        steps: [site ? { action: 'abrir', url: origin + pathname } : { action: 'abrir-app', app: place }, step],
+        viewport: site ? browser.viewport : null,
+        examples: null,
+        tags: [],
+        covers: [],
+        folder: '',
+      })
+    },
+    async reportTag(from, event, id) {
+      const site = from === 'site'
+      const events = site ? browser.tags(0) : android.tags.state.events
+      const found = events.find((item) => item.id === id) ?? null
+      if (id !== undefined && !found) throw new Error('Este evento não está mais na lista.')
+      const name = String(event).slice(0, 100)
+      const title = found ? `Evento ${name} com valor errado` : `Evento ${name} não é enviado`
+      const clean = automation.withoutSecrets()
+      const description = clean(tagBugText(name, found && { ...found, params: Object.fromEntries(Object.entries(found.params).map(([key, value]) => [key, /^page_(location|referrer)$/.test(key) ? safeUrl(value) : value])) }, [...new Set(events.map((item) => item.name))]))
+      const draft: Draft = site ? await browser.draft(title) : await api.androidReport('tela')
+      const report: Draft = { ...draft, title, severity: 'media', description }
       drafts.set(report.id, report)
       return report
     },

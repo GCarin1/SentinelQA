@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Ler os eventos na web e no aplicativo, e mostrar com relato de bug",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/analytics.test.ts test/android-driver.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12826,
+      "fingerprint": "9ad3b7b3cc9f34eb0e167405c964c58b48fc073e79cbefeb9303906ee1173406",
+      "at": "2026-12-23T21:24:49.165Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Conferir um evento em um teste, na gravação, no agente e no código exportado",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-tags.test.ts test/project-files.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 84497,
+      "fingerprint": "9ad3b7b3cc9f34eb0e167405c964c58b48fc073e79cbefeb9303906ee1173406",
+      "at": "2026-12-23T21:25:02.541Z",
+      "runs": 1
+    }
+  }
+}

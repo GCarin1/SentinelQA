@@ -1,0 +1,69 @@
+{
+  "change": "0069-acessibilidade-no-aplicativo-android",
+  "title": "Acessibilidade no aplicativo Android",
+  "lane": "product",
+  "why": "Verificar a acessibilidade da tela do aplicativo Android, como já existe na web, e relatar cada problema como bug",
+  "requirements": [
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Quando o usuário verifica a acessibilidade do aplicativo, o sistema deve listar por gravidade os problemas da tela aberta, mostrar cada elemento nela e permitir relatar um bug com a imagem."
+    },
+    {
+      "capability": "aplicativo-android",
+      "requirement": "Se a imagem da tela não puder ser lida, então o sistema deve avisar que o contraste não foi medido."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Um problema da tela é destacado no celular e vira bug com o que corrigir",
+      "proof": "test/e2e-app-accessibility.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Nome, rótulo, área de toque na densidade do aparelho, nome repetido e contraste são conferidos sem acusar item cortado, desligado ou de outro aplicativo",
+      "proof": "test/app-accessibility.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Uma tela protegida mostra o aviso e as outras regras continuam valendo",
+      "proof": "test/e2e-app-accessibility.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Verificar a tela aberta do aplicativo, mostrar o elemento e relatar o bug",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/app-accessibility.test.ts test/e2e-app-accessibility.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/app-accessibility.ts",
+      "src/main/android/index.ts",
+      "src/main/index.ts",
+      "src/renderer/src/AppAccessibility.tsx",
+      "src/renderer/src/AccessibilityPanel.tsx",
+      "src/renderer/src/AppPage.tsx",
+      "README.md",
+      "test/app-accessibility.test.ts",
+      "test/e2e-app-accessibility.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

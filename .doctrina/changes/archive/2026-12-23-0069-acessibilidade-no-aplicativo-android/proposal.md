@@ -1,6 +1,7 @@
 # Change 0069-acessibilidade-no-aplicativo-android — Acessibilidade no aplicativo Android
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product
@@ -46,9 +47,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/aplicativo-android/delta.md=fc380150,bb1d4659,58192c76,345f13ad,8ee5bb44,d90b5a5b -->

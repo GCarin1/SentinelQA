@@ -151,6 +151,8 @@ const leafStep: Check<LeafStep> = (value, where) => {
         ...(source['headers'] === undefined ? {} : { headers: map(source['headers'], where) }),
         ...(source['fields'] === undefined ? {} : { fields: array(object({ path: fieldPath, value: string }))(source['fields'], where) }),
       }
+    case 'ver-evento':
+      return { action, event: text('event'), ...(source['params'] === undefined ? {} : { params: array(object({ path: string, value: string }))(source['params'], where) }) }
     case 'simular': {
       const optional = <T>(key: string, check: Check<T>) => (source[key] === undefined ? {} : { [key]: check(source[key], where) })
       try {

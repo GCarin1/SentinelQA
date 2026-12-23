@@ -1,4 +1,4 @@
-import { CircleDot, MapPlus, Network } from 'lucide-react'
+import { CircleDot, MapPlus, Network, ScanEye, Tags } from 'lucide-react'
 import type { AndroidApp } from '../../shared/android'
 
 interface Props {
@@ -6,12 +6,12 @@ interface Props {
   hasMap: boolean
   openMap: () => void
   startMap: () => void
-  openApis: () => void
+  open: (panel: 'apis' | 'tags' | 'acessibilidade') => void
   /** Null enquanto o celular está ocupado. */
   record: (() => void) | null
 }
 
-export function AppInfo({ app, hasMap, openMap, startMap, openApis, record }: Props) {
+export function AppInfo({ app, hasMap, openMap, startMap, open, record }: Props) {
   return (
     <aside className="report scroll" aria-label="Aplicativo">
       <header className="row">
@@ -55,11 +55,17 @@ export function AppInfo({ app, hasMap, openMap, startMap, openApis, record }: Pr
         </div>
       </div>
       <div className="suggestion">
-        <h3>Ver as chamadas de API</h3>
-        <p>Leia o que o aplicativo pede ao servidor e o que recebe, e leve as chamadas para o relato de um bug.</p>
+        <h3>Analisar o aplicativo</h3>
+        <p>Veja as chamadas de API e os eventos do Google Analytics que ele envia, e procure problemas de acessibilidade na tela aberta.</p>
         <div className="row wrap">
-          <button onClick={openApis}>
-            <Network size={15} aria-hidden /> Ver APIs
+          <button onClick={() => open('apis')}>
+            <Network size={15} aria-hidden /> APIs
+          </button>
+          <button onClick={() => open('tags')}>
+            <Tags size={15} aria-hidden /> Tags
+          </button>
+          <button onClick={() => open('acessibilidade')}>
+            <ScanEye size={15} aria-hidden /> Acessibilidade
           </button>
         </div>
       </div>

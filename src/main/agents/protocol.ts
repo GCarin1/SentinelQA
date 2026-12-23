@@ -116,7 +116,12 @@ const APP_RULES = `- A tela do celular mostra uma parte de cada vez. Se o que vo
 - Se o aplicativo fechar sozinho ou parar de responder, isso é um defeito: relate em "bugs" com os passos que levaram a ele.
 - Um elemento em que só a posição serve pode falhar em outro aparelho. Prefira conferir o resultado por um texto ou por um elemento com nome.`
 
-const format = (app: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
+/** Só vai a quem precisa: o texto tomaria o espaço das especificações em todos os pedidos. */
+const TAG_CHECK = `{"acao":"ver-evento","evento":"purchase","campos":{"currency":"BRL","items[0].item_name":"Caneta"} ou null} (evento enviado ao Google Analytics neste cenário; "*" aceita qualquer valor)
+`
+const aboutTags = (text: string) => /\b(ga4?|gtm|tags?|tague\w*|analytics|firebase|datalayer|eventos?)\b/i.test(text)
+
+const format = (app: boolean, tags: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
 {
   "mensagem": "uma frase sobre o que você viu e vai fazer, sem termos técnicos",
   "titulo": só na primeira resposta, o nome do trabalho em até 8 palavras, sem copiar o pedido nem dados de acesso, como "Exploração do carrinho e do cupom",
@@ -141,7 +146,7 @@ ${app ? APP_ACTIONS : SITE_ACTIONS}
 {"acao":"ver-elemento","ref":3}
 {"acao":"ver-valor","ref":3,"valor":"R$ 10,00"} (o elemento mostra este texto)
 ${app ? APP_CHECKS : SITE_CHECKS}
-{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça${app ? ')' : ', já dentro do sistema se você entrou antes; com "sem_login": true, começa do lado de fora)'}
+${tags ? TAG_CHECK : ''}{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça${app ? ')' : ', já dentro do sistema se você entrou antes; com "sem_login": true, começa do lado de fora)'}
 
 Fique no pedido:
 - <foco> traz o pedido e o cenário atual. Toda ação serve a ele. Se ele nomeia uma área, todos os cenários são dela.
@@ -317,7 +322,7 @@ export function buildAgentPrompt(input: PromptInput): AgentPrompt {
 
 ${MODE[input.mode]}
 
-${format(Boolean(input.app))}
+${format(Boolean(input.app), aboutTags(`${input.goal} ${input.context}`))}
 
 <boas_praticas>
 ${input.base}
@@ -579,6 +584,8 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       if (!impact) throw new Error(`A gravidade deve ser ${PROBLEM_LEVELS.join(', ')}.`)
       return { action, impact }
     }
+    case 'ver-evento':
+      return checked({ action, event: needed('evento'), params: Object.entries(plainMap(value['campos'])).map(([path, expected]) => ({ path, value: asText(expected) })) })
     case 'ver-acessibilidade': {
       const level = text(value['nivel']) || 'AA'
       const impact = text(value['gravidade']) || 'serio'

@@ -6,6 +6,7 @@ import { secretHeader, type Examples } from './data'
 import { locatorCode } from './locators'
 import type { Method } from './methods'
 import { LIMIT, reaches, PROBLEM_LEVELS, SECURITY_LIMIT, type Accepted, type Problem, type ProblemKind, type ProblemLevel } from './problems'
+import { TAGS_IMPORT, usesTags, type TagCheck } from './analytics'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
 import { SECURITY_IMPORT, securityOptions, usesSecurity, type SecurityCheck } from './security'
@@ -78,6 +79,8 @@ export type LeafStep =
   | ({ action: 'ver-acessibilidade'; target: Target } & AccessibilityCheck)
   /** A página não tem problema de segurança visível no que ela já recebeu. */
   | ({ action: 'ver-seguranca' } & SecurityCheck)
+  /** Um evento do Google Analytics foi enviado, com estes parâmetros. */
+  | ({ action: 'ver-evento' } & TagCheck)
 
 /** Chamada de um método guardado, com os valores deste teste. */
 export interface UseStep {
@@ -94,7 +97,7 @@ export type Step = LeafStep | UseStep
 
 const APP_ONLY = new Set<Step['action']>(['abrir-app', 'tocar', 'segurar', 'rolar-ate', 'voltar-tela'])
 /** O que vale no celular. O resto depende de um navegador. */
-const IN_APP = new Set<Step['action']>([...APP_ONLY, 'preencher', 'tecla', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado'])
+const IN_APP = new Set<Step['action']>([...APP_ONLY, 'preencher', 'tecla', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-evento'])
 
 const appTarget = (step: Step): boolean => 'target' in step && step.target.selectors.some((selector) => selector.startsWith('app-'))
 
@@ -223,6 +226,8 @@ export function describeStep(step: Step): string {
       return `${'target' in step ? quote(step.target.label) : 'a página'} não tem problema de acessibilidade ${LIMIT[step.impact]}, no nível ${step.level} da WCAG`
     case 'ver-seguranca':
       return `a página não tem problema de segurança ${SECURITY_LIMIT[step.impact]}`
+    case 'ver-evento':
+      return `o evento do Analytics ${quote(step.event)} é enviado${step.params?.length ? ` com ${step.params.map(({ path, value }) => (value === '*' ? `${path} preenchido` : `${path} ${quote(value)}`)).join(', ')}` : ''}`
     case 'usar': {
       const values = Object.entries(step.values).map(([name, value]) => `${name}: ${step.secret?.includes(name) ? 'a senha de teste' : quote(value)}`)
       return `${step.check ? 'confiro' : 'executo'} ${quote(step.method)}${values.length ? ` (${values.join(', ')})` : ''}`
@@ -377,6 +382,8 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step.target, js) : null)})`]
     case 'ver-seguranca':
       return [`await verSeguranca(page, ${securityOptions(step)})`]
+    case 'ver-evento':
+      return [`await verEvento(page, ${tagArguments(step, js)})`]
     case 'abrir-app':
     case 'tocar':
     case 'segurar':
@@ -395,6 +402,10 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
     }
   }
 }
+
+/** O evento e os parâmetros que o código exportado confere. */
+export const tagArguments = ({ event, params = [] }: TagCheck, js: (text: string) => string): string =>
+  `${JSON.stringify(event)}${params.length ? `, [${params.map(({ path, value }) => `{ path: ${JSON.stringify(path)}, value: ${js(value)} }`).join(', ')}]` : ''}`
 
 /** Opções da função do código exportado, com o mesmo nível, a mesma gravidade e os mesmos problemas aceitos. */
 export function accessibilityOptions({ level, impact, accepted = [] }: AccessibilityCheck, element: string | null): string {
@@ -470,7 +481,7 @@ export async function verAcessibilidade(page: Page, { etiquetas, gravidades, ele
 export const REFUSED = ':user-invalid, [aria-invalid="true"]'
 
 const RESERVED =
-  /^(?:page|expect|test|verAcessibilidade|verSeguranca|vigiarSeguranca|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+  /^(?:page|expect|test|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
 export function identifiers(texts: string[]): Map<string, string> {
@@ -517,6 +528,7 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
     `import { ${checks ? 'expect, ' : ''}type Page } from '@playwright/test'`,
     ...(audits ? [ACCESSIBILITY_IMPORT] : []),
     ...(functions.some((code) => code.includes('await verSeguranca(')) ? [`import { verSeguranca } ${SECURITY_IMPORT}`] : []),
+    ...(functions.some((code) => code.includes('await verEvento(')) ? [`import { verEvento } ${TAGS_IMPORT}`] : []),
     ...functions,
     '',
   ].join('\n')
@@ -527,17 +539,19 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
   const columns = test.examples?.columns ?? []
   const environment = fromEnvironment(data)
   const watched = usesSecurity(test.steps, methods)
+  const tagged = usesTags(test.steps, methods)
   const checked = test.steps.some(({ action }) => action === 'ver-seguranca')
   const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
   const names = functionNames(methods)
   const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]
   const tag = test.tags?.length ? `{ tag: ${JSON.stringify(test.tags.map((item) => `@${item}`))} }, ` : ''
-  const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...(watched ? ['  vigiarSeguranca(page)'] : []), ...lines.map((line) => `  ${line}`), '})']
+  const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...(watched ? ['  vigiarSeguranca(page)'] : []), ...(tagged ? ['  vigiarEventos(page)'] : []), ...lines.map((line) => `  ${line}`), '})']
   return [
     "import { expect, test } from '@playwright/test'",
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
     ...(test.steps.some(({ action }) => action === 'ver-acessibilidade') ? [ACCESSIBILITY_IMPORT] : []),
     ...(watched ? [`import { ${checked ? 'verSeguranca, ' : ''}vigiarSeguranca } ${SECURITY_IMPORT}`] : []),
+    ...(tagged ? [`import { ${test.steps.some(({ action }) => action === 'ver-evento') ? 'verEvento, ' : ''}vigiarEventos } ${TAGS_IMPORT}`] : []),
     '',
     ...(test.viewport ? [`test.use({ viewport: { width: ${test.viewport.width}, height: ${test.viewport.height} } })`, ''] : []),
     ...(test.examples ? rowsAsCode(test.examples, (name) => (/^(CPF|CNPJ)_DE_TESTE/.test(name) ? environment(name) : null)) : []),

@@ -1,3 +1,4 @@
+import { TagLog, type TagEvent } from '../../shared/analytics'
 import { analyze } from '../security'
 import type { SecurityReport } from '../../shared/security'
 import { randomUUID } from 'node:crypto'
@@ -36,7 +37,7 @@ import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_EN
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
 
-type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations' | 'tags'>(event: K, payload: Events[K]) => void
 
 /* Recortes do protocolo DevTools usados aqui. */
 interface CdpRequest {
@@ -45,6 +46,7 @@ interface CdpRequest {
   method: string
   headers: Record<string, string>
   postData?: string
+  hasPostData?: boolean
 }
 interface CdpResponse {
   status: number
@@ -98,6 +100,7 @@ export class SiteBrowser implements BrowserPort {
   private inspecting = false
   private loadError: string | null = null
   private network: NetworkDetail[] = []
+  private tagLog = new TagLog()
   /** `loaderId` é a página que fez a chamada, e `left` diz que ela já saiu da tela. */
   private active = new Map<string, NetworkDetail & { requestId: string; loaderId: string; left?: boolean; startedMono: number; mime: string }>()
   private logs: ConsoleEntry[] = []
@@ -620,6 +623,10 @@ export class SiteBrowser implements BrowserPort {
     return { status: response.status, body: (await response.text()).slice(0, MAX_RESPONSE) }
   }
 
+  tags(since: number): TagEvent[] {
+    return this.tagLog.list(since)
+  }
+
   failures(): NetworkDetail[] {
     return this.network.filter(hasFailed)
   }
@@ -998,6 +1005,7 @@ export class SiteBrowser implements BrowserPort {
 
   clearLogs(): void {
     this.network = []
+    this.tagLog.clear()
     this.logs = []
     this.active.clear()
     this.flush()
@@ -1101,8 +1109,17 @@ export class SiteBrowser implements BrowserPort {
     }
     this.active.set(params.requestId, entry)
     this.network.push(entry)
+    if (!this.tagLog.add(entry) && request.hasPostData && !request.postData) void this.lateBody(entry)
     if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
     this.scheduleFlush()
+  }
+
+  /** Um corpo enviado como arquivo não vem com o aviso da chamada: é pedido à parte. */
+  private async lateBody(entry: NetworkDetail & { requestId: string }): Promise<void> {
+    const answer = (await this.send('Network.getRequestPostData', { requestId: entry.requestId }).catch(() => null)) as { postData?: string } | null
+    if (!answer?.postData) return
+    entry.requestBody = answer.postData.slice(0, MAX_BODY)
+    if (this.tagLog.add(entry)) this.scheduleFlush()
   }
 
   private onResponse(requestId: string, response: CdpResponse): void {
@@ -1161,6 +1178,7 @@ export class SiteBrowser implements BrowserPort {
       this.network.map(toEntry),
     )
     this.emit('console', this.logs)
+    this.emit('tags', this.tagLog.list())
   }
 
   emitPage(): void {

@@ -23,6 +23,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
 - **Marcar e cobrir a captura:** desenhe caixas e setas no print do bug e cubra dados sensíveis. A cobertura troca os pixels, e a imagem original não fica guardada.
 - **Status e reteste:** cada bug fica aberto, corrigido ou validado. **Retestar** executa o teste ligado ao bug e sugere o status pelo resultado; você confirma. Sem teste ligado, **Abrir página** leva à tela em que o bug foi relatado.
+- **Tags do Google Analytics:** veja cada evento que o site ou o aplicativo Android envia, com os valores, relate o que falta e confira em um teste. [Ver como](#conferir-as-tags-do-google-analytics).
 - **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor, confira a acessibilidade e as medidas dele, simule uma falha na API que ele aciona ou crie um teste a partir dele. [Ver como](#menu-do-elemento).
 - **Lista de bugs:** cada linha mostra a miniatura da tela ou a API com defeito. O detalhe abre ao lado, sem sair da lista, e você muda status e severidade, exporta ou exclui vários de uma vez.
 - **Bugs do agente com imagem:** um defeito de tela traz a página com o elemento contornado e a imagem só dele. Um defeito de API traz a chamada.
@@ -119,9 +120,15 @@ Para **relatar um bug do aplicativo**, use **Mais > Relatar bug desta tela**, **
 
 O SentinelQA só guarda a tela do aplicativo em teste. Com outro na frente, ou com uma tela protegida, o relato sai sem imagem e diz o motivo. A IA recebe só o texto. O registro do fechamento pode trazer dados digitados: o mascaramento cobre os formatos conhecidos, e vale conferir antes de enviar. No bug salvo, **Abrir aplicativo** o abre no celular sem limpar os dados e avisa quando a versão é outra.
 
+### Verificar a acessibilidade do aplicativo
+
+**Analisar > Verificar acessibilidade**, na página Aplicativo, procura problemas na tela aberta, com os mesmos níveis da verificação do navegador: o que se toca sem nome para o leitor de tela, campo sem rótulo, área de toque pequena, texto com pouco contraste, imagem com nome de arquivo e nomes repetidos.
+
+Em cada problema, **Mostrar na tela** destaca o elemento e **Relatar bug** abre o relato com a imagem e o que corrigir. Páginas web dentro do aplicativo ficam de fora, e o contraste não é medido em telas protegidas contra cópia. A verificação encontra só parte dos problemas: percorra o aplicativo com o TalkBack também.
+
 ### Ver as chamadas de API do aplicativo
 
-**Ver APIs**, na página Aplicativo, mostra as chamadas que ele faz: método, endereço, status, duração, cabeçalhos, corpo e resposta, com os mesmos filtros do navegador. Use em um aplicativo e em um ambiente de teste.
+**Analisar > Ver APIs**, na página Aplicativo, mostra as chamadas que ele faz: método, endereço, status, duração, cabeçalhos, corpo e resposta, com os mesmos filtros do navegador. Use em um aplicativo e em um ambiente de teste.
 
 1. **Começar a ler** desvia a rede do celular para o SentinelQA e lista os endereços procurados. Nada é lido ainda.
 2. Em **Endereços**, marque os do sistema que você testa. O restante passa fechado, sem ser lido.
@@ -137,6 +144,19 @@ O SentinelQA só guarda a tela do aplicativo em teste. Com outro na frente, ou c
 Páginas web dentro do aplicativo, HTTP/3, gRPC e o conteúdo de WebSocket ainda não aparecem.
 
 Ainda não há vídeo da falha para aplicativos, e o agente das IDEs só usa navegadores. Só foi conferido em emuladores com Android 9 e 13, e falta conferir em celulares reais.
+
+## Conferir as tags do Google Analytics
+
+O SentinelQA lê os eventos do Google Analytics 4 no momento em que eles saem, sem acesso à sua conta e sem mudar nada no envio.
+
+- **No site:** a aba **Tags**, ao lado de Rede, mostra cada evento com os parâmetros, os itens, o consentimento e o ID de medição. O envio agrupado e o servidor de tags próprio também aparecem.
+- **No aplicativo Android:** **Analisar > Ver tags do Analytics**, na página Aplicativo, reabre o aplicativo e lê os eventos que o Firebase anota no celular. Não pede certificado nem mudança no APK.
+
+Abra um evento, marque o que importa e use **Criar teste** ou, durante uma gravação no site, **Conferir na gravação**. O que muda a cada visita já vem desmarcado, e um `*` no valor aceita qualquer um. No teste, o passo **Conferir um evento do Google Analytics** espera até 15 segundos, porque o envio pode demorar, e diz o parâmetro que veio diferente. Ele funciona na web, no aplicativo e no código Playwright exportado.
+
+Para um evento que não saiu, busque o nome dele e use **Relatar a falta**.
+
+Os eventos ficam na memória até você limpar, criar um teste ou salvar um bug. Se nada aparecer, o site pode estar esperando o aceite dos cookies, ou o aplicativo pode não usar o Firebase.
 
 ## Conectar a IA
 

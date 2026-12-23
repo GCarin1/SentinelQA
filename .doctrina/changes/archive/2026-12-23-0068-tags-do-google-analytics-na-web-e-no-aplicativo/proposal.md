@@ -1,10 +1,11 @@
 # Change 0068-tags-do-google-analytics-na-web-e-no-aplicativo — Tags do Google Analytics na web e no aplicativo
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** navegador
+- **Affects specs:** navegador, aplicativo-android, testes
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -48,9 +49,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/aplicativo-android/delta.md=014ebe00,b9297c90,d6d326e0,19b681a1,d90b5a5b specs/navegador/delta.md=9b2db61d,fdb16044,981a9b4e,7d1d2d46,d90b5a5b specs/testes/delta.md=78e6132f,77edcaca,b31dbe66,d90b5a5b -->

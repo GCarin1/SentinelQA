@@ -4,8 +4,9 @@ import { locatorCode } from './locators'
 import { pathParts } from './response'
 import type { ProjectContent, ProjectMethod, ProjectScreen, ProjectTest } from './project'
 import { startsClean } from './session'
+import { TAGS_CODE, usesTags } from './analytics'
 import { SECURITY_CODE, securityOptions, usesSecurity } from './security'
-import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
+import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, tagArguments, identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
 
 // Código Playwright do projeto em pasta. O roteiro chama telas e fluxos; as telas e a base comum agem na página.
 
@@ -15,7 +16,7 @@ const camel = (slug: string) => slug.replace(/-+(\w)/g, (_, letter: string) => l
 
 export const screenClass = (file: string): string => `Tela${camel(`-${file}`)}`
 export const screenVariable = (file: string): string => `tela${camel(`-${file}`)}`
-const TAKEN = /^(?:tela[A-Z].*|verAcessibilidade|verSeguranca|vigiarSeguranca|navegador|dado|api|completar|linha|linhas|exemplo|indice|preparar)$/
+const TAKEN = /^(?:tela[A-Z].*|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|navegador|dado|api|completar|linha|linhas|exemplo|indice|preparar)$/
 export function flowFunction(file: string): string {
   const [name] = identifiers([file.replaceAll('-', ' ')]).values()
   return TAKEN.test(name!) ? `_${name}` : name!
@@ -38,6 +39,7 @@ interface Used {
   browser: boolean
   accessibility: boolean
   security: boolean
+  tags: boolean
   data: Set<'dado' | 'api' | 'completar'>
   expect: boolean
 }
@@ -53,7 +55,7 @@ function place(url: string, environments: Environment[]): { from: 'site' | 'api'
 }
 
 function writer(content: ProjectContent, files: Files, lookup: (name: string) => string | null) {
-  const used: Used = { screens: new Map(), methods: new Set(), browser: false, accessibility: false, security: false, data: new Set(), expect: false }
+  const used: Used = { screens: new Map(), methods: new Set(), browser: false, accessibility: false, security: false, tags: false, data: new Set(), expect: false }
   const elements = new Map(content.screens.flatMap((screen) => screen.elements.map(({ id }) => [id, screen] as const)))
   const known = new Set([...content.data, ...content.environments.flatMap(({ data }) => data ?? [])].map(({ name }) => name))
   const find = (name: string): string | null => {
@@ -123,6 +125,9 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
       case 'ver-seguranca':
         used.security = true
         return [`await verSeguranca(page, ${securityOptions(step)})`]
+      case 'ver-evento':
+        used.tags = true
+        return [`await verEvento(page, ${tagArguments(step, js)})`]
       case 'requisicao':
         return browser(
           `requisicao(${object([
@@ -172,13 +177,14 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
         throw new Error('Um passo de aplicativo não tem código Playwright.')
     }
   }
-  const imports = (up: string, watched = false) => {
+  const imports = (up: string, watched = false, tagged = false) => {
     const by = (a: string, b: string) => (a < b ? -1 : 1)
     return [
       ...(used.accessibility ? [`import { verAcessibilidade } from '${up}core/acessibilidade'`] : []),
       ...(used.security || watched
         ? [`import { ${[...(used.security ? ['verSeguranca'] : []), ...(watched ? ['vigiarSeguranca'] : [])].join(', ')} } from '${up}core/seguranca'`]
         : []),
+      ...(used.tags || tagged ? [`import { ${[...(used.tags ? ['verEvento'] : []), ...(tagged ? ['vigiarEventos'] : [])].join(', ')} } from '${up}core/eventos'`] : []),
       ...(used.data.size ? [`import { ${[...used.data].sort().join(', ')} } from '${up}data/dados'`] : []),
       ...[...used.methods]
         .map((uid) => files.methods.get(uid)!)
@@ -249,7 +255,8 @@ export function testCode(test: ProjectTest, content: ProjectContent, files: File
   if (test.examples) used.data.add('completar')
   // O que a página recebe só fica guardado se a escuta começar antes de ela abrir.
   const watched = usesSecurity(test.steps, content.methods)
-  const steps = [...(watched ? ['vigiarSeguranca(page)'] : []), ...(test.examples ? ['const exemplo = completar(linha)'] : []), ...declarations(), ...body].map((line) => `  ${line}`)
+  const tagged = usesTags(test.steps, content.methods)
+  const steps = [...(watched ? ['vigiarSeguranca(page)'] : []), ...(tagged ? ['vigiarEventos(page)'] : []), ...(test.examples ? ['const exemplo = completar(linha)'] : []), ...declarations(), ...body].map((line) => `  ${line}`)
   const tag = test.tags?.length ? `{ tag: ${text(test.tags.map((item) => `@${item}`))} }, ` : ''
   const block = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...steps, '})']
   const clean = content.login && startsClean(test.session ?? '', openMethods({ ...test, id: 0, lastRun: null }, content.methods).steps)
@@ -260,7 +267,7 @@ export function testCode(test: ProjectTest, content: ProjectContent, files: File
   return [
     `import { ${used.expect ? 'expect, ' : ''}test } from '@playwright/test'`,
     ...(test.examples ? [`import linhas from '../../data/${file}.json'`] : []),
-    ...imports('../../', watched),
+    ...imports('../../', watched, tagged),
     '',
     ...(use.length ? [`test.use({ ${use.join(', ')} })`, ''] : []),
     ...(test.examples
@@ -538,6 +545,10 @@ export const ACCESSIBILITY_CORE = 'core/acessibilidade.ts'
 export const SECURITY_CORE = 'core/seguranca.ts'
 export const securityCore = ({ tests, methods }: ProjectContent): Record<string, string> =>
   [...tests, ...methods].some(({ steps }) => usesSecurity(steps, [])) ? { [SECURITY_CORE]: SECURITY_CODE } : {}
+
+export const TAGS_CORE = 'core/eventos.ts'
+export const tagsCore = ({ tests, methods }: ProjectContent): Record<string, string> =>
+  [...tests, ...methods].some(({ steps }) => usesTags(steps, [])) ? { [TAGS_CORE]: TAGS_CODE } : {}
 
 export const accessibilityCore = ({ tests, methods }: ProjectContent): Record<string, string> =>
   [...tests, ...methods].some(({ steps }) => usesAccessibility(steps, [])) ? { [ACCESSIBILITY_CORE]: ACCESSIBILITY_CODE.slice(ACCESSIBILITY_CODE.indexOf('\n') + 1) } : {}

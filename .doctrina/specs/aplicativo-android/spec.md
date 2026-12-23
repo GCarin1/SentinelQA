@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.7.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -91,6 +91,9 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - Quando falta a virtualização do Windows, o sistema deve avisar antes de baixar o arquivo maior e mostrar como ligá-la.
 - Quando a pessoa remove o emulador, o sistema deve apagar tudo o que ele ocupa no disco, depois de confirmar.
 - Quando o SentinelQA fecha, o sistema deve desligar o emulador que ele abriu.
+- Quando o usuário pede para ver as tags, o sistema deve reabrir o aplicativo escolhido e mostrar os eventos que o Firebase Analytics anota no registro do Android, só desse aplicativo.
+- Quando a leitura das tags termina, o sistema deve devolver o registro do Android ao que era.
+- Quando o usuário verifica a acessibilidade do aplicativo, o sistema deve listar por gravidade os problemas da tela aberta, mostrar cada elemento nela e permitir relatar um bug com a imagem.
 
 ### State-driven
 
@@ -105,6 +108,7 @@ deve …", "O sistema não deve …", "Onde …, o sistema pode …".
 - O sistema não deve mostrar, nos passos gravados, a senha digitada em um campo de senha.
 - O sistema não deve gravar em disco a última tela do aplicativo antes de a pessoa salvar um bug.
 - O sistema não deve começar o download do emulador sem espaço livre suficiente no disco.
+- Se a imagem da tela não puder ser lida, então o sistema deve avisar que o contraste não foi medido.
 
 ### Optional
 
@@ -168,6 +172,11 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 22. [verified] Um download interrompido continua de onde parou — verified by `test/emulator.test.ts`
 23. [verified] A falta de virtualização ou de espaço aparece antes do arquivo maior, com a orientação — verified by `test/emulator.test.ts`, `test/e2e-emulator.test.ts`
 24. [verified] O emulador liga, abre a tela sozinho, desliga pelo menu e fecha com o SentinelQA — verified by `test/e2e-emulator.test.ts`
+25. [verified] Os eventos do aplicativo aparecem com os valores, sem os de outro aplicativo nem os de antes — verified by `test/e2e-tags.test.ts`
+26. [verified] Terminar desliga o registro detalhado do Firebase — verified by `test/e2e-tags.test.ts`
+27. [verified] Um problema da tela é destacado no celular e vira bug com o que corrigir — verified by `test/e2e-app-accessibility.test.ts`
+28. [verified] Nome, rótulo, área de toque na densidade do aparelho, nome repetido e contraste são conferidos sem acusar item cortado, desligado ou de outro aplicativo — verified by `test/app-accessibility.test.ts`
+29. [verified] Uma tela protegida mostra o aviso e as outras regras continuam valendo — verified by `test/e2e-app-accessibility.test.ts`
 
 ## Maturity
 

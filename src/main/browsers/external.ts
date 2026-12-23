@@ -1,3 +1,4 @@
+import { TagLog, type TagEvent } from '../../shared/analytics'
 import { analyze } from '../security'
 import type { SecurityReport } from '../../shared/security'
 import { spawn } from 'node:child_process'
@@ -124,6 +125,7 @@ type SessionState = Awaited<ReturnType<BrowserContext['storageState']>>
 /** Navegador instalado na máquina, com janela e sessão próprias a cada execução. */
 export class ExternalBrowser implements BrowserPort {
   private network: NetworkDetail[] = []
+  private tagLog = new TagLog()
   private entries = new Map<Request, NetworkDetail>()
   /** Scripts da página, para ler o texto só quando alguém pede a análise. */
   private scripts = new WeakMap<NetworkDetail, Awaited<ReturnType<Page['goto']>> & object>()
@@ -245,6 +247,7 @@ export class ExternalBrowser implements BrowserPort {
     this.entries.clear()
     this.pending.clear()
     this.network = []
+    this.tagLog.clear()
     this.errors = []
   }
 
@@ -362,6 +365,7 @@ export class ExternalBrowser implements BrowserPort {
     this.entries.set(request, entry)
     this.pending.add(request)
     this.network.push(entry)
+    this.tagLog.add(entry)
     if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
   }
 
@@ -457,6 +461,10 @@ export class ExternalBrowser implements BrowserPort {
 
   detail(requestId: number): NetworkDetail | null {
     return this.network.find((entry) => entry.id === requestId) ?? null
+  }
+
+  tags(since: number): TagEvent[] {
+    return this.tagLog.list(since)
   }
 
   failures(): NetworkDetail[] {

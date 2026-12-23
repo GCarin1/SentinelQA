@@ -36,7 +36,9 @@ class Fake implements Phone {
     if (shown) this.log.push('hide')
     return shown
   }
-  launch = async (app: string, clear: boolean) => void this.log.push(`launch ${app} ${clear}`)
+  launch = async (app: string, clear: boolean) => (this.log.push(`launch ${app} ${clear}`), 0)
+  tags = async () => this.sent
+  sent: Awaited<ReturnType<Phone['tags']>> = []
   process = async () => this.pid
 }
 

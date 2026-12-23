@@ -63,9 +63,16 @@ export class FakeAndroid {
   /** Dá um erro ao abrir o carrinho. */
   broken = false
   cleared = 0
+  /** O aplicativo envia um evento pelo Firebase. */
+  tag(name: string, bundle: string, pid = 4321): void {
+    this.tags.push(`${(Date.now() / 1000).toFixed(3)}  ${pid}  4350 V FA      : Logging event (FE): ${name}, Bundle[{${bundle}}]`)
+  }
   version = '3.4.1'
   /** Registro de fechamentos, em linhas do logcat. */
   crashes: string[] = []
+  /** Eventos que o Firebase anotou, em linhas do logcat, e se o aplicativo foi aberto com o registro ligado. */
+  tags: string[] = []
+  verbose = false
   /** Mostra o aviso do Android de que o aplicativo fechou. */
   notice = false
   /** Outro aplicativo à vista ao lado ou sobre o que está na frente. */
@@ -180,6 +187,8 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
     if (name === 'exemplo.loja') Object.assign(this, { front: 'launcher.exemplo', notice: true })
   }
 
+  density = 'Physical density: 160\n'
+
   xml(): string {
     if (this.notice) return tree([{ tag: 'android.widget.TextView', at: { text: 'Loja parou' }, box: [20, 300, 200, 40] }, { tag: 'android.widget.Button', at: { 'resource-id': 'android:id/aerr_close', text: 'Fechar app', clickable: 'true' }, box: [20, 350, 200, 40] }], 'android')
     if (this.shade) return tree([{ tag: 'android.widget.TextView', at: { text: 'Mensagem particular' }, box: [0, 40, 200, 40] }], 'com.android.systemui')
@@ -272,6 +281,11 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
       Object.assign(this, { screen: 'inicio', typed: '', password: '', applied: '', scrolled: 0, focus: 'cupom', keyboard: false })
       if (shell.startsWith('pm')) this.cleared++
     }
+    if (shell?.startsWith('setprop log.tag.FA ')) {
+      this.verbose = shell.includes('VERBOSE')
+      return void reply(`${Date.now() / 1000}\n`)
+    }
+    if (shell?.includes('-s FA:V')) return void reply(`4321\n\n${this.tags.join('\n')}\n`)
     if (shell?.startsWith('pidof')) return void reply(this.front === 'exemplo.loja' ? '4321\n' : '')
     if (shell?.startsWith('date +%s') || shell?.startsWith('dumpsys window')) {
       const focus = this.notice ? `Application Error: ${this.failed}` : this.shade ? 'NotificationShade' : `${this.front}/${this.front}.${this.activity}`
@@ -298,6 +312,7 @@ request.end(JSON.stringify({ args: process.argv.slice(2), home: process.env.ANDR
       const failure = this.installReply.shift()
       return void reply(failure ? `Failure [${failure}]` : 'Success', failure ? 1 : 0)
     }
+    if (shell === 'wm density') return void reply(this.density)
     if (shell?.startsWith('getprop')) return void reply('35\n15\n')
     if (shell?.startsWith('dumpsys package io.appium')) return void reply('    versionName=11.7.23\n')
     if (shell?.startsWith('dumpsys package')) return void reply(`    versionName=${this.version}\n`)

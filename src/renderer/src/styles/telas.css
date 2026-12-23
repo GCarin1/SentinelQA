@@ -1255,3 +1255,15 @@ select.severity.critica { border-left-color: var(--error); }
 .step-cards > .debug-falhou .n { color: var(--error); background: var(--error-soft); }
 .step-cards > .debug-mudou .n { color: var(--warning); background: var(--warning-soft); }
 .step-cards .outcome { margin: 0; padding: 0 14px 10px 62px; color: var(--muted); overflow-wrap: anywhere; animation: fade var(--base); }
+
+/* Tags do Google Analytics. */
+.tags-tab > .column { flex: 1; min-width: 0; min-height: 0; }
+.tags-tab .column > .scroll { flex: 1; min-height: 0; }
+td.tag-time { width: 76px; color: var(--muted); }
+td.tag-name { width: 200px; overflow: hidden; text-overflow: ellipsis; }
+td.tag-name button { padding: 0; min-height: 0; font-weight: 600; color: var(--text); }
+.api-list td.tag-name { width: 150px; }
+.tag-missing { margin: 0; padding: 10px 12px; }
+.tag-fields { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tag-fields li { display: grid; grid-template-columns: minmax(130px, 45%) 1fr; gap: 10px; align-items: start; }
+.tag-fields span, .tag-fields code { overflow-wrap: anywhere; font: 12px/1.6 var(--mono); }

@@ -34,6 +34,8 @@ function texts(step: Step): string[] {
       return [step.url, step.body ?? '', step.contains ?? '', ...Object.values(step.headers ?? {}), ...(step.fields ?? []).map(({ value }) => value)]
     case 'simular':
       return [step.url, step.body ?? '']
+    case 'ver-evento':
+      return (step.params ?? []).map(({ value }) => value)
     case 'usar':
       return Object.values(step.values)
     default:
@@ -118,6 +120,8 @@ export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: s
       }
     case 'simular':
       return { ...step, url: swap(step.url), ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }) }
+    case 'ver-evento':
+      return step.params ? { ...step, params: mapFields(step.params, (value) => swap(value)) } : step
     default:
       return 'value' in step ? { ...step, value: swap(step.value) } : step
   }
@@ -283,6 +287,8 @@ export function nameValues<T extends Step>(steps: T[], values: { name: string; v
         }
       case 'simular':
         return step.body === undefined ? step : { ...step, body: inside(step.body) }
+      case 'ver-evento':
+        return step.params ? { ...step, params: mapFields(step.params, inside) } : step
       case 'usar':
         return { ...step, values: Object.fromEntries(Object.entries(step.values).map(([name, value]) => [name, names.get(value) ?? inside(value)])) }
       default:

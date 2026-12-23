@@ -1,4 +1,6 @@
+import type { AppCheck } from './app-accessibility'
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
+import type { AppTagsState, TagEvent } from './analytics'
 import type { VersionNotes } from './notes'
 import type { ItemChange } from './changes'
 import type { BranchView, Change, Choice, Commit, Discarded, PublishPreview, TestLineage, VersionsView } from './versions'
@@ -13,6 +15,7 @@ import { DEFAULT_ENDPOINTS, type ApiConnectorId, type ConnectorId, type SecretId
 import type { AccessibilityIssue } from './accessibility'
 import type { Cover } from './coverage'
 import type { Datum, Examples } from './data'
+import type { FieldCheck } from './response'
 import type { Doubt } from './doubts'
 import type { Environment } from './environments'
 import type { DamagedFile, EditedFile, ItemKind } from './project'
@@ -539,6 +542,10 @@ export interface Api {
   androidRemoveHelper(): Promise<void>
   androidInput(input: AndroidInput): Promise<void>
   androidInspect(): Promise<{ frame: AndroidFrame; screen: AppScreen }>
+  /** Procura problemas de acessibilidade na tela aberta do aplicativo escolhido. */
+  androidAccessibility(): Promise<AppCheck>
+  /** Relata um deles, com a imagem da tela em que ele foi visto. */
+  androidReportIssue(issue: AccessibilityIssue, node: number): Promise<Draft>
   /** `elemento` usa a imagem parada da inspeção, e `fechamento`, a última tela antes do erro. */
   androidReport(from: 'tela' | 'elemento' | 'fechamento', element?: number): Promise<Draft>
   androidDismissCrash(): Promise<void>
@@ -548,6 +555,10 @@ export interface Api {
   androidNetworkChoose(host: string, on: boolean): Promise<void>
   androidNetworkClear(): Promise<void>
   androidRequest(id: number): Promise<NetworkDetail | null>
+  /** Reabre o aplicativo e começa a ler os eventos do Google Analytics que ele envia. */
+  androidTagsStart(): Promise<void>
+  androidTagsStop(): Promise<void>
+  androidTagsClear(): Promise<void>
   androidCopyCurl(id: number): Promise<void>
   androidExportHar(ids: number[]): Promise<string | null>
   /** Salva os arquivos que o desenvolvedor inclui na versão de teste. Devolve a pasta. */
@@ -758,6 +769,11 @@ export interface Api {
   /** Salva um teste que abre a página e confere a segurança a partir da gravidade. */
   testSecurity(impact: ProblemLevel): Promise<TestCase>
   reportSecurity(finding: SecurityFinding): Promise<Draft>
+  /** Acrescenta à gravação a conferência de um evento do Google Analytics. */
+  recordTag(event: string, params: FieldCheck[]): Promise<void>
+  testTag(from: 'site' | 'aplicativo', event: string, params: FieldCheck[]): Promise<TestCase>
+  /** Relato de um evento errado, ou de um que não foi enviado, sem `id`. */
+  reportTag(from: 'site' | 'aplicativo', event: string, id?: number): Promise<Draft>
   reportProblem(id: number, index: number): Promise<Draft>
   /** O problema deixa de derrubar o teste a partir da próxima execução. */
   acceptProblem(id: number, index: number, why: Pick<Accepted, 'reason' | 'by' | 'until'>): Promise<TestCase>
@@ -947,6 +963,9 @@ export interface Events {
   android: AndroidState
   androidFrame: AndroidFrame
   androidNetwork: NetworkEntry[]
+  /** Eventos do Google Analytics que a página enviou. */
+  tags: TagEvent[]
+  androidTags: AppTagsState
   page: PageState
   network: NetworkEntry[]
   console: ConsoleEntry[]

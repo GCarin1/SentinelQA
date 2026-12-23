@@ -73,3 +73,5 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0072-depurar-e-editar-um-teste-ao-vivo — Depurar e editar um teste ao vivo (specs: testes MODIFIED)
 - 2026-12-23 — 0073-arrastar-passos-com-animacao — Arrastar passos com animação (specs: testes MODIFIED)
 - 2026-12-23 — 0060-chamadas-de-api-do-aplicativo — Chamadas de API do aplicativo (specs: apis-do-aplicativo ADDED)
+- 2026-12-23 — 0068-tags-do-google-analytics-na-web-e-no-aplicativo — Tags do Google Analytics na web e no aplicativo (specs: aplicativo-android MODIFIED, navegador MODIFIED, testes MODIFIED)
+- 2026-12-23 — 0069-acessibilidade-no-aplicativo-android — Acessibilidade no aplicativo Android (specs: aplicativo-android MODIFIED)

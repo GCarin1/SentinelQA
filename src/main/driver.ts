@@ -1,4 +1,5 @@
 import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
+import { tagProblem } from '../shared/analytics-rules'
 import { checkField } from '../shared/response'
 import { secretHeader } from '../shared/data'
 import type { Simulation } from '../shared/simulate'
@@ -13,6 +14,8 @@ export const STEP_TIMEOUT = 6_000
 /** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite. */
 const BUSY_TIMEOUT = 20_000
 export const POLL = 150
+/** O Google Analytics junta os eventos e os envia alguns segundos depois da ação. */
+export const TAG_TIMEOUT = 15_000
 
 export interface PageElement {
   kind: string
@@ -77,14 +80,14 @@ export abstract class StepRunner {
     return { failedStep: null, message: null }
   }
 
-  protected async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string): Promise<void> {
+  protected async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string, patience = STEP_TIMEOUT): Promise<void> {
     const start = Date.now()
     for (;;) {
       if (signal.aborted) throw new Cancelled()
       // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
       if (await check().catch(() => false)) return
       const waited = Date.now() - start
-      if (waited > BUSY_TIMEOUT || (waited > STEP_TIMEOUT && !this.busy)) throw new Error(message())
+      if (waited > BUSY_TIMEOUT || (waited > patience && !this.busy)) throw new Error(message())
       await delay(POLL)
     }
   }
@@ -93,6 +96,8 @@ export abstract class StepRunner {
 /** Motor único de automação em sites: agente, ponte MCP e reexecução de testes passam por aqui. */
 export class Driver extends StepRunner {
   private simulations: Simulation[] = []
+  /** Um evento de antes do cenário não vale para ele. */
+  private since = Date.now()
 
   constructor(
     private browser: BrowserPort,
@@ -106,6 +111,11 @@ export class Driver extends StepRunner {
 
   protected get busy(): boolean {
     return this.browser.busy
+  }
+
+  /** Outro cenário vai começar na mesma página. */
+  restart(): void {
+    this.since = Date.now()
   }
 
   /** Volta às respostas reais. */
@@ -161,6 +171,11 @@ export class Driver extends StepRunner {
         await this.until(signal, async () => (await this.browser.evaluate<boolean>(HAS_TEXT(step.value))) === expected, () =>
           expected ? `O texto "${step.value}" não apareceu na página.` : `O texto "${step.value}" apareceu na página.`,
         )
+        return
+      }
+      case 'ver-evento': {
+        const problem = () => tagProblem(this.browser.tags(this.since), step.event, step.params ?? [])
+        await this.until(signal, async () => problem() === null, () => problem() ?? '', TAG_TIMEOUT)
         return
       }
       case 'ver-elemento':

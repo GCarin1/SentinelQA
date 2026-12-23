@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.23.0
+**Version:** 0.24.0
 
 ## Purpose
 
@@ -80,6 +80,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um passo falha na depuração, o sistema deve parar nele, mostrar o motivo e deixar corrigir e tentar de novo sem recomeçar.
 - Quando a pessoa pausa a depuração, o sistema deve interromper o passo em andamento sem marcá-lo como falho.
 - Quando a pessoa cancela o arrasto com Esc, o sistema deve devolver o passo ao lugar de antes.
+- Quando um teste tem o passo de evento do Google Analytics, o sistema deve esperar o evento com os valores informados, na web e no aplicativo, e dizer o parâmetro que veio diferente.
 
 ### State-driven
 
@@ -187,6 +188,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 71. [verified] Incluir, tirar ou mover um passo mantém o ponto da execução — verified by `test/debugging.test.ts`
 72. [verified] Os vizinhos se deslocam durante o arrasto, a ordem nova é salva, e Esc a desfaz — verified by `test/e2e-step-drag.test.ts`
 73. [verified] Um passo muda de lugar só pelo teclado — verified by `test/e2e-step-drag.test.ts`
+74. [verified] O passo espera um evento que sai depois da ação e aponta o valor errado, no navegador embutido, no Chrome e no aplicativo — verified by `test/e2e-tags.test.ts`
+75. [verified] O código Playwright exportado confere o mesmo evento — verified by `test/e2e-tags.test.ts`
 
 ## Maturity
 

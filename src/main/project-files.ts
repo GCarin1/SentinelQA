@@ -26,7 +26,7 @@ import {
   type ProjectScreen,
   type ProjectTest,
 } from '../shared/project'
-import { SECURITY_CORE, securityCore, ACCESSIBILITY_CORE, accessibilityCore, COMMON, withAccessibility, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
+import { SECURITY_CORE, securityCore, TAGS_CORE, tagsCore, ACCESSIBILITY_CORE, accessibilityCore, COMMON, withAccessibility, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
 import { isAppStep, toGherkin, type Step, type TestCase } from '../shared/steps'
 import { checkSuites, SUITE_GOALS } from '../shared/suites'
 import {
@@ -574,7 +574,7 @@ export class ProjectFolder {
     const added = packages && withAccessibility(packages)
     if (added) wanted.set('package.json', added)
     const common = {
-      ...Object.fromEntries(Object.entries({ ...COMMON, ...audits, ...securityCore(content) }).map(([file, text]) => [file, sign(file, text)])),
+      ...Object.fromEntries(Object.entries({ ...COMMON, ...audits, ...securityCore(content), ...tagsCore(content) }).map(([file, text]) => [file, sign(file, text)])),
       [ENV_FILE]: sign(ENV_FILE, envExample(content)),
       ...(login ? { [LOGIN_FILE]: sign(LOGIN_FILE, login) } : {}),
     }
@@ -587,7 +587,7 @@ export class ProjectFolder {
     const gone = new Set<string>()
     for (const file of [...old.keys(), ...this.filesOf(state.content, places)]) if (!kept.has(file) && file !== ROOT_FILE) gone.add(file)
     // Só sai o que ninguém mudou.
-    for (const file of [LOGIN_FILE, ACCESSIBILITY_CORE, SECURITY_CORE]) if (!(file in common) && signatureOf(this.text(file) ?? '') === 'certa') gone.add(file)
+    for (const file of [LOGIN_FILE, ACCESSIBILITY_CORE, SECURITY_CORE, TAGS_CORE]) if (!(file in common) && signatureOf(this.text(file) ?? '') === 'certa') gone.add(file)
     const edited = [...gone].filter(
       (file) => /\.(ts|feature)$/.test(file) && signatureOf(this.text(file) ?? '') !== 'certa' && this.text(file) !== null,
     )

@@ -21,6 +21,7 @@ export const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Comparar a tela com a aprovada', step: { action: 'ver-tela', name: '', tolerance: DEFAULT_TOLERANCE } },
   { label: 'Conferir a acessibilidade da página', step: { action: 'ver-acessibilidade', level: 'AA', impact: 'serio' } },
   { label: 'Conferir a segurança da página', step: { action: 'ver-seguranca', impact: 'serio' } },
+  { label: 'Conferir um evento do Google Analytics', step: { action: 'ver-evento', event: '' } },
   { label: 'Pressionar uma tecla', step: { action: 'tecla', value: 'Enter' } },
   { label: 'Abrir outro endereço', step: { action: 'abrir', url: '' } },
   { label: 'Voltar à página anterior', step: { action: 'voltar' } },

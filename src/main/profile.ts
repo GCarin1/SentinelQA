@@ -15,6 +15,7 @@ import { checkData, checkEnvironments } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
+import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
@@ -55,6 +56,7 @@ export function exportProfile(store: Store): Uint8Array {
   if (tests.some(({ steps }) => usesAccessibility(steps, methods)) || methods.some(({ steps }) => usesAccessibility(steps, [])))
     files[`testes/${ACCESSIBILITY_FILE}`] = strToU8(ACCESSIBILITY_CODE)
   if ([...tests, ...methods].some(({ steps }) => usesSecurity(steps, []))) files[`testes/${SECURITY_FILE}`] = strToU8(GENERATED + SECURITY_CODE)
+  if ([...tests, ...methods].some(({ steps }) => usesTags(steps, []))) files[`testes/${TAGS_FILE}`] = strToU8(GENERATED + TAGS_CODE)
   for (const saved of tests) {
     // Os arquivos para ler seguem o mascaramento. O perfil.json leva o valor real, sem o qual o teste não rodaria no outro computador.
     const { test, names: known } = visibleTest(saved, methods, names, settings.mask)

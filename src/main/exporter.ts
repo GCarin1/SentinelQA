@@ -4,6 +4,7 @@ import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
 import { withoutDocuments } from '../shared/documents'
 import { isAppTest, type Method } from '../shared/methods'
+import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
@@ -94,6 +95,7 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   if (usesAccessibility(safe.steps, methods) || (calls && methods.some(({ steps }) => usesAccessibility(steps, []))))
     writeGenerated(targetDir, ACCESSIBILITY_FILE, ACCESSIBILITY_CODE)
   if (usesSecurity(safe.steps, methods) || (calls && methods.some(({ steps }) => usesSecurity(steps, [])))) writeGenerated(targetDir, SECURITY_FILE, GENERATED + SECURITY_CODE)
+  if (usesTags(safe.steps, methods) || (calls && methods.some(({ steps }) => usesTags(steps, [])))) writeGenerated(targetDir, TAGS_FILE, GENERATED + TAGS_CODE)
   return file
 }
 

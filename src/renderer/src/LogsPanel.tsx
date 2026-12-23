@@ -5,6 +5,8 @@ import type { Simulation } from '../../shared/simulate'
 import type { Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import type { SecurityFinding } from '../../shared/security-rules'
+import { TagDetail, TagList } from './TagList'
+import type { FieldCheck } from '../../shared/response'
 import { SecurityPanel, type OpenReport } from './SecurityPanel'
 import { AccessibilityPanel, type Checked } from './AccessibilityPanel'
 import { sentinel, useEvent } from './bridge'
@@ -23,6 +25,8 @@ interface Props {
   onDraft: (draft: Draft) => void
   onTest: (id: number) => void
   onSecurityTest: (finding: SecurityFinding) => void
+  onTagTest: (event: string, params: FieldCheck[]) => void
+  recording: boolean
   notify: (notice: Notice | null) => void
   act: (work: Promise<unknown>) => Promise<unknown>
 }
@@ -31,15 +35,19 @@ const MIN = 120
 const MAX = 520
 const fit = (height: number) => Math.min(MAX, Math.max(MIN, Math.round(height)))
 const LEVELS: Record<ConsoleFilter, string> = { '': 'Todas as mensagens', error: 'Erros', warning: 'Avisos', info: 'Informações' }
-type Tab = 'rede' | 'console' | 'acessibilidade' | 'seguranca'
+type Tab = 'rede' | 'tags' | 'console' | 'acessibilidade' | 'seguranca'
 
-export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, onDraft, onTest, onSecurityTest, notify, act }: Props) {
+export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, onDraft, onTest, onSecurityTest, onTagTest, recording, notify, act }: Props) {
   const open = settings.logsOpen
   const [height, setHeight] = useState(fit(settings.logsHeight))
   const drag = useRef<{ y: number; height: number } | null>(null)
   const network = useEvent('network', [])
   const logs = useEvent('console', [])
   const [tab, setTab] = useState<Tab>('rede')
+  const tags = useEvent('tags', [])
+  const [tag, setTag] = useState<number | null>(null)
+  const openTag = tags.find(({ id }) => id === tag)
+  const reportTag = canReport ? (event: string, id?: number) => void act(sentinel.reportTag('site', event, id).then(onDraft)) : null
   const [logSearch, setLogSearch] = useState('')
   const list = useNetworkList(network, settings, save)
   const { rows, current, setSearch } = list
@@ -113,6 +121,9 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
         <button className="tab" aria-pressed={open && tab === 'console'} onClick={() => show('console')}>
           Console <span className={errors > 0 ? 'count bad' : 'count'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
         </button>
+        <button className="tab" aria-pressed={open && tab === 'tags'} onClick={() => show('tags')}>
+          Tags <span className="count">{tags.length}</span>
+        </button>
         <button className="tab" aria-pressed={open && tab === 'acessibilidade'} onClick={() => show('acessibilidade')}>
           Acessibilidade {checked && <span className={checked.issues.length ? 'count bad' : 'count'}>{checked.issues.length}</span>}
         </button>
@@ -137,7 +148,7 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
             <FileDown size={14} />
           </button>
         )}
-        {open && (tab === 'rede' || tab === 'console') && (
+        {open && (tab === 'rede' || tab === 'tags' || tab === 'console') && (
           <button className="icon" aria-label="Limpar registros" title="Limpar registros" onClick={() => void sentinel.clearLogs()}>
             <Trash2 size={14} />
           </button>
@@ -156,6 +167,28 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
         <AccessibilityPanel url={url} checked={checked} setChecked={setChecked} canReport={canReport} onDraft={onDraft} act={act} />
       ) : tab === 'seguranca' ? (
         <SecurityPanel url={url} report={security} setReport={setSecurity} canReport={canReport} onDraft={onDraft} onTest={onSecurityTest} act={act} />
+      ) : tab === 'tags' ? (
+        <div className="network tags-tab">
+          <div className="column">
+            <TagList
+              events={tags}
+              empty="Nenhum evento do Google Analytics ainda. Ele pode levar alguns segundos depois da ação, e o site pode esperar o aceite dos cookies."
+              selected={tag}
+              select={setTag}
+              report={reportTag}
+            />
+          </div>
+          {openTag && (
+            <TagDetail
+              key={openTag.id}
+              event={openTag}
+              lost={network.some((entry) => entry.id === openTag.request && failed(entry))}
+              report={reportTag && (() => reportTag(openTag.name, openTag.id))}
+              test={onTagTest}
+              record={recording ? (event, params) => void act(sentinel.recordTag(event, params)) : null}
+            />
+          )}
+        </div>
       ) : tab === 'console' ? (
         <>
           <div className="filters" role="group" aria-label="Filtrar mensagens">

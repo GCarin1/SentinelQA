@@ -1,4 +1,5 @@
 import type { DefectPlace } from '../driver-scripts'
+import type { TagEvent } from '../../shared/analytics'
 import type { Simulation } from '../../shared/simulate'
 import type { SecurityReport } from '../../shared/security'
 import type { Draft, NetworkDetail, Viewport } from '../../shared/types'
@@ -40,6 +41,8 @@ export interface BrowserPort {
   checkSecurity(): Promise<SecurityReport>
   detail(requestId: number): NetworkDetail | null
   failures(): NetworkDetail[]
+  /** Eventos do Google Analytics enviados desde então, em milissegundos. */
+  tags(since: number): TagEvent[]
   consoleErrors(): string[]
   /** Evidência do estado atual, para bugs relatados pela IA. Em um defeito de tela, `place` diz onde ele está. */
   draft(title: string, requestId?: number, place?: DefectPlace): Promise<Draft>

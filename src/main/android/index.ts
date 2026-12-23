@@ -21,11 +21,14 @@ import {
   type AppScreen,
   type Box,
 } from '../../shared/android'
+import { checkApp, type AppCheck, type Pixels } from '../../shared/app-accessibility'
 import { NO_IMAGE, readFront } from '../../shared/app-bug'
 import { Adb, downloadTool, findTool, shellQuote } from './adb'
 import { apkPackage } from './apk'
 import { Emulator } from './emulator'
 import type { Phone } from './driver'
+import { AppTags } from './tags'
+import type { AppTagsState } from '../../shared/analytics'
 import type { Draft } from '../../shared/types'
 import type { Request } from './package'
 import { Helper, installProblem, type HelperFiles } from './helper'
@@ -42,6 +45,8 @@ interface Options {
   files: () => HelperFiles
   request: Request
   /** Reduz a captura para mostrar na janela. */
+  /** Os pontos da imagem, para medir as cores. */
+  toPixels(png: Buffer): Pixels
   toFrame: (png: Buffer) => AndroidFrame
   /** A imagem inteira, sem reduzir, no formato da tela guardada em um teste. */
   toJpeg: (png: Buffer) => Buffer
@@ -52,6 +57,7 @@ interface Options {
   masked: () => boolean
   onState: (state: AndroidState) => void
   onFrame: (frame: AndroidFrame) => void
+  onTags: (state: AppTagsState) => void
   onNotice: (text: string) => void
   network: Omit<NetworkOptions, 'onState' | 'record'>
 }
@@ -91,6 +97,7 @@ export class Android {
     crop: (png, box) => this.options.crop(png, box),
     clean: (text) => this.options.clean(text),
   })
+  readonly tags = new AppTags((command) => this.shell(command), (state) => this.options.onTags(state))
   readonly crashes = new CrashWatch({ shell: (command) => this.shell(command), png: () => this.png() }, this.reporter, () => {
     const { closed } = this.crashes
     this.update({ crash: closed && { package: closed.package, at: closed.at } })
@@ -266,7 +273,12 @@ export class Android {
       return true
     },
     launch: (name, clear) => this.launch(name, clear),
-    process: async (name) => (await this.shell(`pidof ${name} || true`)).trim(),
+    process: async (name) => {
+      const pid = (await this.shell(`pidof ${name} || true`)).trim()
+      this.tags.known(name, pid)
+      return pid
+    },
+    tags: (name, since) => this.tags.read(name, since),
   }
 
   /** A falha de um teste. A imagem só vem quando a tela é mesmo do aplicativo. */
@@ -275,12 +287,14 @@ export class Android {
     return { image: shot.png && this.options.toJpeg(shot.png), shot }
   }
 
-  private async launch(name: string, clear: boolean): Promise<void> {
+  private async launch(name: string, clear: boolean): Promise<number> {
     const entry = await this.entry(name)
     if (clear) await this.wipe(name)
     else await this.shell(`am force-stop ${name}`)
+    const at = await this.tags.prepare()
     await this.begin(entry)
     this.update({ app: await this.describe(name) })
+    return at
   }
 
   private async poll(): Promise<void> {
@@ -489,6 +503,7 @@ export class Android {
       const name = this.state.app?.package
       const free = () => going() && this.state.busy === null && !this.opening && this.state.app?.package === name
       if (name && free()) await this.crashes.tick(name, free).catch(() => {})
+      await this.tags.tick().catch(() => {})
       await sleep(1500)
     }
   }
@@ -503,6 +518,19 @@ export class Android {
     const taken = await this.shoot()
     this.reporter.hold(taken)
     return { frame: taken.png ? this.options.toFrame(taken.png) : { dataUrl: null, width: 0, height: 0 }, screen: taken.after.screen }
+  }
+
+  async checkAccessibility(): Promise<AppCheck> {
+    const name = this.state.app?.package
+    if (!name) throw new Error('Escolha o aplicativo primeiro.')
+    const { frame, screen } = await this.inspect()
+    if (!screen.elements.some((element) => element.package === name)) throw new Error(`Abra o aplicativo ${name} no celular, na tela que você quer verificar.`)
+    // A pessoa ou o aparelho podem ter mudado a densidade, e a mudada é a que vale: ela vem por último.
+    const density = Number([...(await this.shell('wm density')).matchAll(/density: (\d+)/g)].at(-1)?.[1]) || 160
+    const { png } = this.reporter.still
+    const pixels = png && frame.dataUrl ? this.options.toPixels(png) : null
+    const seen = pixels?.width === screen.width ? pixels : null
+    return { frame, screen, issues: checkApp(screen, name, density, seen), contrast: seen !== null }
   }
 
   /** O relato de um fechamento, com a última tela confirmada antes dele. */
@@ -586,6 +614,7 @@ export class Android {
     const entry = await this.entry(name)
     // A escolha de endereços é de cada aplicativo.
     if (this.state.network.step === 'ligada' && this.state.network.app !== name) await this.network.stop()
+    if (this.tags.state.app !== name) await this.tags.stop()
     this.reporter.hold(null)
     this.opening = true
     try {
@@ -597,6 +626,17 @@ export class Android {
     } finally {
       this.opening = false
     }
+  }
+
+  /** Reabre o aplicativo, que só então passa a anotar os eventos que envia. */
+  async startTags(): Promise<void> {
+    const name = this.state.app?.package
+    if (!name) throw new Error('Escolha o aplicativo primeiro.')
+    this.free()
+    await this.shell(`am force-stop ${name}`)
+    const since = await this.tags.prepare()
+    await this.open(name)
+    this.tags.start(name, since)
   }
 
   private async entry(name: string): Promise<string> {

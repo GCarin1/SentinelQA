@@ -1,6 +1,8 @@
 import { appOf, KEYS, type LeafStep, type Target } from '../../shared/steps'
 import { crashNotice, matchApp, pointOf, type AppElement, type AppScreen } from '../../shared/android'
-import { Cancelled, delay, POLL, STEP_TIMEOUT, StepRunner } from '../driver'
+import type { TagEvent } from '../../shared/analytics'
+import { tagProblem } from '../../shared/analytics-rules'
+import { Cancelled, delay, POLL, STEP_TIMEOUT, StepRunner, TAG_TIMEOUT } from '../driver'
 
 /** O que o motor pede ao celular. */
 export interface Phone {
@@ -14,10 +16,12 @@ export interface Phone {
   setText(text: string): Promise<void>
   /** Fecha o teclado, se ele estiver aberto, e diz se estava. */
   hideKeyboard(): Promise<boolean>
-  /** Fecha o aplicativo e o abre do começo. */
-  launch(app: string, clear: boolean): Promise<void>
+  /** Fecha o aplicativo e o abre do começo. Devolve a hora do celular, em segundos. */
+  launch(app: string, clear: boolean): Promise<number>
   /** Número do processo do aplicativo, ou vazio quando ele não está aberto. */
   process(app: string): Promise<string>
+  /** Eventos do Google Analytics que o aplicativo enviou desde então, no relógio do celular. */
+  tags(app: string, since: number): Promise<Omit<TagEvent, 'id'>[]>
 }
 
 const KEY_CODES: Record<(typeof KEYS)[number], number> = { Enter: 66, Tab: 61, Escape: 111, ArrowDown: 20, ArrowUp: 19 }
@@ -34,6 +38,8 @@ export class AppDriver extends StepRunner {
   private app = ''
   private pid = ''
   private opened = false
+  /** Um evento de antes do cenário não vale para ele. */
+  private since = 0
 
   constructor(
     private phone: Phone,
@@ -93,12 +99,22 @@ export class AppDriver extends StepRunner {
   /** Devolve false quando o passo só confere, e a tela não muda por causa dele. */
   private async act(step: LeafStep, signal: AbortSignal): Promise<boolean> {
     switch (step.action) {
-      case 'abrir-app':
+      case 'ver-evento': {
+        let problem: string | null = null
+        await this.until(signal, async () => {
+          problem = tagProblem(await this.phone.tags(this.app, this.since), step.event, step.params ?? [])
+          return problem === null
+        }, () => problem ?? 'O celular não respondeu.', TAG_TIMEOUT)
+        return false
+      }
+      case 'abrir-app': {
         this.app = step.app
-        await this.phone.launch(step.app, this.clear && !this.opened)
+        const at = await this.phone.launch(step.app, this.clear && !this.opened)
+        if (!this.opened) this.since = at
         this.opened = true
         await this.until(signal, async () => (this.pid = await this.phone.process(step.app)) !== '' && (await this.read()).elements.some((item) => item.package === step.app), () => 'O aplicativo não abriu.')
         return true
+      }
       case 'tocar':
       case 'segurar': {
         const { x, y } = await this.place(step.target, signal)

@@ -1363,6 +1363,7 @@ export class Automation {
     port.hosts.forEach((host) => allowed.add(host))
     await driver.stopSimulating()
     await port.reset?.()
+    driver.restart()
     if (session.state.app) {
       history.push(
         port.reset

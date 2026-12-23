@@ -108,6 +108,23 @@ export function StepFields({ step, change }: Props) {
           <AccessibilityFields step={step} change={(next) => change({ ...step, ...next })} />
         </div>
       )
+    case 'ver-evento':
+      return (
+        <div className="request-step">
+          <label>
+            Nome do evento
+            <input placeholder="purchase" value={step.event} onChange={({ target }) => change({ ...step, event: target.value })} />
+          </label>
+          <Pairs
+            title="Parâmetros do evento"
+            item="parâmetro"
+            labels={['Parâmetro', 'Valor esperado, ou * para qualquer um']}
+            hints={['items[0].item_name', '']}
+            rows={(step.params ?? []).map(({ path, value }) => [path, value])}
+            change={(next) => change({ ...step, params: next.map(([path, value]) => ({ path, value })) })}
+          />
+        </div>
+      )
     case 'ver-seguranca':
       return (
         <div className="screen-step">

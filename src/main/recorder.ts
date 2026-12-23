@@ -87,6 +87,12 @@ export class Recorder {
     await this.browser.pickElement((picked) => this.release && this.update([...this.steps, ...(picked.scrolled ? [{ action: 'rolar-ate', target: picked.target } as Step] : []), checkFrom(picked)]))
   }
 
+  /** Um passo escolhido fora da página, como a conferência de um evento. */
+  add(step: Step): void {
+    this.required()
+    this.update([...this.steps, step])
+  }
+
   /** O primeiro passo fica: sem o endereço o teste não teria de onde partir. */
   undo(): void {
     this.required()

@@ -84,7 +84,7 @@ beforeAll(async () => {
   await button('Aplicativo').click()
   await button('Ligar o emulador').click()
   await button('exemplo.loja').click({ timeout: 20_000 })
-  await button('Ver APIs').first().click()
+  await sentinel.menu('Analisar', 'Ver APIs')
 }, 60_000)
 beforeEach(() => sentinel.explainFailure())
 afterAll(async () => {
