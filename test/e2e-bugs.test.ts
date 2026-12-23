@@ -20,7 +20,7 @@ const sentinel = new TestApp(`
 const data = join(sentinel.dir, 'dados')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const nav = (name: string) => ui.locator('.sidebar button', { hasText: name })
+const nav = (name: string) => ui.locator('.sidebar .nav', { hasText: name })
 const groups = () => ui.locator('.bug-list .folder').allInnerTexts().then((all) => all.map((text) => text.replace(/\s+/g, ' ').trim()))
 const titles = () => ui.locator('.bug-list .title').allInnerTexts()
 const saved = () => {

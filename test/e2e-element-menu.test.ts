@@ -182,7 +182,7 @@ it('leva o elemento para o pedido do agente e não abre o menu durante a gravaç
   await choose('Testar com o agente')
   const goal = ui.locator('.agent textarea').first()
   await expect.poll(() => goal.inputValue()).toContain('teste o elemento "Comprar" (seletor #comprar)')
-  await ui.locator('.sidebar button', { hasText: 'Navegador' }).click()
+  await ui.locator('.sidebar .nav', { hasText: 'Navegador' }).click()
   await button('Gravar teste').click()
   await ui.getByLabel('Gravação', { exact: true }).waitFor()
   await sentinel.app.evaluate(() => void ((globalThis as any).menu = null))

@@ -15,6 +15,18 @@ const sentinel = new TestApp('return {}')
 const reportFile = join(sentinel.dir, 'relatorio.html')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
+const part = (name: 'Testes' | 'Dados') => ui.getByRole('group', { name: 'Partes do projeto' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+const toTests = async () => {
+  await button('Testes').click()
+  await part('Testes')
+}
+/** Os ambientes ficam em Testes, Dados. Configurações só leva até lá. */
+const openData = async () => {
+  await button('Configurações').click()
+  await button('Ambientes de teste').click()
+  await button('Abrir os dados dos testes').click()
+}
+const place = (name: string) => ui.getByRole('list', { name: 'Onde o dado vale' }).getByRole('button', { name: new RegExp(`^${name}`) })
 const runTest = async (outcome: string, total: number) => {
   await button('Executar').click()
   await ui.getByText(new RegExp(`^Últimas execuções: \\d+ de ${total} `)).waitFor({ timeout: 15_000 })
@@ -41,25 +53,25 @@ afterAll(async () => {
 }, 20_000)
 
 it('cadastra os ambientes e recusa um endereço com caminho', async () => {
-  await button('Configurações').click()
-  await button('Ambientes de teste').click()
+  await openData()
   const add = async (name: string, site: string) => {
+    if (!(await ui.getByRole('form', { name: 'Novo ambiente' }).count())) await button('Criar ambiente').click()
     await ui.getByLabel('Nome do ambiente').fill(name)
     await ui.getByLabel('Endereço do site').fill(site)
-    await button('Adicionar ambiente').click()
+    await button('Salvar ambiente').click()
   }
   await add('Homologação', `${staging.origin}/login`)
   await ui.getByText('informe só o endereço do servidor, sem caminho.').waitFor()
   await add('Homologação', staging.origin)
-  await ui.getByRole('group', { name: 'Homologação' }).waitFor()
-  await vi.waitFor(async () => expect(await ui.getByLabel('Nome do ambiente').inputValue()).toBe(''))
+  await place('Homologação').waitFor()
+  await vi.waitFor(async () => expect(await ui.getByRole('form', { name: 'Novo ambiente' }).count()).toBe(0))
   await add('Produção', production.origin)
-  await ui.getByRole('group', { name: 'Produção' }).scrollIntoViewIfNeeded()
+  await place('Produção').scrollIntoViewIfNeeded()
   await sentinel.uiShot('ambientes')
 })
 
 it('executa o mesmo teste em outro ambiente e mostra a tela da falha', async () => {
-  await button('Testes').click()
+  await toTests()
   await sentinel.openItem('Mostra o botão')
   await runTest('Passou', 1)
   await sentinel.runOptions()
@@ -99,12 +111,13 @@ it('guarda também a tela do navegador embutido', async () => {
 })
 
 it('excluir o ambiente em uso volta aos endereços gravados', async () => {
-  await button('Configurações').click()
-  await button('Ambientes de teste').click()
+  await openData()
+  await place('Produção').click()
   await button('Excluir ambiente Produção').click()
-  await vi.waitFor(async () => expect(await ui.getByRole('group', { name: 'Produção' }).count()).toBe(0))
-  await button('Testes').click()
-  expect(await ui.getByLabel('Ambiente').inputValue()).toBe('')
+  await ui.getByRole('dialog').getByRole('button', { name: 'Excluir ambiente', exact: true }).click()
+  await vi.waitFor(async () => expect(await place('Produção').count()).toBe(0))
+  await toTests()
+  expect(await ui.locator('.run-options').getByLabel('Ambiente').inputValue()).toBe('')
   await runTest('Passou', 6)
   expect(sentinel.errors).toEqual([])
 })

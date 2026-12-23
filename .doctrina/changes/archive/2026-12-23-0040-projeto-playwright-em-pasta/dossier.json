@@ -1,0 +1,108 @@
+{
+  "change": "0040-projeto-playwright-em-pasta",
+  "title": "Projeto Playwright em pasta",
+  "lane": "product",
+  "why": "Os testes vivem em uma pasta que é um projeto Playwright completo e executável, organizada em roteiros, telas, fluxos, base comum e dados, e o repositório é a origem do que o aplicativo mostra",
+  "requirements": [],
+  "criteria": [
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "O projeto gerado compila e os testes dele passam no Playwright Test contra um site local",
+      "proof": "test/e2e-project-run.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "O login roda uma vez no setup, e o arquivo de sessão está no .gitignore",
+      "proof": "test/e2e-project-run.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Gravar e reler um projeto devolve testes, telas, fluxos, dados e suítes iguais",
+      "proof": "test/project-files.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Salvar sem mudança não altera nenhum arquivo, e mudar um teste altera só os arquivos dele",
+      "proof": "test/project-files.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Uma senha escrita em um passo não aparece em nenhum arquivo do projeto",
+      "proof": "test/project-files.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Um caminho que sai da pasta e um arquivo danificado são recusados com o nome do arquivo",
+      "proof": "test/project-files.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Um código alterado à mão é marcado e só muda depois da escolha do usuário",
+      "proof": "test/e2e-project.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Uma mudança feita na pasta aparece na lista sem reabrir o aplicativo",
+      "proof": "test/e2e-project.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "Criar um projeto a partir dos testes atuais mantém os originais",
+      "proof": "test/e2e-project.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Formato estruturado, geração do projeto em camadas e senhas trocadas por dados",
+      "kind": "run",
+      "command": "npx vitest run test/project-files.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Projeto gerado compila e passa no Playwright Test",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-project-run.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Projeto como origem dos testes: abrir, salvar, acompanhar a pasta e tratar edição à mão, com a interface e o README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-project.test.ts test/e2e-organize.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/**",
+      "src/shared/**",
+      "src/preload/index.ts",
+      "test/**",
+      "package.json",
+      "package-lock.json",
+      "src/renderer/src/**",
+      "README.md",
+      ".doctrina/product.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

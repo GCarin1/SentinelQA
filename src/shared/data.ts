@@ -82,6 +82,9 @@ export function pasteCells({ columns, rows }: Examples, text: string, line: numb
 }
 
 /** Dados de todos os ambientes e os que valem em qualquer um. */
+/** Senhas cadastradas pelo nome, mas sem valor neste computador. */
+export const missingSecrets = (data: Datum[]): number => data.filter(({ secret, value }) => secret && !value).length
+
 export const allData = ({ environments, data }: { environments: Environment[]; data?: Datum[] }): Datum[] => [...(data ?? []), ...environments.flatMap((item) => item.data ?? [])]
 
 /** Dados que valem no ambiente escolhido. O do ambiente vence o geral de mesmo nome. */
@@ -128,7 +131,7 @@ export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?
     const item = data.get(name)
     if (!item && !environment) throw new Error(`Este teste usa o dado ${name}. Escolha um ambiente para executar.`)
     if (item && item.secret && !item.value && general.includes(item)) throw new Error(`Preencha o dado ${name} em Testes, na parte Dados.`)
-    if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Configurações.`)
+    if (!item || (item.secret && !item.value)) throw new Error(`Informe o dado ${name} do ambiente ${environment} em Testes, na parte Dados.`)
     return item.value
   }
   const fill = (row: Map<string, string>) => (text: string, encode: (value: string) => string = String) =>

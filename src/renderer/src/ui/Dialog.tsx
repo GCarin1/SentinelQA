@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 interface Question {
   title: string
@@ -63,6 +63,19 @@ export function ConfirmHost() {
           </button>
         </div>
       </form>
+    </dialog>
+  )
+}
+
+/** Janela com conteúdo próprio. Esc e o botão de fechar passam pelo mesmo caminho. */
+export function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useEffect(() => dialog.current?.showModal(), [])
+  return (
+    <dialog ref={dialog} className={wide ? 'dialog modal wide' : 'dialog modal'} aria-labelledby={id} onClose={close}>
+      <h2 id={id}>{title}</h2>
+      {children}
     </dialog>
   )
 }

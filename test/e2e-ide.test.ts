@@ -213,7 +213,7 @@ it('o modelo escolhido no aplicativo vira o agente da IDE, e o consumo aparece c
   await vi.waitFor(async () => expect(await ui.getByLabel('Descrição').inputValue()).toBe('x'))
   await go('Salvar alterações')
   await ui.getByText('Bug 1 atualizado.').waitFor()
-  await ui.locator('.sidebar button', { hasText: 'Observabilidade' }).click()
+  await ui.locator('.sidebar .nav', { hasText: 'Observabilidade' }).click()
   const run = ui.locator('.history details').first()
   expect(await run.locator('summary').innerText()).toMatch(/Cerca de US\$ 0,0/)
   await run.locator('summary').click()
@@ -237,7 +237,7 @@ it('interromper um agente encerra a escuta da IDE que respondia por ele', async 
 
 it('interromper no aplicativo tira o navegador da IDE', async () => {
   await ide.tool('navegador_iniciar', { url: `${system.origin}/login`, objetivo: 'Outro teste' })
-  await ui.locator('.sidebar button', { hasText: 'Agente' }).click()
+  await ui.locator('.sidebar .nav', { hasText: 'Agente' }).click()
   await ui.getByRole('button', { name: 'Interromper agente' }).click()
   await vi.waitFor(() => expect(ide.tool('navegador_ler')).rejects.toThrow('interrompida'))
   // A tela embutida ficou livre para um novo pedido.

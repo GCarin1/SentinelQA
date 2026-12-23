@@ -20,11 +20,13 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isAppTest, type Method } from '../../shared/methods'
+import type { VersionsView } from '../../shared/versions'
 import type { PickedElement, SiteScreen } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
-import type { Bug, Draft, Settings, TestProgress } from '../../shared/types'
+import type { Bug, Draft, ProjectView, Settings, TestProgress } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { dataNames } from '../../shared/data'
 import { describeBatch, type BatchProgress } from '../../shared/schedule'
 import { plain } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
@@ -32,10 +34,12 @@ import { isUnstable, type PastRun } from '../../shared/history'
 import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../shared/test-list'
 import { FolderForm } from './FolderForm'
 import { editTest, newTest, type Building } from './building'
+import { DataPage } from './DataPage'
 import { FlowsPage } from './FlowsPage'
 import { ScreensPage, type ScreenPlace } from './ScreensPage'
 import { SuitesPage } from './SuitesPage'
 import { TestBuilder } from './TestBuilder'
+import { codeState, DamagedFiles } from './ProjectCode'
 import { ReportPanel } from './ReportPanel'
 import { TestDetail } from './TestDetail'
 import { canLeave } from './unsaved'
@@ -48,7 +52,7 @@ import { RunOptions } from './RunOptions'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { ago } from './ui/time'
 import { Views } from './ui/Views'
-export type TestsTab = 'testes' | 'fluxos' | 'telas' | 'suites'
+export type TestsTab = 'testes' | 'fluxos' | 'telas' | 'suites' | 'dados'
 /** Onde a pessoa estava na página. Fica no aplicativo, porque pegar um elemento leva ao Navegador e volta. */
 export interface TestsPlace extends ScreenPlace {
   tab: TestsTab
@@ -70,6 +74,10 @@ export interface Props {
   select: (id: number | null) => void
   progress: TestProgress[]
   batch: BatchProgress | null
+  /** Projeto aberto. Chega um novo objeto a cada mudança na pasta. */
+  project: ProjectView | null
+  versions: VersionsView | null
+  openVersions: () => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
@@ -101,6 +109,9 @@ export function TestsPage({
   select,
   progress,
   batch,
+  project,
+  versions,
+  openVersions,
   settings,
   save,
   notify,
@@ -146,7 +157,7 @@ export function TestsPage({
       })
       .catch(fail)
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
-  useEffect(() => void load(), [progress.length, batch?.done])
+  useEffect(() => void load(), [progress.length, batch?.done, project])
   // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
   useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft?.id])
   /** Um teste que a pessoa pediu para ver não pode ficar escondido por um filtro. */
@@ -239,6 +250,7 @@ export function TestsPage({
         screens={screens}
         settings={settings}
         busy={testing || recording}
+        inProject={project !== null}
         notify={notify}
       />
     )
@@ -248,6 +260,7 @@ export function TestsPage({
     { id: 'fluxos', label: 'Fluxos', count: methods.length },
     { id: 'telas', label: 'Telas', count: screens.length },
     { id: 'suites', label: 'Suítes', count: settings.suites.length },
+    { id: 'dados', label: 'Dados', count: dataNames(settings.environments, settings.data).length },
   ]
   const views = (
     <Views
@@ -277,6 +290,7 @@ export function TestsPage({
           methods={methods}
           tests={tests}
           settings={settings}
+          project={project}
           busy={progress.length > 0}
           views={views}
           notify={notify}
@@ -310,6 +324,7 @@ export function TestsPage({
         tests={tests}
         methods={methods}
         busy={testing}
+        project={project}
         views={views}
         place={place}
         setPlace={(next) => setPlace({ ...place, ...next })}
@@ -335,6 +350,19 @@ export function TestsPage({
       />
     )
   }
+  if (place.tab === 'dados') {
+    return (
+      <DataPage
+        tests={tests}
+        methods={methods}
+        settings={settings}
+        save={save}
+        inProject={project !== null}
+        views={views}
+        notify={notify}
+      />
+    )
+  }
   if (tests.length === 0) {
     return (
       <div className="register">
@@ -343,6 +371,7 @@ export function TestsPage({
             <h2>Testes</h2>
             {views}
           </div>
+          <DamagedFiles project={project} notify={notify} />
         </header>
         <EmptyState
           Icon={ListChecks}
@@ -386,6 +415,10 @@ export function TestsPage({
     notify({ kind: 'ok', text: count === 1 ? 'Teste excluído.' : `${count} testes excluídos.` })
   }
   const countOf = (id: Result | '') => (id ? matching.filter((item) => matchesResult(item, past(item.id), id)).length : matching.length)
+  const coded = (id: number) => {
+    const state = codeState(project, (item) => item.kind === 'teste' && item.test === id)
+    return state && (state.manual ? 'código mantido, ' : <span className="warning-text">código alterado, </span>)
+  }
   const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
   return (
     <div className="register">
@@ -572,6 +605,7 @@ export function TestsPage({
             </div>
           </div>
         )}
+        <DamagedFiles project={project} notify={notify} />
       </header>
       <div className={`register-body${test ? ' open' : ''}${draft ? ' reporting' : ''}`}>
         <div className="register-list scroll">
@@ -645,7 +679,7 @@ export function TestsPage({
                         <div className="what">
                           <strong className="title">{item.name}</strong>
                           <small>
-                            nº {item.id}
+                            {coded(item.id)}nº {item.id}
                             {isApp(item) && (
                               <span className="on-app">
                                 , <Smartphone size={12} aria-hidden /> aplicativo
@@ -682,6 +716,9 @@ export function TestsPage({
             methods={methods}
             edit={() => setBuilding(editTest(test))}
             history={history[test.id] ?? []}
+            project={project}
+            versions={versions}
+            openVersions={openVersions}
             progress={progress}
             settings={settings}
             save={save}

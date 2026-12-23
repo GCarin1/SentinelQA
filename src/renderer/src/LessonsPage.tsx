@@ -116,7 +116,7 @@ export function LessonsPage({ views, notify }: Props) {
               {saved?.origin === 'agente'
                 ? 'Anotado pelo agente. Ao alterar, o texto passa a ser seu, e ele não o modifica mais.'
                 : 'Vale como orientação sua. O agente lê e não altera.'}{' '}
-              Não escreva senhas aqui: use os dados do ambiente, em Configurações.
+              Não escreva senhas aqui: use os dados, na página Testes.
             </p>
           </header>
           <label>

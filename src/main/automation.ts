@@ -340,7 +340,7 @@ export class Automation {
   }
 
   /** Um teste montado à mão passa pela mesma conferência, novo ou já existente. */
-  saveTest({ id, steps, ...form }: TestForm, viewport: Viewport): TestCase {
+  saveTest({ id, copyOf, steps, ...form }: TestForm, viewport: Viewport): TestCase {
     if (id !== null && this.tests.has(id)) throw new Error('Este teste está em execução. Espere terminar para editar.')
     const [feature, name] = [form.feature.trim(), form.name.trim()]
     if (!feature || !name) throw new Error('Preencha a funcionalidade e o nome do teste.')
@@ -354,7 +354,7 @@ export class Automation {
       steps: id === null ? this.screens.adopt(checked) : this.screens.relink(checked),
       examples: form.examples && checkExamples(form.examples, checked),
     }
-    if (id === null) return this.store.addTest({ ...next, viewport })
+    if (id === null) return this.store.addTest({ ...next, viewport, ...(copyOf !== undefined && { copyOf }) })
     const before = this.store.test(id)
     // O último resultado era dos passos anteriores. Trocar o nome ou a pasta não muda o que o teste faz.
     const same = JSON.stringify([next.steps, next.examples]) === JSON.stringify([before.steps, before.examples ?? null])

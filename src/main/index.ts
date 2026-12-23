@@ -56,6 +56,8 @@ import { Trackers } from './trackers'
 import { Updater } from './updater'
 import { ProjectSecrets, Vault } from './vault'
 import { Projects } from './projects'
+import { installGit } from './git'
+import { Versions } from './versions'
 
 const DOCUMENTS = ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv']
 
@@ -285,9 +287,31 @@ async function createWindow(): Promise<void> {
     secrets: (project) => secrets.of(project),
     copies: join(app.getPath('userData'), 'codigo-substituido'),
     busy: () => (automation.busy || recorder().state ? 'Espere o teste, o agente ou a gravação terminar para trocar de projeto.' : null),
-    onChange: (view) => emit('project', view),
+    onChange: (view) => {
+      emit('project', view)
+      readVersions()
+    },
     onProblem: (text) => emit('notice', { ok: false, text }),
   })
+  const versions = new Versions({
+    project: () => store.project,
+    copies: join(app.getPath('userData'), 'mudancas-descartadas'),
+    busy: () => (automation.busy || recorder().state ? 'Espere o teste, o agente ou a gravação terminar para mexer nas versões.' : null),
+    reload: () => projects.refresh(),
+    onChange: (view) => emit('versions', view),
+  })
+  let reading: NodeJS.Timeout | undefined
+  /** Uma edição grava vários arquivos: a leitura espera a última e só depois procura novidades. */
+  function readVersions(): void {
+    clearTimeout(reading)
+    reading = setTimeout(() => {
+      versions
+        .refresh()
+        .then(() => versions.check(false))
+        .catch((error: unknown) => emit('notice', { ok: false, text: error instanceof Error ? error.message : String(error) }))
+    }, 300)
+  }
+  const checking = setInterval(readVersions, 5 * 60_000)
 
   const ide = new IdeServer(
     handshakeFile,
@@ -670,12 +694,59 @@ async function createWindow(): Promise<void> {
       return canceled || !filePaths[0] ? null : projects.open(filePaths[0])
     },
     closeProject: async () => projects.close(),
-    async revealProject() {
-      if (store.project) shell.showItemInFolder(join(store.project.folder.dir, 'package.json'))
+    async revealProject(file) {
+      if (store.project) shell.showItemInFolder(store.project.folder.locate(file ?? 'package.json'))
     },
+    projectCode: async (kind, id) => store.project?.folder.code(kind, id) ?? [],
     setProjectLogin: async (method) => projects.setLogin(method),
     keepProjectCode: async (kind, id) => projects.keepCode(kind, id),
     regenerateProjectCode: async (kind, id) => projects.regenerate(kind, id),
+    checkVersions: () => versions.check(true),
+    refreshVersions: async () => void (await versions.refresh()),
+    async installGit() {
+      await installGit()
+      await versions.refresh()
+    },
+    startVersions: () => versions.start(),
+    setVersionsAuthor: (name, email) => versions.setAuthor(String(name), String(email)),
+    async listChanges() {
+      const list = await versions.changes()
+      const numbers = new Map(store.tests().map(({ id }) => [store.project?.uidOf(id), id]))
+      return list.map((change) => ({ ...change, test: numbers.get(change.id) }))
+    },
+    saveVersion: (keys, message) => versions.save(keys, String(message)),
+    discardChanges: (keys) => versions.discard(keys),
+    listDiscarded: async () => versions.discarded(),
+    restoreDiscarded: (id) => versions.restoreDiscarded(id),
+    syncVersions: () => versions.sync(),
+    bringBranch: (name) => versions.bring(name),
+    concludeJoining: (choices) => versions.conclude(choices),
+    giveUpJoining: () => versions.giveUp(),
+    cancelVersions: async () => versions.cancel(),
+    listIncoming: () => versions.incoming(),
+    listOutgoing: () => versions.outgoing(),
+    listVersions: (limit) => versions.history(limit),
+    versionChanges: (sha) => versions.versionChanges(sha),
+    listBranches: () => versions.branches(),
+    branchChanges: (name) => versions.branchChanges(name),
+    createBranch: (name) => versions.createBranch(String(name)),
+    switchBranch: (name, carry) => versions.switchTo(name, carry === true),
+    linkBranch: (name, what, other) => versions.setLink(name, what === 'destino' ? 'destino' : 'origem', other),
+    async openNewRepository() {
+      const name = basename(store.project?.folder.dir ?? '')
+      await shell.openExternal(`https://github.com/new?name=${encodeURIComponent(name)}&visibility=private`)
+    },
+    previewPublish: (url) => versions.publishPreview(String(url)),
+    publishProject: (url) => versions.publish(String(url)),
+    requestReview: async () => shell.openExternal(await versions.pullRequest()),
+    testLineage: (id) => versions.lineage(id),
+    compareTestVersion: (id, sha) => versions.compareTest(id, sha),
+    async restoreTestVersion(id, sha) {
+      if (automation.busy) throw new Error('Espere o teste ou o agente terminar.')
+      store.updateTest(id, await versions.testAt(id, sha))
+      projects.refresh()
+      readVersions()
+    },
     listTests: async () => store.tests(),
     runTest: (id) => automation.runTest(id),
     testHistory: async () => store.testHistory(),
@@ -741,7 +812,7 @@ async function createWindow(): Promise<void> {
     },
     async duplicateTest(id) {
       const test = store.test(id)
-      return store.addTest({ ...test, name: `${test.name} (cópia)` })
+      return store.addTest({ ...test, name: `${test.name} (cópia)`, copyOf: id })
     },
     stopTest: async (id) => automation.stopTest(id),
     stopTests: async () => automation.stopTests(),
@@ -959,6 +1030,7 @@ async function createWindow(): Promise<void> {
   window.webContents.on('did-finish-load', () => {
     browser.emitPage()
     emit('project', projects.view)
+    emit('versions', versions.view)
     emit('update', updater.state)
     emit('agents', automation.agents)
     emit('recording', recorder().state)
@@ -969,6 +1041,9 @@ async function createWindow(): Promise<void> {
   })
   window.once('ready-to-show', () => window.show())
   window.on('closed', () => {
+    clearInterval(checking)
+    clearTimeout(reading)
+    versions.cancel()
     scheduler.stop()
     ide.stop()
     desk.stop()
@@ -980,7 +1055,10 @@ async function createWindow(): Promise<void> {
   })
 
   // Quem volta ao aplicativo pode ter mexido na pasta, e nem todo disco avisa.
-  window.on('focus', () => projects.refresh())
+  window.on('focus', () => {
+    projects.refresh()
+    readVersions()
+  })
   await browser.start()
   await ide.start()
   const problem = projects.start()

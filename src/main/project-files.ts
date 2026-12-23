@@ -51,11 +51,11 @@ import { slug } from './exporter'
 /** Versão do formato em `.sentinelqa`. */
 const FORMAT = 1
 const HOME = '.sentinelqa'
-const ROOT_FILE = `${HOME}/projeto.json`
+export const ROOT_FILE = `${HOME}/projeto.json`
 const LOGIN_FILE = 'tests/entrar.setup.ts'
 const ENV_FILE = '.env.example'
 const MAX_FILE = 5 * 1024 * 1024
-const DIRS = { teste: `${HOME}/testes`, tela: `${HOME}/telas`, fluxo: `${HOME}/fluxos`, suite: `${HOME}/suites` } as const
+export const DIRS = { teste: `${HOME}/testes`, tela: `${HOME}/telas`, fluxo: `${HOME}/fluxos`, suite: `${HOME}/suites` } as const
 type Kind = keyof typeof DIRS
 
 /** Onde ficam os valores secretos, fora da pasta. A chave junta o ambiente, ou vazio, e o nome do dado. */
@@ -82,7 +82,7 @@ export class EditedByHand extends Error {
 
 // ---- Texto dos arquivos ----
 
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 const clean = (text: string) => text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n')
 const SIGNATURE = /^(?:\/\/|#) Gerado pelo SentinelQA\. .*Assinatura: ([0-9a-f]{16})$/m
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16)
@@ -96,7 +96,7 @@ function sign(file: string, text: string): string {
   return `${line(file.endsWith('.ts') ? '//' : '#')}\n${text}`
 }
 
-function signatureOf(text: string): 'nenhuma' | 'certa' | 'alterada' {
+export function signatureOf(text: string): 'nenhuma' | 'certa' | 'alterada' {
   const match = SIGNATURE.exec(text)
   if (!match) return 'nenhuma'
   return hash(text.slice(0, match.index) + text.slice(match.index + match[0].length + 1)) === match[1] ? 'certa' : 'alterada'
@@ -113,14 +113,14 @@ const PLACE: Record<ItemKind, RegExp> = { teste: /^[a-z0-9-]+\/[a-z0-9-]+$/, tel
 const ID = /^[\w-]{1,64}$/
 
 /** Arquivos gerados de cada item. */
-function outputs(kind: ItemKind, place: string): string[] {
+export function outputs(kind: ItemKind, place: string): string[] {
   if (kind === 'tela') return [`pages/${place}.ts`]
   if (kind === 'fluxo') return [`flows/${place}.ts`]
   return [`tests/${place}.spec.ts`, `features/${place}.feature`]
 }
-const tableFile = (place: string) => `data/${place}.json`
+export const tableFile = (place: string) => `data/${place}.json`
 
-interface Parsed {
+export interface Parsed {
   state: ProjectState
   /** Onde está o código de cada item, pela identidade. */
   places: Map<string, string>
@@ -139,6 +139,8 @@ export class ProjectFolder {
       secrets: SecretValues
       /** Onde fica a cópia de um código alterado à mão que foi gerado de novo. */
       copies: string
+      /** Lê destes arquivos, como os de uma versão antiga, e não da pasta. */
+      files?: Map<string, string>
     },
   ) {}
 
@@ -182,6 +184,34 @@ export class ProjectFolder {
     const before = this.parse()
     this.save(change(structuredClone(before.state.content)), before)
     return this.read()
+  }
+
+  /** O que está na pasta, com o caminho do código de cada item e os itens que não puderam ser lidos. */
+  inspect(): Parsed {
+    return this.parse()
+  }
+
+  /** Gera de novo o código que não combina com os passos. O que foi escrito à mão só é trocado quando está em `force`. */
+  rebuild(force: Set<string>): ProjectState {
+    const before = this.parse()
+    // Sem nenhum arquivo a forçar, um código alterado à mão interromperia a gravação.
+    this.save(before.state.content, before, new Set([...force, ROOT_FILE]))
+    return this.read()
+  }
+
+  /** O código de um item como está na pasta. */
+  code(kind: ItemKind, id: string): { file: string; text: string }[] {
+    const place = this.parse().places.get(id)
+    if (!place) throw new Error('Este item não está mais no projeto.')
+    return outputs(kind, place).flatMap((file) => {
+      const text = this.text(file)
+      return text === null ? [] : [{ file, text }]
+    })
+  }
+
+  /** Caminho completo de um arquivo do projeto. */
+  locate(file: string): string {
+    return this.path(file)
   }
 
   /** O código passa a ser mantido pela pessoa, fora da edição visual. */
@@ -247,6 +277,8 @@ export class ProjectFolder {
   }
 
   private text(file: string): string | null {
+    const { files } = this.options
+    if (files) return files.has(file) ? clean(files.get(file)!) : null
     const path = this.path(file)
     const stat = statSync(path, { throwIfNoEntry: false })
     if (!stat) return null
@@ -265,12 +297,17 @@ export class ProjectFolder {
     }
   }
 
+  private names(dir: string): string[] {
+    const { files } = this.options
+    if (files) return [...files.keys()].flatMap((file) => (file.startsWith(`${dir}/`) ? [file.slice(dir.length + 1)] : []))
+    const path = this.path(dir)
+    return existsSync(path) ? readdirSync(path) : []
+  }
+
   private list(kind: Kind): { file: string; id: string }[] {
-    const path = this.path(DIRS[kind])
-    if (!existsSync(path)) return []
-    return readdirSync(path, { withFileTypes: true })
-      .filter((entry) => entry.name.endsWith('.json') && !entry.name.startsWith('.'))
-      .map(({ name }) => ({ file: `${DIRS[kind]}/${name}`, id: name.slice(0, -5) }))
+    return this.names(DIRS[kind])
+      .filter((name) => /^[^./][^/]*\.json$/.test(name))
+      .map((name) => ({ file: `${DIRS[kind]}/${name}`, id: name.slice(0, -5) }))
       .sort((a, b) => (a.id < b.id ? -1 : 1))
   }
 
@@ -386,7 +423,8 @@ export class ProjectFolder {
         },
         'teste',
       )
-      return { ...read, examples: table && checkExamples(table, read.steps), uid: id, ...manual(source) }
+      const copyOf = optional(string)(source['copiaDe'], 'copiaDe')
+      return { ...read, ...(copyOf ? { copyOf } : {}), examples: table && checkExamples(table, read.steps), uid: id, ...manual(source) }
     }).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.uid < b.uid ? -1 : 1))
     const suites = attempt(DIRS.suite, () =>
       checkSuites(
@@ -740,6 +778,7 @@ export class ProjectFolder {
       sessao: session ?? '',
       janela: size && { width: size.width, height: size.height },
       criadoEm: createdAt,
+      ...(test.copyOf ? { copiaDe: test.copyOf } : {}),
       ...code,
       ...(examples ? { colunas: examples.columns } : {}),
       passos: steps,

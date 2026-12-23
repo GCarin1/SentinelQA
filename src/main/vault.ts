@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import type { SecretId } from '../shared/connectors'
 
 /** A criptografia do sistema operacional. No Windows, a DPAPI do usuário atual. */
@@ -55,37 +55,45 @@ export class Vault {
 
 /** Guarda, com a mesma criptografia, as senhas dos dados de um projeto. Elas nunca vão para a pasta dele. */
 export class ProjectSecrets {
-  private values: Record<string, string>
+  /** Null enquanto o arquivo existe e não pôde ser lido. */
+  private values: Record<string, string> | null = null
 
   constructor(
     private file: string,
     private cipher: Cipher,
-  ) {
-    this.values = this.load()
-  }
+  ) {}
 
   /** Os valores de um projeto só. */
   of(project: string): { get(key: string): string; set(key: string, value: string): void } {
     const full = (key: string) => `${project}/${key}`
     return {
-      get: (key) => this.values[full(key)] ?? '',
+      get: (key) => this.load()?.[full(key)] ?? '',
       set: (key, value) => {
-        const { [full(key)]: _old, ...others } = this.values
+        const known = this.load()
+        const { [full(key)]: _old, ...others } = known ?? {}
         const next = value ? { ...others, [full(key)]: value } : others
-        if (value && !this.cipher.isEncryptionAvailable()) throw new Error('O sistema não oferece um cofre de credenciais, e a senha não será guardada sem criptografia.')
-        const text = JSON.stringify(next)
-        writeFileSync(this.file, this.cipher.isEncryptionAvailable() ? this.cipher.encryptString(text) : '', { mode: 0o600 })
+        if (!this.cipher.isEncryptionAvailable()) {
+          if (!value && known && !(full(key) in known)) return
+          throw new Error('O sistema não oferece um cofre de credenciais, e a senha não será guardada sem criptografia.')
+        }
+        const text = this.cipher.encryptString(JSON.stringify(next))
+        // O que não pôde ser lido pode ser de outra pessoa ou computador: fica ao lado, em vez de ser apagado.
+        if (!known) renameSync(this.file, `${this.file}-${Date.now()}`)
+        writeFileSync(this.file, text, { mode: 0o600 })
         this.values = next
       },
     }
   }
 
-  private load(): Record<string, string> {
+  private load(): Record<string, string> | null {
+    if (this.values) return this.values
+    if (!existsSync(this.file)) return (this.values = {})
     try {
       const saved: unknown = JSON.parse(this.cipher.decryptString(readFileSync(this.file)))
-      return saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, string>) : {}
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) this.values = saved as Record<string, string>
     } catch {
-      return {} // Ainda não existe, ou veio de outro computador: a pessoa preenche de novo.
+      // Tenta de novo na próxima vez: o cofre do sistema pode ainda não ter aberto.
     }
+    return this.values
   }
 }

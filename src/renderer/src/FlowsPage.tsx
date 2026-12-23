@@ -4,9 +4,10 @@ import { dataNames } from '../../shared/data'
 import type { Method } from '../../shared/methods'
 import { withoutDocuments } from '../../shared/documents'
 import { gherkinLines, isAppStep, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
-import type { Settings } from '../../shared/types'
+import type { ProjectView, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { codeState, ProjectCode } from './ProjectCode'
 import { StepEditor } from './StepEditor'
 import { canLeave } from './unsaved'
 import { confirmAction } from './ui/Dialog'
@@ -16,6 +17,7 @@ interface Props {
   methods: Method[]
   tests: TestCase[]
   settings: Settings
+  project: ProjectView | null
   /** Há testes em execução: os fluxos esperam. */
   busy: boolean
   /** Botões que alternam entre as partes do projeto. */
@@ -25,7 +27,7 @@ interface Props {
   openTest: (id: number) => void
 }
 
-export function FlowsPage({ methods, tests, settings, busy, views, notify, reload, openTest }: Props) {
+export function FlowsPage({ methods, tests, settings, project, busy, views, notify, reload, openTest }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const method = methods.find(({ name }) => name === selected) ?? methods[0]!
   const usersOf = (name: string) => tests.filter(({ steps }) => steps.some((step) => step.action === 'usar' && step.method === name))
@@ -64,6 +66,7 @@ export function FlowsPage({ methods, tests, settings, busy, views, notify, reloa
           method={method}
           users={usersOf(method.name)}
           settings={settings}
+          project={project}
           busy={busy}
           notify={notify}
           openTest={openTest}
@@ -79,15 +82,17 @@ export function FlowsPage({ methods, tests, settings, busy, views, notify, reloa
 
 const usage = (count: number) => (count === 0 ? 'sem uso' : count === 1 ? 'usado em 1 teste' : `usado em ${count} testes`)
 
-interface DetailProps extends Pick<Props, 'settings' | 'busy' | 'notify' | 'openTest'> {
+interface DetailProps extends Pick<Props, 'settings' | 'project' | 'busy' | 'notify' | 'openTest'> {
   method: Method
   users: TestCase[]
   changed: (name: string | null) => Promise<void>
 }
 
-function MethodDetail({ method, users, settings, busy, notify, openTest, changed }: DetailProps) {
+function MethodDetail({ method, users, settings, project, busy, notify, openTest, changed }: DetailProps) {
   const [name, setName] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const state = codeState(project, (item) => item.kind === 'fluxo' && item.name === method.name)
+  const locked = busy || state !== null
   const [showCode, setShowCode] = useState(false)
   const names = dataNames(settings.environments, settings.data)
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O método guarda e usa o valor real.
@@ -153,10 +158,10 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
           </form>
         )}
         <div className="row wrap">
-          <button disabled={busy || editing} onClick={() => setEditing(true)}>
+          <button disabled={locked || editing} onClick={() => setEditing(true)}>
             <ListOrdered size={14} aria-hidden /> Editar passos
           </button>
-          <button disabled={busy || editing} onClick={() => setName(method.name)}>
+          <button disabled={locked || editing} onClick={() => setName(method.name)}>
             <Pencil size={14} aria-hidden /> Renomear
           </button>
           {!onApp && (
@@ -171,11 +176,28 @@ function MethodDetail({ method, users, settings, busy, notify, openTest, changed
               <Copy size={14} aria-hidden /> Copiar
             </button>
           )}
-          <button disabled={busy || editing} onClick={() => void undo()}>
+          <button disabled={locked || editing} onClick={() => void undo()}>
             <Undo2 size={14} aria-hidden /> Desfazer
           </button>
         </div>
       </header>
+      {state && <ProjectCode state={state} notify={notify} />}
+      {project && (project.login === method.name || project.logins.includes(method.name)) && (
+        <div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={project.login === method.name}
+              disabled={busy}
+              onChange={({ target }) => void sentinel.setProjectLogin(target.checked ? method.name : null).catch(fail)}
+            />
+            Entrar no sistema uma vez, com este fluxo
+          </label>
+          <p className="hint under-check">
+            No projeto Playwright, o login é feito antes dos testes e vale para todos. Desmarque se cada teste deve entrar por conta própria.
+          </p>
+        </div>
+      )}
       {editing ? (
         <StepEditor
           steps={method.steps}

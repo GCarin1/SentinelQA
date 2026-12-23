@@ -19,6 +19,8 @@ import {
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { codeState, ProjectCode } from './ProjectCode'
+import type { ProjectView } from '../../shared/types'
 import { Badge, type Tone } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
@@ -40,6 +42,7 @@ interface Props {
   /** Há testes em execução: as telas esperam. */
   busy: boolean
   views: ReactNode
+  project: ProjectView | null
   place: ScreenPlace
   setPlace: (place: ScreenPlace) => void
   reload: () => Promise<void>
@@ -52,7 +55,21 @@ interface Props {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-export function ScreensPage({ screens, setScreens, tests, methods, busy, views, place, setPlace, reload, pick, show, notify }: Props) {
+export function ScreensPage({
+  screens,
+  setScreens,
+  tests,
+  methods,
+  busy,
+  views,
+  project,
+  place,
+  setPlace,
+  reload,
+  pick,
+  show,
+  notify,
+}: Props) {
   const [search, setSearch] = useState('')
   /** Escolha aberta: o que os testes já usam ou o que há na página aberta. */
   const [choosing, setChoosing] = useState<{ from: 'testes' | 'pagina'; title: string; proposals: ScreenProposal[] } | null>(null)
@@ -64,6 +81,7 @@ export function ScreensPage({ screens, setScreens, tests, methods, busy, views, 
   const wanted = plain(search.trim())
   const listed = screens.filter(({ name, elements }) => plain([name, ...elements.map((item) => item.name)].join(' ')).includes(wanted))
   const screen = listed.find(({ id }) => id === place.screen) ?? listed[0]
+  const code = codeState(project, (item) => item.kind === 'tela' && item.id === screen?.id)
   const element = screen?.elements.find(({ id }) => id === place.element)
   const act = async (work: () => Promise<void>) => {
     setWorking(true)
@@ -260,7 +278,8 @@ export function ScreensPage({ screens, setScreens, tests, methods, busy, views, 
               screen={screen}
               selected={element?.id ?? null}
               uses={uses}
-              busy={busy || working}
+              code={code && <ProjectCode state={code} notify={notify} />}
+              busy={busy || working || code !== null}
               select={(id) => setPlace({ screen: screen.id, element: id })}
               check={() => act(async () => setScreens(await sentinel.checkScreen(screen.id)))}
               grab={() => fromPage(screen)}
@@ -274,7 +293,7 @@ export function ScreensPage({ screens, setScreens, tests, methods, busy, views, 
               key={element.id}
               element={element}
               use={uses.get(element.id)}
-              busy={busy || working}
+              busy={busy || working || code !== null}
               close={() => setPlace({ screen: screen.id, element: null })}
               save={(next) =>
                 act(async () => {
@@ -316,6 +335,8 @@ interface DetailProps {
   screen: SiteScreen
   selected: string | null
   uses: Map<string, ElementUse>
+  /** Aviso sobre o código da tela, quando ela não pode ser editada. */
+  code: ReactNode
   busy: boolean
   select: (id: string) => void
   check: () => Promise<void>
@@ -325,7 +346,7 @@ interface DetailProps {
   repick: (element: ScreenElement) => void
 }
 
-function ScreenDetail({ screen, selected, uses, busy, select, check, grab, save, remove, repick }: DetailProps) {
+function ScreenDetail({ screen, selected, uses, code, busy, select, check, grab, save, remove, repick }: DetailProps) {
   const [renaming, setRenaming] = useState<{ name: string; url: string } | null>(null)
   const missing = screen.elements.find(({ status }) => status === 'nao-achado')
   return (
@@ -386,6 +407,7 @@ function ScreenDetail({ screen, selected, uses, busy, select, check, grab, save,
           </Menu>
         </header>
       )}
+      {code}
       {missing && (
         <div className="note error">
           <TriangleAlert size={16} aria-hidden />

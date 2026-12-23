@@ -13,6 +13,6 @@ archives the change and updates the index, so those are not boxes here.
 - [x] Projeto gerado compila e passa no Playwright Test
   Files: src/shared/**, src/main/**, test/**, package.json, package-lock.json
   Verify: xvfb-run -a npx vitest run test/e2e-project-run.test.ts
-- [ ] Projeto como origem dos testes: abrir, salvar, acompanhar a pasta e tratar edição à mão, com a interface e o README
+- [x] Projeto como origem dos testes: abrir, salvar, acompanhar a pasta e tratar edição à mão, com a interface e o README
   Files: src/renderer/src/**, src/main/**, src/shared/**, src/preload/index.ts, test/**, README.md, .doctrina/product.md
   Verify: xvfb-run -a npx vitest run test/e2e-project.test.ts test/e2e-organize.test.ts

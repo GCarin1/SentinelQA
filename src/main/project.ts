@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -10,6 +11,7 @@ import { ProjectFolder, type ProjectState } from './project-files'
 
 const WATCHED = ['.sentinelqa', 'data', 'tests', 'features', 'pages', 'flows']
 
+const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 const contentOf = ({ steps, examples }: Pick<TestCase, 'steps' | 'examples'>) => JSON.stringify([steps, examples ?? null])
 
 /**
@@ -22,6 +24,8 @@ export class OpenProject {
   private draft: ProjectContent | null = null
   private watchers: FSWatcher[] = []
   private timer: NodeJS.Timeout | null = null
+  /** Por que a pasta não pode ser gravada agora, ou null. */
+  hold: string | null = null
   private numbers = new Map<string, { id: number; lastRun: TestRun | null }>()
 
   constructor(
@@ -38,6 +42,7 @@ export class OpenProject {
 
   /** Lê a pasta de novo. Devolve false quando nada mudou. */
   refresh(): boolean {
+    if (this.hold) return false
     const next = this.folder.read()
     if (JSON.stringify(next) === JSON.stringify(this.state)) return false
     this.state = next
@@ -53,6 +58,7 @@ export class OpenProject {
   /** As mudanças de `work` vão para a pasta de uma vez, ou nenhuma vai. */
   commit(work: () => void): void {
     if (this.draft) return work()
+    if (this.hold) throw new Error(this.hold)
     // Parte do que está na pasta agora, e não do que foi lido antes.
     this.refresh()
     this.draft = structuredClone(this.state.content)
@@ -93,7 +99,12 @@ export class OpenProject {
       let lastRun = JSON.parse(row.last_run) as TestRun | null
       if (row.steps !== steps) {
         // Mudou fora do aplicativo: o último resultado era dos passos anteriores.
-        if (!kept) lastRun = null
+        if (!kept) {
+          // Na volta a uma branch, os passos voltam a ser os de antes, e o resultado deles também.
+          this.db.prepare('INSERT OR REPLACE INTO step_results (test, steps, last_run) VALUES (?, ?, ?)').run(row.id, digest(row.steps), row.last_run)
+          const old = this.db.prepare('SELECT last_run FROM step_results WHERE test = ? AND steps = ?').get(row.id, digest(steps)) as { last_run: string } | undefined
+          lastRun = old ? (JSON.parse(old.last_run) as TestRun | null) : null
+        }
         this.db.prepare('UPDATE tests SET steps = ?, last_run = ? WHERE id = ?').run(steps, JSON.stringify(lastRun), row.id)
       }
       this.numbers.set(test.uid, { id: row.id, lastRun })
@@ -163,10 +174,12 @@ export class OpenProject {
   }
 
   keepCode(kind: ItemKind, id: string): void {
+    if (this.hold) throw new Error(this.hold)
     this.adopt(this.folder.keepCode(kind, id))
   }
 
   regenerate(kind: ItemKind, id: string): string {
+    if (this.hold) throw new Error(this.hold)
     const { state, copy } = this.folder.regenerate(kind, id)
     this.adopt(state)
     return copy

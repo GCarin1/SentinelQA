@@ -14,7 +14,6 @@ import { isTestVersion, type UpdateChannel } from '../../shared/version'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { ContextSettings } from './ContextSettings'
-import { EnvironmentSettings } from './EnvironmentSettings'
 import { checkConnectors } from './AiSelect'
 import { IdeSettings } from './IdeSettings'
 import { UpdateButton } from './UpdateBar'
@@ -50,6 +49,8 @@ const SECTIONS = [
 ] as const
 
 interface Props {
+  /** Abre a parte Dados da página Testes. */
+  openData: () => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   /** Relê o que mudou fora desta tela, como um perfil importado. */
@@ -58,7 +59,7 @@ interface Props {
   notify: (notice: Notice | null) => void
 }
 
-export function SettingsPage({ settings, save, reload, update, notify }: Props) {
+export function SettingsPage({ openData, settings, save, reload, update, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
@@ -195,7 +196,15 @@ export function SettingsPage({ settings, save, reload, update, notify }: Props) 
             <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>
         )}
-        {section === 'ambientes' && <EnvironmentSettings settings={settings} save={save} notify={notify} />}
+        {section === 'ambientes' && (
+          <section>
+            <h2>Ambientes de teste</h2>
+            <p className="hint">
+              Os endereços do sistema, as senhas e os outros valores que os testes usam ficam na página Testes, na parte Dados.
+            </p>
+            <button onClick={openData}>Abrir os dados dos testes</button>
+          </section>
+        )}
         {section === 'destinos' && (
           <TrackerSettings
             settings={settings}

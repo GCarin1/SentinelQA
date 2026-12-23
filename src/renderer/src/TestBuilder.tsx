@@ -18,6 +18,7 @@ import {
   Plus,
   Search,
   Trash2,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -35,12 +36,13 @@ import { parseTags } from '../../shared/tags'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { formOf, insert, insertElement, isDirty, placeOf, stepsOf, type Building } from './building'
+import { editTest, formOf, insert, insertElement, isDirty, placeOf, stepsOf, type Building } from './building'
 import { codeOf } from './code'
 import { ExamplesEditor } from './ExamplesEditor'
 import { APP_STEPS, NEW_STEPS } from './StepEditor'
 import { ElementFields, isElementStep, StepFields } from './StepFields'
 import { canLeave } from './unsaved'
+import { VersionChoice } from './VersionChoice'
 import { Badge } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { GherkinLine } from './ui/Gherkin'
@@ -62,13 +64,29 @@ interface Props {
   settings: Settings
   /** Há testes em execução ou uma gravação. */
   busy: boolean
+  /** O teste vai para a pasta do projeto aberto. */
+  inProject: boolean
   notify: (notice: Notice | null) => void
 }
 
 const CHECKS = ['ver-texto', 'nao-ver-texto']
 const ACTION_LABEL = { clicar: 'Clicar', preencher: 'Preencher', selecionar: 'Selecionar', 'ver-elemento': 'Conferir' }
 
-export function TestBuilder({ building, change, close, saved, record, pick, tests, methods, screens, settings, busy, notify }: Props) {
+export function TestBuilder({
+  building,
+  change,
+  close,
+  saved,
+  record,
+  pick,
+  tests,
+  methods,
+  screens,
+  settings,
+  busy,
+  inProject,
+  notify,
+}: Props) {
   const [showCode, setShowCode] = useState(false)
   const [saving, setSaving] = useState(false)
   const [docs, setDocs] = useState<KnowledgeDoc[]>([])
@@ -76,6 +94,11 @@ export function TestBuilder({ building, change, close, saved, record, pick, test
   useEffect(() => void sentinel.listKnowledge().then(setDocs, () => {}), [])
   const steps = stepsOf(building)
   const dirty = isDirty(building)
+  /** Como o teste está gravado agora, quando alguém o mudou depois que esta edição começou. */
+  const stored = building.id === null ? null : (tests.find(({ id }) => id === building.id) ?? null)
+  const changed = stored && editTest(stored).saved !== building.saved ? stored : null
+  const gone = building.id !== null && !stored
+  const [choosing, setChoosing] = useState(false)
   const app = isAppTest({ steps }, methods)
   const { items, open, examples } = building
   const at = placeOf(building)
@@ -119,258 +142,291 @@ export function TestBuilder({ building, change, close, saved, record, pick, test
   }
 
   return (
-    <form
-      className="register builder"
-      aria-label="Construtor de teste"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save(false)
-      }}
-    >
-      <header className="register-head">
-        <div className="row">
-          <button
-            type="button"
-            className="icon"
-            aria-label="Voltar aos testes"
-            title="Voltar aos testes"
-            onClick={() => void canLeave().then((yes) => yes && close())}
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <h2>{building.id === null ? 'Novo teste' : `Teste ${building.id}`}</h2>
-          {dirty && (
-            <Badge tone="aviso" icon={CircleDot}>
-              Não salvo
-            </Badge>
-          )}
-          <div className="spacer" />
-          {!app && (
-            <button type="button" aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-              <Code size={14} aria-hidden /> {showCode ? 'Ver passos' : 'Ver código'}
+    <>
+      <form
+        className="register builder"
+        aria-label="Construtor de teste"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(false)
+        }}
+      >
+        <header className="register-head">
+          <div className="row">
+            <button
+              type="button"
+              className="icon"
+              aria-label="Voltar aos testes"
+              title="Voltar aos testes"
+              onClick={() => void canLeave().then((yes) => yes && close())}
+            >
+              <ArrowLeft size={16} />
             </button>
-          )}
-          {!app && (
-            <button type="button" disabled={busy} title="Continua o teste usando o site, a partir do passo aberto" onClick={record}>
-              <CircleDot size={14} aria-hidden /> Gravar daqui
-            </button>
-          )}
-          <button type="button" disabled={busy || saving} onClick={() => void save(true)}>
-            <Play size={14} aria-hidden /> Salvar e executar
-          </button>
-        </div>
-        <div className="org">
-          <label className="wide">
-            Cenário
-            <input
-              autoFocus={building.id === null && !building.name}
-              placeholder="O que este teste mostra"
-              value={building.name}
-              onChange={({ target }) => change({ ...building, name: target.value })}
-            />
-          </label>
-          <label>
-            Funcionalidade
-            <input list={`${lists}-f`} value={building.feature} onChange={({ target }) => change({ ...building, feature: target.value })} />
-          </label>
-          <label>
-            Pasta
-            <input
-              list={`${lists}-p`}
-              placeholder="Compras/Cupons"
-              value={building.folder}
-              onChange={({ target }) => change({ ...building, folder: target.value })}
-            />
-          </label>
-          <label>
-            Etiquetas
-            <input
-              placeholder="fumaça, regressão"
-              title={suites.length ? `Entra em: ${suites.map(({ name }) => name).join(', ')}` : 'As suítes são formadas pelas etiquetas'}
-              value={building.tags}
-              onChange={({ target }) => change({ ...building, tags: target.value })}
-            />
-          </label>
-          {(rules.length > 0 || building.covers.length > 0) && (
-            <label>
-              Regra que confere
-              <select
-                value=""
-                onChange={({ target }) => {
-                  const rule = rules[Number(target.value)]
-                  if (rule) change({ ...building, covers: [...building.covers, rule] })
-                }}
-              >
-                <option value="">
-                  {building.covers.length ? `${building.covers.length} escolhida${building.covers.length > 1 ? 's' : ''}` : 'Nenhuma'}
-                </option>
-                {rules.map((item, index) =>
-                  building.covers.some(({ doc, rule }) => doc === item.doc && rule === item.rule) ? null : (
-                    <option key={index} value={index}>
-                      {item.rule}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
-          )}
-          <datalist id={`${lists}-f`}>
-            {[...new Set(tests.map(({ feature }) => feature))].map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-          <datalist id={`${lists}-p`}>
-            {[...new Set(tests.flatMap(({ folder }) => folder || []))].map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </div>
-        {building.covers.length > 0 && (
-          <ul className="tags" aria-label="Regras que o teste confere">
-            {building.covers.map((item) => (
-              <li key={`${item.doc} ${item.rule}`} title={item.doc}>
-                <span>{item.rule}</span>
-                <button
-                  type="button"
-                  aria-label={`Desligar da regra ${item.rule}`}
-                  onClick={() => change({ ...building, covers: building.covers.filter((cover) => cover !== item) })}
-                >
-                  <X size={12} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </header>
-      <div className={app ? 'build app-test' : 'build'}>
-        <div className="work">
-          <div className="scroll pane">
-            {showCode ? (
-              <pre className="code">
-                {codeOf(
-                  { feature: building.feature, name: building.name, steps, examples, tags, viewport: null },
-                  methods,
-                  names,
-                  settings.mask,
-                )}
-              </pre>
-            ) : (
-              <>
-                <StepCards
-                  building={building}
-                  change={change}
-                  methods={methods}
-                  screens={screens}
-                  names={[...columns, ...names]}
-                  mask={settings.mask}
-                />
-                {items.length === 0 && (
-                  <div className="first-step">
-                    <p className="hint">Nenhum passo ainda. Um teste começa abrindo uma página do sistema.</p>
-                    <button type="button" onClick={() => add({ action: 'abrir', url: settings.lastUrl })}>
-                      <Globe size={14} aria-hidden /> {settings.lastUrl ? `Começar em ${settings.lastUrl}` : 'Começar por um endereço'}
-                    </button>
-                  </div>
-                )}
-                <section className="examples-box" aria-label="Exemplos">
-                  <div className="row">
-                    <h3>Exemplos</h3>
-                    <small>
-                      O teste roda uma vez por linha. Escreva o nome da coluna entre {'< >'} no valor de um passo
-                      {names.length > 0 && `, que também pode usar: ${names.map((name) => `<${name}>`).join(', ')}`}.
-                    </small>
-                    <div className="spacer" />
-                    {examples ? (
-                      <button type="button" className="link" onClick={() => change({ ...building, examples: null })}>
-                        Tirar exemplos
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => change({ ...building, examples: { columns: [''], rows: [['']] } })}
-                      >
-                        Usar exemplos
-                      </button>
-                    )}
-                  </div>
-                  {examples && (
-                    <ExamplesEditor
-                      examples={examples}
-                      hidden={secretColumns({ steps, examples })}
-                      change={(table) => change({ ...building, examples: table })}
-                    />
-                  )}
-                </section>
-              </>
+            <h2>{building.id === null ? 'Novo teste' : `Teste ${building.id}`}</h2>
+            {dirty && (
+              <Badge tone="aviso" icon={CircleDot}>
+                Não salvo
+              </Badge>
             )}
-          </div>
-          <div
-            className="adds"
-            role="group"
-            aria-label={items.length === 0 ? 'Acrescentar o primeiro passo' : `Acrescentar depois do passo ${at}`}
-          >
-            <span className="hint">{items.length === 0 ? 'Acrescentar o primeiro passo' : `Acrescentar depois do passo ${at}`}</span>
+            <div className="spacer" />
             {!app && (
-              <button type="button" onClick={() => add({ action: 'clicar', target: { label: '', selectors: [] } })}>
-                <MousePointerClick size={14} aria-hidden /> Ação
+              <button type="button" aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+                <Code size={14} aria-hidden /> {showCode ? 'Ver passos' : 'Ver código'}
               </button>
             )}
-            <Menu label="Conferência" icon={<CheckCheck size={14} aria-hidden />}>
-              <MenuItem onClick={() => add({ action: 'ver-texto', value: '' })}>Um texto aparece</MenuItem>
-              <MenuItem onClick={() => add({ action: 'nao-ver-texto', value: '' })}>Um texto não aparece</MenuItem>
-              {!app && (
-                <MenuItem onClick={() => add({ action: 'ver-elemento', target: { label: '', selectors: [] } })}>
-                  Um elemento aparece
-                </MenuItem>
-              )}
-            </Menu>
-            {flows.length > 0 && (
-              <Menu label="Fluxo" icon={<Blocks size={14} aria-hidden />}>
-                {flows.map(({ name, params }) => (
-                  <MenuItem
-                    key={name}
-                    onClick={() => add(callMethod(methods, name, Object.fromEntries(params.map((param) => [param, '']))))}
+            {!app && (
+              <button type="button" disabled={busy} title="Continua o teste usando o site, a partir do passo aberto" onClick={record}>
+                <CircleDot size={14} aria-hidden /> Gravar daqui
+              </button>
+            )}
+            <button type="button" disabled={busy || saving || changed !== null || gone} onClick={() => void save(true)}>
+              <Play size={14} aria-hidden /> Salvar e executar
+            </button>
+          </div>
+          <div className="org">
+            <label className="wide">
+              Cenário
+              <input
+                autoFocus={building.id === null && !building.name}
+                placeholder="O que este teste mostra"
+                value={building.name}
+                onChange={({ target }) => change({ ...building, name: target.value })}
+              />
+            </label>
+            <label>
+              Funcionalidade
+              <input
+                list={`${lists}-f`}
+                value={building.feature}
+                onChange={({ target }) => change({ ...building, feature: target.value })}
+              />
+            </label>
+            <label>
+              Pasta
+              <input
+                list={`${lists}-p`}
+                placeholder="Compras/Cupons"
+                value={building.folder}
+                onChange={({ target }) => change({ ...building, folder: target.value })}
+              />
+            </label>
+            <label>
+              Etiquetas
+              <input
+                placeholder="fumaça, regressão"
+                title={suites.length ? `Entra em: ${suites.map(({ name }) => name).join(', ')}` : 'As suítes são formadas pelas etiquetas'}
+                value={building.tags}
+                onChange={({ target }) => change({ ...building, tags: target.value })}
+              />
+            </label>
+            {(rules.length > 0 || building.covers.length > 0) && (
+              <label>
+                Regra que confere
+                <select
+                  value=""
+                  onChange={({ target }) => {
+                    const rule = rules[Number(target.value)]
+                    if (rule) change({ ...building, covers: [...building.covers, rule] })
+                  }}
+                >
+                  <option value="">
+                    {building.covers.length ? `${building.covers.length} escolhida${building.covers.length > 1 ? 's' : ''}` : 'Nenhuma'}
+                  </option>
+                  {rules.map((item, index) =>
+                    building.covers.some(({ doc, rule }) => doc === item.doc && rule === item.rule) ? null : (
+                      <option key={index} value={index}>
+                        {item.rule}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </label>
+            )}
+            <datalist id={`${lists}-f`}>
+              {[...new Set(tests.map(({ feature }) => feature))].map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <datalist id={`${lists}-p`}>
+              {[...new Set(tests.flatMap(({ folder }) => folder || []))].map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+          {building.covers.length > 0 && (
+            <ul className="tags" aria-label="Regras que o teste confere">
+              {building.covers.map((item) => (
+                <li key={`${item.doc} ${item.rule}`} title={item.doc}>
+                  <span>{item.rule}</span>
+                  <button
+                    type="button"
+                    aria-label={`Desligar da regra ${item.rule}`}
+                    onClick={() => change({ ...building, covers: building.covers.filter((cover) => cover !== item) })}
                   >
-                    {name}
+                    <X size={12} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(changed || gone) && (
+            <div className="changed-bar" role="status">
+              <TriangleAlert size={16} aria-hidden />
+              <div>
+                <strong>{gone ? 'Este teste foi apagado enquanto você editava' : 'Este teste mudou enquanto você editava'}</strong>
+                <small>
+                  Sua edição continua aqui. {gone ? 'Você pode guardá-la como um teste novo.' : 'Escolha qual versão fica antes de salvar.'}
+                </small>
+              </div>
+              {gone ? (
+                <button type="button" onClick={() => change({ ...building, id: null, saved: '' })}>
+                  Continuar como teste novo
+                </button>
+              ) : (
+                <button type="button" onClick={() => setChoosing(true)}>
+                  Comparar e escolher
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+        <div className={app ? 'build app-test' : 'build'}>
+          <div className="work">
+            <div className="scroll pane">
+              {showCode ? (
+                <pre className="code">
+                  {codeOf(
+                    { feature: building.feature, name: building.name, steps, examples, tags, viewport: null },
+                    methods,
+                    names,
+                    settings.mask,
+                  )}
+                </pre>
+              ) : (
+                <>
+                  <StepCards
+                    building={building}
+                    change={change}
+                    methods={methods}
+                    screens={screens}
+                    names={[...columns, ...names]}
+                    mask={settings.mask}
+                  />
+                  {items.length === 0 && (
+                    <div className="first-step">
+                      <p className="hint">Nenhum passo ainda. Um teste começa abrindo uma página do sistema.</p>
+                      <button type="button" onClick={() => add({ action: 'abrir', url: settings.lastUrl })}>
+                        <Globe size={14} aria-hidden /> {settings.lastUrl ? `Começar em ${settings.lastUrl}` : 'Começar por um endereço'}
+                      </button>
+                    </div>
+                  )}
+                  <section className="examples-box" aria-label="Exemplos">
+                    <div className="row">
+                      <h3>Exemplos</h3>
+                      <small>
+                        O teste roda uma vez por linha. Escreva o nome da coluna entre {'< >'} no valor de um passo
+                        {names.length > 0 && `, que também pode usar: ${names.map((name) => `<${name}>`).join(', ')}`}.
+                      </small>
+                      <div className="spacer" />
+                      {examples ? (
+                        <button type="button" className="link" onClick={() => change({ ...building, examples: null })}>
+                          Tirar exemplos
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => change({ ...building, examples: { columns: [''], rows: [['']] } })}
+                        >
+                          Usar exemplos
+                        </button>
+                      )}
+                    </div>
+                    {examples && (
+                      <ExamplesEditor
+                        examples={examples}
+                        hidden={secretColumns({ steps, examples })}
+                        change={(table) => change({ ...building, examples: table })}
+                      />
+                    )}
+                  </section>
+                </>
+              )}
+            </div>
+            <div
+              className="adds"
+              role="group"
+              aria-label={items.length === 0 ? 'Acrescentar o primeiro passo' : `Acrescentar depois do passo ${at}`}
+            >
+              <span className="hint">{items.length === 0 ? 'Acrescentar o primeiro passo' : `Acrescentar depois do passo ${at}`}</span>
+              {!app && (
+                <button type="button" onClick={() => add({ action: 'clicar', target: { label: '', selectors: [] } })}>
+                  <MousePointerClick size={14} aria-hidden /> Ação
+                </button>
+              )}
+              <Menu label="Conferência" icon={<CheckCheck size={14} aria-hidden />}>
+                <MenuItem onClick={() => add({ action: 'ver-texto', value: '' })}>Um texto aparece</MenuItem>
+                <MenuItem onClick={() => add({ action: 'nao-ver-texto', value: '' })}>Um texto não aparece</MenuItem>
+                {!app && (
+                  <MenuItem onClick={() => add({ action: 'ver-elemento', target: { label: '', selectors: [] } })}>
+                    Um elemento aparece
+                  </MenuItem>
+                )}
+              </Menu>
+              {flows.length > 0 && (
+                <Menu label="Fluxo" icon={<Blocks size={14} aria-hidden />}>
+                  {flows.map(({ name, params }) => (
+                    <MenuItem
+                      key={name}
+                      onClick={() => add(callMethod(methods, name, Object.fromEntries(params.map((param) => [param, '']))))}
+                    >
+                      {name}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              )}
+              <Menu label="Mais" icon={<Plus size={14} aria-hidden />}>
+                {others.map(({ label, step }) => (
+                  <MenuItem key={label} onClick={() => add(step)}>
+                    {label}
                   </MenuItem>
                 ))}
               </Menu>
-            )}
-            <Menu label="Mais" icon={<Plus size={14} aria-hidden />}>
-              {others.map(({ label, step }) => (
-                <MenuItem key={label} onClick={() => add(step)}>
-                  {label}
-                </MenuItem>
-              ))}
-            </Menu>
+            </div>
+            <footer className="foot">
+              <button className="primary" disabled={saving || changed !== null || gone || (building.id !== null && !dirty)}>
+                Salvar teste
+              </button>
+              <button type="button" onClick={() => void canLeave().then((yes) => yes && close())}>
+                Cancelar
+              </button>
+              <span className="hint">
+                {changed || gone
+                  ? 'Salvar volta depois da escolha acima.'
+                  : building.id !== null && dirty
+                    ? 'Mudar os passos apaga o último resultado, que era do teste anterior.'
+                    : inProject
+                      ? 'O teste é gravado na pasta do projeto.'
+                      : 'O teste fica neste computador.'}
+              </span>
+            </footer>
           </div>
-          <footer className="foot">
-            <button className="primary" disabled={saving || (building.id !== null && !dirty)}>
-              Salvar teste
-            </button>
-            <button type="button" onClick={() => void canLeave().then((yes) => yes && close())}>
-              Cancelar
-            </button>
-            <span className="hint">
-              {building.id !== null && dirty
-                ? 'Mudar os passos apaga o último resultado, que era do teste anterior.'
-                : 'O teste fica neste computador.'}
-            </span>
-          </footer>
+          {!app && (
+            <Catalog
+              screens={screens}
+              used={items.find(({ key }) => key === open)?.step}
+              next={at + 1}
+              busy={busy}
+              choose={(element) => change(insertElement(building, element))}
+              pick={pick}
+            />
+          )}
         </div>
-        {!app && (
-          <Catalog
-            screens={screens}
-            used={items.find(({ key }) => key === open)?.step}
-            next={at + 1}
-            busy={busy}
-            choose={(element) => change(insertElement(building, element))}
-            pick={pick}
-          />
-        )}
-      </div>
-    </form>
+      </form>
+      {changed && choosing && (
+        <VersionChoice building={building} test={changed} change={change} close={() => setChoosing(false)} notify={notify} />
+      )}
+    </>
   )
 }
 

@@ -29,19 +29,22 @@ import type { PastRun } from '../../shared/history'
 import { describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
+import { codeState, ProjectCode } from './ProjectCode'
 import { ScreenChanges } from './ScreenChanges'
 import { AiSelect, usualAi } from './AiSelect'
 import { FolderForm } from './FolderForm'
 import { codeOf } from './code'
 import { TestHistory } from './TestHistory'
+import { LineageTab } from './LineageTab'
 import { testStatus, type Props as PageProps } from './TestsPage'
 import { Badge, StatusIcon } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { GherkinLine } from './ui/Gherkin'
 import { Menu, MenuItem } from './ui/Menu'
+import { Tabs } from './ui/Tabs'
 import { Zoom } from './ui/Zoom'
 
-interface Props extends Pick<PageProps, 'progress' | 'settings' | 'save' | 'notify'> {
+interface Props extends Pick<PageProps, 'project' | 'versions' | 'openVersions' | 'progress' | 'settings' | 'save' | 'notify'> {
   test: TestCase
   methods: Method[]
   history: PastRun[]
@@ -78,6 +81,9 @@ export function TestDetail({
   screenRevision,
   watch,
   close,
+  project,
+  versions,
+  openVersions,
   progress,
   settings,
   save,
@@ -96,6 +102,8 @@ export function TestDetail({
   const running = current !== undefined && !repairing
   const busy = current !== undefined || repairing
   const { lastRun, examples } = test
+  /** O código do teste não segue os passos: foi alterado, ou é mantido por uma pessoa. */
+  const code = codeState(project, (item) => item.kind === 'teste' && item.test === test.id)
   const names = dataNames(settings.environments, settings.data)
   const hidden = secretColumns(test)
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O teste guarda e usa o valor real.
@@ -127,183 +135,10 @@ export function TestDetail({
     if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
   }
 
-  return (
-    <section className="bug-detail scroll">
-      <header className="detail-head">
-        {editing ? (
-          <form
-            className="bug-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              sentinel
-                .renameTest(test.id, editing.feature, editing.name)
-                .then((next) => {
-                  replace(next)
-                  setEditing(null)
-                })
-                .catch(fail)
-            }}
-          >
-            <label>
-              Funcionalidade
-              <input value={editing.feature} onChange={({ target }) => setEditing({ ...editing, feature: target.value })} />
-            </label>
-            <label>
-              Cenário
-              <input value={editing.name} onChange={({ target }) => setEditing({ ...editing, name: target.value })} />
-            </label>
-            <div className="row wrap">
-              <button className="primary">Salvar nome</button>
-              <button type="button" onClick={() => setEditing(null)}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div>
-            <div className="row title">
-              <h2>{shown.name}</h2>
-              <Badge tone={state.tone}>{state.label}</Badge>
-              <div className="spacer" />
-              <button className="icon" aria-label="Fechar o detalhe" title="Fechar (Esc)" onClick={close}>
-                <X size={16} />
-              </button>
-            </div>
-            <p className="hint">
-              {test.folder && `${test.folder}, `}
-              {shown.feature}
-              {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
-              {lastRun &&
-                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
-            </p>
-            {moving && (
-              <FolderForm
-                folders={folders}
-                initial={test.folder ?? ''}
-                cancel={() => setMoving(false)}
-                save={(folder) =>
-                  void sentinel
-                    .moveTests([test.id], folder)
-                    .then(reload)
-                    .then(() => setMoving(false))
-                    .catch(fail)
-                }
-              />
-            )}
-            {tagging !== null ? (
-              <form
-                className="row wrap tagging"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  sentinel
-                    .setTags([test.id], [tagging])
-                    .then((list) => {
-                      replace(list.find(({ id }) => id === test.id) ?? test)
-                      setTagging(null)
-                    })
-                    .catch(fail)
-                }}
-              >
-                <input
-                  autoFocus
-                  aria-label="Etiquetas"
-                  placeholder="fumaça, regressão"
-                  value={tagging}
-                  onChange={({ target }) => setTagging(target.value)}
-                />
-                <button className="primary">Salvar etiquetas</button>
-                <button type="button" onClick={() => setTagging(null)}>
-                  Cancelar
-                </button>
-              </form>
-            ) : (
-              (test.tags?.length ?? 0) > 0 && (
-                <ul className="tags" aria-label="Etiquetas">
-                  {test.tags!.map((name) => (
-                    <li key={name}>{name}</li>
-                  ))}
-                </ul>
-              )
-            )}
-          </div>
-        )}
-        <div className="row wrap">
-          {running ? (
-            <>
-              <button onClick={() => void sentinel.stopTest(test.id)}>
-                <Square size={13} aria-hidden /> Interromper
-              </button>
-              {embedded && !onApp && (
-                <button onClick={watch}>
-                  <Eye size={14} aria-hidden /> Assistir
-                </button>
-              )}
-            </>
-          ) : (
-            <button className="primary" disabled={busy} onClick={() => void run().catch(fail)}>
-              <Play size={14} aria-hidden /> Executar
-            </button>
-          )}
-          {!onApp && (
-            <select
-              aria-label="Exibição"
-              title="Vale para todos os testes"
-              disabled={busy}
-              value={(embedded ? settings.testWatch : settings.testWindow) ? 'tela' : 'fundo'}
-              onChange={({ target }) => void save({ [embedded ? 'testWatch' : 'testWindow']: target.value === 'tela' })}
-            >
-              <option value="fundo">Em segundo plano</option>
-              <option value="tela">Mostrar na tela</option>
-            </select>
-          )}
-          <button disabled={busy} onClick={edit}>
-            <ListOrdered size={14} aria-hidden /> Editar passos
-          </button>
-          {!onApp && (
-            <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
-              <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
-            </button>
-          )}
-          <Menu label="Mais">
-            <MenuItem
-              icon={<Download size={14} aria-hidden />}
-              onClick={() =>
-                sentinel
-                  .exportTest(test.id)
-                  .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
-                  .catch(fail)
-              }
-            >
-              Exportar
-            </MenuItem>
-            <MenuItem
-              icon={<Copy size={14} aria-hidden />}
-              onClick={() =>
-                sentinel
-                  .duplicateTest(test.id)
-                  .then(({ id }) => open(id))
-                  .catch(fail)
-              }
-            >
-              Duplicar
-            </MenuItem>
-            <MenuItem icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing({ feature: test.feature, name: test.name })}>
-              Renomear
-            </MenuItem>
-            <MenuItem icon={<FolderInput size={14} aria-hidden />} onClick={() => setMoving(true)}>
-              Mover para pasta
-            </MenuItem>
-            <MenuItem icon={<Tag size={14} aria-hidden />} onClick={() => setTagging(test.tags?.join(', ') ?? '')}>
-              Etiquetas
-            </MenuItem>
-            <MenuItem icon={<Trash2 size={14} aria-hidden />} danger disabled={busy} onClick={() => void remove()}>
-              Excluir
-            </MenuItem>
-          </Menu>
-        </div>
-      </header>
-
-      {showCode ? (
+  const body = (
+    <>
+      {code && <ProjectCode state={code} notify={notify} />}
+      {showCode && !code?.manual ? (
         <pre className="code">{codeOf(test, methods, names, settings.mask)}</pre>
       ) : (
         <ol className="steps">
@@ -425,7 +260,7 @@ export function TestDetail({
                   ))}
                 </p>
               )}
-              {failed && 'target' in failed && !repair && (
+              {failed && 'target' in failed && !repair && !code && (
                 <>
                   <p className="hint">Se a tela mudou de propósito, a IA procura o elemento novo e você aprova a troca.</p>
                   <button
@@ -545,6 +380,218 @@ export function TestDetail({
         </details>
       )}
       <TestHistory runs={history} />
+    </>
+  )
+  return (
+    <section className="bug-detail scroll">
+      <header className="detail-head">
+        {editing ? (
+          <form
+            className="bug-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              sentinel
+                .renameTest(test.id, editing.feature, editing.name)
+                .then((next) => {
+                  replace(next)
+                  setEditing(null)
+                })
+                .catch(fail)
+            }}
+          >
+            <label>
+              Funcionalidade
+              <input value={editing.feature} onChange={({ target }) => setEditing({ ...editing, feature: target.value })} />
+            </label>
+            <label>
+              Cenário
+              <input value={editing.name} onChange={({ target }) => setEditing({ ...editing, name: target.value })} />
+            </label>
+            <div className="row wrap">
+              <button className="primary">Salvar nome</button>
+              <button type="button" onClick={() => setEditing(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div>
+            <div className="row title">
+              <h2>{shown.name}</h2>
+              <Badge tone={state.tone}>{state.label}</Badge>
+              {code?.manual && (
+                <Badge tone="neutro" icon={Code}>
+                  Código mantido
+                </Badge>
+              )}
+              <div className="spacer" />
+              <button className="icon" aria-label="Fechar o detalhe" title="Fechar (Esc)" onClick={close}>
+                <X size={16} />
+              </button>
+            </div>
+            <p className="hint">
+              {test.folder && `${test.folder}, `}
+              {shown.feature}
+              {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
+              {lastRun &&
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
+            </p>
+            {moving && (
+              <FolderForm
+                folders={folders}
+                initial={test.folder ?? ''}
+                cancel={() => setMoving(false)}
+                save={(folder) =>
+                  void sentinel
+                    .moveTests([test.id], folder)
+                    .then(reload)
+                    .then(() => setMoving(false))
+                    .catch(fail)
+                }
+              />
+            )}
+            {tagging !== null ? (
+              <form
+                className="row wrap tagging"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  sentinel
+                    .setTags([test.id], [tagging])
+                    .then((list) => {
+                      replace(list.find(({ id }) => id === test.id) ?? test)
+                      setTagging(null)
+                    })
+                    .catch(fail)
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label="Etiquetas"
+                  placeholder="fumaça, regressão"
+                  value={tagging}
+                  onChange={({ target }) => setTagging(target.value)}
+                />
+                <button className="primary">Salvar etiquetas</button>
+                <button type="button" onClick={() => setTagging(null)}>
+                  Cancelar
+                </button>
+              </form>
+            ) : (
+              (test.tags?.length ?? 0) > 0 && (
+                <ul className="tags" aria-label="Etiquetas">
+                  {test.tags!.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              )
+            )}
+          </div>
+        )}
+        <div className="row wrap">
+          {running ? (
+            <>
+              <button onClick={() => void sentinel.stopTest(test.id)}>
+                <Square size={13} aria-hidden /> Interromper
+              </button>
+              {embedded && !onApp && (
+                <button onClick={watch}>
+                  <Eye size={14} aria-hidden /> Assistir
+                </button>
+              )}
+            </>
+          ) : (
+            <button className="primary" disabled={busy} onClick={() => void run().catch(fail)}>
+              <Play size={14} aria-hidden /> {code ? 'Executar os passos' : 'Executar'}
+            </button>
+          )}
+          {!onApp && (
+            <select
+              aria-label="Exibição"
+              title="Vale para todos os testes"
+              disabled={busy}
+              value={(embedded ? settings.testWatch : settings.testWindow) ? 'tela' : 'fundo'}
+              onChange={({ target }) => void save({ [embedded ? 'testWatch' : 'testWindow']: target.value === 'tela' })}
+            >
+              <option value="fundo">Em segundo plano</option>
+              <option value="tela">Mostrar na tela</option>
+            </select>
+          )}
+          <button
+            disabled={busy || code !== null}
+            title={code ? 'O código deste teste foi alterado fora do SentinelQA' : undefined}
+            onClick={edit}
+          >
+            <ListOrdered size={14} aria-hidden /> Editar passos
+          </button>
+          {!onApp && !code?.manual && (
+            <button aria-pressed={showCode} onClick={() => setShowCode(!showCode)}>
+              <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
+            </button>
+          )}
+          <Menu label="Mais">
+            <MenuItem
+              icon={<Download size={14} aria-hidden />}
+              onClick={() =>
+                sentinel
+                  .exportTest(test.id)
+                  .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
+                  .catch(fail)
+              }
+            >
+              Exportar
+            </MenuItem>
+            <MenuItem
+              icon={<Copy size={14} aria-hidden />}
+              onClick={() =>
+                sentinel
+                  .duplicateTest(test.id)
+                  .then(({ id }) => open(id))
+                  .catch(fail)
+              }
+            >
+              Duplicar
+            </MenuItem>
+            <MenuItem icon={<Pencil size={14} aria-hidden />} onClick={() => setEditing({ feature: test.feature, name: test.name })}>
+              Renomear
+            </MenuItem>
+            <MenuItem icon={<FolderInput size={14} aria-hidden />} onClick={() => setMoving(true)}>
+              Mover para pasta
+            </MenuItem>
+            <MenuItem icon={<Tag size={14} aria-hidden />} onClick={() => setTagging(test.tags?.join(', ') ?? '')}>
+              Etiquetas
+            </MenuItem>
+            <MenuItem icon={<Trash2 size={14} aria-hidden />} danger disabled={busy} onClick={() => void remove()}>
+              Excluir
+            </MenuItem>
+          </Menu>
+        </div>
+      </header>
+
+      {project ? (
+        <Tabs
+          label="Partes do teste"
+          tabs={[
+            { title: 'Teste', content: body },
+            {
+              title: 'Linhagem',
+              late: true,
+              content: (
+                <LineageTab
+                  test={test}
+                  bugs={bugs}
+                  view={versions}
+                  notify={notify}
+                  openTest={(id) => void open(id)}
+                  openBug={openBug}
+                  openVersions={openVersions}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : (
+        body
+      )}
     </section>
   )
 }

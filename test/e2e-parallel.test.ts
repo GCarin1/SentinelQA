@@ -98,7 +98,7 @@ it('interrompe só o agente escolhido', async () => {
 
 it('executa todos os testes no Chrome, em paralelo e sem IA', async () => {
   system.received = []
-  await ui.getByRole('button', { name: 'Testes' }).click()
+  await ui.getByRole('button', { name: 'Testes', exact: true }).click()
   await sentinel.runOptions()
   await ui.getByRole('combobox', { name: 'Navegador' }).selectOption({ label: 'Chrome' })
   await ui.getByLabel('Mostrar a janela').click()

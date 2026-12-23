@@ -17,6 +17,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Testes em Gherkin** que você reexecuta quando quiser, sem IA. O código Playwright aparece só se você pedir, e a IA só corrige um seletor quebrado com a sua aprovação.
 - **Base de conhecimento** com as especificações do seu sistema, inclusive documentos do Word, PDFs e contratos OpenAPI e Swagger, somada às práticas de teste que já vêm no aplicativo.
 - **Aplicativos Android (versão de teste):** instale o APK em um celular ou emulador, use o aplicativo pela tela espelhada e veja o identificador, a descrição e o XPath de cada elemento. Com o mapa ligado, cada tela em que você entra vai para uma pasta com a imagem e os localizadores. [Ver como](#aplicativo-android).
+- **Projeto em uma pasta, com versões:** os testes ficam em um projeto Playwright comum, e o aplicativo mostra o que mudou, a árvore de branches, os conflitos e a linhagem de cada teste, sem terminal.
 - **Observabilidade:** aprovação dos testes, execuções por dia, bugs por severidade, os testes que mais falham, os instáveis e os mais lentos, e o que cada agente fez, com duração e custo.
 - **Cobertura:** quais regras dos seus documentos têm teste, e o resultado de cada uma.
 - **Comparação visual:** o teste avisa quando a tela muda em relação à imagem que você aprovou.
@@ -148,6 +149,38 @@ Em **Testes > Criar teste > Montar passos**:
 
 **Telas** guarda os elementos do sistema com nome. Quando um botão muda no site, corrija em **Testes > Telas** e todos os testes que o usam acompanham. **Conferir no site** mostra quais elementos estão estáveis, frágeis ou não são mais achados. Para aproveitar os testes que você já tem, use **Organizar em telas**: o aplicativo propõe, você escolhe, e o que cada teste faz não muda.
 
+## Guardar os testes em um projeto
+
+Um projeto é uma pasta no computador com os testes, os fluxos, as telas, as suítes e os dados de um sistema. Ela também é um projeto Playwright comum: quem programa abre e executa sem o SentinelQA, com `npm install` e `npx playwright test`.
+
+1. No alto da barra lateral, escolha **Criar projeto** e dê um nome.
+2. Diga se quer levar os testes que já estão no computador. É uma cópia: os originais continuam onde estão e voltam quando você fecha o projeto.
+3. **Criar projeto**. Dali em diante, o que você cria ou muda é gravado na pasta.
+
+- **Senhas não vão para a pasta.** O arquivo guarda só o nome do dado, como `<SENHA_LOJA>`. Quem abre o projeto em outro computador informa o valor em **Testes > Dados**. Bugs, resultados, telas de falha e vídeos também ficam fora.
+- **Outros ambientes:** escolha com a variável `QA_AMBIENTE`, como `QA_AMBIENTE=Homologação`. No Playwright, cada senha é uma variável de ambiente ou uma linha do arquivo `.env`, que o Git ignora.
+- **Mudou na pasta, muda no aplicativo.** Se um teste for alterado por fora enquanto você o edita, o aplicativo mostra as duas versões e você escolhe.
+- **Código alterado à mão:** o aplicativo não grava por cima. **Manter o código** deixa o arquivo com quem programa, e o SentinelQA segue executando os passos de antes. **Gerar de novo** volta ao que está nos passos e guarda uma cópia do arquivo no computador.
+- **Arquivo com problema:** os outros testes continuam funcionando, e o aviso mostra qual arquivo corrigir.
+
+## Guardar versões do projeto
+
+Com um projeto aberto, **Versões**, logo abaixo do nome dele, mostra em que branch você está e o que falta salvar, enviar ou receber. O aplicativo usa o Git instalado no computador. Se ele faltar, a tela oferece a instalação.
+
+1. **Começar a guardar versões** vale uma vez por projeto. Nada sai do computador.
+2. Em **Mudanças**, veja cada teste, tela ou fluxo que mudou, com o antes e o depois dos passos. Marque o que entra, diga o que mudou e escolha **Salvar versão**.
+3. **Ligar a um repositório** publica o projeto. Crie um repositório vazio no GitHub, sem README, cole o endereço e confira a lista do que será enviado.
+4. **Enviar** recebe antes o que os colegas mandaram e envia o seu em seguida.
+
+- **Login:** quem cuida dele é o Git. O SentinelQA não pede nem guarda senha ou token do GitHub.
+- **Branches:** a árvore mostra de qual branch cada uma nasceu, quanto está à frente ou atrás e onde você está. Quando a origem não foi registrada, ela aparece como provável, e **Corrigir** resolve.
+- **Trocar de branch** troca os testes, as telas e os fluxos. Se houver mudanças por salvar, você salva uma versão, leva as mudanças junto ou cancela. A troca espera testes, gravações e agentes terminarem.
+- **O mesmo teste mudou dos dois lados:** compare e fique com a sua versão, com a que chegou ou com as duas. Até **Concluir**, nada muda no projeto, e dá para desistir.
+- **Descartar** guarda uma cópia por 30 dias em **Descartadas**.
+- **Senha ou token em um arquivo:** a versão não é salva, e o aviso diz qual arquivo corrigir. O reconhecimento é por padrões conhecidos: revise antes de publicar em um repositório aberto.
+- **Pedir revisão** abre no navegador a comparação para o pull request.
+- **Linhagem**, no detalhe do teste, mostra de onde ele foi copiado, as regras que cobre, os bugs ligados e todas as versões. Restaurar uma antiga cria uma mudança nova, sem apagar o histórico.
+
 ## Gravar um teste
 
 1. Abra o sistema na aba **Navegador** e clique em **Gravar teste**.
@@ -204,7 +237,7 @@ As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantida
 
 ## Ambientes, falhas e histórico
 
-- **Ambientes:** em **Configurações**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, abra **Como executar** e escolha o ambiente. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Em **Dados deste ambiente**, guarde o que muda de um para o outro, como usuário e senha, e use nos passos como `<usuário>` e `<senha>`.
+- **Ambientes:** em **Testes > Dados**, cadastre os endereços do mesmo sistema, como homologação e produção, incluindo o que você usa ao gravar. Na página **Testes**, abra **Como executar** e escolha o ambiente. O teste salvo não muda, e o agendamento e a IDE usam o ambiente escolhido. Em cada ambiente, guarde o que muda de um para o outro, como usuário e senha, e use nos passos como `<usuário>` e `<senha>`.
 - **Exemplos:** em **Editar passos**, uma tabela transforma o teste em Esquema do Cenário. Cada linha é uma execução em um navegador novo, e os passos usam o nome da coluna, como `<perfil>`. Células copiadas do Excel podem ser coladas na tabela, inclusive com o cabeçalho. O agente cria a tabela quando você pede o mesmo caminho com dados diferentes, como "valide todos os perfis": ele percorre a primeira linha, e as outras são conferidas quando você executa o teste.
 - **Tela da falha:** um teste que falha guarda a tela daquele momento, e o relatório leva essa imagem. O mascaramento não altera imagens: confira antes de compartilhar.
 - **Vídeo da falha:** em **Testes**, abra **Como executar** e marque **Guardar o vídeo das falhas**. Vale para navegadores externos, e na primeira vez o aplicativo baixa o gravador (cerca de 2 MB). O vídeo da última falha de cada teste fica no computador, some quando o teste passa ou muda, e não vai no relatório, no perfil nem no bug: use **Salvar vídeo** para anexar onde quiser. Ele mostra tudo o que apareceu na tela, sem mascaramento.
@@ -215,7 +248,7 @@ As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantida
 
 - **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. O botão **Executar** do alto e **Relatório** valem para os testes que estão na lista. Em navegador externo, **Testes ao mesmo tempo** define quantos rodam juntos, de 1 a 6; se o computador ficar lento, diminua. **Interromper todos** encerra o grupo.
 
-As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Use só contas de teste.
+As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Com um projeto aberto, elas ficam no cofre do Windows. Use só contas de teste.
 
 ## Usar os agentes
 
@@ -224,7 +257,7 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - **Contexto e documentos:** explique o que ajuda a testar e marque os documentos de referência (Word, PDF, Markdown, texto ou OpenAPI). É opcional.
 - **Cenários:** o agente mostra um plano e salva um teste para cada cenário. Em **Explorar**, ele inclui ao menos um negativo, como deixar um campo obrigatório vazio e conferir a recusa. Nos navegadores externos, cada cenário começa em sessão limpa.
 - **Reaproveitamento:** antes de navegar, o agente lê os passos dos testes salvos ligados ao pedido. Se um deles já faz o que você pediu, ele aponta esse teste e não refaz. Se um deles cobre só o começo, como o login, ele repete esses passos com a senha guardada e segue dali. Para quem está entrando com o mesmo usuário ou documento de um teste salvo, não é preciso informar a senha de novo. A IA nunca recebe a senha, só a informação de que ela existe.
-- **Dados do ambiente:** o agente preenche e cria registros no sistema em teste com o que já sabe, sem parar para pedir: o pedido, os dados cadastrados em **Configurações > Ambientes**, os testes salvos e os aprendizados. Um dado secreto só entra em campo de senha, e a IA vê apenas o nome dele. O agente não apaga o que não criou, a menos que você peça.
+- **Dados do ambiente:** o agente preenche e cria registros no sistema em teste com o que já sabe, sem parar para pedir: o pedido, os dados cadastrados em **Testes > Dados**, os testes salvos e os aprendizados. Um dado secreto só entra em campo de senha, e a IA vê apenas o nome dele. O agente não apaga o que não criou, a menos que você peça.
 - **Aprendizados:** o que o agente comprova na tela e poupa trabalho depois vira uma anotação em **Conhecimento > Aprendido**. Cada uma é um arquivo Markdown na pasta `aprendizados`, que o botão **Abrir pasta** mostra. Corrija, apague ou acrescente por ali ou em qualquer editor. O que você escreve ou altera vale como seu, e o agente não modifica.
 - **Limite de cada pedido:** o agente reenvia o contexto a cada rodada, então cada pedido tem um teto, de 15 mil tokens na nuvem e na IDE e de 10 mil em modelo local. Mude em **Configurações > Inteligência artificial**. Quando não cabe tudo, saem os trechos de especificações, fluxos, testes e aprendizados com menos a ver com o pedido, e o agente avisa o que ficou de fora. O que você escreveu no pedido e os elementos da tela nunca são cortados. Em **Observabilidade**, abra uma execução para ver o tamanho de cada parte e, quando a conexão informa, os tokens reais e quanto veio do cache. Na API da Anthropic, o começo do pedido, que se repete a cada rodada, é marcado para reaproveitamento.
 - **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.

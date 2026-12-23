@@ -14,6 +14,7 @@ const sentinel = new TestApp('return {}')
 let ui: TestApp['ui']
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
 const input = (label: string) => ui.getByLabel(label, { exact: true })
+const part = (name: 'Testes' | 'Dados') => ui.getByRole('group', { name: 'Partes do projeto' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 const listed = () => ui.locator('.bug-list .title').allInnerTexts()
 const field = (label: string, id: string) => ({ label, selectors: [`#${id}`] })
 
@@ -47,21 +48,28 @@ afterAll(async () => {
 }, 20_000)
 
 it('guarda a senha do ambiente sem mostrá-la', async () => {
-  await button('Configurações').click()
-  await button('Ambientes de teste').click()
-  await ui.getByText('Dados deste ambiente: 0').click()
+  await button('Testes').click()
+  await part('Dados')
+  await ui.getByRole('list', { name: 'Onde o dado vale' }).getByRole('button', { name: /^Homologação/ }).click()
+  expect(await ui.getByRole('button', { name: /^Excluir dado / }).count()).toBe(0)
+  await button('Criar dado').click()
   await ui.getByLabel('Nome do dado').fill('senha')
-  await ui.getByLabel('É senha').check()
   await input('Valor').fill('s3nh4-hml')
-  await button('Guardar dado').click()
-  await ui.getByText('senha: (senha)').waitFor()
-  await ui.getByText('Dados deste ambiente: 1').scrollIntoViewIfNeeded()
+  // Pelo nome, o dado já é tratado como senha, sem deixar desmarcar.
+  const secret = ui.getByLabel('É senha ou dado pessoal')
+  expect([await secret.isChecked(), await secret.isDisabled()]).toEqual([true, true])
+  await button('Salvar dado').click()
+  const row = ui.getByRole('row').filter({ has: button('Excluir dado senha') })
+  await row.getByText('Valor guardado').waitFor()
+  expect(await ui.getByRole('button', { name: /^Excluir dado / }).count()).toBe(1)
+  await row.scrollIntoViewIfNeeded()
   await sentinel.uiShot('dados-do-ambiente')
   expect(await ui.locator('body').innerText()).not.toContain('s3nh4-hml')
 })
 
 it('transforma o teste em esquema e envia os dados de cada linha', async () => {
   await button('Testes').click()
+  await part('Testes')
   await sentinel.openItem('Perfil entra')
   await button('Editar passos').click()
   await ui.getByText('também pode usar: <senha>').waitFor()

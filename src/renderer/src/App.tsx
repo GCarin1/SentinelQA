@@ -28,19 +28,22 @@ import { BugsPage, type Retest } from './BugsPage'
 import { CoveragePage } from './CoveragePage'
 import { IdeBar } from './IdeBar'
 import { KnowledgePage } from './KnowledgePage'
+import { ProjectBlock } from './ProjectBlock'
+import { announceOpen, ProjectPage } from './ProjectPage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { SettingsPage } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
 import { canLeave, setUnsaved } from './unsaved'
+import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
 import { WatchBar } from './WatchBar'
 import { ConfirmHost } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
 export type Page =
-  'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes'
+  'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes' | 'projeto' | 'versoes'
 
 const GROUPS = [
   {
@@ -92,6 +95,9 @@ export function App() {
   const [testDraft, setTestDraft] = useState<TestDraft | null>(null)
   const [agentGoal, setAgentGoal] = useState<{ text: string } | null>(null)
   const update = useEvent('update')
+  const project = useEvent('project', null)
+  const versions = useEvent('versions', null)
+  const [projectMenu, setProjectMenu] = useState(false)
   /** Versão que a pessoa deixou para depois, até fechar o aplicativo. */
   const [postponed, setPostponed] = useState<string | null>(null)
   /** A página voltou ao navegador para mostrar um teste. */
@@ -185,6 +191,23 @@ export function App() {
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
 
+  // Ambientes, dados e suítes vêm do projeto aberto. O teste aberto era do anterior.
+  const projectId = project?.id ?? null
+  useEffect(() => void (ready && reload()), [project])
+  useEffect(() => {
+    setOpenTest(null)
+    setBuilding(null)
+    setVisit(null)
+    setPage((now) => (now === 'versoes' ? 'testes' : now))
+    setTestsPlace({ tab: 'testes', screen: null, element: null })
+  }, [projectId])
+  const changeProject = (work: () => Promise<unknown>) =>
+    void canLeave().then((yes) => {
+      if (!yes) return
+      if (recording?.insert) void sentinel.discardRecording().catch(fail)
+      void work().catch(fail)
+    })
+
   useEffect(() => {
     void reload().finally(() => setReady(true))
     // O site também aparece na página Agente, onde o painel do lado é outro.
@@ -255,8 +278,8 @@ export function App() {
   const nav = useRef<HTMLElement>(null)
   const [marker, setMarker] = useState<number | null>(null)
   useLayoutEffect(() => {
-    setMarker(nav.current?.querySelector<HTMLElement>('[aria-current=page]')?.offsetTop ?? null)
-  }, [page, ready, settings.compactSidebar])
+    setMarker(nav.current?.querySelector<HTMLElement>('.nav[aria-current=page]')?.offsetTop ?? null)
+  }, [page, ready, settings.compactSidebar, project, projectMenu, settings.projects])
 
   const openRecorded = (test: TestCase) => {
     setOpenTest(test.id)
@@ -272,6 +295,36 @@ export function App() {
         <div className="brand">
           <ShieldCheck size={20} strokeWidth={1.75} aria-hidden /> <span>SentinelQA</span>
         </div>
+        <ProjectBlock
+          project={project}
+          recent={settings.projects}
+          compact={compact}
+          current={page === 'projeto'}
+          versions={versions}
+          atVersions={page === 'versoes'}
+          openVersions={() => go('versoes')}
+          open={projectMenu}
+          setOpen={(open) => {
+            // Recolhida, a barra não tem espaço para a lista.
+            if (compact) void save({ compactSidebar: false }).then(() => setProjectMenu(true))
+            else setProjectMenu(open)
+          }}
+          create={() => go('projeto')}
+          change={(dir) =>
+            changeProject(async () => {
+              if (!(await sentinel.openProject(dir))) return
+              setPage('testes')
+              await announceOpen(setNotice, 'Projeto aberto.')
+            })
+          }
+          reveal={() => void sentinel.revealProject().catch(fail)}
+          close={() =>
+            changeProject(async () => {
+              await sentinel.closeProject()
+              setNotice({ kind: 'ok', text: 'Projeto fechado. Os testes voltam a ser os deste computador.' })
+            })
+          }
+        />
         {marker !== null && <i className="marker" style={{ transform: `translateY(${marker}px)` }} aria-hidden />}
         {GROUPS.map(({ title, pages }) => (
           <div key={title} className="nav-group" role="group" aria-label={title}>
@@ -417,6 +470,9 @@ export function App() {
             select={setOpenTest}
             progress={testProgress}
             batch={batch}
+            project={project}
+            versions={versions}
+            openVersions={() => go('versoes')}
             settings={settings}
             save={save}
             notify={setNotice}
@@ -491,7 +547,31 @@ export function App() {
             }}
           />
         )}
-        {page === 'configuracoes' && <SettingsPage settings={settings} save={save} reload={reload} update={update} notify={setNotice} />}
+        {page === 'projeto' && <ProjectPage notify={setNotice} opened={() => setPage('testes')} close={() => setPage('testes')} />}
+        {page === 'versoes' && project && (
+          <VersionsPage
+            key={project.id}
+            view={versions}
+            notify={setNotice}
+            openTest={(id) => {
+              setOpenTest(id)
+              setPage('testes')
+            }}
+          />
+        )}
+        {page === 'configuracoes' && (
+          <SettingsPage
+            openData={() => {
+              setTestsPlace({ ...testsPlace, tab: 'dados' })
+              setPage('testes')
+            }}
+            settings={settings}
+            save={save}
+            reload={reload}
+            update={update}
+            notify={setNotice}
+          />
+        )}
         <Toast notice={notice} close={() => setNotice(null)} />
       </main>
       <ConfirmHost />

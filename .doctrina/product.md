@@ -22,6 +22,7 @@ In scope:
 - Testes em Gherkin criados por IA a partir de pedidos, especificações e exploração, reexecutáveis sem IA.
 - Conexão com IA por assinatura (Claude, Cursor), agente da IDE via MCP, API e modelo local.
 - Observabilidade de QA e da atividade do agente.
+- Projeto de testes em uma pasta, que também é um projeto Playwright executável sem o SentinelQA.
 - Exportação para Jira, Businessmap, Markdown e Obsidian.
 - Perfil local exportável, com os testes.
 - Aplicativos Android em celular ou emulador: tela espelhada, inspeção de elementos e mapa das telas.

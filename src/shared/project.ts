@@ -9,6 +9,8 @@ import type { Suite } from './suites'
 /** Teste do projeto. A identidade não muda com o nome, a pasta nem o computador. */
 export interface ProjectTest extends Omit<TestCase, 'id' | 'lastRun'> {
   uid: string
+  /** Teste de que este foi copiado. */
+  copyOf?: string
   /** O código é mantido por uma pessoa, fora da edição visual. */
   manual?: boolean
 }

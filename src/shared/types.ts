@@ -1,3 +1,5 @@
+import type { ItemChange } from './changes'
+import type { BranchView, Change, Choice, Commit, Discarded, PublishPreview, TestLineage, VersionsView } from './versions'
 import type { AndroidApp, AndroidFrame, AndroidInput, AndroidState, AppScreen } from './android'
 import { DEFAULT_LIMITS, type ContextLimits, type ContextUse, type TokenUse } from './budget'
 import type { ElementMeasures } from './element-style'
@@ -594,13 +596,56 @@ export interface Api {
   /** Sem a pasta, pergunta qual abrir. */
   openProject(dir: string | null): Promise<ProjectView | null>
   closeProject(): Promise<void>
-  revealProject(): Promise<void>
+  /** Mostra na pasta do sistema a raiz do projeto ou um arquivo dele. */
+  revealProject(file?: string): Promise<void>
+  projectCode(kind: ItemKind, id: string): Promise<{ file: string; text: string }[]>
   /** Fluxo que entra no sistema antes dos testes, ou null. */
   setProjectLogin(method: string | null): Promise<void>
   /** O código alterado à mão passa a ser da pessoa, e o item sai da edição visual. */
   keepProjectCode(kind: ItemKind, id: string): Promise<void>
   /** Gera o código de novo e devolve a pasta com a cópia do que havia. */
   regenerateProjectCode(kind: ItemKind, id: string): Promise<string>
+  /** Confere as novidades no repositório, a pedido da pessoa. */
+  checkVersions(): Promise<void>
+  /** Procura o Git de novo e lê o estado do repositório. */
+  refreshVersions(): Promise<void>
+  /** Instala o Git pelo instalador do Windows. A tela confirma antes. */
+  installGit(): Promise<void>
+  /** Começa a guardar versões na pasta do projeto. */
+  startVersions(): Promise<void>
+  setVersionsAuthor(name: string, email: string): Promise<void>
+  listChanges(): Promise<Change[]>
+  saveVersion(keys: string[], message: string): Promise<void>
+  /** Devolve o número da cópia, que fica guardada por 30 dias. */
+  discardChanges(keys: string[]): Promise<string>
+  listDiscarded(): Promise<Discarded[]>
+  restoreDiscarded(id: string): Promise<void>
+  /** Recebe e depois envia. Para sem enviar quando há conflito. */
+  syncVersions(): Promise<'pronto' | 'conflito'>
+  bringBranch(name: string): Promise<'pronto' | 'conflito'>
+  concludeJoining(choices: Record<string, Choice>): Promise<void>
+  giveUpJoining(): Promise<void>
+  cancelVersions(): Promise<void>
+  listIncoming(): Promise<{ versions: Commit[]; changes: ItemChange[] }>
+  listOutgoing(): Promise<Commit[]>
+  listVersions(limit: number): Promise<Commit[]>
+  versionChanges(sha: string): Promise<ItemChange[]>
+  listBranches(): Promise<BranchView[]>
+  branchChanges(name: string): Promise<ItemChange[]>
+  createBranch(name: string): Promise<void>
+  switchBranch(name: string, carry: boolean): Promise<void>
+  linkBranch(name: string, what: 'origem' | 'destino', other: string): Promise<void>
+  /** Abre a página de repositório novo do GitHub, preenchida. */
+  openNewRepository(): Promise<void>
+  previewPublish(url: string): Promise<PublishPreview>
+  publishProject(url: string): Promise<void>
+  /** Envia o que falta e abre a comparação no GitHub. */
+  requestReview(): Promise<void>
+  testLineage(id: number): Promise<TestLineage>
+  /** O teste em uma versão, comparado com o de agora. Null quando são iguais. */
+  compareTestVersion(id: number, sha: string): Promise<ItemChange | null>
+  /** Aplica uma versão antiga como uma mudança nova. */
+  restoreTestVersion(id: number, sha: string): Promise<void>
   listTests(): Promise<TestCase[]>
   /** Últimas execuções por número do teste, da mais nova para a mais antiga. */
   testHistory(): Promise<Record<number, PastRun[]>>
@@ -721,6 +766,8 @@ export interface ElementAudit {
 export interface TestForm {
   /** Null cria. */
   id: number | null
+  /** Teste de que o novo é uma cópia. */
+  copyOf?: number
   feature: string
   name: string
   folder: string
@@ -775,6 +822,7 @@ export interface ProjectView {
 
 export interface Events {
   project: ProjectView | null
+  versions: VersionsView | null
   android: AndroidState
   androidFrame: AndroidFrame
   page: PageState

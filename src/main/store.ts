@@ -113,6 +113,7 @@ export class Store {
         elements TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS element_checks (id TEXT PRIMARY KEY, status TEXT NOT NULL, checked_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS step_results (test INTEGER NOT NULL, steps TEXT NOT NULL, last_run TEXT NOT NULL, PRIMARY KEY (test, steps));
       CREATE TABLE IF NOT EXISTS doubts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
@@ -379,15 +380,16 @@ export class Store {
 
   // ---- Testes ----
 
-  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers' | 'folder' | 'session'>, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
+  addTest(test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags' | 'covers' | 'folder' | 'session'> & { copyOf?: number }, lastRun: TestRun | null = null, createdAt = new Date().toISOString()): TestCase {
     if (this.project) {
       const { project } = this
       const uid = randomUUID()
       const { feature, name, steps, viewport, examples = null, tags = [], covers = [], folder = '', session = '' } = test
+      const origin = test.copyOf === undefined ? null : project.uidOf(test.copyOf)
       let id = 0
       this.transaction(() => {
         id = project.reserve(uid, '', lastRun)
-        project.change((content) => ({ ...content, tests: [...content.tests, { uid, feature, name, steps, viewport, examples, tags, covers, folder, session, createdAt }] }))
+        project.change((content) => ({ ...content, tests: [...content.tests, { uid, feature, name, steps, viewport, examples, tags, covers, folder, session, createdAt, ...(origin && { copyOf: origin }) }] }))
       })
       return this.test(id)
     }
