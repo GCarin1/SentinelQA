@@ -67,7 +67,7 @@
         "id": "distribuicao",
         "path": ".doctrina/specs/distribuicao/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "planned — especificado antes do código",
         "realizes": [
@@ -415,14 +415,6 @@
         "status": "proposed",
         "opened": "2026-12-23",
         "lane": "product"
-      },
-      {
-        "id": "0063-novidades-da-versao",
-        "title": "Novidades da versão",
-        "path": ".doctrina/changes/0063-novidades-da-versao",
-        "status": "proposed",
-        "opened": "2026-12-23",
-        "lane": "product (confident; signals: opens with \"mostrar\")"
       },
       {
         "id": "0064-navegador-ja-aberto",
@@ -1335,6 +1327,20 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0063-novidades-da-versao",
+        "title": "Novidades da versão",
+        "path": ".doctrina/changes/archive/2026-12-23-0063-novidades-da-versao",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "distribuicao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (confident; signals: opens with \"mostrar\")"
       }
     ],
     "skills": [],

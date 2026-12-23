@@ -1,0 +1,72 @@
+{
+  "change": "0063-novidades-da-versao",
+  "title": "Novidades da versão",
+  "lane": "product",
+  "why": "Mostrar as notas da versão nova antes de baixar, com um botão Novidades ao lado do Atualizar e uma seção provisória nas Configurações, junto do Perfil",
+  "requirements": [
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando existe uma versão nova, o sistema deve oferecer, ao lado do botão de atualização, as notas dela antes do download."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando o usuário abre Novidades nas Configurações, o sistema deve mostrar as notas das versões que pode baixar, da instalada e das anteriores do canal escolhido."
+    },
+    {
+      "capability": "distribuicao",
+      "requirement": "Quando as notas não podem ser lidas, o sistema deve informar o motivo e permitir tentar de novo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "distribuicao",
+      "criterion": "As notas publicadas são lidas sem hash, commit nem instruções de instalação, no canal do usuário",
+      "proof": "test/notes.test.ts"
+    },
+    {
+      "capability": "distribuicao",
+      "criterion": "O botão ao lado do Atualizar abre as notas da versão nova",
+      "proof": "test/e2e-lessons.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Leitura das notas, botão e seção",
+      "kind": "run",
+      "command": "npx vitest run test/notes.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Uso na tela",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-lessons.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/**",
+      "test/notes.test.ts",
+      "test/e2e-lessons.test.ts",
+      "README.md"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

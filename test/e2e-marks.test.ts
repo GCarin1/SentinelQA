@@ -40,6 +40,9 @@ const count = (dataUrl: string) =>
 /** Arrasta sobre a imagem, em pontos da página testada. */
 async function drag(from: [number, number], to: [number, number]) {
   const canvas = editor().locator('canvas')
+  // Antes de a imagem carregar, o editor não aceita o arrasto.
+  await vi.waitFor(async () => expect(await canvas.evaluate((element) => (element as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 1, 1).data[3])).toBe(255), { timeout: 8_000 })
+  await canvas.hover({ trial: true })
   const box = (await canvas.boundingBox())!
   const width = await canvas.evaluate((element) => (element as HTMLCanvasElement).width)
   const place = ([x, y]: [number, number]) => [box.x + (x * box.width) / width, box.y + (y * box.width) / width] as const

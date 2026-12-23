@@ -1,6 +1,7 @@
 # Change 0063-novidades-da-versao — Novidades da versão
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-23
 - **Date:** 2026-12-23
 - **Owner:**
 - **Lane:** product (confident; signals: opens with "mostrar")
@@ -52,3 +53,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/distribuicao/delta.md=b8556d12,a59d4da4,6f533116,068742e0,3be5bd74,d90b5a5b -->
