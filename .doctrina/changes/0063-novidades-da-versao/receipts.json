@@ -1,0 +1,36 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Leitura das notas, botão e seção",
+      "kind": "run",
+      "command": "npx vitest run test/notes.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 794,
+      "fingerprint": "341554c25cca53a0d65cbabc67b7c592e542ca14b33444a7d8b4325a21d52553",
+      "at": "2026-12-23T14:12:33.333Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Uso na tela",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-lessons.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 19352,
+      "fingerprint": "341554c25cca53a0d65cbabc67b7c592e542ca14b33444a7d8b4325a21d52553",
+      "at": "2026-12-23T14:12:34.563Z",
+      "runs": 1
+    }
+  },
+  "findings": {
+    "file": "09fb077e25f183b87a610e2364020445948f6c95139d6c78ed749a461e6febe0",
+    "confirmed": 0,
+    "at": "2026-12-23T14:17:27.381Z"
+  }
+}
