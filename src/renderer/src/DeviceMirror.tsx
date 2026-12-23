@@ -2,7 +2,7 @@ import { EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { ANDROID_KEYS, elementAt, type AndroidFrame, type AndroidInput, type AndroidState, type AppElement } from '../../shared/android'
 import type { Still } from './AppPage'
-import { sentinel } from './bridge'
+import { isMac, sentinel } from './bridge'
 
 interface Props {
   still: Still | null
@@ -140,9 +140,9 @@ export function DeviceMirror({ still, lost: away, locked, selected, select, stop
       send({ type: 'tecla', key: KEYS[event.key]! })
     }
   }
-  // Só este evento traz a letra já com o acento, e no AltGr o Windows liga Ctrl e Alt juntos.
+  // Só este evento traz a letra já com o acento, e no AltGr o Windows liga Ctrl e Alt juntos. No Mac, Option sozinho escreve letras.
   const write = (event: KeyboardEvent) => {
-    if (event.ctrlKey !== event.altKey || event.metaKey || lost || still || [...event.key].length !== 1) return
+    if ((event.ctrlKey !== event.altKey && !(isMac && event.altKey)) || event.metaKey || lost || still || [...event.key].length !== 1) return
     event.preventDefault()
     typed.current.text += event.key
     clearTimeout(typed.current.timer)

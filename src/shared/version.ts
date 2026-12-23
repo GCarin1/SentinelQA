@@ -37,11 +37,21 @@ export const isTestVersion = (version: string): boolean => version.includes('-')
 
 export const wantsTests = (channel: UpdateChannel, current: string): boolean => (channel ? channel === 'beta' : isTestVersion(current))
 
-/** A versão mais nova que a instalada, em qualquer ordem da lista, ou null. Uma release sem o instalador completo não conta. */
-export function newestVersion(releases: Release[], current: string, channel: UpdateChannel): string | null {
+/** Pacote do Mac que o aplicativo baixa para se atualizar. */
+export const macPackage = (version: string, arch: string): string => `SentinelQA-${version}-mac-${arch}.zip`
+
+/** Arquivo que uma release precisa ter para servir a este computador. */
+export const updateFile =
+  (platform: string, arch: string) =>
+  (version: string): string =>
+    platform === 'darwin' ? macPackage(version, arch) : 'latest.yml'
+
+/** A versão mais nova que a instalada, em qualquer ordem da lista, ou null. Uma release sem o instalador deste sistema não conta. */
+export function newestVersion(releases: Release[], current: string, channel: UpdateChannel, fileOf: (version: string) => string = () => 'latest.yml'): string | null {
   const versions = releases
-    .filter(({ draft, assets }) => !draft && assets.some(({ name }) => name === 'latest.yml'))
-    .map(({ tag_name }) => tag_name.replace(/^v/, ''))
+    .map(({ tag_name, draft, assets }) => ({ version: tag_name.replace(/^v/, ''), draft, assets }))
+    .filter(({ version, draft, assets }) => !draft && assets.some(({ name }) => name === fileOf(version)))
+    .map(({ version }) => version)
     .filter((version) => parse(version) && (wantsTests(channel, current) || !isTestVersion(version)) && compareVersions(version, current) > 0)
   return versions.sort(compareVersions).at(-1) ?? null
 }

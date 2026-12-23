@@ -1,6 +1,6 @@
 # SentinelQA
 
-Aplicativo para Windows que reúne o dia a dia do analista de QA: navegar no sistema testado, relatar bugs com os dados técnicos já preenchidos e usar a IA que você já tem para escrever o relato e criar testes.
+Aplicativo para Windows e Mac que reúne o dia a dia do analista de QA: navegar no sistema testado, relatar bugs com os dados técnicos já preenchidos e usar a IA que você já tem para escrever o relato e criar testes.
 
 O projeto está em fase de teste. Hoje ele oferece:
 
@@ -32,9 +32,9 @@ O projeto está em fase de teste. Hoje ele oferece:
 
 ## Instalar
 
-### Pelo terminal
+### No Windows
 
-No PowerShell. O comando baixa a versão, confere o SHA256 e instala, sem assistente e sem administrador:
+Pelo PowerShell. O comando baixa a versão, confere o SHA256 e instala, sem assistente e sem administrador:
 
 ```powershell
 irm https://raw.githubusercontent.com/GCarin1/SentinelQA/main/scripts/install.ps1 | iex
@@ -55,19 +55,33 @@ $env:SENTINELQA_SOURCE = '1'
 irm https://raw.githubusercontent.com/GCarin1/SentinelQA/develop/scripts/install.ps1 | iex
 ```
 
-### Pelo instalador
+Ou baixe `SentinelQA-Setup-<versão>.exe` em [Releases](https://github.com/GCarin1/SentinelQA/releases). Ele ainda não tem assinatura digital, então o Windows pode exibir um aviso. O arquivo `SHA256SUMS.txt` permite conferir o download.
 
-Baixe `SentinelQA-Setup-<versão>.exe` em [Releases](https://github.com/GCarin1/SentinelQA/releases). Ele ainda não tem assinatura digital, então o Windows pode exibir um aviso. O arquivo `SHA256SUMS.txt` permite conferir o download.
+### No Mac
+
+Para macOS 13 ou mais recente, em Apple Silicon (M1 em diante) e Intel. Por enquanto, só na versão de teste. Pelo Terminal, o comando baixa a versão, confere o SHA256, instala em Aplicativos e abre:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/GCarin1/SentinelQA/develop/scripts/install.sh | SENTINELQA_CHANNEL=beta bash
+```
+
+Ou baixe o arquivo `.dmg` do seu processador em [Releases](https://github.com/GCarin1/SentinelQA/releases), abra e arraste o SentinelQA para Aplicativos. Ele ainda não tem a certificação paga da Apple, então o macOS bloqueia a primeira abertura. Para liberar, vá em **Ajustes do Sistema > Privacidade e Segurança** e escolha **Abrir Mesmo Assim**. Pelo Terminal, esse aviso não aparece.
+
+Diferenças no Mac:
+
+- **Chaves:** as credenciais ficam protegidas pelas Chaves do macOS. Depois de cada atualização, ele pode pedir a senha do seu usuário para o SentinelQA voltar a lê-las.
+- **Git:** se faltar, o botão abre a instalação da própria Apple.
+- **Celular Android:** pelo cabo USB, sem instalar driver.
 
 ### Atualizar
 
-Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Ele mostra o progresso enquanto baixa, e você continua trabalhando. No fim, vira **Reiniciar para aplicar**: a versão nova entra quando você clicar ou quando fechar o aplicativo. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
+Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Ele mostra o progresso enquanto baixa, e você continua trabalhando. No fim, vira **Reiniciar para aplicar**: a versão nova entra quando você clicar ou quando fechar o aplicativo. No Mac, isso exige o SentinelQA na pasta Aplicativos, e não aberto direto do `.dmg`. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
 
 As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais novas. Se você usa uma delas, instale a seguinte uma vez pelo terminal ou pelo instalador; os seus dados continuam no lugar.
 
 ### O que ainda não foi conferido em uso real
 
-A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows, cada versão só é publicada depois de instalar e abrir. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
+A versão 0.1.0 foi testada no Linux, com o Chromium e serviços simulados. No Windows e no Mac, cada versão só é publicada depois de instalar e abrir. Ainda falta conferir com contas e equipamentos de verdade: o Edge, certificados do Windows, o login de uma empresa, os envios para Jira e Businessmap e os modelos locais. Se algo falhar nesses pontos, abra uma [issue](https://github.com/GCarin1/SentinelQA/issues).
 
 ## Aplicativo Android
 
@@ -126,7 +140,7 @@ Se você conectou uma IDE em uma versão anterior, clique em **Conectar** de nov
 
 ### Chave de API
 
-Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O provedor cobra por uso. A chave fica criptografada pelo Windows, no seu usuário.
+Anthropic, OpenAI ou qualquer servidor compatível com a API da OpenAI. O provedor cobra por uso. A chave fica criptografada pelo sistema, no seu usuário.
 
 ### Modelo local
 
@@ -269,7 +283,7 @@ Um resultado sem problemas não prova que o site é seguro, e a análise não su
 
 - **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. O botão **Executar** do alto e **Relatório** valem para os testes que estão na lista. Em navegador externo, **Testes ao mesmo tempo** define quantos rodam juntos, de 1 a 6; se o computador ficar lento, diminua. **Interromper todos** encerra o grupo.
 
-As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Com um projeto aberto, elas ficam no cofre do Windows. Use só contas de teste.
+As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Com um projeto aberto, elas ficam no cofre do sistema. Use só contas de teste.
 
 ## Usar os agentes
 
@@ -287,7 +301,7 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - Um cenário igual a um teste já salvo não cria outro.
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.
-- **Login que só você pode fazer:** quando o sistema pede a conta da empresa, um segundo fator ou um certificado, o agente para, avisa no aplicativo e no Windows e diz o que falta. Entre pelo navegador dele e escolha **Já entrei, continuar**. Enquanto espera, ele não lê a tela, e o login vale para os cenários seguintes sem ir para os testes salvos. Com a janela do navegador oculta, o agente explica o motivo e termina. Um agente conduzido pela IDE pergunta no chat dela.
+- **Login que só você pode fazer:** quando o sistema pede a conta da empresa, um segundo fator ou um certificado, o agente para, avisa no aplicativo e no sistema e diz o que falta. Entre pelo navegador dele e escolha **Já entrei, continuar**. Enquanto espera, ele não lê a tela, e o login vale para os cenários seguintes sem ir para os testes salvos. Com a janela do navegador oculta, o agente explica o motivo e termina. Um agente conduzido pela IDE pergunta no chat dela.
 - **Perfil do SentinelQA:** no Chrome e no Edge instalados, marque **Usar o perfil do SentinelQA** no agente ou em **Testes > Como executar** e escolha **Abrir para entrar**. Você entra uma vez, fecha a janela e o login fica guardado neste computador, separado do seu perfil do dia a dia e fora da exportação. O navegador segue as políticas e os certificados da máquina. O perfil atende um agente ou teste por vez, e um teste de sessão limpa não o usa. O sistema ainda pode encerrar a sessão pelas regras dele.
 - **Permissões, certificado e janela de login no embutido:** o site pergunta antes de usar localização, câmera, microfone, notificações e outros recursos, você escolhe o certificado, e a janela de login abre com o endereço no título. As respostas valem até fechar o aplicativo. Sem você no comando, durante um teste ou um agente, nada é perguntado e o que não foi permitido é negado.
 - Chrome e Edge precisam estar instalados. Firefox e WebKit podem ser baixados pelo próprio aplicativo, na aba Agente ou Testes.
@@ -304,7 +318,7 @@ Configure cada destino uma vez em **Configurações** e envie pela página **Bug
 | Obsidian | Pasta do cofre | Nota na subpasta `SentinelQA`, com as capturas |
 | Markdown | A pasta, a cada exportação | `bug.md` e capturas |
 
-As credenciais ficam criptografadas pelo Windows e são apagadas se você mudar o site ou a conta.
+As credenciais ficam criptografadas pelo sistema e são apagadas se você mudar o site ou a conta.
 
 ## Levar o perfil para outro computador
 

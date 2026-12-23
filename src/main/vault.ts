@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import type { SecretId } from '../shared/connectors'
 
-/** A criptografia do sistema operacional. No Windows, a DPAPI do usuário atual. */
+/** A criptografia do sistema operacional. No Windows, a DPAPI do usuário atual; no Mac, as Chaves. */
 export interface Cipher {
   isEncryptionAvailable(): boolean
   encryptString(text: string): Buffer

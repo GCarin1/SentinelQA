@@ -16,6 +16,19 @@ win:
   target:
     - target: nsis
       arch: [x64]
+mac:
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  minimumSystemVersion: '13.0'
+  # Sem a conta paga da Apple, a assinatura é local: o Apple Silicon só executa programas assinados.
+  identity: '-'
+  # A execução protegida recusaria as bibliotecas do Electron, assinadas por outra equipe.
+  hardenedRuntime: false
+  artifactName: SentinelQA-${version}-mac-${arch}.${ext}
+  target: [dmg, zip]
+dmg:
+  title: SentinelQA ${version}
+  writeUpdateInfo: false
 nsis:
   # Instala só para o usuário atual, sem assistente e sem pedir administrador.
   oneClick: true

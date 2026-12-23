@@ -34,7 +34,7 @@ it('as notas trazem mudanças, instalação e SHA256', () => {
     commits: [commit('feat(navegador): viewport livre\n\nDetalhe da mudança.\n\nCo-Authored-By: X <x@y.z>'), commit('fix: corrige a rede')],
     files: [{ name: 'SentinelQA-Setup-0.1.0-beta.1.exe', size: 1048576, sha256: 'f'.repeat(64) }],
   })
-  for (const part of ['## Novidades', '**navegador:** viewport livre', 'Detalhe da mudança.', '## Correções', 'install.ps1 | iex', 'f'.repeat(64)]) {
+  for (const part of ['## Novidades', '**navegador:** viewport livre', 'Detalhe da mudança.', '## Correções', 'install.ps1 | iex', 'install.sh | SENTINELQA_CHANNEL=beta bash', 'SentinelQA-0.1.0-beta.1-mac-arm64.dmg', 'Abrir Mesmo Assim', 'f'.repeat(64)]) {
     expect(notes).toContain(part)
   }
   expect(notes).not.toContain('Co-Authored-By')

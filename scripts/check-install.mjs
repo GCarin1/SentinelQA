@@ -1,7 +1,7 @@
 // Instala o SentinelQA em silêncio, abre, confere a janela e a versão, e desinstala.
-//   node scripts/check-install.mjs <versão>             Windows, com o instalador em dist/
+//   node scripts/check-install.mjs <versão>             Windows ou Mac, com o instalador em dist/
 //   node scripts/check-install.mjs <versão> <programa>  só abre e confere um programa já empacotado
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -44,8 +44,27 @@ async function open(program) {
   }
 }
 
+/** O que a pessoa recebe no Mac: o aplicativo dentro da imagem, com a assinatura inteira. */
+async function mac() {
+  const image = resolve('dist', `SentinelQA-${version}-mac-${process.arch}.dmg`)
+  const folder = mkdtempSync(join(tmpdir(), 'imagem-'))
+  const tool = (...command) => execFileSync(command[0], command.slice(1), { stdio: 'inherit' })
+  tool('hdiutil', 'attach', image, '-nobrowse', '-readonly', '-mountpoint', join(folder, 'disco'))
+  const program = join(folder, 'SentinelQA.app')
+  try {
+    tool('ditto', join(folder, 'disco', 'SentinelQA.app'), program)
+  } finally {
+    tool('hdiutil', 'detach', join(folder, 'disco'), '-force')
+  }
+  tool('codesign', '--verify', '--deep', '--strict', program)
+  await open(join(program, 'Contents', 'MacOS', 'SentinelQA'))
+  console.log('Copiou da imagem, conferiu a assinatura e abriu.')
+}
+
 if (packaged) {
   await open(resolve(packaged))
+} else if (process.platform === 'darwin') {
+  await mac()
 } else {
   const folder = join(process.env['LOCALAPPDATA'], 'Programs', 'SentinelQA')
   const program = join(folder, 'SentinelQA.exe')

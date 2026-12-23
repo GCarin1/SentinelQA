@@ -1,12 +1,19 @@
+import { join } from 'node:path'
 import { app, net } from 'electron'
 import electronUpdater from 'electron-updater'
-import { newestVersion, type Release, type UpdateChannel } from '../shared/version'
+import { MacUpdate } from './mac-update'
+import { newestVersion, updateFile, type Release, type UpdateChannel } from '../shared/version'
 import type { UpdateState } from '../shared/types'
 
 const CHECK_EVERY = 4 * 60 * 60 * 1000
 const REPOSITORY = 'GCarin1/SentinelQA'
+const DOWNLOADS = `https://github.com/${REPOSITORY}/releases/download`
 
 export class Updater {
+  /** No Mac, a troca é do próprio SentinelQA. */
+  private mac: MacUpdate | null = null
+  private readonly arch = app.runningUnderARM64Translation ? 'arm64' : process.arch
+
   state: UpdateState = { status: 'nenhuma', version: null, percent: 0, message: null }
 
   constructor(
@@ -19,15 +26,23 @@ export class Updater {
   start(): void {
     // Fora do app instalado não existe o que atualizar.
     if (!app.isPackaged) return
-    const { autoUpdater } = electronUpdater
-    autoUpdater.autoDownload = false
-    // Quem baixou e não reiniciou recebe a versão ao fechar o aplicativo.
-    autoUpdater.autoInstallOnAppQuit = true
-    autoUpdater.on('download-progress', ({ percent }) => this.set({ status: 'baixando', percent: Math.round(percent) }))
+    if (process.platform !== 'darwin') this.prepare()
     // Sem internet, a próxima verificação tenta de novo.
     const check = () => void this.check().catch(() => {})
     check()
     setInterval(check, CHECK_EVERY)
+  }
+
+  private prepare(): void {
+    const { autoUpdater } = electronUpdater
+    autoUpdater.autoDownload = false
+    // Quem baixou e não reiniciou recebe a versão ao fechar o aplicativo.
+    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.on('download-progress', ({ percent }) => this.progress(percent))
+  }
+
+  private progress(percent: number): void {
+    this.set({ status: 'baixando', percent: Math.round(percent) })
   }
 
   /** Procura a versão mais nova do canal escolhido. Devolve o número dela, ou null quando esta é a mais nova. */
@@ -41,7 +56,7 @@ export class Updater {
       })
     if (response.status === 403 || response.status === 429) throw new Error('O GitHub limitou as consultas desta rede. Tente de novo em uma hora.')
     if (!response.ok) throw new Error(`O GitHub respondeu ${response.status}. Tente de novo mais tarde.`)
-    const version = newestVersion((await response.json()) as Release[], app.getVersion(), this.channel())
+    const version = newestVersion((await response.json()) as Release[], app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
     this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: null })
     return version
   }
@@ -54,23 +69,42 @@ export class Updater {
     this.set({ status: 'baixando', percent: 0, message: null })
     try {
       if (!app.isPackaged) throw new Error('só o aplicativo instalado se atualiza.')
-      const { autoUpdater } = electronUpdater
-      // Aponta para a versão escolhida. O latest.yml dela traz o SHA512 que o instalador precisa ter.
-      autoUpdater.setFeedURL({ provider: 'generic', url: `https://github.com/${REPOSITORY}/releases/download/v${version}` })
-      const found = await autoUpdater.checkForUpdates()
-      if (found?.updateInfo.version !== version) throw new Error(`a versão ${version} não está completa no GitHub.`)
-      await autoUpdater.downloadUpdate()
+      await (process.platform === 'darwin' ? this.downloadMac(version) : this.download(version))
       this.set({ status: 'pronta', percent: 100 })
     } catch (error) {
       this.set({ status: 'erro', message: `A atualização falhou: ${(error as Error).message.slice(0, 200)}` })
     }
   }
 
+  private async download(version: string): Promise<void> {
+    const { autoUpdater } = electronUpdater
+    // Aponta para a versão escolhida. O latest.yml dela traz o SHA512 que o instalador precisa ter.
+    autoUpdater.setFeedURL({ provider: 'generic', url: `${DOWNLOADS}/v${version}` })
+    const found = await autoUpdater.checkForUpdates()
+    if (found?.updateInfo.version !== version) throw new Error(`a versão ${version} não está completa no GitHub.`)
+    await autoUpdater.downloadUpdate()
+  }
+
+  private async downloadMac(version: string): Promise<void> {
+    const mac = new MacUpdate({
+      exe: app.getPath('exe'),
+      folder: join(app.getPath('userData'), 'atualizacao'),
+      arch: this.arch,
+      base: DOWNLOADS,
+      request: (url) => net.fetch(url),
+    })
+    await mac.download(version, (percent) => this.progress(percent))
+    // Fechar o aplicativo também aplica a versão. Só o botão o abre de novo.
+    if (!this.mac) app.once('will-quit', () => this.mac?.apply(this.state.status === 'instalando'))
+    this.mac = mac
+  }
+
   private restart(): void {
     const work = this.busy()
     if (work) throw new Error(`${work} Espere terminar ou interrompa antes de reiniciar.`)
     this.set({ status: 'instalando' })
-    electronUpdater.autoUpdater.quitAndInstall(true, true)
+    if (this.mac) app.quit()
+    else electronUpdater.autoUpdater.quitAndInstall(true, true)
   }
 
   private set(patch: Partial<UpdateState>): void {

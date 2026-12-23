@@ -58,6 +58,7 @@ import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
+import { completePath, macMenu } from './mac'
 import { ProjectSecrets, Vault } from './vault'
 import { Projects } from './projects'
 import { installGit } from './git'
@@ -1137,8 +1138,8 @@ async function createWindow(): Promise<void> {
   scheduler.set(store.settings().schedule)
 }
 
-// Sem isto o Windows pausa a página quando outra janela cobre o SentinelQA, e os testes param.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+// Sem isto o sistema pausa a página quando outra janela cobre o SentinelQA, e os testes param.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,MacWebContentsOcclusion')
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -1151,9 +1152,12 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
-      if (app.isPackaged) Menu.setApplicationMenu(null)
+      if (process.platform === 'darwin') {
+        Menu.setApplicationMenu(macMenu())
+        void completePath()
+      } else if (app.isPackaged) Menu.setApplicationMenu(null)
       // O Windows só mostra avisos de um aplicativo que ele reconhece pelo atalho instalado (appId do electron-builder).
-      app.setAppUserModelId('com.gcarin1.sentinelqa')
+      if (process.platform === 'win32') app.setAppUserModelId('com.gcarin1.sentinelqa')
       session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
       return createWindow()
     })

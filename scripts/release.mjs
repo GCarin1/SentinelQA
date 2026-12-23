@@ -57,13 +57,13 @@ export function lastStable(tags) {
 export function renderNotes({ version, commits, previous, files, date }) {
   const beta = version.includes('-')
   const installer = files.find((file) => file.name.endsWith('.exe'))
-  const raw = `https://raw.githubusercontent.com/GCarin1/SentinelQA/v${version}/scripts/install.ps1`
+  const raw = `https://raw.githubusercontent.com/GCarin1/SentinelQA/v${version}/scripts`
   const out = [
     beta
       ? '> Versão de teste publicada pela branch `develop`. Pode mudar ou falhar; a versão estável sai pela `main`.'
       : 'Versão estável, publicada pela branch `main`.',
     '',
-    `Publicada em ${date}, para Windows 10 ou mais recente (64 bits).`,
+    `Publicada em ${date}, para Windows 10 ou mais recente (64 bits) e macOS 13 ou mais recente (Apple Silicon e Intel).`,
   ]
   const item = ({ scope, text, body, sha }) => {
     const title = `- ${scope ? `**${scope}:** ` : ''}${text} ([${sha.slice(0, 7)}](${REPO}/commit/${sha}))`
@@ -83,19 +83,39 @@ export function renderNotes({ version, commits, previous, files, date }) {
     '',
     'Quem já usa o SentinelQA vê esta versão no alto da janela, com o botão **Atualizar**. As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha na busca por atualizações: nelas, instale esta versão uma vez por aqui.',
     '',
+    '### Windows',
+    '',
     '**Pelo terminal (PowerShell):** baixa, confere o SHA256 e instala.',
     '',
     '```powershell',
     ...(beta ? ["$env:SENTINELQA_CHANNEL = 'beta'"] : []),
-    `irm ${raw} | iex`,
+    `irm ${raw}/install.ps1 | iex`,
     '```',
     '',
     `**Pelo instalador:** baixe \`${installer.name}\` abaixo e execute. O instalador ainda não tem assinatura digital, então o Windows pode exibir um aviso.`,
     '',
+    '### Mac',
+    '',
+    '**Pelo Terminal (recomendado):** baixa, confere o SHA256, instala e abre, sem aviso do macOS.',
+    '',
+    '```bash',
+    `curl -fsSL ${raw}/install.sh | ${beta ? 'SENTINELQA_CHANNEL=beta ' : ''}bash`,
+    '```',
+    '',
+    `**Pelo instalador:** baixe \`SentinelQA-${version}-mac-arm64.dmg\` (Apple Silicon, M1 em diante) ou \`SentinelQA-${version}-mac-x64.dmg\` (Intel), abra e arraste o SentinelQA para Aplicativos. Ele ainda não tem a certificação da Apple, então o macOS bloqueia a primeira abertura: vá em **Ajustes do Sistema > Privacidade e Segurança** e escolha **Abrir Mesmo Assim**.`,
+    '',
     '## Conferir o download',
+    '',
+    'No Windows:',
     '',
     '```powershell',
     `(Get-FileHash .\\${installer.name} -Algorithm SHA256).Hash`,
+    '```',
+    '',
+    'No Mac:',
+    '',
+    '```bash',
+    `shasum -a 256 SentinelQA-${version}-mac-arm64.dmg`,
     '```',
     '',
     '| Arquivo | Tamanho | SHA256 |',
@@ -138,15 +158,17 @@ function main([command, value]) {
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`)
   } else if (command === 'notes') {
     const files = readdirSync('dist')
-      .filter((name) => /^(SentinelQA-Setup-.+\.exe(\.blockmap)?|latest\.yml)$/.test(name))
+      .filter((name) => /^(SentinelQA-Setup-.+\.exe(\.blockmap)?|SentinelQA-.+-mac-(arm64|x64)\.(dmg|zip)|latest\.yml)$/.test(name))
       .map((name) => {
         const path = join('dist', name)
         return { name, size: statSync(path).size, sha256: createHash('sha256').update(readFileSync(path)).digest('hex') }
       })
-    if (!files.some(({ name }) => name === `SentinelQA-Setup-${value}.exe`)) throw new Error('Instalador não encontrado em dist/.')
+    const expected = [`SentinelQA-Setup-${value}.exe`, ...['arm64', 'x64'].flatMap((arch) => ['dmg', 'zip'].map((type) => `SentinelQA-${value}-mac-${arch}.${type}`))]
+    const missing = expected.filter((name) => !files.some((file) => file.name === name))
+    if (missing.length) throw new Error(`Falta em dist/: ${missing.join(', ')}.`)
     writeFileSync('dist/SHA256SUMS.txt', files.map(({ sha256, name }) => `${sha256}  ${name}\n`).join(''))
     const { last } = previousTag(value.includes('-') ? 'beta' : 'stable')
-    const installers = files.filter(({ name }) => name.endsWith('.exe'))
+    const installers = files.filter(({ name }) => /\.(exe|dmg|zip)$/.test(name))
     const date = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
     writeFileSync('release-notes.md', renderNotes({ version: value, commits: commitsSince(last), previous: last, files: installers, date }))
   } else {

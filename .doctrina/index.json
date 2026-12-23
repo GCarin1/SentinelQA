@@ -357,6 +357,14 @@
         "status": "accepted",
         "date": "2026-12-23",
         "summary": "O SentinelQA não leva o emulador no instalador."
+      },
+      {
+        "id": "0017",
+        "path": ".doctrina/decisions/0017-mac-sem-conta-de-desenvolvedor-da-apple-com-atualizacao-propria.md",
+        "title": "Mac sem conta de desenvolvedor da Apple, com atualização própria",
+        "status": "accepted",
+        "date": "2026-12-23",
+        "summary": "Publicar para Apple Silicon e Intel com assinatura local, sem conta da Apple."
       }
     ],
     "changes": [

@@ -6,61 +6,122 @@ on:
     branches: [main, develop]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  release:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
+  versao:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
-
       - name: Definir a versão
         id: plan
         run: node scripts/release.mjs plan ${{ github.ref_name == 'main' && 'stable' || 'beta' }}
 
+  instaladores:
+    needs: versao
+    if: needs.versao.outputs.version != ''
+    strategy:
+      matrix:
+        include:
+          - { sistema: windows-latest, comando: dist, arquivos: 'dist/SentinelQA-Setup-*.exe*' }
+          - { sistema: macos-15, comando: 'dist:mac', arquivos: 'dist/SentinelQA-*-mac-*' }
+          - { sistema: macos-15-intel, comando: 'dist:mac', arquivos: 'dist/SentinelQA-*-mac-*' }
+    runs-on: ${{ matrix.sistema }}
+    env:
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
       - name: Gerar o instalador
-        if: steps.plan.outputs.version != ''
         run: |
           npm ci
           npm run typecheck
-          npm run dist -- -c.extraMetadata.version=${{ steps.plan.outputs.version }}
-          node scripts/release.mjs notes ${{ steps.plan.outputs.version }}
-
-      - name: Instalar, abrir e desinstalar no Windows
-        if: steps.plan.outputs.version != ''
+          npm run ${{ matrix.comando }} -- -c.extraMetadata.version=$VERSION
+      - name: Trocar a versão no Mac
+        if: runner.os == 'macOS'
+        run: npx vitest run test/mac-update.test.ts
+      - name: Instalar e abrir
         timeout-minutes: 10
-        run: node scripts/check-install.mjs ${{ steps.plan.outputs.version }}
+        run: node scripts/check-install.mjs $VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.sistema }}
+          path: |
+            ${{ matrix.arquivos }}
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
+  publicar:
+    needs: [versao, instaladores]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
       - name: Publicar a release
-        if: steps.plan.outputs.version != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
         run: |
+          node scripts/release.mjs notes $VERSION
           flags=(--latest)
           if [[ "$VERSION" == *-* ]]; then flags=(--prerelease --latest=false); fi
-          gh release create "v$VERSION" \
-            dist/SentinelQA-Setup-*.exe dist/SentinelQA-Setup-*.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt \
+          files=()
+          while read -r _ name; do files+=("dist/$name"); done < dist/SHA256SUMS.txt
+          gh release create "v$VERSION" "${files[@]}" dist/SHA256SUMS.txt \
             --title "SentinelQA $VERSION" --notes-file release-notes.md --target "$GITHUB_SHA" "${flags[@]}"
 
-      - name: Instalar pelo terminal a versão publicada
-        if: steps.plan.outputs.version != ''
-        timeout-minutes: 10
+  terminal:
+    needs: [versao, publicar]
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Instalar pelo PowerShell a versão publicada
+        if: runner.os == 'Windows'
         shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/check-terminal.ps1 ${{ steps.plan.outputs.version }}
+        run: ./scripts/check-terminal.ps1 $env:VERSION
+      - name: Instalar pelo Terminal a versão publicada
+        if: runner.os == 'macOS'
+        run: bash scripts/check-terminal.sh $VERSION

@@ -20,7 +20,7 @@
   --error: #e39a92;
   --error-soft: rgb(227 154 146 / 12%);
   --shadow: 0 12px 32px rgb(0 0 0 / 38%), 0 2px 6px rgb(0 0 0 / 28%);
-  --mono: 'Cascadia Mono', Consolas, monospace;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
   --display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   /* Movimento: botões, telas e menus, painéis. */
   --quick: 120ms;

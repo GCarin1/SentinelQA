@@ -2,7 +2,7 @@
 
 ## Vision
 
-SentinelQA é um aplicativo desktop para Windows que reúne o dia a dia do analista de QA em um só lugar: navegar no sistema testado, capturar bugs com os dados técnicos já preenchidos, gerar testes em Gherkin com ajuda de IA, reexecutá-los sem IA e acompanhar os resultados. A pessoa usa a IA que já tem: assinatura, agente da IDE, API ou modelo local.
+SentinelQA é um aplicativo desktop para Windows e Mac que reúne o dia a dia do analista de QA em um só lugar: navegar no sistema testado, capturar bugs com os dados técnicos já preenchidos, gerar testes em Gherkin com ajuda de IA, reexecutá-los sem IA e acompanhar os resultados. A pessoa usa a IA que já tem: assinatura, agente da IDE, API ou modelo local.
 
 ## Problem
 
@@ -74,6 +74,6 @@ Out of scope (deferred or rejected):
 - As ferramentas aparecem no Cursor e no VS Code reais depois da conexão pela interface? O formato veio da documentação e foi testado com um cliente MCP e com o Claude Code. (owner: dono do produto, no teste da beta)
 - O envio funciona com contas reais do Jira e do Businessmap? Os pedidos seguem as especificações públicas e foram testados com servidores simulados. O endereço do cartão do Businessmap não consta na especificação. (owner: dono do produto, no teste da beta)
 - O perfil exportado deve levar credenciais? Escolha atual: não leva, e o usuário as informa de novo. (owner: dono do produto)
-- Quando assinar o instalador digitalmente? As primeiras versões saem sem assinatura, e o Windows pode exibir um alerta. (owner: dono do produto)
+- Quando assinar o instalador digitalmente? As primeiras versões saem sem assinatura: o Windows pode exibir um alerta, e o macOS bloqueia a primeira abertura do que vem do navegador. No Mac, exige a conta paga de desenvolvedor da Apple (ADR 0017). (owner: dono do produto)
 - O idioma da interface será só português? Escolha atual: português. (owner: dono do produto)
 - A exportação para Jira e Businessmap só cria itens ou também sincroniza o status? Escolha atual: só cria. (owner: dono do produto)

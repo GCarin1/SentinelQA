@@ -57,7 +57,7 @@ scaffolds from canonical templates and syncs `index.json`.
 
 ## Stack and tooling
 
-- Runtime: Electron + TypeScript, React UI, Windows only (ADR 0001).
+- Runtime: Electron + TypeScript, React UI, Windows and macOS (ADRs 0001, 0017).
 - `src/main` (browser, store, agents, updater), `src/preload` (bridge), `src/renderer` (UI), `src/shared` (types, masking, Markdown).
 - Tests: vitest; `test/e2e.test.ts` drives the real app with playwright-core.
 - Package manager: npm

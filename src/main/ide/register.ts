@@ -40,7 +40,9 @@ function fileClients(): Record<Exclude<IdeClientId, 'claude'>, FileClient> {
   const vscode =
     process.platform === 'win32'
       ? join(process.env['APPDATA'] ?? join(home, 'AppData', 'Roaming'), 'Code', 'User')
-      : join(process.env['XDG_CONFIG_HOME'] ?? join(home, '.config'), 'Code', 'User')
+      : process.platform === 'darwin'
+        ? join(home, 'Library', 'Application Support', 'Code', 'User')
+        : join(process.env['XDG_CONFIG_HOME'] ?? join(home, '.config'), 'Code', 'User')
   return {
     cursor: {
       client: 'cursor',

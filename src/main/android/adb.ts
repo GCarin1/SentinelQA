@@ -19,6 +19,10 @@ const PACKAGES: Partial<Record<NodeJS.Platform, ToolPackage>> = {
     url: 'https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip',
     sha256: '03970b47fa3fa4115287c1ed1a47226bbee4d7af467abf42b31ddcdbac02722a',
   },
+  darwin: {
+    url: 'https://dl.google.com/android/repository/platform-tools_r37.0.4-darwin.zip',
+    sha256: 'afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045',
+  },
   linux: {
     url: 'https://dl.google.com/android/repository/platform-tools_r37.0.4-linux.zip',
     sha256: 'dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9ec8',
@@ -29,7 +33,8 @@ const PACKAGES: Partial<Record<NodeJS.Platform, ToolPackage>> = {
 export function findTool(folder: string, env: NodeJS.ProcessEnv = process.env): string | null {
   const { SENTINELQA_ADB, ANDROID_HOME, ANDROID_SDK_ROOT, LOCALAPPDATA } = env
   if (SENTINELQA_ADB !== undefined) return existsSync(SENTINELQA_ADB) ? SENTINELQA_ADB : null
-  const sdks = [ANDROID_HOME, ANDROID_SDK_ROOT, LOCALAPPDATA && join(LOCALAPPDATA, 'Android', 'Sdk'), folder]
+  const studio = process.platform === 'darwin' ? env['HOME'] && join(env['HOME'], 'Library', 'Android', 'sdk') : LOCALAPPDATA && join(LOCALAPPDATA, 'Android', 'Sdk')
+  const sdks = [ANDROID_HOME, ANDROID_SDK_ROOT, studio, folder]
   return sdks.filter((sdk) => !!sdk).map((sdk) => join(sdk!, 'platform-tools', EXE)).find((path) => existsSync(path)) ?? null
 }
 

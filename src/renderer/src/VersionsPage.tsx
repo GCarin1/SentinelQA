@@ -20,7 +20,7 @@ import { suggestMessage } from '../../shared/changes'
 import { syncLabel, type BranchView, type Change, type Commit, type Discarded, type VersionsView } from '../../shared/versions'
 import type { Notice } from './App'
 import { BranchesView } from './BranchesView'
-import { messageOf, sentinel } from './bridge'
+import { isMac, messageOf, sentinel } from './bridge'
 import { ChangesView } from './ChangesView'
 import { HistoryView } from './HistoryView'
 import { JoinView } from './JoinView'
@@ -459,7 +459,9 @@ function NotReady({
           onClick={() =>
             void confirmAction({
               title: 'Instalar o Git neste computador?',
-              text: 'O instalador de pacotes do Windows baixa e instala o Git oficial. O Windows pode pedir permissão de administrador.',
+              text: isMac
+                ? 'A Apple oferece o Git nas ferramentas de linha de comando. O macOS abre uma janela para você confirmar.'
+                : 'O instalador de pacotes do Windows baixa e instala o Git oficial. O Windows pode pedir permissão de administrador.',
               action: 'Instalar o Git',
               safe: true,
             }).then((yes) => yes && run(() => sentinel.installGit(), 'Git instalado.'))

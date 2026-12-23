@@ -8,6 +8,7 @@ declare global {
 }
 
 export const sentinel = window.sentinel
+export const isMac = navigator.platform.startsWith('Mac')
 
 export function useEvent<K extends keyof Events>(event: K, initial: Events[K]): Events[K]
 export function useEvent<K extends keyof Events>(event: K): Events[K] | null

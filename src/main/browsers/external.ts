@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
 import { BROWSER_LABEL, type BrowserId, type BrowserInfo } from '../../shared/browsers'
@@ -21,6 +22,10 @@ export type ExternalId = Exclude<BrowserId, 'embutido'>
 function installedPath(id: 'chrome' | 'edge'): string | null {
   const override = process.env['SENTINELQA_CHROME']
   if (id === 'chrome' && override) return override
+  if (process.platform === 'darwin') {
+    const name = id === 'chrome' ? 'Google Chrome' : 'Microsoft Edge'
+    return ['/Applications', join(homedir(), 'Applications')].map((root) => join(root, `${name}.app`, 'Contents', 'MacOS', name)).find((path) => existsSync(path)) ?? null
+  }
   const tail = id === 'chrome' ? ['Google', 'Chrome', 'Application', 'chrome.exe'] : ['Microsoft', 'Edge', 'Application', 'msedge.exe']
   const roots = ['PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA'].flatMap((name) => process.env[name] ?? [])
   return roots.map((root) => join(root, ...tail)).find((path) => existsSync(path)) ?? null
@@ -87,8 +92,8 @@ export interface LaunchOptions {
   profileDir: string | null
 }
 
-/** Extensões que a empresa instala podem fazer parte do login. O Playwright as desligaria. */
-const PROFILE_KEEPS = ['--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-default-apps']
+/** Extensões que a empresa instala podem fazer parte do login, e no Mac as Chaves do sistema protegem os cookies dele. O Playwright desligaria as duas. */
+const PROFILE_KEEPS = ['--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-default-apps', '--use-mock-keychain']
 
 /** Muitos logins de empresa não têm validade e sumiriam ao fechar o navegador. Restaurar a sessão os traz de volta, junto com as abas. */
 const KEEP_SESSION = '--restore-last-session'
@@ -98,7 +103,7 @@ export function openProfile(id: 'chrome' | 'edge', dir: string, url: string, onC
   const file = executableOf(id)
   if (!file) return Promise.reject(new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`))
   mkdirSync(dir, { recursive: true })
-  const args = [`--user-data-dir=${dir}`, KEEP_SESSION, '--no-first-run', '--no-default-browser-check', ...(process.platform === 'win32' ? [] : ['--password-store=basic', '--no-sandbox']), ...(url ? [url] : [])]
+  const args = [`--user-data-dir=${dir}`, KEEP_SESSION, '--no-first-run', '--no-default-browser-check', ...(process.platform !== 'linux' ? [] : ['--password-store=basic', '--no-sandbox']), ...(url ? [url] : [])]
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { stdio: 'ignore', detached: true })
     // A janela é da pessoa: fechar o SentinelQA não a fecha nem espera por ela.
@@ -150,7 +155,7 @@ export class ExternalBrowser implements BrowserPort {
       executablePath,
       headless: !visible,
       // Sites desconhecidos rodam isolados, como no uso normal do navegador.
-      chromiumSandbox: process.platform === 'win32',
+      chromiumSandbox: process.platform !== 'linux',
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
     }
     const recording = videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}

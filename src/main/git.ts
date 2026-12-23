@@ -24,6 +24,11 @@ function places(): string[] {
   // Vazio no teste quer dizer um computador sem Git.
   if (own !== undefined) return own ? [own] : []
   const name = process.platform === 'win32' ? 'git.exe' : 'git'
+  if (process.platform === 'darwin') {
+    // O /usr/bin/git existe sem o Git instalado, e só tocar nele abre a janela de instalação da Apple.
+    const dirs = [...(process.env['PATH'] ?? '').split(delimiter).filter((dir) => dir && dir !== '/usr/bin'), '/opt/homebrew/bin', '/usr/local/bin']
+    return [...dirs, '/Library/Developer/CommandLineTools/usr/bin', '/Applications/Xcode.app/Contents/Developer/usr/bin'].map((dir) => join(dir, name))
+  }
   const known =
     process.platform === 'win32'
       ? [
@@ -261,8 +266,12 @@ export class Git {
   }
 }
 
-/** Instala o Git pelo gerenciador do Windows, que confere a assinatura do pacote. */
+/** Instala o Git pelo gerenciador do Windows, que confere a assinatura do pacote, ou pela janela da Apple, que segue por conta própria. */
 export async function installGit(): Promise<void> {
+  if (process.platform === 'darwin') {
+    await new Promise<void>((resolve) => execFile('/usr/bin/xcode-select', ['--install'], () => resolve()))
+    throw new Error('Conclua a instalação na janela da Apple e escolha Já instalei.')
+  }
   if (process.platform !== 'win32') throw new Error('Instale o Git pelo gerenciador de pacotes do sistema e escolha Já instalei.')
   const args = ['install', '--id', 'Git.Git', '-e', '--source', 'winget', '--accept-source-agreements', '--accept-package-agreements']
   const failed = await new Promise<string | null>((resolve) =>

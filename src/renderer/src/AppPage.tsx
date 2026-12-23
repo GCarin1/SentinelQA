@@ -30,7 +30,7 @@ import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppInfo } from './AppInfo'
 import { AppPicker } from './AppPicker'
-import { messageOf, sentinel } from './bridge'
+import { isMac, messageOf, sentinel } from './bridge'
 import { DeviceMirror } from './DeviceMirror'
 import { ElementPanel } from './ElementPanel'
 import { EmulatorOffer, EmulatorProgress, emulatorWorking, removeEmulator } from './EmulatorSetup'
@@ -424,8 +424,8 @@ function Connect({ state, act }: { state: AndroidState; act: (work: Promise<unkn
         <details>
           <summary>Está conectado e não aparece</summary>
           <p>
-            Troque o cabo: alguns só carregam. No celular, mude o modo do USB para Transferência de arquivos. Se continuar, instale no
-            Windows o driver USB do fabricante.
+            Troque o cabo: alguns só carregam. No celular, mude o modo do USB para Transferência de arquivos.
+            {!isMac && ' Se continuar, instale no Windows o driver USB do fabricante.'}
           </p>
         </details>
         <EmulatorOffer emulator={emulator} act={act} />

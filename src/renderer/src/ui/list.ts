@@ -34,7 +34,7 @@ interface Keys {
   selectAll: () => void
 }
 
-/** Esc fecha o detalhe, Alt com as setas troca de item e Ctrl+A marca todos. Devolve o que o botão Fechar faz. */
+/** Esc fecha o detalhe, Alt com as setas troca de item e Ctrl+A (Cmd+A no Mac) marca todos. Devolve o que o botão Fechar faz. */
 export function useListKeys(keys: Keys): () => Promise<void> {
   const latest = useRef(keys)
   latest.current = keys
@@ -56,7 +56,7 @@ export function useListKeys(keys: Keys): () => Promise<void> {
         const at = ids.indexOf(opened ?? Number(target.dataset?.['row'] ?? -1))
         const next = ids[event.key === 'ArrowDown' ? at + 1 : Math.max(at, 1) - 1]
         if (next !== undefined && next !== opened) void Promise.resolve(open(next)).then(() => requestAnimationFrame(() => row(next)?.focus()))
-      } else if (event.ctrlKey && event.key.toLowerCase() === 'a' && !writing) {
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !writing) {
         event.preventDefault()
         selectAll()
       }
