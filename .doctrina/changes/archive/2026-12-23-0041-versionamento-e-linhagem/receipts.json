@@ -1,0 +1,53 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Leitura do repositório: estado, branches, origem, histórico de cada item e mudanças em linguagem de QA",
+      "kind": "run",
+      "command": "npx vitest run test/git-read.test.ts test/changes-text.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 13432,
+      "fingerprint": "8b9c31be79168cc697dbedec031932675f3f9866d29520de4a2c2adcc433fdc9",
+      "at": "2026-12-23T12:22:57.804Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Ações com segurança: salvar versão, enviar, receber, branches, conflito e verificação de segredos",
+      "kind": "run",
+      "command": "npx vitest run test/git-write.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 105568,
+      "fingerprint": "8b9c31be79168cc697dbedec031932675f3f9866d29520de4a2c2adcc433fdc9",
+      "at": "2026-12-23T12:24:43.385Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Interface de versionamento, linhagem das branches e do teste, instalação do Git e README",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-versions.test.ts test/e2e-lineage.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 35093,
+      "fingerprint": "8b9c31be79168cc697dbedec031932675f3f9866d29520de4a2c2adcc433fdc9",
+      "at": "2026-12-23T12:25:18.490Z",
+      "runs": 1
+    }
+  },
+  "approval": {
+    "fingerprint": "cd174b4f0e001f3f3a71abb1d4ef886ddacfc207a3c7c6d60f39741df1d70633",
+    "at": "2026-12-22T20:59:29.836Z"
+  },
+  "findings": {
+    "file": "45942ef66e0739f085f871b2b7d3994e58ecf79dc3b580af2f9d55739e9bcbb0",
+    "confirmed": 0,
+    "at": "2026-12-23T12:22:44.326Z"
+  }
+}

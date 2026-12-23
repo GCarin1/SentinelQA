@@ -56,3 +56,4 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0057-agente-ia-opera-aplicativo — O agente de IA opera um aplicativo Android no celular conectado e salva testes (specs: aplicativo-android MODIFIED, modo-agente MODIFIED)
 - 2026-12-23 — 0039-construcao-de-testes-sem-codigo — Construção de testes sem código (specs: testes MODIFIED)
 - 2026-12-23 — 0040-projeto-playwright-em-pasta — Projeto Playwright em pasta (specs: projeto-de-testes ADDED)
+- 2026-12-23 — 0041-versionamento-e-linhagem — Versionamento e linhagem (specs: versionamento ADDED)

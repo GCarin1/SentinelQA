@@ -18,3 +18,5 @@
 - error-path: voltar um teste a uma versão antiga perdia a mudança não salva. Corrigido: ela vai para Descartadas — Repro: `npx vitest run test/git-guard.test.ts -t "guarda a mudança"`
 - spec: a prévia da publicação mostrava só quantidades. Corrigido: lista os itens e avisa sobre arquivos que não são do SentinelQA
 - edge-case: restaurar um descarte antigo pode desfazer uma versão salva depois. Aceito: volta como mudança a salvar, visível e recuperável, e o aviso pede para conferir
+- error-path: receber uma exclusão ou renomeação falhava e prendia o repositório. Corrigido: só o que a junção não preparou entra no índice — Repro: `npx vitest run test/git-write.test.ts -t "a junção se faz sozinha"`
+- edge-case: dados acrescentados dos dois lados pediam escolha no `.env.example`, que é gerado. Corrigido — Repro: `npx vitest run test/git-write.test.ts -t "acrescentados dos dois lados"`

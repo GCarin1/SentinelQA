@@ -191,6 +191,20 @@
         "depends_on": [
           "navegador"
         ]
+      },
+      {
+        "id": "versionamento",
+        "path": ".doctrina/specs/versionamento/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-22",
+        "implementation": "verified — e2e em Linux; falta uso em Windows",
+        "realizes": [
+          "SC5"
+        ],
+        "depends_on": [
+          "projeto-de-testes"
+        ]
       }
     ],
     "decisions": [
@@ -333,14 +347,6 @@
         "id": "0001-release-e-atualizacao",
         "title": "Release e atualização",
         "path": ".doctrina/changes/0001-release-e-atualizacao",
-        "status": "proposed",
-        "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0041-versionamento-e-linhagem",
-        "title": "Versionamento e linhagem",
-        "path": ".doctrina/changes/0041-versionamento-e-linhagem",
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
@@ -1206,6 +1212,20 @@
         "specs_affected": [
           {
             "capability": "projeto-de-testes",
+            "operation": "ADDED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0041-versionamento-e-linhagem",
+        "title": "Versionamento e linhagem",
+        "path": ".doctrina/changes/archive/2026-12-23-0041-versionamento-e-linhagem",
+        "status": "applied",
+        "applied": "2026-12-23",
+        "specs_affected": [
+          {
+            "capability": "versionamento",
             "operation": "ADDED"
           }
         ],

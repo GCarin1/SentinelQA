@@ -51,6 +51,8 @@ interface Entry {
   file: string
   /** Fora do controle de versão. */
   untracked: boolean
+  /** Tudo o que mudou nele já está preparado. */
+  staged: boolean
 }
 interface Working {
   changes: Change[]
@@ -287,7 +289,8 @@ export class Versions {
     }
     const { dir } = this.ready()
     const next = this.ready()
-      .files(sha, PROJECT_DIRS)
+      // O .env.example é gerado, e os nomes dos dados novos dos dois lados mexem nele.
+      .files(sha, [...PROJECT_DIRS, '.env.example'])
       .then((files) => {
         if (!files.has(ROOT_FILE)) return { parsed: NOTHING, files }
         return { parsed: new ProjectFolder(dir, { secrets: { get: () => '', set: () => {} }, copies: '', files }).inspect(), files }
@@ -300,7 +303,7 @@ export class Versions {
 
   private async status(): Promise<Entry[]> {
     const list = await this.ready().list(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])
-    return list.map((line) => ({ file: line.slice(3), untracked: line.startsWith('??') }))
+    return list.map((line) => ({ file: line.slice(3), untracked: line.startsWith('??'), staged: line[1] === ' ' }))
   }
 
   /** As mudanças ainda fora de uma versão, com os arquivos de cada uma. */
@@ -965,7 +968,11 @@ export class Versions {
       this.pending = null
       throw new Error('A branch mudou enquanto você escolhia. Receba de novo.')
     }
-    for (const file of others) if (!choices.has(keyOf('arquivo', file))) throw new Error(`Falta escolher a versão de ${file}.`)
+    for (const file of others) {
+      const choice = choices.get(keyOf('arquivo', file))
+      if (!choice) throw new Error(`Falta escolher a versão de ${file}.`)
+      if (choice === 'duas') throw new Error(`Não dá para ficar com as duas versões de ${file}.`)
+    }
     const { files, generated } = merge.resolve(choices)
     const before = new Set((await this.status()).map(({ file }) => file))
     const mark = await this.inside(MARK)
@@ -1000,8 +1007,12 @@ export class Versions {
         from === (await this.current()) ? `Junta as mudanças recebidas de ${from}` : `Traz as mudanças de ${from}`,
       ])
     } catch (error) {
-      await this.undoMerge(before, theirs)
-      rmSync(mark, { force: true })
+      try {
+        await this.undoMerge(before, theirs)
+        rmSync(mark, { force: true })
+      } catch {
+        // A marca fica, e a próxima leitura tenta desfazer de novo.
+      }
       throw error
     }
     rmSync(mark, { force: true })
@@ -1009,7 +1020,8 @@ export class Versions {
   }
 
   private async stage(before: Set<string>): Promise<void> {
-    const files = (await this.status()).filter(({ file }) => !before.has(file))
+    // O que a junção já preparou fica de fora: um arquivo apagado por ela não existe mais para o Git achar.
+    const files = (await this.status()).filter(({ file, staged }) => !staged && !before.has(file))
     if (files.length)
       await this.ready().run(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], {
         input: files.map(({ file }) => `${file}\0`).join(''),
