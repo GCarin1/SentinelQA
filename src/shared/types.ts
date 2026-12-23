@@ -1,4 +1,5 @@
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
+import type { VersionNotes } from './notes'
 import type { ItemChange } from './changes'
 import type { BranchView, Change, Choice, Commit, Discarded, PublishPreview, TestLineage, VersionsView } from './versions'
 import type { AndroidApp, AndroidFrame, AndroidInput, AndroidState, AppScreen } from './android'
@@ -775,6 +776,8 @@ export interface Api {
   /** Procura uma versão mais nova. Devolve o número dela, ou null. */
   checkUpdate(): Promise<string | null>
   update(): Promise<void>
+  /** O que mudou em cada versão do canal escolhido, da mais nova para a mais antiga. */
+  releaseNotes(): Promise<VersionNotes[]>
 }
 
 export interface ApiCapture {

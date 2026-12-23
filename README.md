@@ -77,6 +77,8 @@ Diferenças no Mac:
 
 Quando sai uma versão nova, uma faixa com o botão **Atualizar** aparece no alto da janela. Ele mostra o progresso enquanto baixa, e você continua trabalhando. No fim, vira **Reiniciar para aplicar**: a versão nova entra quando você clicar ou quando fechar o aplicativo. No Mac, isso exige o SentinelQA na pasta Aplicativos, e não aberto direto do `.dmg`. Em **Configurações > Sobre**, use **Procurar nova versão** para verificar na hora e escolha se quer receber também as versões de teste.
 
+O botão **Novidades**, ao lado de **Atualizar**, mostra o que mudou antes de você baixar. As notas da versão instalada e das anteriores ficam em **Configurações > Novidades**.
+
 As versões 0.1.0-beta.9 a 0.1.0-beta.13 têm uma falha e não encontram as mais novas. Se você usa uma delas, instale a seguinte uma vez pelo terminal ou pelo instalador; os seus dados continuam no lugar.
 
 ### O que ainda não foi conferido em uso real

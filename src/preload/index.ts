@@ -14,7 +14,7 @@ const METHODS = [
   'connectors', 'savedKeys', 'setKey', 'ideClients', 'connectIde', 'disconnectIde', 'ideConfig', 'cancelIdeRequest',
   'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect',
   'androidStartMap', 'androidStopMap', 'androidMapNow', 'androidScreenImage', 'androidRenameScreen', 'androidRemoveScreen', 'androidSaveMap',
-  'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update',
+  'reopenIde', 'copyText', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update', 'releaseNotes',
 ] as const satisfies (keyof Api)[]
 
 // O compilador acusa aqui qualquer pedido da interface que faltar na lista.

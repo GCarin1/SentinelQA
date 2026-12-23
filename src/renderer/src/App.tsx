@@ -31,7 +31,7 @@ import { KnowledgePage } from './KnowledgePage'
 import { ProjectBlock } from './ProjectBlock'
 import { announceOpen, ProjectPage } from './ProjectPage'
 import { ObservabilityPage } from './ObservabilityPage'
-import { SettingsPage } from './SettingsPage'
+import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
@@ -95,6 +95,15 @@ export function App() {
   const [testDraft, setTestDraft] = useState<TestDraft | null>(null)
   const [agentGoal, setAgentGoal] = useState<{ text: string } | null>(null)
   const update = useEvent('update')
+  /** Onde as Configurações abrem. Cada pedido recomeça a página, mesmo com ela já aberta. */
+  const [settingsAt, setSettingsAt] = useState<{ section: SettingsSection; round: number }>({ section: 'ia', round: 0 })
+  const openSettings = (section: SettingsSection) => {
+    setSettingsAt(({ round }) => ({ section, round: round + 1 }))
+    setPage('configuracoes')
+  }
+  useEffect(() => {
+    if (page !== 'configuracoes') setSettingsAt((at) => ({ ...at, section: 'ia' }))
+  }, [page])
   const project = useEvent('project', null)
   const versions = useEvent('versions', null)
   const [projectMenu, setProjectMenu] = useState(false)
@@ -376,7 +385,7 @@ export function App() {
         {update &&
           update.status !== 'nenhuma' &&
           (`${update.status} ${update.version}` !== postponed || update.status === 'baixando' || update.status === 'instalando') && (
-            <UpdateBar update={update} later={() => setPostponed(`${update.status} ${update.version}`)} notify={setNotice} />
+            <UpdateBar update={update} later={() => setPostponed(`${update.status} ${update.version}`)} notes={() => openSettings('novidades')} notify={setNotice} />
           )}
         <IdeBar notify={setNotice} />
         {watching && page === 'navegador' && <WatchBar progress={testProgress} batch={batch} back={() => setPage('testes')} />}
@@ -563,6 +572,8 @@ export function App() {
         )}
         {page === 'configuracoes' && (
           <SettingsPage
+            key={settingsAt.round}
+            start={settingsAt.section}
             openData={() => {
               setTestsPlace({ ...testsPlace, tab: 'dados' })
               setPage('testes')

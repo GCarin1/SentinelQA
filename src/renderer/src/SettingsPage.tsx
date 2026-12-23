@@ -1,4 +1,4 @@
-import { Info, Layers, RefreshCw, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { Info, Layers, RefreshCw, ScrollText, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   CONNECTOR_GROUPS,
@@ -16,6 +16,7 @@ import { messageOf, sentinel } from './bridge'
 import { ContextSettings } from './ContextSettings'
 import { checkConnectors } from './AiSelect'
 import { IdeSettings } from './IdeSettings'
+import { ReleaseNotes } from './ReleaseNotes'
 import { UpdateButton } from './UpdateBar'
 import { PriceForm, SpendSettings } from './SpendSettings'
 import { TextSetting } from './TextSetting'
@@ -46,10 +47,13 @@ const SECTIONS = [
   { id: 'destinos', label: 'Exportação de bugs', Icon: Send },
   { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck },
   { id: 'perfil', label: 'Perfil', Icon: UserRound },
+  { id: 'novidades', label: 'Novidades', Icon: ScrollText },
   { id: 'sobre', label: 'Sobre', Icon: Info },
 ] as const
 
 interface Props {
+  /** Seção que abre primeiro. */
+  start: SettingsSection
   /** Abre a parte Dados da página Testes. */
   openData: () => void
   settings: Settings
@@ -60,11 +64,13 @@ interface Props {
   notify: (notice: Notice | null) => void
 }
 
-export function SettingsPage({ openData, settings, save, reload, update, notify }: Props) {
+export type SettingsSection = (typeof SECTIONS)[number]['id']
+
+export function SettingsPage({ start, openData, settings, save, reload, update, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
-  const [section, setSection] = useState<(typeof SECTIONS)[number]['id']>('ia')
+  const [section, setSection] = useState(start)
   const [searching, setSearching] = useState(false)
   const lastCheck = useRef(0)
   const [round, setRound] = useState(0)
@@ -273,6 +279,7 @@ export function SettingsPage({ openData, settings, save, reload, update, notify 
             <p className="hint">Importar soma ao que já existe aqui e troca as preferências pelas do arquivo.</p>
           </section>
         )}
+        {section === 'novidades' && <ReleaseNotes update={update} notify={notify} />}
         {section === 'sobre' && (
           <section>
             <h2>Sobre</h2>
@@ -282,6 +289,7 @@ export function SettingsPage({ openData, settings, save, reload, update, notify 
                 <span>
                   A versão {update.version} {update.status === 'pronta' ? 'foi baixada' : 'está disponível'}.
                 </span>
+                <button onClick={() => setSection('novidades')}>Novidades</button>
                 <UpdateButton update={update} notify={notify} />
               </div>
             ) : null}

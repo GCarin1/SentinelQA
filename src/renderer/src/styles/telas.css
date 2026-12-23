@@ -1152,3 +1152,15 @@ select.severity.critica { border-left-color: var(--error); }
   .spend { grid-template-columns: minmax(0, 1fr); }
   .spend > section { border-left: 0; border-top: 1px solid var(--line); }
 }
+/* ---- Novidades (layout provisório) ---- */
+.release-notes article { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.release-notes header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.release-notes h3 { margin: 0; font-size: 15px; }
+.release-notes time { color: var(--muted); }
+.release-notes h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.release-notes article p { margin: 0; }
+.release-notes article > div > p, .release-notes summary { padding: 6px 0; color: var(--text); }
+.release-notes article > div > p { padding-left: 20px; }
+.release-notes summary > svg { flex: none; }
+.release-notes details .prose { margin: 2px 0 10px; padding-left: 20px; color: var(--muted); }
+.release-notes .area { flex: none; margin-right: 4px; padding: 1px 7px; border-radius: 6px; background: var(--raised); color: var(--muted); font-size: 12px; }

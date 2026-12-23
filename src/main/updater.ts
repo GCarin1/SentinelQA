@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { app, net } from 'electron'
 import electronUpdater from 'electron-updater'
 import { MacUpdate } from './mac-update'
-import { newestVersion, updateFile, type Release, type UpdateChannel } from '../shared/version'
+import { versionNotes, type PublishedRelease, type VersionNotes } from '../shared/notes'
+import { newestVersion, updateFile, type UpdateChannel } from '../shared/version'
 import type { UpdateState } from '../shared/types'
 
 const CHECK_EVERY = 4 * 60 * 60 * 1000
@@ -12,6 +13,8 @@ const DOWNLOADS = `https://github.com/${REPOSITORY}/releases/download`
 export class Updater {
   /** No Mac, a troca é do próprio SentinelQA. */
   private mac: MacUpdate | null = null
+  /** O que a última busca trouxe do GitHub. */
+  private found: PublishedRelease[] | null = null
   private readonly arch = app.runningUnderARM64Translation ? 'arm64' : process.arch
 
   state: UpdateState = { status: 'nenhuma', version: null, percent: 0, message: null }
@@ -48,7 +51,19 @@ export class Updater {
   /** Procura a versão mais nova do canal escolhido. Devolve o número dela, ou null quando esta é a mais nova. */
   async check(): Promise<string | null> {
     if (['baixando', 'pronta', 'instalando'].includes(this.state.status)) return this.state.version
+    const releases = await this.releases()
     // A lista do GitHub ordena beta.9 depois de beta.13, então quem escolhe é a comparação dos números.
+    const version = newestVersion(releases, app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
+    this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: null })
+    return version
+  }
+
+  /** As notas das versões deste canal. Usa a lista da última busca, que é a mesma do botão de atualizar. */
+  async notes(): Promise<VersionNotes[]> {
+    return versionNotes(this.found ?? (await this.releases()), app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
+  }
+
+  private async releases(): Promise<PublishedRelease[]> {
     const response = await net
       .fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`, { headers: { Accept: 'application/vnd.github+json' } })
       .catch(() => {
@@ -56,9 +71,7 @@ export class Updater {
       })
     if (response.status === 403 || response.status === 429) throw new Error('O GitHub limitou as consultas desta rede. Tente de novo em uma hora.')
     if (!response.ok) throw new Error(`O GitHub respondeu ${response.status}. Tente de novo mais tarde.`)
-    const version = newestVersion((await response.json()) as Release[], app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
-    this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: null })
-    return version
+    return (this.found = (await response.json()) as PublishedRelease[])
   }
 
   /** Baixa a versão. Com ela pronta, instala em silêncio e reabre. O reinício só acontece quando a pessoa pede. */

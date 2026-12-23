@@ -134,6 +134,40 @@ it('a atualização mostra a barra enquanto baixa e só reinicia quando a pessoa
   await ui.getByRole('button', { name: 'Reiniciar para aplicar' }).waitFor()
 }, 30_000)
 
+it('as novidades da versão são lidas antes de baixar', async () => {
+  await sentinel.app.evaluate(({ BrowserWindow, ipcMain }) => {
+    let calls = 0
+    ipcMain.removeHandler('releaseNotes')
+    ipcMain.handle('releaseNotes', () => {
+      if (!calls++) throw new Error('Não foi possível falar com o GitHub. Confira a internet e tente de novo.')
+      const item = { area: 'Segurança', title: 'Analisa a página', text: 'Confere:\n\n- cabeçalhos\n- cookies' }
+      return [
+        { version: '9.9.9', date: '2026-12-23T12:00:00Z', fresh: true, current: false, sections: [{ title: 'Novidades', items: [item] }, { title: 'Correções', items: [{ area: '', title: 'Corrige a rede', text: '' }] }] },
+        { version: '0.1.0', date: '2026-12-22T12:00:00Z', fresh: false, current: true, sections: [{ title: 'Novidades', items: [item] }] },
+      ]
+    })
+    BrowserWindow.getAllWindows()[0]!.webContents.send('event:update', { status: 'disponivel', version: '9.9.9', percent: 0, message: null })
+  })
+  await go('Navegador')
+  await ui.getByRole('status', { name: 'Atualização' }).getByRole('button', { name: 'Novidades' }).click()
+  await ui.getByText('Não foi possível falar com o GitHub').waitFor()
+  await go('Tentar de novo')
+  const fresh = ui.getByRole('article', { name: 'Versão 9.9.9' })
+  await fresh.getByText('Disponível', { exact: true }).waitFor()
+  await fresh.getByText('cabeçalhos').waitFor()
+  await fresh.getByRole('button', { name: 'Atualizar' }).waitFor()
+  const current = ui.getByRole('article', { name: 'Versão 0.1.0' })
+  await current.getByText('Instalada', { exact: true }).waitFor()
+  // As notas do que já está instalado começam recolhidas.
+  expect(await current.getByText('cabeçalhos').isVisible()).toBe(false)
+  expect(await current.getByRole('button', { name: 'Atualizar' }).count()).toBe(0)
+  await sentinel.uiShot('novidades')
+  // As Configurações voltam a abrir no começo.
+  await go('Testes')
+  await go('Configurações')
+  await ui.getByRole('heading', { name: 'Inteligência artificial' }).waitFor()
+}, 30_000)
+
 it('o limite por pedido é escolhido na tela, o agente avisa o que ficou de fora e a observabilidade mostra cada parte', async () => {
   await api('saveKnowledge', { id: null, title: 'Regras', content: Array.from({ length: 200 }, (_, index) => `Regra ${index} de logística. ${'carga e descarga '.repeat(30)}`).join('\n\n') })
   await go('Configurações')

@@ -1086,6 +1086,7 @@ async function createWindow(): Promise<void> {
     version: async () => app.getVersion(),
     checkUpdate: () => updater.check(),
     update: () => updater.install(),
+    releaseNotes: () => updater.notes(),
   }
   for (const [name, handler] of Object.entries(api)) {
     ipcMain.handle(name, (event, ...args) => {

@@ -1,4 +1,4 @@
-import { Download, RotateCw, X } from 'lucide-react'
+import { Download, RotateCw, ScrollText, X } from 'lucide-react'
 import type { UpdateState } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
@@ -38,7 +38,7 @@ export function UpdateButton({ update: { status, percent }, notify }: ButtonProp
 }
 
 /** Faixa no alto da janela quando há uma versão mais nova. Fica no fluxo: sobre o site testado, ela ficaria escondida. */
-export function UpdateBar({ update, later, notify }: ButtonProps & { later: () => void }) {
+export function UpdateBar({ update, later, notes, notify }: ButtonProps & { later: () => void; notes: () => void }) {
   return (
     <div className="top-bar" role="status" aria-label="Atualização">
       <span>
@@ -52,6 +52,9 @@ export function UpdateBar({ update, later, notify }: ButtonProps & { later: () =
         )}
       </span>
       <div className="spacer" />
+      <button onClick={notes}>
+        <ScrollText size={14} aria-hidden /> Novidades
+      </button>
       <UpdateButton update={update} notify={notify} />
       {['disponivel', 'pronta', 'erro'].includes(update.status) && (
         <button className="icon" aria-label="Depois" title="Depois" onClick={later}>
