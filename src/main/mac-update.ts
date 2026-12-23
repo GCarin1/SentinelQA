@@ -21,22 +21,27 @@ async function unpack(zip: string, folder: string, version: string): Promise<str
 
 /**
  * Espera o aplicativo fechar e troca a pasta dele. Se a troca falhar, a versão anterior volta.
- * Argumentos: processo, aplicativo instalado, aplicativo novo, e um texto quando é para abrir no fim.
+ * Argumentos: processo, aplicativo instalado, aplicativo novo, o arquivo que marca uma falha, e um texto quando é para abrir no fim.
  */
 const SWAP = `
 n=0
 while kill -0 "$1" 2>/dev/null; do
-  n=$((n+1)); [ "$n" -gt 300 ] && exit 1
+  n=$((n+1)); [ "$n" -gt 300 ] && { : > "$4"; exit 1; }
   sleep 0.2
 done
 old="$2.anterior"
 rm -rf "$old"
-if mv "$2" "$old"; then
-  if mv "$3" "$2"; then rm -rf "$old"; else rm -rf "$2"; mv "$old" "$2"; fi
+if [ ! -e "$old" ] && mv "$2" "$old"; then
+  if mv "$3" "$2"; then rm -rf "$old"; else : > "$4"; rm -rf "$2"; mv "$old" "$2"; fi
+else
+  : > "$4"
 fi
-[ -n "$4" ] && open "$2"
+[ -n "$5" ] && open "$2"
 exit 0
 `
+
+/** Existe quando a última troca falhou. Fica fora da pasta do download, que é apagada. */
+export const macFailure = (folder: string) => `${folder}-falhou`
 
 interface Options {
   /** O executável em uso, dentro do SentinelQA.app. */
@@ -88,6 +93,7 @@ export class MacUpdate {
     // Pelo rm: o Electron trata o app.asar de uma sobra como pasta e não a apaga.
     await run('/bin/rm', ['-rf', folder])
     mkdirSync(folder, { recursive: true })
+    await run('/bin/rm', ['-f', macFailure(folder)])
     const response = await get(name)
     const total = Number(response.headers.get('content-length')) || 0
     const hash = createHash('sha256')
@@ -108,13 +114,14 @@ export class MacUpdate {
     if (hash.digest('hex') !== expected) throw new Error('o SHA256 do download não confere, e ele foi descartado.')
     const app = await (this.options.unpack ?? unpack)(zip, folder, version)
     if (!existsSync(app)) throw new Error('o pacote baixado não tem o aplicativo.')
+    await run('/bin/rm', ['-f', zip])
     this.ready = app
   }
 
   /** Deixa a troca marcada para quando este processo terminar. */
   apply(reopen: boolean, pid = process.pid): void {
     if (!this.ready) return
-    const child = spawn('/bin/sh', ['-c', SWAP, 'sh', String(pid), this.installed(), this.ready, reopen ? 'abrir' : ''], { detached: true, stdio: 'ignore' })
+    const child = spawn('/bin/sh', ['-c', SWAP, 'sh', String(pid), this.installed(), this.ready, macFailure(this.options.folder), reopen ? 'abrir' : ''], { detached: true, stdio: 'ignore' })
     child.unref()
     this.ready = null
   }

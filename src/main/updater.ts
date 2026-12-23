@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, net } from 'electron'
 import electronUpdater from 'electron-updater'
-import { MacUpdate } from './mac-update'
+import { macFailure, MacUpdate } from './mac-update'
 import { versionNotes, type PublishedRelease, type VersionNotes } from '../shared/notes'
 import { newestVersion, updateFile, type UpdateChannel } from '../shared/version'
 import type { UpdateState } from '../shared/types'
@@ -54,8 +55,14 @@ export class Updater {
     const releases = await this.releases()
     // A lista do GitHub ordena beta.9 depois de beta.13, então quem escolhe é a comparação dos números.
     const version = newestVersion(releases, app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
-    this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: null })
+    this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: version && this.swapFailed() ? 'A última troca de versão não deu certo, e a anterior foi mantida. Tente de novo ou instale pelo Terminal.' : null })
     return version
+  }
+
+  private readonly folder = join(app.getPath('userData'), 'atualizacao')
+
+  private swapFailed(): boolean {
+    return process.platform === 'darwin' && existsSync(macFailure(this.folder))
   }
 
   /** As notas das versões deste canal. Usa a lista da última busca, que é a mesma do botão de atualizar. */
@@ -101,7 +108,7 @@ export class Updater {
   private async downloadMac(version: string): Promise<void> {
     const mac = new MacUpdate({
       exe: app.getPath('exe'),
-      folder: join(app.getPath('userData'), 'atualizacao'),
+      folder: this.folder,
       arch: this.arch,
       base: DOWNLOADS,
       request: (url) => net.fetch(url),

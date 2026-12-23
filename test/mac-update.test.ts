@@ -4,7 +4,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, wr
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { MacUpdate } from '../src/main/mac-update'
+import { macFailure, MacUpdate } from '../src/main/mac-update'
 import { macPackage } from '../src/shared/version'
 
 // No Mac, a máquina da release roda isto com as ferramentas de verdade. Nos outros sistemas, só a abertura do pacote é simulada.
@@ -83,6 +83,7 @@ it('troca o aplicativo só depois de ele fechar, e o abre', async () => {
   await vi.waitFor(() => expect(readFileSync(opened, 'utf8').trim()).toBe(installed), 10_000)
   expect(versionOf(installed)).toBe('9.9.9')
   expect(existsSync(`${installed}.anterior`)).toBe(false)
+  expect(existsSync(macFailure(join(root, 'atualizacao')))).toBe(false)
   if (mac) execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', installed])
 }, 20_000)
 
@@ -102,6 +103,8 @@ it('se a versão nova sumir antes da troca, a anterior volta', async () => {
   update.apply(true, 2 ** 22 + 5)
   await vi.waitFor(() => expect(existsSync(opened)).toBe(true), 10_000)
   expect(versionOf(installed)).toBe('1.0.0')
+  // A próxima abertura avisa.
+  expect(existsSync(macFailure(join(root, 'atualizacao')))).toBe(true)
 }, 20_000)
 
 it('recusa um download que não confere, sem mexer no instalado', async () => {

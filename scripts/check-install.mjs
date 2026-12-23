@@ -2,7 +2,7 @@
 //   node scripts/check-install.mjs <versão>             Windows ou Mac, com o instalador em dist/
 //   node scripts/check-install.mjs <versão> <programa>  só abre e confere um programa já empacotado
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -49,6 +49,7 @@ async function mac() {
   const image = resolve('dist', `SentinelQA-${version}-mac-${process.arch}.dmg`)
   const folder = mkdtempSync(join(tmpdir(), 'imagem-'))
   const tool = (...command) => execFileSync(command[0], command.slice(1), { stdio: 'inherit' })
+  mkdirSync(join(folder, 'disco'))
   tool('hdiutil', 'attach', image, '-nobrowse', '-readonly', '-mountpoint', join(folder, 'disco'))
   const program = join(folder, 'SentinelQA.app')
   try {

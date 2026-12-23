@@ -36,6 +36,8 @@ jobs:
     needs: versao
     if: needs.versao.outputs.version != ''
     strategy:
+      # Um sistema com problema não esconde o resultado dos outros. A publicação ainda exige todos.
+      fail-fast: false
       matrix:
         include:
           - { sistema: windows-latest, comando: dist, arquivos: 'dist/SentinelQA-Setup-*.exe*' }

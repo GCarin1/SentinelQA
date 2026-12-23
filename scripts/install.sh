@@ -29,7 +29,8 @@ main() {
   name="SentinelQA-$version-mac-$arch.zip"
   base="https://github.com/$repo/releases/download/$tag"
 
-  if pgrep -xq SentinelQA; then fail 'O SentinelQA está aberto. Encerre o aplicativo e repita o comando.'; fi
+  # A ponte com a IDE é o mesmo programa, com o caminho de um arquivo depois do nome, e pode continuar aberta.
+  if ps -axo args= | grep -E '/SentinelQA\.app/Contents/MacOS/SentinelQA( -.*)?$' >/dev/null; then fail 'O SentinelQA está aberto. Encerre o aplicativo e repita o comando.'; fi
   target=/Applications
   if [ ! -w "$target" ] || { [ -e "$target/SentinelQA.app" ] && [ ! -w "$target/SentinelQA.app" ]; }; then
     target="$HOME/Applications"
@@ -49,8 +50,17 @@ main() {
 
   ditto -x -k "$temp/$name" "$temp/novo"
   codesign --verify --deep --strict "$temp/novo/SentinelQA.app" || fail 'O aplicativo baixado está incompleto. A instalação foi interrompida.'
-  rm -rf "$target/SentinelQA.app"
-  ditto "$temp/novo/SentinelQA.app" "$target/SentinelQA.app"
+  # A cópia demorada acontece ao lado: sem espaço em disco ou com Ctrl+C, a versão instalada continua inteira.
+  local next="$target/.SentinelQA.novo" old="$target/.SentinelQA.anterior"
+  trap "rm -rf '$temp' '$next'" EXIT
+  rm -rf "$next" "$old"
+  ditto "$temp/novo/SentinelQA.app" "$next"
+  if [ -e "$target/SentinelQA.app" ]; then mv "$target/SentinelQA.app" "$old"; fi
+  if ! mv "$next" "$target/SentinelQA.app"; then
+    if [ -e "$old" ]; then mv "$old" "$target/SentinelQA.app"; fi
+    fail 'Não foi possível trocar o aplicativo. A versão anterior foi mantida.'
+  fi
+  rm -rf "$old"
   echo "SentinelQA $version instalado em $target."
   if [ -z "${SENTINELQA_NO_OPEN:-}" ]; then open "$target/SentinelQA.app"; fi
 }

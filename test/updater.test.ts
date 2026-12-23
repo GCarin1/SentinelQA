@@ -5,7 +5,7 @@ const auto = vi.hoisted(() => ({
   checkForUpdates: vi.fn(async () => ({ updateInfo: { version: '9.9.9' } })), downloadUpdate: vi.fn(async () => []), quitAndInstall: vi.fn(),
 }))
 const fetch = vi.hoisted(() => vi.fn(async () => ({ ok: true, status: 200, json: async () => [{ tag_name: 'v9.9.9', draft: false, assets: [{ name: 'latest.yml' }] }] })))
-vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.1.0' }, net: { fetch } }))
+vi.mock('electron', () => ({ app: { isPackaged: true, getVersion: () => '0.1.0', getPath: () => '/tmp/sentinelqa-teste' }, net: { fetch } }))
 vi.mock('electron-updater', () => ({ default: { autoUpdater: auto } }))
 const { Updater } = await import('../src/main/updater')
 

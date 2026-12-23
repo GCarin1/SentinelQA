@@ -46,7 +46,7 @@ describe.skipIf(process.platform !== 'linux')('o comando de instalação', () =>
       uname: 'echo Darwin',
       sw_vers: 'echo 15.6',
       sysctl: 'echo 1',
-      pgrep: 'exit 1',
+      ps: 'echo /Applications/SentinelQA.app/Contents/MacOS/SentinelQA /x/ponte.js /x/acesso.json',
       codesign: 'exit 0',
       shasum: `echo "${'c'.repeat(64)}  x"`,
       open: `echo "$1" > '${root}/aberto'`,
@@ -86,10 +86,19 @@ esac`,
     expect(output).toContain('SHA256 do download não confere')
     expect(existsSync(join(root, 'aberto'))).toBe(false)
   })
+  it('se a cópia falhar, a versão instalada continua', () => {
+    const { root } = install({ SENTINELQA_CHANNEL: 'beta' })
+    const app = join(root, 'Applications', 'SentinelQA.app')
+    writeFileSync(join(app, 'instalada'), '')
+    const ditto = 'if [ "$1" = -x ]; then mkdir -p "$4/SentinelQA.app"; else mkdir -p "$2"; exit 1; fi'
+    expect(install({ SENTINELQA_CHANNEL: 'beta', HOME: root }, { ditto }).failed).toBe(true)
+    expect(existsSync(join(app, 'instalada'))).toBe(true)
+    expect(existsSync(join(root, 'Applications', '.SentinelQA.novo'))).toBe(false)
+  })
   it.each([
     ['fora do Mac', { uname: 'echo Linux' }, 'install.ps1'],
     ['em um macOS antigo', { sw_vers: 'echo 12.7.6' }, 'macOS 13'],
-    ['com o aplicativo aberto', { pgrep: 'exit 0' }, 'está aberto'],
+    ['com o aplicativo aberto', { ps: 'echo /Applications/SentinelQA.app/Contents/MacOS/SentinelQA' }, 'está aberto'],
   ])('para %s', (_, tools, text) => {
     expect(install({ SENTINELQA_CHANNEL: 'beta' }, tools)).toMatchObject({ failed: true, output: expect.stringContaining(text) })
   })
