@@ -438,6 +438,8 @@ export class SiteBrowser implements BrowserPort {
     const scale = shown ? this.scale : 1
     const mouse = (type: string, extra = {}) =>
       this.send('Input.dispatchMouseEvent', { type, x: x * scale, y: y * scale, ...extra })
+    // Ao trocar de página, o navegador às vezes perde a redução, e o clique cairia em outro elemento.
+    if (shown && this.custom) await this.send('Emulation.setDeviceMetricsOverride', { ...this.viewport, deviceScaleFactor: 0, mobile: false, scale })
     await mouse('mouseMoved')
     await mouse('mousePressed', { button: 'left', clickCount: 1 })
     await mouse('mouseReleased', { button: 'left', clickCount: 1 })
