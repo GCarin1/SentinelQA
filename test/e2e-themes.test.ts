@@ -84,7 +84,7 @@ it('avisa sobre texto ilegível, e sair sem salvar devolve as cores', async () =
   await ui.getByText(/^Texto sobre Fundo: contraste/).waitFor()
   await css().fill('isto não é css')
   await ui.getByText('Nenhuma regra de CSS foi reconhecida.').waitFor()
-  await button('Bugs').click()
+  await ui.locator('.sidebar').getByRole('button', { name: 'Bugs', exact: true }).click()
   await ui.locator('dialog[open]').getByText('Sair sem salvar o tema?').waitFor()
   await ui.locator('dialog[open]').getByRole('button', { name: 'Sair sem salvar' }).click()
   await vi.waitFor(async () => expect(await background()).toBe('rgb(16, 32, 48)'))
