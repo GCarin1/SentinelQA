@@ -321,6 +321,7 @@ export class Android {
     // O emulador some por instantes enquanto recebe o certificado.
     if (this.state.network.step === 'ligando') return
     if (devices.some(({ serial, state }) => serial === EMULATOR && state === 'pronto')) this.emulator.adopt()
+    else if (!devices.some(({ serial }) => serial === EMULATOR)) this.emulator.gone()
     if (JSON.stringify(devices) !== JSON.stringify(this.state.devices)) this.update({ devices })
     const { serial, link } = this.state
     // O emulador aparece para o adb bem antes de o Android dele responder. No Mac, o que está nessa porta é da pessoa.

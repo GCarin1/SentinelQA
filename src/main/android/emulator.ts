@@ -216,6 +216,7 @@ export class Emulator {
       running.done = true
       if (this.running !== running) return
       this.running = null
+      this.offAt = Date.now()
       const early = this.state.step === 'ligando'
       this.update({ step: 'desligado', ...(early && { problem: 'O emulador fechou antes de ligar. O antivírus ou a empresa pode bloqueá-lo.' }) })
     })
@@ -244,6 +245,11 @@ export class Emulator {
     // Logo depois de desligar, o adb ainda pode mostrar o que já saiu.
     if (Date.now() - this.offAt < 5000) return
     if (this.state.step === 'desligado' && !this.running) this.update({ step: 'ligado', problem: null })
+  }
+
+  /** O que foi adotado não tem processo nosso para avisar que fechou: some só da lista do adb. */
+  gone(): void {
+    if (this.state.step === 'ligado' && !this.running) this.update({ step: 'desligado' })
   }
 
   /** Avisa que está desligando já no início, para ninguém voltar a usá-lo enquanto `before` termina. */

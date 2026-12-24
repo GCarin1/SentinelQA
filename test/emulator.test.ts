@@ -137,3 +137,37 @@ it('lê pacotes com campos de 64 bits, usados em arquivos de mais de 4 GB', asyn
   await extractPackage(join(folder, 'a.zip'), 'x86_64', join(folder, 'saida'), () => {}, never)
   expect(readFileSync(join(folder, 'saida', 'system.img'), 'utf8')).toBe('conteudo')
 })
+
+it('ao desligar, uma busca atrasada que ainda o vê não o dá como ligado', async () => {
+  // Fica aberto até o arquivo `fim` aparecer.
+  const stays = strToU8(`#!/usr/bin/env node\nif (process.argv.includes('-accel-check')) process.exit(0)\nsetInterval(() => require('node:fs').existsSync(__dirname + '/fim') && process.exit(0), 20)`)
+  const { emulator, folder } = create(zipSync({ 'emulator/emulator': stays }))
+  await emulator.install()
+  let answer = (_text: string) => {}
+  const adb = {
+    devices: async () => [],
+    run: (args: string[]) => (args.includes('kill') ? new Promise<string>((resolve) => (answer = resolve)) : Promise.resolve('1\n')),
+  }
+  Object.assign(emulator, { options: { ...(emulator as any).options, adb: () => adb } })
+  await emulator.turnOn()
+  expect(emulator.state.step).toBe('ligado')
+  const off = emulator.turnOff()
+  await expect.poll(() => String(answer).includes('native')).toBe(true)
+  // O programa fecha antes de o comando responder.
+  writeFileSync(join(folder, 'emulator', 'fim'), '')
+  await expect.poll(() => emulator.state.step).toBe('desligado')
+  emulator.adopt()
+  expect(emulator.state.step).toBe('desligado')
+  answer('')
+  await off
+  expect(emulator.state.step).toBe('desligado')
+})
+
+it('um emulador de outra vez que foi fechado por fora volta a ser oferecido', async () => {
+  const { emulator } = create(programs.boa)
+  await emulator.install()
+  emulator.adopt()
+  expect(emulator.state.step).toBe('ligado')
+  emulator.gone()
+  expect(emulator.state.step).toBe('desligado')
+})
