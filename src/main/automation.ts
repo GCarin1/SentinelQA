@@ -219,6 +219,11 @@ export class Automation {
     return this.sessions.some(({ state }) => state.running) ? 'Há um agente em execução.' : null
   }
 
+  /** Há testes rodando ou em depuração. Um agente não impede outro teste de começar. */
+  get testing(): boolean {
+    return this.tests.size > 0 || this.batch !== null || Boolean(this.debug)
+  }
+
   /** O que impede começar um teste ou um agente agora, como uma troca de branch. */
   blocked: () => string | null = () => null
 

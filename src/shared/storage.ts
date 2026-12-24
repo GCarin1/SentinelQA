@@ -80,7 +80,7 @@ export function unusedSecrets(keys: string[], projects: KnownProject[], blind: b
     const rest = key.slice((own[0]?.id.length ?? key.indexOf('/')) + 1)
     // Sem ambiente, a chave começa pela barra.
     const at = rest.indexOf('/')
-    const [environment, name] = [rest.slice(0, at), rest.slice(at + 1)]
+    const [environment, name] = [rest.slice(0, at).replaceAll('%2F', '/').replaceAll('%25', '%'), rest.slice(at + 1)]
     return [{ key, label: `${own[0] ? `Projeto ${own[0].name}` : 'Projeto não encontrado'}: ${name}${environment && `, em ${environment}`}` }]
   })
 }

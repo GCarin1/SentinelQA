@@ -140,6 +140,10 @@ it('cria o projeto a partir dos testes atuais, sem a senha na pasta, e fechar de
   dir = (await api<{ project: string }>('getSettings')).project
   expect(dir.startsWith(join(sentinel.dir, 'projeto'))).toBe(true)
   await projectBlock().getByText('Projeto aberto').waitFor()
+  // O marcador acompanha a página mesmo quando o bloco do projeto muda de altura.
+  await vi.waitFor(async () =>
+    expect(await ui.locator('.sidebar').evaluate((bar) => new DOMMatrix(getComputedStyle(bar.querySelector('.marker')!).transform).f - bar.querySelector<HTMLElement>('.nav[aria-current=page]')!.offsetTop)).toBe(0),
+  )
   const all = files(dir)
   expect(Object.keys(all).filter((path) => path.startsWith('.sentinelqa/testes/'))).toHaveLength(2)
   expect(Object.keys(all).filter((path) => path.endsWith('.spec.ts'))).toHaveLength(2)

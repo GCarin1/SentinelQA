@@ -9,7 +9,7 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { codeState, ProjectCode } from './ProjectCode'
 import { StepEditor } from './StepEditor'
-import { canLeave } from './unsaved'
+import { canLeave, useUnsaved } from './unsaved'
 import { confirmAction } from './ui/Dialog'
 import { GherkinLine } from './ui/Gherkin'
 
@@ -91,6 +91,7 @@ interface DetailProps extends Pick<Props, 'settings' | 'project' | 'busy' | 'not
 function MethodDetail({ method, users, settings, project, busy, notify, openTest, changed }: DetailProps) {
   const [name, setName] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  useUnsaved('o novo nome', name !== null && name !== method.name)
   const state = codeState(project, (item) => item.kind === 'fluxo' && item.name === method.name)
   const locked = busy || state !== null
   const [showCode, setShowCode] = useState(false)

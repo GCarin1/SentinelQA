@@ -11,6 +11,8 @@ export class Scheduler {
 
   constructor(
     private run: (schedule: Schedule) => void,
+    /** Com outros testes rodando, a execução espera a vez em vez de se perder. */
+    private free: () => boolean = () => true,
     private now: () => Date = () => new Date(),
   ) {}
 
@@ -33,7 +35,7 @@ export class Scheduler {
 
   tick(): void {
     const now = this.now()
-    if (!this.schedule || !this.due || now < this.due) return
+    if (!this.schedule || !this.due || now < this.due || !this.free()) return
     this.due = nextRun(this.schedule, now)
     this.run(this.schedule)
   }

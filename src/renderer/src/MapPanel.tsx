@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { locatorOf, type AppMap, type MappedElement, type MappedScreen } from '../../shared/android'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useUnsaved } from './unsaved'
 import { confirmAction } from './ui/Dialog'
 
 interface Props {
@@ -107,6 +108,7 @@ function ScreenRow({ screen, open, toggle, act, notify }: RowProps) {
   const { id, name, activity, elements } = screen
   const [image, setImage] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  useUnsaved('o novo nome', editing !== null && editing !== name)
   useEffect(() => void sentinel.androidScreenImage(id).then(setImage, () => {}), [id])
   const fragile = elements.filter((element) => element.fragile).length
   const remove = async () => {

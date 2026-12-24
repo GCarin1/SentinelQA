@@ -7,7 +7,7 @@ import { messageOf, sentinel, useEvent } from '../bridge'
 import { confirmAction } from '../ui/Dialog'
 import { GherkinLine } from '../ui/Gherkin'
 import { useUnsaved } from '../unsaved'
-import { SelectSetting, type BlockProps, type SearchItem } from './common'
+import { SaveButton, SelectSetting, type BlockProps, type SearchItem } from './common'
 
 /** Escrita dos testes. */
 export const styleItems: SearchItem[] = [
@@ -154,9 +154,7 @@ export function StyleBlock({ settings: { testStyle }, reload, notify }: BlockPro
             A IA segue esta regra, e ela aparece abaixo do nome ao criar um teste. O SentinelQA não confere.
           </p>
         </div>
-        <button className="primary" disabled={!changed}>
-          Salvar
-        </button>
+        <SaveButton changed={changed}>Salvar</SaveButton>
       </form>
     </>
   )

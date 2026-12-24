@@ -101,7 +101,9 @@ it('cria o teste com os valores marcados e relata um evento que faltou', async (
   await until(async () => expect(await ui.getByRole('textbox', { name: 'Título', exact: true }).inputValue()).toBe('Evento refund não é enviado'))
   await sentinel.uiShot('tags-relato')
   await button('Descartar relato').click()
+  await api('setSettings', { bugTemplate: { severity: 'alta', sections: [], title: '' } })
   const draft = await api<Draft>('reportTag', 'site', 'purchase', 3)
+  expect(draft.severity).toBe('alta')
   expect(draft.description).toContain('- `currency`: BRL')
 }, 40_000)
 

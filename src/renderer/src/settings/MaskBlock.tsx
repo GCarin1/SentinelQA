@@ -3,7 +3,7 @@ import { maskBody, MASK } from '../../../shared/mask'
 import { checkMaskFields, withMaskFields } from '../../../shared/mask-fields'
 import { messageOf, sentinel } from '../bridge'
 import { useUnsaved } from '../unsaved'
-import { LinesField, linesOf, type BlockProps, type SearchItem } from './common'
+import { SaveButton, LinesField, linesOf, type BlockProps, type SearchItem } from './common'
 
 /** Outros campos para mascarar. */
 export const maskItems: SearchItem[] = [
@@ -95,9 +95,7 @@ export function MaskBlock({ settings: { maskFields, mask }, reload, notify }: Bl
             </>
           )}
         </div>
-        <button className="primary" disabled={!changed}>
-          Salvar campos
-        </button>
+        <SaveButton changed={changed}>Salvar campos</SaveButton>
       </form>
     </>
   )

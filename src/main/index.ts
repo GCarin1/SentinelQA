@@ -357,7 +357,7 @@ async function createWindow(): Promise<void> {
       report(false, text)
       notices.scheduleBroken(`Execução agendada: ${text}`)
     }
-  })
+  }, () => !automation.testing)
   const capture = new AppCapture(android, () => store.settings().appClear)
   const appRecorder: Recorder = new Recorder(
     capture,
@@ -815,7 +815,7 @@ async function createWindow(): Promise<void> {
       const clean = automation.withoutSecrets()
       const description = clean(tagBugText(name, found && { ...found, params: Object.fromEntries(Object.entries(found.params).map(([key, value]) => [key, /^page_(location|referrer)$/.test(key) ? safeUrl(value) : value])) }, [...new Set(events.map((item) => item.name))]))
       const draft: Draft = site ? await browser.draft(title) : await api.androidReport('tela')
-      const report: Draft = { ...draft, title, severity: 'media', description }
+      const report: Draft = { ...draft, title, severity: store.settings().bugTemplate.severity, description }
       drafts.set(report.id, report)
       return report
     },
@@ -1188,9 +1188,7 @@ async function createWindow(): Promise<void> {
       return store.updateTest(id, { steps: steps.with(index, { ...step, value }) })
     },
     deleteTest: async (id) => store.deleteTest(id),
-    async deleteTests(ids) {
-      for (const id of ids) store.deleteTest(id)
-    },
+    deleteTests: async (ids) => store.deleteTests(ids),
     proposeRepair: (id, ai) => automation.proposeRepair(id, ai),
     applyRepair: async (id, repair) => automation.applyRepair(id, repair),
     async exportTest(id) {

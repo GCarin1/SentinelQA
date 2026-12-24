@@ -1,5 +1,5 @@
 import { BUG_SECTIONS } from '../shared/bug-template'
-import { joinMaskFields } from '../shared/mask-fields'
+import { joinMaskFields, leftMaskFields } from '../shared/mask-fields'
 import { LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
 import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
@@ -114,6 +114,8 @@ export interface ImportSummary {
   tests: number
   knowledge: number
   bugs: number
+  /** Campos para mascarar que passaram do limite da lista. */
+  maskLeft?: number
 }
 
 /** Lê o arquivo inteiro antes de gravar. O que já existe fica como está, e nada entra pela metade. */
@@ -214,7 +216,12 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       allThemes.push({ ...item, name: freeName(item.name.trim(), [...THEMES, ...allThemes].map(({ name }) => name), 60) })
   }
   // Um arquivo só acrescenta campos: trocar a lista deixaria de cobrir o que já era coberto aqui.
-  if (settings.maskFields) settings.maskFields = joinMaskFields(store.settings().maskFields, settings.maskFields)
+  if (settings.maskFields) {
+    const joined = joinMaskFields(store.settings().maskFields, settings.maskFields)
+    const left = leftMaskFields(joined, settings.maskFields)
+    if (left) summary.maskLeft = left
+    settings.maskFields = joined
+  }
   if (allThemes.length > myThemes.length) store.saveSettings({ themes: checkThemes(allThemes) })
   // O tema escolhido no arquivo pode não ter cabido.
   if (themes.some(({ id }) => id === settings.theme) && !allThemes.some(({ id }) => id === settings.theme)) delete settings.theme

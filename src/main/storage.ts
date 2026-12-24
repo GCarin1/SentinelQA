@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, unlinkSync } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { secretKey, ProjectFolder } from './project-files'
+import { oldSecretKey, secretKey, ProjectFolder } from './project-files'
 import type { Store } from './store'
 import type { ProjectSecrets } from './vault'
 import { cleanupLimit, STORAGE_KINDS, unusedSecrets, type Amount, type Cleaned, type CleanupPreview, type KnownProject, type StorageKind, type StorageView, type UnusedSecret } from '../shared/storage'
@@ -136,7 +136,7 @@ export class Storage {
         if (!dir || !ProjectFolder.isProject(dir)) continue
         const { content, damaged } = new ProjectFolder(dir, { secrets: { get: () => '', set: () => {} }, copies: '' }).read()
         const lists = [{ name: '', data: content.data }, ...content.environments]
-        const used = lists.flatMap(({ name: place, data = [] }) => data.filter(({ secret }) => secret).map(({ name }) => secretKey(place, name)))
+        const used = lists.flatMap(({ name: place, data = [] }) => data.filter(({ secret }) => secret).flatMap(({ name }) => [secretKey(place, name), oldSecretKey(place, name)]))
         // Um arquivo danificado pode ser justamente o que usa a senha.
         known.push({ id: content.id, name: content.name, used: damaged.length ? null : new Set(used) })
       } catch {

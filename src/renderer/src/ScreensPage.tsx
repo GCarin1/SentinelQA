@@ -19,6 +19,7 @@ import {
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useUnsaved } from './unsaved'
 import { useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import type { ProjectView } from '../../shared/types'
@@ -351,6 +352,7 @@ interface DetailProps {
 
 function ScreenDetail({ screen, selected, uses, code, busy, select, check, grab, save, remove, repick }: DetailProps) {
   const [renaming, setRenaming] = useState<{ name: string; url: string } | null>(null)
+  useUnsaved('o novo nome', renaming !== null && (renaming.name !== screen.name || renaming.url !== screen.url))
   const missing = screen.elements.find(({ status }) => status === 'nao-achado')
   return (
     <section className="screen-detail scroll" aria-label={`Tela ${screen.name}`}>

@@ -480,13 +480,23 @@ export class Store {
   }
 
   deleteTest(id: number): void {
-    if (this.project) {
-      const uid = this.project.uidOf(id)
-      this.transaction(() => this.project!.change((content) => ({ ...content, tests: content.tests.filter((test) => test.uid !== uid) })))
+    this.deleteTests([id])
+  }
+
+  /** Saem todos ou nenhum. As imagens só depois, porque não voltariam. */
+  deleteTests(ids: number[]): void {
+    this.transaction(() => {
+      if (this.project) {
+        const gone = new Set(ids.map((id) => this.project!.uidOf(id)))
+        this.project.change((content) => ({ ...content, tests: content.tests.filter(({ uid }) => !gone.has(uid)) }))
+      }
+      const remove = this.db.prepare('DELETE FROM tests WHERE id = ?')
+      for (const id of ids) remove.run(id)
+    })
+    for (const id of ids) {
+      this.clearFailure(id)
+      rmSync(this.screenDir(id), { recursive: true, force: true })
     }
-    this.db.prepare('DELETE FROM tests WHERE id = ?').run(id)
-    this.clearFailure(id)
-    rmSync(this.screenDir(id), { recursive: true, force: true })
   }
 
   private keepFailure(id: number, image: Uint8Array | null, video: string | null, first = false): void {

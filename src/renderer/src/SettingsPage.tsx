@@ -25,6 +25,7 @@ import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 import { Badge, type Tone } from './ui/Badge'
 import { canLeave } from './unsaved'
+import { MAX_MASK_FIELDS } from '../../shared/mask-fields'
 import { foldName } from '../../shared/suites'
 import type { BlockProps, SearchItem, SettingsSection } from './settings/common'
 import { AgentLimitsBlock, limitsItems } from './settings/AgentLimitsBlock'
@@ -429,8 +430,8 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
                       await loadKeys()
                       check()
                       notify({
-                        kind: 'ok',
-                        text: `Perfil importado. Itens novos: testes ${added.tests}, especificações ${added.knowledge}, bugs ${added.bugs}.`,
+                        kind: added.maskLeft ? 'erro' : 'ok',
+                        text: `Perfil importado. Itens novos: testes ${added.tests}, especificações ${added.knowledge}, bugs ${added.bugs}.${added.maskLeft ? ` ${added.maskLeft === 1 ? '1 campo para mascarar não coube' : `${added.maskLeft} campos para mascarar não couberam`} na lista de ${MAX_MASK_FIELDS}. Confira em Privacidade.` : ''}`,
                       })
                     })
                     .catch(fail)

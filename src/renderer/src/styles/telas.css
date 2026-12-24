@@ -407,6 +407,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .tiles dd { margin: 4px 0; font: 600 28px/1.2 var(--display); overflow-wrap: anywhere; }
 /* Um texto no lugar do número cabe inteiro na coluna. */
 .tiles dd.text { font-size: 20px; line-height: 34px; }
+.tiles dd.extra { display: grid; margin: 0; font: inherit; }
 .change { display: flex; align-items: flex-start; gap: 4px; margin-top: 8px; }
 .change svg { margin-top: 2px; }
 .charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 12px; }

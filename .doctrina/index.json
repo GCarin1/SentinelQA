@@ -415,6 +415,14 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0087-corrigir-pendencias-menores-chave",
+        "title": "Corrigir as pendências menores: chave do cofre com barra no nome, exclusão em grupo inteira ou nada, agendamento que coincide com outro, nome do fluxo ao renomear sem salvar, altura sem largura na IDE, marcador da barra lateral ao abrir projeto, compactação do banco sem travar, campos de mascaramento importados além do limite, severidade do relato vindo de Tags e foco do teclado ao salvar",
+        "path": ".doctrina/changes/0087-corrigir-pendencias-menores-chave",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "chore (confident; signals: renomear)"
       }
     ],
     "changes_archive": [

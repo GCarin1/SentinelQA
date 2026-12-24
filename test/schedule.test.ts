@@ -22,7 +22,7 @@ afterEach(() => scheduler?.stop())
 it('dispara uma vez por horário, mesmo depois de o computador dormir', () => {
   let now = at(22, 7)
   const run = vi.fn()
-  scheduler = new Scheduler(run, () => now)
+  scheduler = new Scheduler(run, undefined, () => now)
   scheduler.set(weekdays)
   scheduler.tick()
   expect(run).not.toHaveBeenCalled()
@@ -41,6 +41,22 @@ it('dispara uma vez por horário, mesmo depois de o computador dormir', () => {
   now = at(28, 9)
   scheduler.tick()
   expect(run).toHaveBeenCalledTimes(2)
+})
+
+it('com testes em andamento no horário, espera terminarem e executa uma vez', () => {
+  let [now, free] = [at(22, 7), false]
+  const run = vi.fn()
+  scheduler = new Scheduler(run, () => free, () => now)
+  scheduler.set(weekdays)
+  now = at(22, 8)
+  scheduler.tick()
+  scheduler.tick()
+  expect(run).not.toHaveBeenCalled()
+  free = true
+  now = at(22, 9)
+  scheduler.tick()
+  scheduler.tick()
+  expect(run).toHaveBeenCalledTimes(1)
 })
 
 it('resume o resultado', () => {

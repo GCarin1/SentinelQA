@@ -113,6 +113,15 @@ export function LinesField({ id, label, value, change, rows = 4, placeholder, hi
   )
 }
 
+/** Sem nada para salvar, continua no caminho do teclado: desabilitado, o foco se perderia logo depois de salvar. */
+export function SaveButton({ changed, children }: { changed: boolean; children: ReactNode }) {
+  return (
+    <button className="primary" aria-disabled={!changed || undefined} onClick={(event) => !changed && event.preventDefault()}>
+      {children}
+    </button>
+  )
+}
+
 /** Uma lista só, com o botão de salvar. `submit` lança o motivo quando recusa. */
 export function LinesForm({ what, action, initial, submit, ...field }: Omit<Parameters<typeof LinesField>[0], 'value' | 'change' | 'error'> & {
   what: Parameters<typeof useUnsaved>[0]
@@ -132,9 +141,7 @@ export function LinesForm({ what, action, initial, submit, ...field }: Omit<Para
       }}
     >
       <LinesField {...field} value={text} change={setText} error={error} />
-      <button className="primary" disabled={text === start}>
-        {action}
-      </button>
+      <SaveButton changed={text !== start}>{action}</SaveButton>
     </form>
   )
 }

@@ -3,7 +3,7 @@ import { checkSites, checkWords, SUGGESTED_WORDS } from '../../../shared/agent-l
 import { foldName } from '../../../shared/suites'
 import { messageOf, sentinel } from '../bridge'
 import { useUnsaved } from '../unsaved'
-import { LinesField, linesOf, type BlockProps, type SearchItem } from './common'
+import { SaveButton, LinesField, linesOf, type BlockProps, type SearchItem } from './common'
 
 /** O que o agente não pode fazer. */
 export const limitsItems: SearchItem[] = [
@@ -91,9 +91,7 @@ export function AgentLimitsBlock({ settings: { agentLimits, environments }, relo
           </button>
         )}
       </div>
-      <button className="primary" disabled={!changed}>
-        Salvar limites
-      </button>
+      <SaveButton changed={changed}>Salvar limites</SaveButton>
       <p className="hint">
         Estes limites evitam enganos, mas não substituem permissões. Em um sistema de verdade, use uma conta que não possa excluir nem pagar.
         Os testes salvos não são limitados.

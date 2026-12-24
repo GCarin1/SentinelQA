@@ -201,9 +201,11 @@ function Tiles({ metrics, goals, before, days }: { metrics: Metrics; goals: Goal
         <div key={label} className={below ? 'below' : undefined}>
           <dt>{label}</dt>
           <dd className={/^\D+$/.test(value) ? 'text' : undefined}>{value}</dd>
-          <small>{hint}</small>
-          {goal}
-          {change}
+          <dd className="extra">
+            <small>{hint}</small>
+            {goal}
+            {change}
+          </dd>
         </div>
       ))}
     </dl>

@@ -325,6 +325,7 @@ it('na IDE os limites valem, também ao executar um teste salvo, e a pessoa exec
   const ide = new McpClient(mcpServers.sentinelqa, 'cursor-teste')
   await ide.start()
   try {
+    await expect(ide.tool('navegador_iniciar', { url: `http://${shop}/pedidos`, objetivo: 'Pedidos', altura: 800 })).rejects.toThrow('Informe a largura e a altura juntas')
     const page = await ide.tool('navegador_iniciar', { url: `http://${shop}/pedidos`, objetivo: 'Pedidos' })
     const ref = Number(/\[(\d+)\] [^"]*"Excluir pedido"/.exec(page)![1])
     expect(await ide.tool('navegador_agir', { acoes: [{ acao: 'clicar', ref }] })).toContain(word('Excluir pedido'))
@@ -369,6 +370,9 @@ it('a pessoa define os limites na tela, com os erros em cada campo, e o pedido a
   await save.click()
   await ui.getByText('Limites salvos. Já valem para os agentes em execução.').waitFor()
   expect(await sites.inputValue()).toBe('loja.exemplo.com')
+  // Quem usa o teclado continua de onde estava.
+  expect(await save.evaluate((element) => element === document.activeElement)).toBe(true)
+  expect(await save.getAttribute('aria-disabled')).toBe('true')
   await sentinel.uiShot('config')
   for (const theme of ['claro', 'grafite']) for (const [width, height] of [[1280, 800], [1024, 640]] as const) {
     await resize(width, height)

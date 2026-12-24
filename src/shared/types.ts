@@ -695,7 +695,7 @@ export interface Api {
   history(days: number): Promise<History>
   exportProfile(): Promise<string | null>
   /** Devolve o que entrou, ou null se a pessoa desistiu. */
-  importProfile(): Promise<{ tests: number; knowledge: number; bugs: number } | null>
+  importProfile(): Promise<{ tests: number; knowledge: number; bugs: number; maskLeft?: number } | null>
   /** Sem `ai`, usa a conexão de Configurações. */
   askDraft(draftId: string, note: string, ai?: AiChoice): Promise<BugText>
   askBug(id: number, note: string, ai?: AiChoice): Promise<BugText>

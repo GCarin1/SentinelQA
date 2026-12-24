@@ -431,8 +431,15 @@ export function App() {
   const nav = useRef<HTMLElement>(null)
   const [marker, setMarker] = useState<number | null>(null)
   useLayoutEffect(() => {
-    setMarker(nav.current?.querySelector<HTMLElement>('.nav[aria-current=page]')?.offsetTop ?? null)
-  }, [page, ready, settings.compactSidebar, project, projectMenu, settings.projects])
+    const place = () => setMarker(nav.current?.querySelector<HTMLElement>('.nav[aria-current=page]')?.offsetTop ?? null)
+    place()
+    // O bloco do projeto muda de altura sozinho, como quando as versões acabam de carregar.
+    const block = nav.current?.querySelector('.project')
+    if (!block) return
+    const observer = new ResizeObserver(place)
+    observer.observe(block)
+    return () => observer.disconnect()
+  }, [page, ready, settings.compactSidebar])
 
   const openRecorded = (test: TestCase) => {
     setOpenTest(test.id)

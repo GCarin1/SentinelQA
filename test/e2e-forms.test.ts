@@ -81,6 +81,21 @@ it('um formulário com mudanças pergunta antes de se perder', async () => {
   await dialog().getByRole('button', { name: 'Sair sem salvar' }).click()
 }, 40_000)
 
+it('um nome novo que não foi salvo também pergunta antes de se perder', async () => {
+  const { id } = await make('Renomear isto', 'Loja')
+  await button('Testes').click()
+  await part('Testes').click()
+  await ui.getByLabel('Buscar testes').fill('Renomear isto')
+  await ui.getByRole('button', { name: /Renomear isto/ }).first().click()
+  await button('Mais').click()
+  await ui.getByRole('menuitem', { name: 'Renomear' }).click()
+  await ui.getByLabel('Cenário', { exact: true }).fill('Outro nome')
+  await button('Bugs').click()
+  await dialog().getByText('Sair sem salvar o novo nome?').waitFor()
+  await dialog().getByRole('button', { name: 'Sair sem salvar' }).click()
+  expect((await api<{ id: number; name: string }[]>('listTests')).find((test) => test.id === id)!.name).toBe('Renomear isto')
+}, 40_000)
+
 it('deixar de ser senha pede o valor de novo, em vez de apagá-lo', async () => {
   const saved = async () => (await api<{ data: { name: string; value: string; secret: boolean }[] }>('getSettings')).data[0]
   await button('Testes').click()

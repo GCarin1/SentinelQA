@@ -3,7 +3,7 @@ import { BUG_SECTIONS, checkBugTemplate, TITLE_FIELDS, titleStart, withStart, ty
 import { SEVERITIES, SEVERITY_LABEL } from '../../../shared/types'
 import { messageOf, sentinel, useEvent } from '../bridge'
 import { useUnsaved } from '../unsaved'
-import { SelectSetting, type BlockProps, type SearchItem } from './common'
+import { SaveButton, SelectSetting, type BlockProps, type SearchItem } from './common'
 
 /** Modelo do relato. */
 export const bugTemplateItems: SearchItem[] = [
@@ -110,9 +110,7 @@ export function BugTemplateBlock({ settings: { bugTemplate: saved }, reload, not
             Entra no título de todo relato novo, e você pode mudar antes de salvar. O que não tiver valor fica de fora.
           </p>
         </div>
-        <button className="primary" disabled={!changed}>
-          Salvar modelo
-        </button>
+        <SaveButton changed={changed}>Salvar modelo</SaveButton>
       </form>
     </>
   )

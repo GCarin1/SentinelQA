@@ -89,6 +89,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       const url = normalizeUrl(string(args, 'url'))
       const browser = (args['navegador'] ?? 'embutido') as BrowserId
       if (!(browser in BROWSER_LABEL)) throw new Error('Navegador desconhecido.')
+      if ((args['largura'] === undefined) !== (args['altura'] === undefined)) throw new Error('Informe a largura e a altura juntas, ou nenhuma das duas.')
       const viewport =
         args['largura'] === undefined ? null : { width: size(integer(args, 'largura')), height: size(integer(args, 'altura')) }
       await agent?.finish()

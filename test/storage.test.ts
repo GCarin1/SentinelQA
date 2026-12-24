@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { ProjectFolder } from '../src/main/project-files'
 import { Projects } from '../src/main/projects'
 import { Spending } from '../src/main/spending'
 import { Storage } from '../src/main/storage'
@@ -251,4 +252,38 @@ it('os textos dizem o tamanho e a quantidade', () => {
   expect(previewText({ videos: { count: 41, bytes: 1024 ** 2 }, telas: { count: 60, bytes: 0 }, historico: { count: 1204, bytes: 0 } })).toBe('Agora saem 41 vídeos, 60 telas e 1.204 execuções, 1 MB. Depois, a limpeza é diária.')
   expect(previewText({ videos: { count: 1, bytes: 1024 }, telas: { count: 0, bytes: 0 }, historico: { count: 0, bytes: 0 } })).toBe('Agora sai 1 vídeo, 1 KB. Depois, a limpeza é diária.')
   expect(unusedSecrets(['a/x/y/B', 'z//B'], [{ id: 'a', name: 'Loja', used: null }], true)).toEqual([])
+})
+
+it('uma barra no nome do ambiente ou do dado não mistura duas senhas, e a chave de antes continua lida', () => {
+  const [first, second, before] = [randomUUID(), randomUUID(), randomUUID()]
+  projects.create({ name: 'Loja', dir: join(dir, 'loja'), site: 'https://loja.test', copy: false, login: null, workflow: false })
+  const id = store.project!.content.id
+  const place = (name: string, datum: string, value: string) => ({ name, site: `https://${encodeURIComponent(name).toLowerCase().replaceAll('%', '')}.loja.test`, api: '', data: [{ name: datum, value, secret: true }] })
+  store.saveSettings({ environments: [place('Loja/Teste', 'SENHA', first), place('Loja', 'Teste/SENHA', second)] })
+  const values = () => new ProjectFolder(join(dir, 'loja'), { secrets: secrets.of(id), copies: '' }).read().content.environments.map(({ data }) => data![0]!.value)
+  expect(values()).toEqual([first, second])
+  expect(storage.unusedSecrets()).toEqual([])
+  // Gravada por uma versão anterior.
+  secrets.of(id).set('Loja%2FTeste/SENHA', '')
+  secrets.of(id).set('Loja/Teste/SENHA', before)
+  expect(values()[0]).toBe(before)
+  // Sem outro dado na mesma chave antiga, ela sai ao salvar, e a senha apagada não volta.
+  store.saveSettings({ environments: [place('Loja/Teste', 'SENHA', before)] })
+  expect(secrets.keys()).toEqual([`${id}/Loja%2FTeste/SENHA`])
+  store.saveSettings({ environments: [place('Loja/Teste', 'SENHA', '')] })
+  expect(values()).toEqual([''])
+})
+
+it('excluir vários testes tira todos ou nenhum, e as imagens só saem com eles', () => {
+  const { test, files } = fill()
+  const other = store.addTest({ feature: 'Loja', name: 'Compra', steps, viewport: null })
+  const raw = (store as unknown as { db: { exec(sql: string): void } }).db
+  raw.exec(`CREATE TRIGGER trava BEFORE DELETE ON tests WHEN OLD.id = ${other.id} BEGIN SELECT RAISE(ABORT, 'preso'); END`)
+  expect(() => store.deleteTests([test.id, other.id])).toThrow('preso')
+  expect(store.tests()).toHaveLength(2)
+  expect(files.every((file) => existsSync(file))).toBe(true)
+  raw.exec('DROP TRIGGER trava')
+  store.deleteTests([test.id, other.id])
+  expect(store.tests()).toEqual([])
+  expect(existsSync(files[0]!)).toBe(false)
 })

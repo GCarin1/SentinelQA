@@ -67,7 +67,11 @@ export interface SecretValues {
   get(key: string): string
   set(key: string, value: string): void
 }
-export const secretKey = (environment: string, name: string): string => `${environment}/${name}`
+export const secretKey = (environment: string, name: string): string => `${environment.replaceAll('%', '%25').replaceAll('/', '%2F')}/${name}`
+/** Como a chave era antes, quando uma barra no ambiente podia coincidir com a de outro dado. */
+export const oldSecretKey = (environment: string, name: string): string => `${environment}/${name}`
+const secretOf = (secrets: SecretValues, environment: string, name: string): string =>
+  secrets.get(secretKey(environment, name)) || secrets.get(oldSecretKey(environment, name))
 
 export interface ProjectState {
   content: ProjectContent
@@ -547,7 +551,7 @@ export class ProjectFolder {
         seen.add(nome)
         return {
           name: nome,
-          value: segredo ? this.options.secrets.get(secretKey(environment, nome)) : (valor ?? ''),
+          value: segredo ? secretOf(this.options.secrets, environment, nome) : (valor ?? ''),
           secret: segredo === true,
         }
       },
@@ -655,8 +659,15 @@ export class ProjectFolder {
       for (const { name, value, secret } of list)
         if (secret && secrets.get(secretKey(environment, name)) !== value) secrets.set(secretKey(environment, name), value)
     }
-    put('', data)
-    for (const { name, data: own = [] } of environments) put(name, own)
+    const lists = [{ name: '', data }, ...environments]
+    for (const { name, data: own = [] } of lists) put(name, own)
+    // A chave de antes sai depois de copiada, para uma senha apagada não voltar. Fica se hoje for de outro dado.
+    const names = lists.flatMap(({ name: place, data: own = [] }) => own.filter(({ secret }) => secret).map(({ name }) => [place, name] as const))
+    const current = new Set(names.map(([place, name]) => secretKey(place, name)))
+    for (const [place, name] of names) {
+      const old = oldSecretKey(place, name)
+      if (!current.has(old) && secrets.get(old)) secrets.set(old, '')
+    }
   }
 
   private filesOf(content: ProjectContent, places: Map<string, string>): string[] {

@@ -33,6 +33,7 @@ import { findsProblems, describeStep, GHERKIN, gherkinLines, midSentence, scenar
 import type { AiChoice, Bug, Repair } from '../../shared/types'
 import { keysOf } from '../../shared/shortcuts'
 import { messageOf, sentinel } from './bridge'
+import { useUnsaved } from './unsaved'
 import { useKeydown, useShortcuts, useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import { Problems } from './Problems'
@@ -111,6 +112,7 @@ export function TestDetail({
 }: Props) {
   const [showCode, setShowCode] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
+  useUnsaved('o novo nome', editing !== null && (editing.name !== test.name || editing.feature !== test.feature))
   const [tagging, setTagging] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
   const [repair, setRepair] = useState<Repair | null>(null)

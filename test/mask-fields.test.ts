@@ -184,6 +184,8 @@ it('importar um perfil só acrescenta campos', () => {
   target.saveSettings({ maskFields: mine })
   source.saveSettings({ maskFields: ['outro campo'] })
   expect(read().maskFields).toEqual(mine)
+  source.saveSettings({ maskFields: ['outro campo', 'CAMPO 1', 'contrato'] })
+  expect(importProfile(target, exportProfile(source)).summary.maskLeft).toBe(2)
   source.close()
   target.close()
 })

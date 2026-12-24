@@ -72,6 +72,12 @@ export function joinMaskFields(mine: string[], incoming: unknown): string[] {
   return all
 }
 
+/** Os campos do arquivo que não couberam na lista. */
+export function leftMaskFields(list: string[], incoming: string[]): number {
+  const kept = new Set(list.map(simple))
+  return new Set(incoming.map(simple).filter((name) => name.length >= MIN_LETTERS && !kept.has(name))).size
+}
+
 let names: RegExp | null = null
 let source: string[] = []
 
