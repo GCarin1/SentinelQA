@@ -155,5 +155,5 @@ export function checkPreferences<T extends Partial<Preferences>>(patch: T): T {
 }
 
 /** Cores do ambiente. O valor de cada uma fica no CSS, com um par para tema claro e escuro. */
-export const ENVIRONMENT_COLORS = ['vermelho', 'ambar', 'verde', 'azul', 'violeta', 'cinza'] as const
+export const ENVIRONMENT_COLORS = ['azul', 'verde', 'ocre', 'vinho', 'violeta', 'cinza'] as const
 export type EnvironmentColor = (typeof ENVIRONMENT_COLORS)[number]

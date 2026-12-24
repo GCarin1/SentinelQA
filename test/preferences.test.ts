@@ -21,7 +21,7 @@ it('aceita os padrões e recusa o que não está nas listas', () => {
 it('o ambiente guarda a cor e as esperas próprias só quando foram escolhidas', () => {
   const place = { name: 'Homologação', site: 'https://hml.app.test', api: '', data: [] }
   expect(checkEnvironments([place])).toEqual([place])
-  expect(checkEnvironments([{ ...place, color: 'ambar', stepWait: 15 }])).toEqual([{ ...place, color: 'ambar', stepWait: 15 }])
+  expect(checkEnvironments([{ ...place, color: 'ocre', stepWait: 15 }])).toEqual([{ ...place, color: 'ocre', stepWait: 15 }])
   expect(() => checkEnvironments([{ ...place, color: 'neon' as never }])).toThrow('Homologação: escolha uma cor da lista.')
 })
 
