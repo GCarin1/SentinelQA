@@ -1,6 +1,8 @@
+import { needsKey } from '../../../shared/connectors'
 import { AI_TASKS, TASK_NAME, usualAi } from '../../../shared/task-models'
 import { AiSelect, aiName, useConnectors } from '../AiSelect'
 import { useIde } from '../ideState'
+import { PriceForm } from '../SpendSettings'
 import type { BlockProps, SearchItem } from './common'
 
 const WORDS: Record<(typeof AI_TASKS)[number], string> = {
@@ -14,7 +16,7 @@ const WORDS: Record<(typeof AI_TASKS)[number], string> = {
 /** Uma IA por tarefa. */
 export const taskModelsItems: SearchItem[] = AI_TASKS.map((task) => ({ id: `modelo-${task}`, label: TASK_NAME[task], words: `ia modelo por tarefa conexão ${WORDS[task]}` }))
 
-export function TaskModelsBlock({ settings, save, open }: BlockProps) {
+export function TaskModelsBlock({ settings, save, reload, open }: BlockProps) {
   const found = useConnectors()
   const { online } = useIde()
   const { taskModels, ideOnly } = settings
@@ -42,19 +44,26 @@ export function TaskModelsBlock({ settings, save, open }: BlockProps) {
         Um modelo mais barato costuma bastar para relatar bug. Na hora de usar, você ainda pode trocar.{ideOnly && ' Só a IDE está liberada.'}
       </p>
       <div className="task-models">
-        {AI_TASKS.map((task) => (
-          <div key={task}>
-            <AiSelect
-              id={`modelo-${task}`}
-              label={TASK_NAME[task]}
-              value={taskModels[task]}
-              ideOnly={ideOnly}
-              usual
-              compact
-              onChange={(choice) => void save({ taskModels: { ...taskModels, [task]: choice } })}
-            />
-          </div>
-        ))}
+        {AI_TASKS.map((task) => {
+          const own = taskModels[task]
+          return (
+            <div key={task}>
+              <AiSelect
+                id={`modelo-${task}`}
+                label={TASK_NAME[task]}
+                value={own}
+                ideOnly={ideOnly}
+                usual
+                compact
+                onChange={(choice) => void save({ taskModels: { ...taskModels, [task]: choice } })}
+              />
+              {/* O modelo escolhido no cartão da conexão já tem o preço dele lá. */}
+              {own && needsKey(own.connector) && settings.models[own.connector] !== own.model && (
+                <PriceForm key={own.model} connector={own.connector} model={own.model} settings={settings} reload={reload} />
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

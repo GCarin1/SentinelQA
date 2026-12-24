@@ -1454,7 +1454,8 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .task-models { display: grid; gap: 10px; max-width: 620px; }
 .task-models label { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 4px 12px; }
 .task-models .warning-text { margin: 4px 0 0 192px; }
+.task-models .price-form { margin: 6px 0 0 192px; }
 @media (max-width: 1160px) {
   .task-models label { grid-template-columns: minmax(0, 1fr); }
-  .task-models .warning-text { margin-left: 0; }
+  .task-models .warning-text, .task-models .price-form { margin-left: 0; }
 }
