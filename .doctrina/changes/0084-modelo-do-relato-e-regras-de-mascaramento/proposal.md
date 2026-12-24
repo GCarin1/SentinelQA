@@ -27,11 +27,12 @@ Definir o modelo do relato de bug, com campos obrigatórios, severidade padrão 
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Modelo do relato em Configurações, Bugs: severidade inicial, seções obrigatórias e começo do título com {ambiente}, {página} e {projeto}. Vem tudo desligado: sem configurar, nada muda.
+- Outros campos para mascarar em Configurações, Privacidade: só nomes de campo, um por linha, com um lugar para experimentar. O que já é mascarado hoje continua.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Fora: um campo por seção no formulário, expressão regular nas regras, mudar bugs já salvos e mascarar dentro das imagens.
 
 ## Verification
 
@@ -48,4 +49,4 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

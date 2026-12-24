@@ -27,11 +27,12 @@ Escolher um modelo de IA para cada tarefa
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Cinco listas em Configurações, Modelos e gastos, uma por tarefa. Todas começam em 'A IA de sempre', então nada muda para quem não mexer.
+- Corrigir um teste com IA deixa de trocar a IA geral: a escolha passa a valer só para aquele pedido.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Fora: escolher modelo sozinho por custo ou falha, novas conexões, chaves e login. Nada muda em como cada conexão envia o pedido.
 
 ## Verification
 
@@ -48,4 +49,4 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

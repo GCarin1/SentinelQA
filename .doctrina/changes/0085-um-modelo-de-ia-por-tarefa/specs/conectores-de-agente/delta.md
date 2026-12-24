@@ -42,3 +42,17 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement ubiquitous: O sistema deve permitir que o usuário escolha uma conexão e um modelo para cada tarefa: relatar bug, corrigir teste, criar teste, explorar e só executar.
+append-requirement event: Quando uma tarefa não tem escolha própria, o sistema deve usar a conexão e o modelo de sempre.
+append-requirement event: Quando o usuário troca a IA na hora de usar, o sistema deve aplicar a troca só àquele pedido.
+append-requirement event: Quando a conexão escolhida para uma tarefa não está pronta, o sistema deve informar o motivo e não enviar o pedido.
+append-requirement unwanted: O sistema não deve trocar sozinho a conexão ou o modelo escolhido para uma tarefa.
+append-requirement unwanted: O sistema não deve trocar a escolha por tarefa ao importar um perfil.
+append-criterion [verified] Cada tarefa usa a sua escolha, e a sem escolha usa a de sempre — verified by `test/e2e-task-models.test.ts`
+append-criterion [verified] Trocar a IA em um pedido não muda a preferência — verified by `test/e2e-task-models.test.ts`
+append-criterion [verified] Conexão indisponível e uso só da IDE recusam com o motivo, sem enviar a outra IA — verified by `test/task-models.test.ts`
+append-criterion [verified] O perfil não leva nem troca a escolha por tarefa — verified by `test/task-models.test.ts`
+bump-version minor
+```
