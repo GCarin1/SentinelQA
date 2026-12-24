@@ -521,3 +521,25 @@ export const LEADING_TO = (url: string, get: boolean) => `(() => {
   const plain = (address) => address.replace(/[#].*$/, '')
   return everything('a,area,button,input').filter((el) => leadsTo(el).some((way) => way.get === ${get} && plain(way.url) === plain(${JSON.stringify(url)}))).slice(0, 50).map(item)
 })()`
+
+/** As leituras acima em um objeto só, para o código exportado agir na página como o aplicativo age. */
+export const PAGE_SCRIPT = (() => {
+  const mark = '@entrada@'
+  /** O texto recebido vira o parâmetro, e as funções de leitura aparecem uma vez. */
+  const open = (script: string, value: unknown = mark) => script.replace(HELPERS, '').replaceAll(JSON.stringify(value), 'entrada')
+  return `(() => {
+  ${HELPERS}
+  return {
+    localizar: (entrada) => ${open(LOCATE([mark]), [mark])},
+    preparar: (entrada) => ${open(PREPARE_FILL(mark))},
+    escolher: (entrada) => ${open(SELECT_OPTION(mark))},
+    temTexto: (entrada) => ${open(HAS_TEXT(mark))},
+    temValor: (entrada) => ${open(TARGET_HAS(mark))},
+    recusado: () => ${IS_REFUSED},
+    /** O que muda quando alguém entra no sistema, fora os cookies. */
+    guardado: () => location.href + JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    // A página carregou e nenhuma resposta chegou no último meio segundo.
+    parada: () => document.readyState === 'complete' && performance.now() - Math.max(0, ...performance.getEntriesByType('resource').map((item) => item.responseEnd)) > 500,
+  }
+})()`
+})()

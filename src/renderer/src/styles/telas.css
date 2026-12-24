@@ -1506,3 +1506,15 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .unfinished { align-items: center; margin-bottom: 14px; }
 .unfinished > svg { margin-top: 0; }
 .unfinished > button { flex: none; }
+
+.export-choices { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.export-choices legend { padding: 0 0 6px; color: var(--muted); }
+.modal .export-choices label { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); cursor: pointer; }
+.modal .export-choices label:has(:checked) { border-color: var(--accent); background: var(--raised); }
+.modal .export-choices label > span { display: grid; gap: 2px; }
+.export-choices small { color: var(--muted); font-size: 12px; }
+.export-result { max-height: 45vh; }
+.export-result h3 { margin: 12px 0 6px; font-size: 13px; }
+.export-result ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.export-result li { display: grid; gap: 2px; }
+.export-result li span { color: var(--muted); }

@@ -1,3 +1,4 @@
+import type { AutomationExport, AutomationTarget } from './automation'
 import type { BugSection } from './bug-template'
 import { DEFAULT_PREFERENCES, type NetworkCondition, type Preferences } from './preferences'
 import type { NoticeTarget } from './notices'
@@ -669,6 +670,8 @@ export interface Api {
   /** Exporta vários bugs em Markdown para uma pasta. Devolve a pasta, ou null se a pessoa desistiu. */
   exportBugs(ids: number[]): Promise<string | null>
   exportTests(ids: number[]): Promise<string | null>
+  /** Uma pasta pronta para rodar em outra linguagem. Null quando a pessoa desiste de escolher o lugar. */
+  exportAutomation(target: AutomationTarget, ids: number[]): Promise<AutomationExport | null>
   /** Acrescenta etiquetas sem tirar as que cada teste já tem. */
   addTags(ids: number[], tags: string[]): Promise<TestCase[]>
   updateBug(id: number, text: BugText): Promise<Bug>

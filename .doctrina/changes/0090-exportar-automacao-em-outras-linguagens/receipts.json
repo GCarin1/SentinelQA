@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Gerador das cinco linguagens e arquivos de apoio",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 3437,
+      "fingerprint": "56627222b0a561dbceffe9202eda200fd156a3312eaa411dcf132cb9f163dc4f",
+      "at": "2026-12-24T19:46:43.702Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Janela que escolhe a linguagem",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2703,
+      "fingerprint": "56627222b0a561dbceffe9202eda200fd156a3312eaa411dcf132cb9f163dc4f",
+      "at": "2026-12-24T19:46:48.094Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "README explica as linguagens e os limites",
+      "kind": "run",
+      "command": "grep -q 'Robot Framework' README.md",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12,
+      "fingerprint": "56627222b0a561dbceffe9202eda200fd156a3312eaa411dcf132cb9f163dc4f",
+      "at": "2026-12-24T19:46:51.518Z",
+      "runs": 1
+    }
+  }
+}

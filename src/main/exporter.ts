@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
 import { dataNames, withoutSecrets } from '../shared/data'
@@ -9,7 +9,20 @@ import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared
 import { PAGE_CODE, PAGE_FILE, PAGE_IMPORT } from '../shared/page-code'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
+import type { AutomationExport, AutomationTarget } from '../shared/automation'
+import { automationFiles, type Support } from '../shared/automation-code'
+import { protect } from '../shared/project'
+import { PAGE_SCRIPT } from './driver-scripts'
 import type { Store } from './store'
+import cypressJs from './support/cypress.js?raw'
+import dadosPy from './support/dados.py?raw'
+import dadosRb from './support/dados.rb?raw'
+import paginaRb from './support/pagina.rb?raw'
+import playwrightPy from './support/playwright.py?raw'
+import robotPy from './support/robot.py?raw'
+import seleniumPy from './support/selenium.py?raw'
+
+export const SUPPORT: Support = { page: PAGE_SCRIPT, cypressJs, dadosPy, dadosRb, paginaRb, playwrightPy, robotPy, seleniumPy }
 
 export function slug(text: string, fallback = 'bug'): string {
   return (
@@ -111,4 +124,38 @@ function writeGenerated(targetDir: string, name: string, code: string): void {
     throw new Error(`O teste foi exportado, mas a pasta já tem um ${name} que não é do SentinelQA. Escolha outra pasta.`)
   }
   writeFileSync(file, code)
+}
+
+/** Grava uma pasta nova, pronta para rodar em outra linguagem. Sem os números, vão todos os testes. */
+export function exportAutomation(store: Store, target: AutomationTarget, ids: number[] | null, targetDir: string): AutomationExport {
+  const { environments, environment, data, suites } = store.settings()
+  const tests = store.tests().filter(({ id }) => !ids || ids.includes(id))
+  const content = protect({
+    id: '',
+    name: store.project?.content.name ?? 'Testes de automação',
+    tests: tests.map(({ id, lastRun: _lastRun, ...test }) => ({ ...test, uid: String(id) })),
+    methods: store.methods().map((method) => ({ ...method, uid: method.name })),
+    screens: store.siteScreens(),
+    suites,
+    // Sem ninguém escolher, vale o primeiro: o que está em uso no aplicativo.
+    environments: [...environments].sort((a, b) => Number(b.name === environment) - Number(a.name === environment)),
+    data,
+    login: store.project?.content.login ?? null,
+  })
+  const { files, ...result } = automationFiles(content, target, SUPPORT)
+  if (!result.exported) throw new Error('Só há testes de aplicativo Android aqui, e eles não existem nestas ferramentas.')
+  const base = `automacao-${target}`
+  let name = base
+  for (let n = 2; existsSync(join(targetDir, name)); n++) name = `${base}-${n}`
+  const dir = join(targetDir, name)
+  try {
+    for (const [file, text] of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), text)
+    }
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true })
+    throw error
+  }
+  return { dir, ...result }
 }

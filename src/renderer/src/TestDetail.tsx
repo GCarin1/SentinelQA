@@ -45,6 +45,7 @@ import { codeOf } from './code'
 import { TestHistory } from './TestHistory'
 import { LineageTab } from './LineageTab'
 import { testStatus, type Props as PageProps } from './TestsPage'
+import { ExportDialog } from './ExportDialog'
 import { Badge, StatusIcon } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { GherkinLine } from './ui/Gherkin'
@@ -111,6 +112,7 @@ export function TestDetail({
   open,
 }: Props) {
   const [showCode, setShowCode] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   useUnsaved('o novo nome', editing !== null && (editing.name !== test.name || editing.feature !== test.feature))
   const [tagging, setTagging] = useState<string | null>(null)
@@ -596,15 +598,18 @@ export function TestDetail({
               <Code size={14} aria-hidden /> {showCode ? 'Ver Gherkin' : 'Ver código'}
             </button>
           )}
+          {exporting && <ExportDialog ids={[test.id]} notify={notify} close={() => setExporting(false)} />}
           <Menu label="Mais">
             <MenuItem
               icon={<Download size={14} aria-hidden />}
-              onClick={() =>
-                sentinel
+              onClick={() => {
+                // Um teste de aplicativo só tem o Gherkin para levar.
+                if (!onApp) return setExporting(true)
+                void sentinel
                   .exportTest(test.id)
                   .then((file) => file && notify({ kind: 'ok', text: `Exportado em ${file}` }))
                   .catch(fail)
-              }
+              }}
             >
               Exportar
             </MenuItem>

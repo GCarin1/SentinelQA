@@ -42,3 +42,14 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando o usuário exporta testes, o sistema deve oferecer TypeScript com Playwright, Python com Playwright, Python com Selenium, Ruby com Selenium, JavaScript com Cypress e Robot Framework.
+append-requirement event: Quando o usuário escolhe uma linguagem diferente de TypeScript, o sistema deve gravar uma pasta nova pronta para rodar, com os testes escolhidos, os fluxos que eles usam, os ambientes e as instruções.
+append-requirement event: Quando um teste tem um passo que a ferramenta escolhida não faz, o sistema deve exportá-lo marcado para pular e mostrar o motivo.
+append-requirement unwanted: O sistema não deve gravar no código exportado uma senha, nem um dado que os testes escolhidos não usam.
+append-requirement unwanted: O sistema não deve exportar um teste incompleto como se ele conferisse tudo.
+append-criterion Cada linguagem recebe os testes de site, sem senha, com arquivos que ela aceita, e o que ela não faz sai marcado para pular — verified by `test/automation-code.test.ts`
+append-criterion A tela exporta os testes listados em Ruby e lembra a linguagem escolhida — verified by `test/e2e-tests-list.test.ts`
+bump-version minor
+```

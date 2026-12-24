@@ -90,7 +90,8 @@ it('falha com motivo quando o seletor muda, e só troca o teste após aprovaçã
 
 it('exporta .feature e .spec.ts sem a senha', async () => {
   await sentinel.more('Exportar')
-  await ui.getByText('Exportado em').waitFor()
+  await ui.getByRole('button', { name: 'Escolher a pasta' }).click()
+  await ui.getByText('Teste exportado em').waitFor()
   const files = readdirSync(sentinel.exports).sort((a, b) => Number(a !== 'pagina.ts') - Number(b !== 'pagina.ts') || (a < b ? -1 : 1))
   expect(files.map((file) => file.replace(/^.*\d-gerente-entra/, ''))).toEqual(['pagina.ts', '.feature', '.spec.ts'])
   for (const file of files) expect(readFileSync(join(sentinel.exports, file), 'utf8')).not.toContain('s3nh4')

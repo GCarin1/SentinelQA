@@ -46,7 +46,7 @@ interface Used {
 }
 
 /** Endereço dentro do sistema testado, sem o servidor, que muda com o ambiente. */
-function place(url: string, environments: Environment[]): { from: 'site' | 'api' | null; path: string } {
+export function place(url: string, environments: Environment[]): { from: 'site' | 'api' | null; path: string } {
   const origin = /^https?:\/\/[^/?#<]+/i.exec(url)?.[0]
   if (!origin) return { from: null, path: url }
   const path = url.slice(origin.length) || '/'

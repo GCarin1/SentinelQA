@@ -3,6 +3,7 @@ import {
   ChevronRight,
   CircleDot,
   Download,
+  FileCode,
   FileText,
   Folder,
   FolderInput,
@@ -52,6 +53,7 @@ import { confirmAction } from './ui/Dialog'
 import { Badge, StatusIcon, type Tone } from './ui/Badge'
 import { Chips } from './ui/Chips'
 import { useListKeys, useSelection } from './ui/list'
+import { ExportDialog } from './ExportDialog'
 import { Menu, MenuItem } from './ui/Menu'
 import { RunOptions } from './RunOptions'
 import { EmptyState, Skeleton } from './ui/EmptyState'
@@ -167,6 +169,8 @@ export function TestsPage({
   /** Só estes testes, os que falharam ou repetiram na execução em grupo. */
   const [only, setOnly] = useState<{ ids: number[]; label: string } | null>(null)
   /** O que a barra de seleção está pedindo. */
+  /** Testes que a pessoa está exportando. */
+  const [exporting, setExporting] = useState<number[] | null>(null)
   const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
   const [newTags, setNewTags] = useState('')
   const [grouping, setGrouping] = useState<Grouping>(localStorage.getItem(GROUPING_KEY) === 'funcionalidade' ? 'funcionalidade' : 'pasta')
@@ -478,6 +482,7 @@ export function TestsPage({
   const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
   return (
     <div className="register">
+      {exporting && <ExportDialog ids={exporting} notify={notify} close={() => setExporting(null)} />}
       <header className="register-head">
         <div className="row">
           <h2>Testes</h2>
@@ -506,6 +511,9 @@ export function TestsPage({
             }
           >
             <FileText size={16} />
+          </button>
+          <button className="icon" aria-label="Exportar automação" title="Exportar o código dos testes listados" disabled={listed.length === 0} onClick={() => setExporting(listed.map(({ id }) => id))}>
+            <FileCode size={16} />
           </button>
           <RunOptions settings={settings} save={save} features={features} tags={tags} apps={all.some(isApp)} notify={notify} />
           <button
@@ -624,20 +632,8 @@ export function TestsPage({
                   <Tag size={14} aria-hidden /> Etiquetar
                 </button>
                 <button
-                  title="Gherkin e Playwright de cada teste"
-                  onClick={() =>
-                    void sentinel
-                      .exportTests(chosen)
-                      .then(
-                        (folder) =>
-                          folder &&
-                          notify({
-                            kind: 'ok',
-                            text: `${chosen.length === 1 ? '1 teste exportado' : `${chosen.length} testes exportados`} em ${folder}`,
-                          }),
-                      )
-                      .catch(fail)
-                  }
+                  title="Escolher a linguagem e a ferramenta"
+                  onClick={() => setExporting(chosen)}
                 >
                   <Download size={14} aria-hidden /> Exportar
                 </button>

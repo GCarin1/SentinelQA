@@ -27,7 +27,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor, confira a acessibilidade e as medidas dele, simule uma falha na API que ele aciona ou crie um teste a partir dele. [Ver como](#menu-do-elemento).
 - **Lista de bugs:** cada linha mostra a miniatura da tela ou a API com defeito. O detalhe abre ao lado, sem sair da lista, e você muda status e severidade, exporta ou exclui vários de uma vez.
 - **Bugs do agente com imagem:** um defeito de tela traz a página com o elemento contornado e a imagem só dele. Um defeito de API traz a chamada.
-- **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright.
+- **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright. Os testes também saem em Python, Ruby, Cypress e Robot Framework.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.
 - **Ponte com a IDE:** o agente do Cursor, do VS Code ou do Claude Code usa o navegador, os testes e os bugs do SentinelQA, e responde aos pedidos dele com a IA que você já usa nela.
 
@@ -400,6 +400,26 @@ Conferido com Chromium no Linux. Falta conferir no Edge, no Windows, no Mac e em
 ## Usar um modelo de relato
 
 Em **Configurações > Bugs**, defina a severidade inicial, as seções obrigatórias e o começo do título, como `[{ambiente}]`. Um relato novo já abre preenchido e só é salvo com as seções escritas. Os do agente e da IDE são salvos mesmo incompletos e mostram o que falta.
+
+## Exportar testes em outras linguagens
+
+Em **Testes**, use **Exportar automação** para levar os testes listados, ou marque alguns e escolha **Exportar**. Em um teste aberto, a opção está em **Mais > Exportar**.
+
+| Escolha | O que sai |
+|---|---|
+| TypeScript com Playwright | O Gherkin e o código de cada teste. Com um projeto aberto, a pasta dele já é o projeto completo |
+| Python com Playwright | Projeto com pytest |
+| Python com Selenium | Projeto com pytest |
+| Ruby com Selenium | Projeto com RSpec |
+| JavaScript com Cypress | Projeto com um arquivo por teste |
+| Robot Framework | Projeto com palavras-chave em português e a SeleniumLibrary |
+
+- Fora do TypeScript, sai uma pasta nova com os testes, os fluxos, os ambientes e um README que diz como instalar e rodar.
+- As senhas não vão. Copie `.env.example` para `.env` e preencha.
+- Os textos, os campos e os elementos são lidos como no SentinelQA, para o resultado ser o mesmo.
+- Comparar a tela, acessibilidade, segurança e eventos do Google Analytics só existem no TypeScript. Simular uma resposta de API também existe no Python com Playwright e no Cypress. Um teste com um passo que a ferramenta não faz sai marcado para pular, com o motivo.
+- Testes de aplicativo Android ficam de fora.
+- É uma cópia: o que mudar nela não volta para o aplicativo.
 
 ## Exportar bugs
 

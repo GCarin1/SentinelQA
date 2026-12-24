@@ -70,6 +70,7 @@ it('etiqueta e exporta só os selecionados', async () => {
   await group.getByText('2 selecionados').waitFor()
   await sentinel.uiShot('testes-lote')
   await group.getByRole('button', { name: 'Exportar' }).click()
+  await button('Escolher a pasta').click()
   await ui.getByText('2 testes exportados em').waitFor()
   expect(readdirSync(sentinel.exports, { recursive: true }).filter((file) => String(file).endsWith('.feature'))).toHaveLength(2)
   await group.getByRole('button', { name: 'Etiquetar' }).click()
@@ -77,6 +78,20 @@ it('etiqueta e exporta só os selecionados', async () => {
   await group.getByRole('button', { name: 'Acrescentar etiquetas' }).click()
   await expect.poll(async () => (await tests()).map(({ id, tags }) => [id, tags ?? []]).sort()).toEqual([[1, ['fumaça', 'regressão']], [2, ['fumaça', 'regressão']], [3, []]])
   await expect.poll(() => group.count()).toBe(0)
+})
+
+it('exporta os testes listados em outra linguagem e lembra a escolha', async () => {
+  await button('Exportar automação').click()
+  const dialog = ui.getByRole('dialog', { name: 'Exportar 3 testes' })
+  await dialog.getByRole('radio', { name: /^Ruby com Selenium/ }).check()
+  await sentinel.uiShot('exportar-linguagem')
+  await dialog.getByRole('button', { name: 'Escolher a pasta' }).click()
+  await ui.getByText('3 testes exportados em').waitFor()
+  expect(readdirSync(join(sentinel.exports, 'automacao-selenium-ruby', 'spec')).sort()).toEqual(['ainda_sem_execucao_spec.rb', 'botao_de_entrada_spec.rb', 'campo_de_e_mail_spec.rb', 'spec_helper.rb'])
+  await button('Exportar automação').click()
+  expect(await dialog.getByRole('radio', { name: /^Ruby/ }).isChecked()).toBe(true)
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await dialog.waitFor({ state: 'detached' })
 })
 
 it('abre o teste ao lado da lista, relata a falha e volta à largura toda', async () => {

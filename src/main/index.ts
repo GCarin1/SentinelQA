@@ -37,7 +37,8 @@ import { OpenBrowsers } from './browsers/open'
 import { OpenCapture } from './browsers/open-capture'
 import { ProfileFolders } from './browsers/profiles'
 import { thumbnail } from './browsers/image'
-import { exportBug, exportTest, exportToVault, insideVault } from './exporter'
+import { AUTOMATION_TARGETS } from '../shared/automation'
+import { exportAutomation, exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
 import { checkIdeModel, idePrompt, modelLabel, NO_IDE_MODEL, type IdeModel } from '../shared/ide-model'
 import { writeIdeAgent } from './ide/agent-file'
@@ -1204,6 +1205,14 @@ async function createWindow(): Promise<void> {
       const files = ids.map((id) => exportTest(store, id, folder))
       if (files[0]) shell.showItemInFolder(files[0])
       return folder
+    },
+    async exportAutomation(target, ids) {
+      if (!AUTOMATION_TARGETS.includes(target)) throw new Error('Escolha uma linguagem da lista.')
+      const folder = await pickFolder()
+      if (!folder) return null
+      const result = exportAutomation(store, target, ids, folder)
+      shell.showItemInFolder(join(result.dir, 'README.md'))
+      return result
     },
     async exportReport(ids) {
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
