@@ -30,14 +30,15 @@ import { expandStep, findMethod, isAppTest, type Method } from '../../shared/met
 import { NETWORK_PHRASE } from '../../shared/condition'
 import { attemptsText, seconds, type PastRun } from '../../shared/history'
 import { findsProblems, describeStep, GHERKIN, gherkinLines, midSentence, scenarioKeyword, type Step, type TestCase, type TestRun, type UseStep } from '../../shared/steps'
-import type { Bug, Repair } from '../../shared/types'
+import type { AiChoice, Bug, Repair } from '../../shared/types'
 import { keysOf } from '../../shared/shortcuts'
 import { messageOf, sentinel } from './bridge'
 import { useKeydown, useShortcuts, useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import { Problems } from './Problems'
 import { ScreenChanges } from './ScreenChanges'
-import { AiSelect, usualAi } from './AiSelect'
+import { taskAi } from '../../shared/task-models'
+import { AiSelect } from './AiSelect'
 import { FolderForm } from './FolderForm'
 import { codeOf } from './code'
 import { TestHistory } from './TestHistory'
@@ -114,6 +115,8 @@ export function TestDetail({
   const [moving, setMoving] = useState(false)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
+  /** IA trocada só para a próxima correção. */
+  const [ai, setAi] = useState<AiChoice | null>(null)
   const current = progress.find(({ testId }) => testId === test.id)
   const running = current !== undefined && !repairing
   const busy = current !== undefined || repairing
@@ -324,8 +327,11 @@ export function TestDetail({
                     onClick={() => {
                       setRepairing(true)
                       sentinel
-                        .proposeRepair(test.id)
-                        .then(setRepair)
+                        .proposeRepair(test.id, ai ?? undefined)
+                        .then((found) => {
+                          setRepair(found)
+                          setAi(null)
+                        })
                         .catch(fail)
                         .finally(() => setRepairing(false))
                     }}
@@ -336,8 +342,9 @@ export function TestDetail({
                   {!repairing && (
                     <AiSelect
                       label="IA que propõe"
-                      value={usualAi(settings)}
-                      onChange={({ connector, model }) => void save({ connector, models: { ...settings.models, [connector]: model } })}
+                      value={ai ?? taskAi(settings, 'corrigir')}
+                      ideOnly={settings.ideOnly}
+                      onChange={setAi}
                     />
                   )}
                   {repairing && (

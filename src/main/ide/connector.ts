@@ -30,6 +30,7 @@ export function createIdeConnector(desk: IdeDesk, clients: () => Promise<IdeClie
   return {
     id: 'ide',
     name: 'IDE',
+    online: (client) => desk.state.online.includes(client),
     async status() {
       const found = await clients()
       const models: ModelOption[] = IDE_CLIENTS.map((id) => {

@@ -30,7 +30,8 @@ import {
 } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { AiSelect, aiName, usualAi } from './AiSelect'
+import { taskAi } from '../../shared/task-models'
+import { AiSelect, aiName } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
 import { OpenBrowser } from './OpenBrowser'
 import { ProfileOption } from './ProfileOption'
@@ -255,7 +256,9 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
   const [useLogin, setUseLogin] = useState(false)
   const [useProfile, setUseProfile] = useState(false)
   const onProfile = useProfile && keepsProfile(browser)
-  const [ai, setAi] = useState<AiChoice>(usualAi(settings))
+  /** Trocada só neste pedido. Sem troca, segue a do modo. */
+  const [picked, setPicked] = useState<AiChoice | null>(null)
+  const ai = picked ?? taskAi(settings, mode)
   const money = useStartMoney(ai, settings)
   const [duration, setDuration] = useState<AgentDuration>('normal')
   const [target, setTarget] = useState<'site' | 'aplicativo'>('site')
@@ -313,7 +316,7 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
         showWindow,
         useLogin,
         useProfile,
-        ai,
+        ...(picked && { ai: picked }),
         duration,
       })
       .then((id) => {
@@ -368,7 +371,7 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
         ))}
       </div>
       <p className="hint">{MODES.find(({ id }) => id === mode)!.hint}</p>
-      <AiSelect label="IA do agente" value={ai} onChange={setAi} />
+      <AiSelect label="IA do agente" value={ai} ideOnly={settings.ideOnly} onChange={setPicked} />
       <label>
         Duração
         <select value={duration} onChange={({ target }) => setDuration(target.value as AgentDuration)}>

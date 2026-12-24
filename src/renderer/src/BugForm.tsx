@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { NETWORK_LABEL } from '../../shared/condition'
 import { SEVERITIES, SEVERITY_LABEL, type AiChoice, type BugText, type Evidence, type Settings } from '../../shared/types'
-import { AiSelect, aiName, usualAi } from './AiSelect'
+import { taskAi } from '../../shared/task-models'
+import { AiSelect, aiName } from './AiSelect'
 import { messageOf } from './bridge'
 import { setUnsaved } from './unsaved'
 
@@ -10,7 +11,7 @@ interface Props {
   initial: BugText
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
-  ask: (note: string, ai: AiChoice) => Promise<BugText>
+  ask: (note: string, ai?: AiChoice) => Promise<BugText>
   submit: (text: BugText) => Promise<unknown>
   submitLabel: string
   /** Rótulo da ação que pede o texto à IA e já salva. */
@@ -24,7 +25,9 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
   const [previous, setPrevious] = useState<BugText | null>(null)
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [ai, setAi] = useState<AiChoice>(usualAi(settings))
+  /** Trocada só para o próximo pedido. */
+  const [picked, setPicked] = useState<AiChoice | null>(null)
+  const ai = picked ?? taskAi(settings, 'bug')
   // A severidade também muda no alto do detalhe e na seleção: o formulário acompanha, sem perder o texto.
   useEffect(() => setText((now) => ({ ...now, severity: initial.severity })), [initial.severity])
   // O texto é salvo sem espaços nas pontas.
@@ -48,7 +51,8 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
     }
   }
   const organize = async () => {
-    const answer = await ask([text.title, text.description].filter(Boolean).join('\n\n'), ai)
+    const answer = await ask([text.title, text.description].filter(Boolean).join('\n\n'), picked ?? undefined)
+    setPicked(null)
     setPrevious(text)
     setText(answer)
     return answer
@@ -87,7 +91,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
           />
         </label>
         <div className={saved ? 'dock' : 'flow'}>
-          <AiSelect label="IA" value={ai} onChange={setAi} />
+          <AiSelect label="IA" value={ai} ideOnly={settings.ideOnly} onChange={setPicked} />
           <div className="row wrap">
             <button type="button" onClick={() => during('ia', organize)}>
               <Sparkles size={14} className={busy === 'ia' ? 'pulse' : undefined} aria-hidden />{' '}

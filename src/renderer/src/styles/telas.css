@@ -1447,3 +1447,14 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
   .dialog.modal:has(.shortcuts-panel) { width: min(520px, calc(100vw - 48px)); }
   .shortcuts-panel .all-places > div { columns: 1; }
 }
+
+/* ---- Um modelo por tarefa ---- */
+.usual-ai { margin: 0; }
+.usual-ai .link { min-height: 0; padding: 0; }
+.task-models { display: grid; gap: 10px; max-width: 620px; }
+.task-models label { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.task-models .warning-text { margin: 4px 0 0 192px; }
+@media (max-width: 1160px) {
+  .task-models label { grid-template-columns: minmax(0, 1fr); }
+  .task-models .warning-text { margin-left: 0; }
+}

@@ -16,7 +16,7 @@ import { hasSecretPath, safeUrl } from '../shared/security-rules'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, nativeTheme, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
 import { checkPrices, checkSpendLimits } from '../shared/spending'
-import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
+import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
 import { Authority } from './android/network'
@@ -24,6 +24,7 @@ import { AppCapture } from './android/capture'
 import { proxyOf } from './android/proxy'
 import { helperFiles, lacksFiles, REINSTALL } from './installed'
 import { createApiConnectors } from './agents/api'
+import { selectAi } from './agents/task-ai'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
 import { organize } from './agents/organize'
 import { Automation, pageOnly } from './automation'
@@ -262,13 +263,7 @@ async function createWindow(): Promise<void> {
       },
     ]).popup({ window })
   }
-  const selected = (choice?: AiChoice) => {
-    const settings = store.settings()
-    const { connector, model } = choice ?? usualAi(settings)
-    if (!Object.hasOwn(connectors, connector)) throw new Error('Esta conexão de IA não existe.')
-    if (settings.ideOnly && connector !== 'ide') throw new Error('Só a IDE está liberada em Configurações. Escolha uma IDE.')
-    return { connector: connectors[connector], model }
-  }
+  const selected = (choice: AiChoice) => selectAi(store.settings(), connectors, choice)
   /** Sem esta referência, o aviso some da memória e o clique não chega. */
   const shownNotices = new Set<Notification>()
   /** Aviso do sistema. O clique traz o aplicativo para a frente, no destino dele. */
@@ -470,7 +465,7 @@ async function createWindow(): Promise<void> {
     })
   }
   const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
-    const { connector, model } = selected(ai)
+    const { connector, model } = selected(await automation.readyAi('bug', ai))
     automation.spending.check(connector)
     const started = Date.now()
     const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> & Partial<Pick<Run, 'context'>> = {}) =>
@@ -987,7 +982,8 @@ async function createWindow(): Promise<void> {
     async startAgent(options) {
       const goal = options.goal.trim()
       if (!goal) throw new Error('Escreva o que o agente deve fazer.')
-      return automation.startAgent({ ...options, goal, context: options.context.trim() }, windowPosition(options.displayId))
+      const ai = await automation.readyAi(options.mode, options.ai)
+      return automation.startAgent({ ...options, ai, goal, context: options.context.trim() }, windowPosition(options.displayId))
     },
     async instructAgent(id, text) {
       if (text.trim()) automation.instruct(id, text.trim())
@@ -1179,7 +1175,7 @@ async function createWindow(): Promise<void> {
     async deleteTests(ids) {
       for (const id of ids) store.deleteTest(id)
     },
-    proposeRepair: (id) => automation.proposeRepair(id),
+    proposeRepair: (id, ai) => automation.proposeRepair(id, ai),
     applyRepair: async (id, repair) => automation.applyRepair(id, repair),
     async exportTest(id) {
       const folder = await pickFolder()

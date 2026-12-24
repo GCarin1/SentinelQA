@@ -36,6 +36,7 @@ import { ShortcutsBlock, shortcutsItems } from './settings/ShortcutsBlock'
 import { StartBlock, startItems } from './settings/StartBlock'
 import { StorageBlock, storageItems } from './settings/StorageBlock'
 import { StyleBlock, styleItems } from './settings/StyleBlock'
+import { TaskModelsBlock, taskModelsItems } from './settings/TaskModelsBlock'
 import { TextBlock, textItems } from './settings/TextBlock'
 
 const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
@@ -61,7 +62,7 @@ const GROUPS: { title: string; sections: { id: SettingsSection; label: string; I
     title: 'IA e agente',
     sections: [
       { id: 'ia', label: 'Inteligência artificial', Icon: Sparkles, items: [{ id: '', label: 'Conexões de IA', words: 'claude cursor anthropic openai ollama lm studio chave api modelo local ide mcp' }] },
-      { id: 'modelos', label: 'Modelos e gastos', Icon: SlidersHorizontal, items: [{ id: '', label: 'Limite de gasto', words: 'custo dólar preço mês' }, { id: '', label: 'Limite de cada pedido', words: 'tokens contexto' }] },
+      { id: 'modelos', label: 'Modelos e gastos', Icon: SlidersHorizontal, items: [...taskModelsItems, { id: '', label: 'Limite de gasto', words: 'custo dólar preço mês' }, { id: '', label: 'Limite de cada pedido', words: 'tokens contexto' }] },
       { id: 'agente', label: 'Limites do agente', Icon: Ban, items: limitsItems },
     ],
   },
@@ -328,6 +329,7 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
         {section === 'modelos' && (
           <section className="wide">
             <h2>Modelos e gastos</h2>
+            <TaskModelsBlock {...block} />
             <SpendSettings settings={settings} reload={reload} notify={notify} round={round} />
             <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>

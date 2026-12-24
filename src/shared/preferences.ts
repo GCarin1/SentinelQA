@@ -1,5 +1,6 @@
 import { cleanShortcuts } from './shortcuts'
 import { parseTags } from './tags'
+import { checkTaskModels, USUAL_MODELS, type TaskModels } from './task-models'
 
 /** Opções de Configurações que não pertencem a uma tela só. Número é sempre uma escolha pronta, e não um campo. */
 
@@ -76,6 +77,8 @@ export interface Preferences {
   agentLimits: AgentLimits
   testStyle: TestStyle
   goals: Goals
+  /** IA de cada tarefa. */
+  taskModels: TaskModels
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -94,10 +97,11 @@ export const DEFAULT_PREFERENCES: Preferences = {
   agentLimits: { words: [], sites: [] },
   testStyle: { keywords: 'pt', tags: [], nameRule: '' },
   goals: { pass: null, unstable: null },
+  taskModels: USUAL_MODELS,
 }
 
 /** Só valem neste computador: não vão no perfil nem são trocadas por um. */
-export const LOCAL_PREFERENCES = ['cleanup', 'notices', 'textSize', 'density', 'startPage', 'lastPage', 'reopenProject', 'agentLimits', 'network'] as const satisfies (keyof Preferences)[]
+export const LOCAL_PREFERENCES = ['cleanup', 'notices', 'textSize', 'density', 'startPage', 'lastPage', 'reopenProject', 'agentLimits', 'network', 'taskModels'] as const satisfies (keyof Preferences)[]
 
 const invalid = (what: string) => new Error(`${what}: escolha uma das opções da lista.`)
 const within = (list: readonly unknown[], what: string) => (value: unknown) => {
@@ -147,6 +151,7 @@ export const PREFERENCE_CHECKS: { [K in keyof Preferences]: (value: Preferences[
     within([null, ...UNSTABLE_GOALS], 'Testes instáveis')(unstable)
     return { pass, unstable }
   },
+  taskModels: checkTaskModels,
 }
 export const PREFERENCE_KEYS = Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[]
 

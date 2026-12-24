@@ -46,6 +46,8 @@ import { normalizeUrl, requestUrl, type BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
 import { Cancelled, Driver, NeedsPerson, type StepRunner, type Waits, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
 import { Spending } from './spending'
+import { confirmReady } from './agents/task-ai'
+import { taskAi, type AiTask } from '../shared/task-models'
 import { checkSpendLimits, isOver, pauseText, stoppedText, usd, type SpendChoice, type SpendGauge, type SpendKind } from '../shared/spending'
 import type { PendingScreen, Store } from './store'
 
@@ -185,7 +187,7 @@ export class Automation {
     private embedded: SiteBrowser,
     private store: Store,
     private emit: Emit,
-    private model: (choice?: AiChoice) => AskModel,
+    private model: (choice: AiChoice) => AskModel,
     /** Canto da janela de cada teste simultâneo, para uma não cobrir a outra. */
     private place: (slot: number) => Position | null = () => null,
     private profiles: ProfileFolders | null = null,
@@ -792,18 +794,31 @@ export class Automation {
     return this.rewriteAccepted(test, problem, (list) => list.filter((item) => !sameAccepted(item, problem.accepted)))
   }
 
+  /** A IA de uma tarefa, sem trocar por outra. Uma escolha da pessoa é conferida antes de qualquer pedido. A de sempre segue direto, e o uso diz o motivo se falhar. */
+  async readyAi(task: AiTask, ai?: AiChoice): Promise<AiChoice> {
+    const choice = ai ?? taskAi(this.store.settings(), task)
+    const { connector, model } = this.model(choice)
+    if (ai) await confirmReady(connector, model, 'escolha outra IA')
+    else if (this.store.settings().taskModels[task]) await confirmReady(connector, model, 'volte à IA de sempre em Configurações, Modelos e gastos')
+    return choice
+  }
+
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
-  proposeRepair(id: number): Promise<Repair> {
+  proposeRepair(id: number, ai?: AiChoice): Promise<Repair> {
     if (this.isApp(id)) return Promise.reject(new Error('A correção por IA ainda não funciona em testes de aplicativo.'))
-    const { connector, model } = this.model()
+    let asking: AskModel
     // Recusado aqui, antes de abrir o navegador.
     try {
-      this.spending.check(connector)
+      asking = this.model(ai ?? taskAi(this.store.settings(), 'corrigir'))
+      this.spending.check(asking.connector)
     } catch (error) {
       return Promise.reject(error)
     }
+    const { connector, model } = asking
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { signal } = controller
+      await this.readyAi('corrigir', ai)
+      if (signal.aborted) throw new Error(abortMessage(signal))
       const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
       const { failedStep, page } = await this.withBrowser(target, controller, async (port) => {
         // Aqui só interessa chegar ao elemento que falhou.
@@ -937,7 +952,9 @@ export class Automation {
     // Quem não escreve o endereço quer testar o que está vendo.
     const site = part ? part.site : app || hostsIn(`${goal} ${context}`).length ? null : pageOnly(this.embedded.url)
     if (site === '') throw new Error('Abra o sistema na aba Navegador, ou escreva o endereço dele no pedido.')
-    const { connector, model } = this.model(options.ai)
+    // Os agentes que este abrir seguem com a mesma IA, mesmo que a configuração mude.
+    options = { ...options, ai: options.ai ?? taskAi(this.store.settings(), options.mode) }
+    const { connector, model } = this.model(options.ai!)
     this.spending.check(connector)
     const use: ContextUse = { limit: limitFor(this.store.settings().contextLimits, connector.id), calls: 0, largest: 0, parts: {} }
     // Um pedido que não cabe é recusado aqui, antes de abrir o navegador.

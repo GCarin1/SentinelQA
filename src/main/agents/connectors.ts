@@ -36,6 +36,8 @@ export interface Connector {
   id: ConnectorId
   name: string
   status(): Promise<ConnectorStatus>
+  /** Já está falando com o aplicativo: não é preciso verificar. */
+  online?(model: string): boolean
   /**
    * Envia um pedido de texto e devolve o texto da resposta. A IA não recebe ferramentas de escrita.
    * `fixed` é o tamanho do começo que se repete nos próximos pedidos, para a conexão que sabe reaproveitá-lo.

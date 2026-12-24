@@ -384,12 +384,6 @@ export interface AiChoice {
   model: string
 }
 
-/** A conexão de Configurações. */
-export const usualAi = ({ connector, models, ideOnly }: Settings): AiChoice => {
-  const id = ideOnly ? 'ide' : connector
-  return { connector: id, model: models[id] }
-}
-
 export interface AgentEntry {
   id: number
   kind: 'pedido' | 'mensagem' | 'plano' | 'duvida' | 'acao' | 'erro' | 'fim'
@@ -419,7 +413,7 @@ export interface AgentOptions {
   useLogin: boolean
   /** Usa o perfil do SentinelQA no Chrome ou no Edge instalado. Tem precedência sobre `useLogin`. */
   useProfile?: boolean
-  /** Conexão e modelo deste agente. Ausentes usam os de Configurações. */
+  /** Conexão e modelo só deste agente. Ausentes usam os do modo dele em Configurações. */
   ai?: AiChoice
   /** Quanto o agente pode trabalhar. Ausente é a normal. */
   duration?: AgentDuration
@@ -843,7 +837,8 @@ export interface Api {
   setTestSecret(id: number, stepIndex: number, value: string): Promise<TestCase>
   deleteTest(id: number): Promise<void>
   deleteTests(ids: number[]): Promise<void>
-  proposeRepair(id: number): Promise<Repair>
+  /** `ai` vale só para este pedido. */
+  proposeRepair(id: number, ai?: AiChoice): Promise<Repair>
   applyRepair(id: number, repair: Repair): Promise<TestCase>
   exportTest(id: number): Promise<string | null>
   /** Salva em HTML o último resultado dos testes. */

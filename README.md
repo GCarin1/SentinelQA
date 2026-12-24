@@ -162,6 +162,8 @@ Os eventos ficam na memória até você limpar, criar um teste ou salvar um bug.
 
 Escolha a conexão e o modelo em **Configurações > Inteligência artificial**. Em cada pedido, a lista **IA** mostra todas as conexões, e as que faltam configurar aparecem com o motivo.
 
+Em **Configurações > Modelos e gastos**, você pode escolher uma IA para cada tarefa: relatar bug, corrigir teste, criar teste, explorar e só executar. A troca feita na hora de usar vale só para aquele pedido. Se a IA da tarefa não estiver pronta, o SentinelQA diz o motivo e não usa outra no lugar. Essas escolhas ficam neste computador e não vão no perfil.
+
 ### Assinatura
 
 O SentinelQA usa o programa oficial que você já tem no computador e não lê o seu login.
