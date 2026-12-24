@@ -36,9 +36,9 @@ const send = (name: string) => `fetch('/feito/${name}',{method:'POST'})`
 const pages: Record<string, () => string> = {
   '/': () => '<h1>Loja</h1><a href="/pedidos">Pedidos</a>',
   '/icones': () => `
-    <button id="b1" onclick="${send('svg')}"><svg width="20" height="20"><title>Excluir</title><circle cx="10" cy="10" r="8"/></svg></button>
-    <button id="b2" aria-label="Excluir pedido" onclick="${send('aria')}">x</button>
-    <button id="b3" title="Excluir pedido" onclick="${send('dica')}"><i style="display:inline-block;width:20px;height:20px"></i></button>
+    <button id="botao-1" onclick="${send('svg')}"><svg width="20" height="20"><title>Excluir</title><circle cx="10" cy="10" r="8"/></svg></button>
+    <button id="botao-2" aria-label="Excluir pedido" onclick="${send('aria')}">x</button>
+    <button id="botao-3" title="Excluir pedido" onclick="${send('dica')}"><i style="display:inline-block;width:20px;height:20px"></i></button>
     <button id="btn-excluir" onclick="${send('codigo')}"><i style="display:inline-block;width:20px;height:20px"></i></button>
     <div role="menuitem" onclick="${send('menu')}">Excluir tudo</div>
     <div onclick="${send('volta')}" style="width:300px;padding:20px"><button aria-label="Excluir linha" onclick="${send('dentro')}" style="width:260px">y</button></div>`,
@@ -149,7 +149,7 @@ it('sem limites, nada muda', async () => {
 
 it.each(BROWSERS)('barra ícone sem texto, item de menu e o botão que fica sob o clique, no %s', async (browser) => {
   await limits(['Excluir'])
-  const state = await play(`icone${browser}`, [[go('/icones')], [click('b1')], [click('Excluir pedido')], [click('Excluir pedido', 1)], [click('btn-excluir')], [click('Excluir tudo')], [click('div')], [click('y')], [click('Excluir linha')]], { browser })
+  const state = await play(`icone${browser}`, [[go('/icones')], [click('botao-1')], [click('Excluir pedido')], [click('Excluir pedido', 1)], [click('btn-excluir')], [click('Excluir tudo')], [click('div')], [click('y')], [click('Excluir linha')]], { browser })
   expect(refused(state)).toEqual(expect.arrayContaining([word('Excluir'), word('Excluir pedido'), word('btn-excluir'), word('Excluir tudo'), word('Excluir linha')]))
   expect(hits.shop.filter((line) => line.startsWith('POST'))).toEqual([])
 }, 90_000)
