@@ -415,6 +415,62 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0079-espera-repeticao-e-rede-nos-testes",
+        "title": "Espera, repetição e rede nos testes",
+        "path": ".doctrina/changes/0079-espera-repeticao-e-rede-nos-testes",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0080-armazenamento-notificacoes-abertura-e",
+        "title": "Armazenamento, notificações, abertura e diagnóstico",
+        "path": ".doctrina/changes/0080-armazenamento-notificacoes-abertura-e",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "chore (signals: limpar)"
+      },
+      {
+        "id": "0081-texto-densidade-e-atalhos",
+        "title": "Texto, densidade e atalhos",
+        "path": ".doctrina/changes/0081-texto-densidade-e-atalhos",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
+        "title": "Cor do ambiente, metas e estilo do Gherkin",
+        "path": ".doctrina/changes/0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0083-limites-do-que-o-agente-pode-fazer",
+        "title": "Limites do que o agente pode fazer",
+        "path": ".doctrina/changes/0083-limites-do-que-o-agente-pode-fazer",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product (confident; signals: definir, opens with \"definir\")"
+      },
+      {
+        "id": "0084-modelo-do-relato-e-regras-de-mascaramento",
+        "title": "Modelo do relato e regras de mascaramento",
+        "path": ".doctrina/changes/0084-modelo-do-relato-e-regras-de-mascaramento",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product (confident; signals: definir, opens with \"definir\")"
+      },
+      {
+        "id": "0085-um-modelo-de-ia-por-tarefa",
+        "title": "Um modelo de IA por tarefa",
+        "path": ".doctrina/changes/0085-um-modelo-de-ia-por-tarefa",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [
