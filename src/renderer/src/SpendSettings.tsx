@@ -191,7 +191,7 @@ export function SpendSettings({ settings: { spendLimits }, reload, notify, round
               )}
               <small>
                 Os valores são estimados. Na assinatura, pelo preço da API: não é o que você paga. Na chave de API, pelos preços que você
-                informa no cartão da conexão.
+                informa junto do modelo.
               </small>
             </>
           )}

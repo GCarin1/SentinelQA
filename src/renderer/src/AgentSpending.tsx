@@ -244,7 +244,7 @@ export function StartMoney({ money: { month, blocked, unknown }, openSettings }:
           <div>
             <span>
               {unknown === 'preco'
-                ? 'Falta o preço deste modelo: sem ele, o gasto deste agente não conta no limite. Para informar, escolha o modelo no cartão da conexão, em Configurações.'
+                ? 'Falta o preço deste modelo: sem ele, o gasto deste agente não conta no limite. Para informar, escolha o modelo no cartão da conexão ou em Um modelo por tarefa, em Configurações.'
                 : 'Esta conexão não informa o custo: o gasto deste agente não conta no limite.'}
             </span>
             {unknown === 'preco' && change('Informar o preço')}
