@@ -1,7 +1,35 @@
 {
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Escolha por tarefa, com conferência no processo principal",
+      "kind": "run",
+      "command": "npx vitest run test/task-models.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 22736,
+      "fingerprint": "9e201097ac630f58c1807997bfbce5744d4e09ee4d418385ab05255a1bf71bc0",
+      "at": "2026-12-24T13:39:43.182Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Listas nas configurações e uso nas telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-task-models.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 32759,
+      "fingerprint": "9e201097ac630f58c1807997bfbce5744d4e09ee4d418385ab05255a1bf71bc0",
+      "at": "2026-12-24T13:40:18.264Z",
+      "runs": 1
+    }
+  },
   "approval": {
     "fingerprint": "d8bf3785973ed4b1eeec9bee5cbb3a639f1543e260462396dcf9b8cb91fe705f",
     "at": "2026-12-24T12:00:36.024Z"
-  },
-  "tasks": {}
+  }
 }

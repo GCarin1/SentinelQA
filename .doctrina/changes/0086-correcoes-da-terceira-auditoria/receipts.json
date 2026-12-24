@@ -40,5 +40,27 @@
       "at": "2026-12-24T11:55:37.134Z",
       "runs": 1
     }
-  }
+  },
+  "scope": [
+    {
+      "path": "src/main/android/emulator.ts",
+      "reason": "Correções dos achados da auditoria, da revisão e do testador",
+      "at": "2026-12-24T13:36:05.319Z"
+    },
+    {
+      "path": "src/renderer/src/styles/base.css",
+      "reason": "Correções dos achados da auditoria, da revisão e do testador",
+      "at": "2026-12-24T13:36:05.678Z"
+    },
+    {
+      "path": "src/shared/mask-fields.ts",
+      "reason": "Correções dos achados da auditoria, da revisão e do testador",
+      "at": "2026-12-24T13:36:06.011Z"
+    },
+    {
+      "path": "src/shared/personal-numbers.ts",
+      "reason": "Correções dos achados da auditoria, da revisão e do testador",
+      "at": "2026-12-24T13:36:06.384Z"
+    }
+  ]
 }

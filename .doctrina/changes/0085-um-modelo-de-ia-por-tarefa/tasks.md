@@ -7,9 +7,9 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Escolha por tarefa, com conferência no processo principal
+- [x] Escolha por tarefa, com conferência no processo principal
   Files: src/shared/preferences.ts, src/shared/types.ts, src/shared/task-models.ts, src/main/index.ts, src/main/automation.ts, src/main/profile.ts, test/task-models.test.ts
   Verify: npx vitest run test/task-models.test.ts
-- [ ] Listas nas configurações e uso nas telas
+- [x] Listas nas configurações e uso nas telas
   Files: src/renderer/src/settings/TaskModelsBlock.tsx, src/renderer/src/SettingsPage.tsx, src/renderer/src/AiSelect.tsx, src/renderer/src/AgentPanel.tsx, src/renderer/src/BugForm.tsx, src/renderer/src/ReportPanel.tsx, src/renderer/src/TestDetail.tsx, src/renderer/src/styles/telas.css, README.md, test/e2e-task-models.test.ts
   Verify: npm run build && xvfb-run -a npx vitest run test/e2e-task-models.test.ts
