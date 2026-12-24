@@ -5,6 +5,7 @@ import type { Cover } from './coverage'
 import { secretHeader, type Examples } from './data'
 import { locatorCode } from './locators'
 import type { Method } from './methods'
+import type { TestStyle } from './preferences'
 import { LIMIT, reaches, PROBLEM_LEVELS, SECURITY_LIMIT, type Accepted, type Problem, type ProblemKind, type ProblemLevel } from './problems'
 import type { NetworkCondition } from './preferences'
 import { TAGS_IMPORT, usesTags, type TagCheck } from './analytics'
@@ -260,17 +261,34 @@ export function describeStep(step: Step): string {
 /** Passo que confere um resultado, em vez de agir. */
 export const isCheck = (step: Step): boolean => (step.action === 'usar' ? step.check === true : /^(ver-|nao-ver|requisicao)/.test(step.action))
 
-function keyword(step: Step): string {
-  if (step.action === 'abrir' || step.action === 'abrir-app' || step.action === 'simular') return 'Dado que'
-  return isCheck(step) ? 'Então' : 'Quando'
+/** Idioma das palavras-chave do Gherkin. O texto dos passos é sempre em português. */
+export type Keywords = TestStyle['keywords']
+export const GHERKIN = {
+  pt: { feature: 'Funcionalidade', scenario: 'Cenário', outline: 'Esquema do Cenário', examples: 'Exemplos', given: 'Dado que', when: 'Quando', then: 'Então', and: 'E' },
+  en: { feature: 'Feature', scenario: 'Scenario', outline: 'Scenario Outline', examples: 'Examples', given: 'Given', when: 'When', then: 'Then', and: 'And' },
+} as const satisfies Record<Keywords, Record<string, string>>
+
+/** Separa a palavra-chave do começo de uma linha. Sem uma palavra conhecida, `word` é vazio. */
+export function splitKeyword(line: string): { word: string; rest: string; language: Keywords } {
+  for (const language of ['pt', 'en'] as const) {
+    const { given, when, then, and } = GHERKIN[language]
+    const word = [given, when, then, and].find((item) => line.startsWith(`${item} `))
+    if (word) return { word, rest: line.slice(word.length + 1), language }
+  }
+  return { word: '', rest: line, language: 'pt' }
+}
+
+function keyword(step: Step): 'given' | 'when' | 'then' {
+  if (step.action === 'abrir' || step.action === 'abrir-app' || step.action === 'simular') return 'given'
+  return isCheck(step) ? 'then' : 'when'
 }
 
 /** Uma linha de Gherkin por passo, na mesma ordem dos passos. */
-export function gherkinLines(steps: Step[]): string[] {
+export function gherkinLines(steps: Step[], language: Keywords = 'pt'): string[] {
   let previous = ''
   return steps.map((step) => {
     const word = keyword(step)
-    const line = `${word === previous ? 'E' : word} ${describeStep(step)}`
+    const line = `${GHERKIN[language][word === previous ? 'and' : word]} ${describeStep(step)}`
     previous = word
     return line
   })
@@ -279,7 +297,8 @@ export function gherkinLines(steps: Step[]): string[] {
 type Scenario = Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples' | 'tags'>
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
-export const scenarioKeyword = ({ examples }: Pick<TestCase, 'examples'>): string => (examples ? 'Esquema do Cenário' : 'Cenário')
+export const scenarioKeyword = ({ examples }: Pick<TestCase, 'examples'>, language: Keywords = 'pt'): string =>
+  GHERKIN[language][examples ? 'outline' : 'scenario']
 
 function table({ columns, rows }: Examples): string[] {
   const lines = [columns, ...rows].map((row) => row.map((cell) => oneLine(cell).replace(/\\/g, '\\\\').replace(/\|/g, '\\|')))
@@ -287,15 +306,15 @@ function table({ columns, rows }: Examples): string[] {
   return lines.map((row) => `      | ${row.map((cell, index) => cell.padEnd(widths[index]!)).join(' | ')} |`)
 }
 
-export function toGherkin(test: Scenario): string {
+export function toGherkin(test: Scenario, language: Keywords = 'pt'): string {
   return [
-    '# language: pt',
-    `Funcionalidade: ${oneLine(test.feature)}`,
+    `# language: ${language}`,
+    `${GHERKIN[language].feature}: ${oneLine(test.feature)}`,
     '',
     ...(test.tags?.length ? [`  ${test.tags.map((tag) => `@${tag}`).join(' ')}`] : []),
-    `  ${scenarioKeyword(test)}: ${oneLine(test.name)}`,
-    ...gherkinLines(test.steps).map((line) => `    ${line}`),
-    ...(test.examples ? ['', '    Exemplos:', ...table(test.examples)] : []),
+    `  ${scenarioKeyword(test, language)}: ${oneLine(test.name)}`,
+    ...gherkinLines(test.steps, language).map((line) => `    ${line}`),
+    ...(test.examples ? ['', `    ${GHERKIN[language].examples}:`, ...table(test.examples)] : []),
     '',
   ].join('\n')
 }

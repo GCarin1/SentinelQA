@@ -1,10 +1,11 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useId, useState } from 'react'
 import { dataIn } from '../../shared/data'
 import type { Method } from '../../shared/methods'
 import { isCheck, type TestCase } from '../../shared/steps'
 import type { Settings, TestDraft } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { DefaultTags, NameRule } from './NewTestFields'
 import { StepEditor } from './StepEditor'
 
 interface Props {
@@ -20,6 +21,8 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
   const saving = useRef(false)
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
+  const [tags, setTags] = useState(settings.testStyle.tags.join(', '))
+  const ruleId = useId()
   const [methods, setMethods] = useState<Method[]>([])
   const [current, setCurrent] = useState(steps)
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
@@ -57,8 +60,10 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
       </label>
       <label>
         Cenário
-        <input value={name} onChange={({ target }) => setName(target.value)} />
+        <input aria-describedby={ruleId} value={name} onChange={({ target }) => setName(target.value)} />
       </label>
+      <NameRule id={ruleId} settings={settings} />
+      <DefaultTags settings={settings} value={tags} change={setTags} />
       {!(last && isCheck(last)) && (
         <p className="hint">Falta conferir o resultado. Em Novo passo, acrescente o que deve aparecer depois da ação.</p>
       )}
@@ -74,7 +79,7 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
           // Um segundo clique salvaria o mesmo teste outra vez.
           if (saving.current) return
           saving.current = true
-          void sentinel.saveTest({ id: null, feature, name, folder: '', tags: [], covers: [], steps: next, examples }).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) })).finally(() => (saving.current = false))
+          void sentinel.saveTest({ id: null, feature, name, folder: '', tags: [tags], covers: [], steps: next, examples }).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) })).finally(() => (saving.current = false))
         }}
       />
     </aside>

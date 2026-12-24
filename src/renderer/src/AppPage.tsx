@@ -363,7 +363,7 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
           </div>
         </div>
         {recording ? (
-          <RecordPanel recording={recording} picking={picking} notify={notify} onSaved={onRecorded} />
+          <RecordPanel settings={settings} recording={recording} picking={picking} notify={notify} onSaved={onRecorded} />
         ) : draft ? (
           <ReportPanel
             key={draft.id}

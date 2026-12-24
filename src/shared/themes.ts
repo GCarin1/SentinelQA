@@ -1,3 +1,5 @@
+import { ENVIRONMENT_COLORS, type EnvironmentColor } from './preferences'
+
 /** Cores que um tema define. As demais são misturas delas, em base.css. */
 export const THEME_COLORS = [
   { name: 'bg', label: 'Fundo' },
@@ -51,6 +53,16 @@ export const THEMES: Theme[] = [
   theme('papel', 'Papel', true, 'faf6ee f1ebdf e5dccb fdfaf4 dcd2bf bfb29b 857a67 2b2620 625849 7a4f24 ffffff 3f6428 754e00 a03a28 4274a5 b54e3f'),
 ]
 
+/** Cores dos ambientes. São as mesmas em todos os temas, em um par que segue o modo claro ou escuro. */
+export const ENVIRONMENT_PALETTE: Record<EnvironmentColor, { light: string; dark: string }> = {
+  azul: { light: '#2f5f8f', dark: '#7fa6cf' },
+  verde: { light: '#3c6b45', dark: '#86b08f' },
+  ocre: { light: '#7a5a14', dark: '#c9a765' },
+  vinho: { light: '#8c3b45', dark: '#d1919a' },
+  violeta: { light: '#66508c', dark: '#b09fd0' },
+  cinza: { light: '#55606b', dark: '#a0a9b2' },
+}
+
 /** Acompanha o modo claro ou escuro do computador. */
 export const SYSTEM_THEME = 'sistema'
 export const DEFAULT_THEME = 'grafite'
@@ -68,7 +80,7 @@ export function resolveTheme(id: string, own: OwnTheme[], dark: boolean): { pres
 }
 
 export const presetCss = ({ light, colors }: Theme): string =>
-  `:root {\n  color-scheme: ${light ? 'light' : 'dark'};\n${THEME_COLORS.map(({ name }) => `  --${name}: ${colors[name]};`).join('\n')}\n}\n`
+  `:root {\n  color-scheme: ${light ? 'light' : 'dark'};\n${THEME_COLORS.map(({ name }) => `  --${name}: ${colors[name]};`).join('\n')}\n${ENVIRONMENT_COLORS.map((name) => `  --env-${name}: light-dark(${ENVIRONMENT_PALETTE[name].light}, ${ENVIRONMENT_PALETTE[name].dark});`).join('\n')}\n}\n`
 
 /** Ponto de partida de um tema próprio, com o nome de cada cor ao lado. */
 export const starterCss = (preset: Theme): string =>

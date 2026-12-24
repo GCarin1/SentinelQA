@@ -170,7 +170,7 @@ class NotReady extends Error {}
 export class Automation {
   private sessions: Session[] = []
   private shooting = new Set<number>()
-  private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; attempt: number; attempts: number; slot: number }>()
+  private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; attempt: number; attempts: number; slot: number; environment: string; network: NetworkCondition }>()
   private embeddedBusy = false
   private batch: { queues: number[][]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
@@ -322,7 +322,7 @@ export class Automation {
     if (this.tests.has(id)) throw new Error('Este teste já está em execução.')
     this.checkFree()
     const saved = this.store.test(id)
-    const { testBrowser, testWindow, testLogin, testProfile, environments, environment, data } = this.store.settings()
+    const { testBrowser, testWindow, testLogin, testProfile, environments, environment, data, network } = this.store.settings()
     const prepare = () => {
       // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
       const open = expandSteps(saved.steps, this.store.methods())
@@ -339,7 +339,7 @@ export class Automation {
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
-    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, attempt: 1, attempts: 1, slot })
+    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, attempt: 1, attempts: 1, slot, environment, network })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
@@ -351,7 +351,7 @@ export class Automation {
   }
 
   private emitProgress(): void {
-    this.emit('testProgress', [...this.tests].map(([testId, { name, step, steps, example, attempt, attempts }]) => ({ testId, name, step, steps, example, attempt, attempts })))
+    this.emit('testProgress', [...this.tests].map(([testId, { name, step, steps, example, attempt, attempts, environment, network }]) => ({ testId, name, step, steps, example, attempt, attempts, environment, network })))
   }
 
   stopTest(id: number): void {
@@ -1347,7 +1347,7 @@ export class Automation {
 
   /** O que a IA precisa saber e que não depende da página. O montador escolhe o que cabe. */
   known(goal: string, docs: number[], hosts = new Set<string>(), app: string | null = null): Omit<PromptInput, 'app' | 'mode' | 'context' | 'site' | 'history' | 'page' | 'failures' | 'consoleErrors' | 'turnsLeft' | 'limit'> {
-    const { mask } = this.store.settings()
+    const { mask, testStyle } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
     const { tests, methods } = this.reusable(app)
@@ -1361,6 +1361,7 @@ export class Automation {
       related: this.related(goal, hosts, app),
       lessons: this.store.lessons.list(),
       data: this.environmentData(),
+      nameRule: testStyle.nameRule,
       mask,
     }
   }
@@ -1766,6 +1767,7 @@ export class Automation {
       name: named?.name || title.slice(0, 100),
       ...scenario,
       viewport,
+      tags: this.store.settings().testStyle.tags,
     })
     return keep(test, `Teste ${test.id} salvo: ${test.name}.${used.length ? ` Usa ${used.map((name) => `"${name}"`).join(', ')}.` : ''}${note}`)
   }
@@ -1880,7 +1882,10 @@ export class Automation {
   }
 
   /** Uma imagem de cada vez: em um sistema lento, os pedidos se acumulariam. */
-  private showPreview({ state }: Session, port: AgentPort): void {
+  private showPreview(session: Session, port: AgentPort): void {
+    const { state } = session
+    const site = !state.app && URL.canParse(port.url) ? new URL(port.url).origin : ''
+    if (site && site !== state.site) this.patch(session, { site })
     if (this.shooting.has(state.id)) return
     this.shooting.add(state.id)
     port

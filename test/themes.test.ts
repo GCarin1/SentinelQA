@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, type Rgba } from '../src/shared/element-style'
-import { checkThemes, colorsOf, presetCss, resolveTheme, setColor, starterCss, THEME_COLORS, THEMES, type OwnTheme, type ThemeColor } from '../src/shared/themes'
+import { ENVIRONMENT_COLORS } from '../src/shared/preferences'
+import { checkThemes, colorsOf, ENVIRONMENT_PALETTE, presetCss, resolveTheme, setColor, starterCss, THEME_COLORS, THEMES, type OwnTheme, type ThemeColor } from '../src/shared/themes'
 
 const rgb = (hex: string): Rgba => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(1) as Rgba
 const mix = (a: Rgba, b: Rgba, share: number) => [0, 1, 2].map((at) => a[at]! * share + b[at]! * (1 - share)).concat(1) as Rgba
@@ -35,6 +36,27 @@ describe.each(THEMES)('tema $name', ({ colors, light }) => {
       ]),
     ).toEqual([])
   })
+
+  it('a cor do ambiente é lida em qualquer superfície, e a faixa dela não apaga o texto', () => {
+    expect(
+      weak(
+        ENVIRONMENT_COLORS.flatMap((name): [string, Rgba, Rgba, number][] => {
+          const own = rgb(ENVIRONMENT_PALETTE[name][light ? 'light' : 'dark'])
+          const band = mix(own, color('panel'), 0.14)
+          return [
+            ...surfaces.map((back): [string, Rgba, Rgba, number] => [`${name} em ${back}`, own, color(back), 4.5]),
+            [`${name}, ícone na faixa`, own, band, 3],
+            [`${name}, texto na faixa`, color('text'), band, 4.5],
+            [`${name}, secundário na faixa`, color('muted'), band, 4.5],
+          ]
+        }),
+      ),
+    ).toEqual([])
+  })
+})
+
+it('cada tema declara as cores do ambiente, em um par que segue o claro e o escuro', () => {
+  for (const theme of THEMES) for (const name of ENVIRONMENT_COLORS) expect(presetCss(theme)).toMatch(new RegExp(`--env-${name}: light-dark\\(#[0-9a-f]{6}, #[0-9a-f]{6}\\);`))
 })
 
 it('as folhas de estilo não têm cor fixa fora do que é desenhado sobre uma imagem', () => {

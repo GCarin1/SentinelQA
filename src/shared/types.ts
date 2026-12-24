@@ -465,6 +465,8 @@ export interface AgentState {
   /** O usuário pediu para concluir. */
   concluding: boolean
   viewport: Viewport
+  /** Endereço da página dele, sem o caminho. */
+  site?: string
   running: boolean
   /** O que a pessoa precisa fazer no navegador para o agente continuar. */
   waiting: string | null
@@ -494,6 +496,9 @@ export interface TestProgress {
   /** Vez em andamento, contada de 1, e quantas são no máximo. */
   attempt: number
   attempts: number
+  /** Ambiente e rede com que a execução começou. */
+  environment: string
+  network: NetworkCondition
 }
 
 /** Registro para a observabilidade. */
@@ -615,7 +620,7 @@ export interface Api {
   /** O próximo elemento clicado vira uma verificação. */
   recordCheck(): Promise<void>
   undoRecording(): Promise<void>
-  finishRecording(feature: string, name: string): Promise<TestCase>
+  finishRecording(feature: string, name: string, tags?: string[]): Promise<TestCase>
   discardRecording(): Promise<void>
   requestDetail(id: number): Promise<NetworkDetail | null>
   reportRequest(id: number): Promise<Draft>

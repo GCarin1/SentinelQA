@@ -1376,3 +1376,26 @@ td.tag-name button { padding: 0; min-height: 0; font-weight: 600; color: var(--t
 .run-summary .run-network { display: none; color: var(--warning); }
 /* Sem lugar para o resumo, a rede alterada continua à vista: ela muda o resultado de todos os testes. */
 @media (max-width: 1320px) { .run-summary .run-network { display: inline; } }
+
+/* ---- Cor do ambiente, metas e escrita dos testes ---- */
+.env-band { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; height: 28px; padding: 0 12px; font-size: 12px; color: var(--text); background: color-mix(in srgb, var(--env) 14%, var(--panel)); border-bottom: 1px solid var(--env); }
+.env-band svg, .env-icon { color: var(--env); }
+.env-band span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.register-head .env-band { margin-inline: -24px; padding-inline: 24px; }
+.env-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--env); }
+.env-colors { width: 100%; margin: 0; padding: 0; border: 0; }
+.env-colors legend { padding: 0 0 6px; color: var(--muted); }
+.env-colors > div { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-bottom: 6px; }
+.environment-form .env-colors label { display: flex; align-items: center; gap: 7px; width: auto; color: var(--text); }
+.env-colors i { width: 14px; height: 14px; border-radius: 4px; background: var(--env); }
+.env-colors i.none { border: 1px solid var(--field); background: none; }
+.tiles > .below { border-color: var(--warning); }
+.goal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.goal .link { min-height: 22px; padding: 0; white-space: normal; text-align: left; color: var(--warning); }
+.health h3:focus-visible { outline-offset: 4px; border-radius: 4px; }
+.style-form { display: grid; gap: 14px; justify-items: start; }
+.style-form > .field { width: 100%; }
+.style-sample { max-height: none; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.org > .wide { flex: 1 1 260px; display: grid; gap: 4px; min-width: 0; }
+.org:has(.name-rule) { align-items: start; }
+.name-rule { overflow-wrap: anywhere; }

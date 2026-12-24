@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { gherkinLines, type Step, type TestCase } from '../../shared/steps'
+import { gherkinLines, type Keywords, type Step, type TestCase } from '../../shared/steps'
 import { messageOf, sentinel } from './bridge'
 import { editTest, formOf, stepsOf, type Building } from './building'
 import type { Notice } from './App'
@@ -10,6 +10,7 @@ interface Props {
   building: Building
   /** O teste como está gravado agora. */
   test: TestCase
+  keywords: Keywords
   change: (next: Building) => void
   close: () => void
   notify: (notice: Notice | null) => void
@@ -18,7 +19,7 @@ interface Props {
 const OTHER = ', outra versão'
 
 /** O teste mudou enquanto era editado: a pessoa escolhe qual versão fica. */
-export function VersionChoice({ building, test, change, close, notify }: Props) {
+export function VersionChoice({ building, test, keywords, change, close, notify }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mine, setMine] = useState(true)
   const [keepOther, setKeepOther] = useState(true)
@@ -53,7 +54,7 @@ export function VersionChoice({ building, test, change, close, notify }: Props) 
     }
   }
   const card = (own: boolean, title: string, note: string, steps: Step[]) => {
-    const lines = gherkinLines(steps)
+    const lines = gherkinLines(steps, keywords)
     return (
       <label className={mine === own ? 'on' : undefined}>
         <span>

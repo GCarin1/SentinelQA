@@ -3,6 +3,7 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Method } from '../shared/methods'
+import { DEFAULT_PREFERENCES } from '../shared/preferences'
 import type { ItemKind, ProjectContent, ProjectTest } from '../shared/project'
 import type { SiteScreen } from '../shared/screens'
 import type { TestCase, TestRun } from '../shared/steps'
@@ -168,9 +169,9 @@ export class OpenProject {
     this.change((content) => ({ ...content, tests: content.tests.map((test) => (test.uid === uid ? edit(test) : test)) }))
   }
 
-  settings(): Pick<Settings, 'environments' | 'suites' | 'data'> {
-    const { environments, suites, data } = this.content
-    return { environments, suites, data }
+  settings(): Pick<Settings, 'environments' | 'suites' | 'data' | 'testStyle' | 'goals'> {
+    const { environments, suites, data, testStyle = DEFAULT_PREFERENCES.testStyle, goals = DEFAULT_PREFERENCES.goals } = this.content
+    return { environments, suites, data, testStyle, goals }
   }
 
   keepCode(kind: ItemKind, id: string): void {

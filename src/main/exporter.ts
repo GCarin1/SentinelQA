@@ -76,7 +76,7 @@ export function visibleTest<T extends TestCase>(test: T, methods: Method[], data
 /** Grava o Gherkin e o código Playwright do teste, sem as senhas. Os métodos ficam em um arquivo comum a todos os testes da pasta. */
 export function exportTest(store: Store, id: number, targetDir: string): string {
   const test = store.test(id)
-  const { environments, mask, data: general } = store.settings()
+  const { environments, mask, data: general, testStyle } = store.settings()
   const data = dataNames(environments, general)
   const { test: safe, methods, names } = visibleTest(withoutSecrets(test, data), store.methods(), data, mask)
   const base = fileBase('teste', id, safe.name)
@@ -85,7 +85,7 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
     name = `${base}-${n}`
   }
   const file = join(targetDir, `${name}.feature`)
-  writeFileSync(file, toGherkin(safe))
+  writeFileSync(file, toGherkin(safe, testStyle.keywords))
   // Um teste de aplicativo não tem código Playwright.
   if (isAppTest(safe, methods)) return file
   writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names, methods))

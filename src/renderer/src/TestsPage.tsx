@@ -37,6 +37,7 @@ import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../
 import { FolderForm } from './FolderForm'
 import { editTest, newTest, type Building } from './building'
 import { DataPage } from './DataPage'
+import { RunBand } from './EnvironmentBand'
 import { FlowsPage } from './FlowsPage'
 import { ScreensPage, type ScreenPlace } from './ScreensPage'
 import { SuitesPage } from './SuitesPage'
@@ -162,6 +163,8 @@ export function TestsPage({
   const [newTags, setNewTags] = useState('')
   const [grouping, setGrouping] = useState<Grouping>(localStorage.getItem(GROUPING_KEY) === 'funcionalidade' ? 'funcionalidade' : 'pasta')
   const [closed, setClosed] = useState<string[]>(closedFolders)
+  /** Entre um teste e outro do grupo, a faixa continua com o ambiente da execução. */
+  const lastRun = useRef<TestProgress | null>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () =>
     Promise.all([sentinel.listTests(), sentinel.testHistory(), sentinel.listBugs(), sentinel.listMethods(), sentinel.listScreens()])
@@ -243,6 +246,8 @@ export function TestsPage({
   if (!tests) return <Skeleton />
   const repeating = progress.filter(({ attempt }) => attempt > 1).length
   const testing = progress.length > 0 || batch !== null
+  lastRun.current = progress[0] ?? (testing ? lastRun.current : null)
+  const runsAt = lastRun.current ?? settings
   const run = (items: TestCase[]) => {
     if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
     setGroupResult(null)
@@ -314,7 +319,7 @@ export function TestsPage({
       }
     />
   )
-  const build = () => setBuilding(newTest())
+  const build = () => setBuilding(newTest(settings.testStyle.tags))
   const goToTest = (id: number) => {
     setPlace({ ...place, tab: 'testes' })
     showAll()
@@ -499,6 +504,7 @@ export function TestsPage({
             {listed.length === tests.length ? 'todos' : listed.length === 1 ? '1 teste' : `${listed.length} testes`}
           </button>
         </div>
+        <RunBand environments={settings.environments} environment={runsAt.environment} network={runsAt.network} running={lastRun.current !== null} />
         {batch && (
           <div className="row batch">
             <span>

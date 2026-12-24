@@ -29,7 +29,7 @@ import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
 import { NETWORK_PHRASE } from '../../shared/condition'
 import { attemptsText, seconds, type PastRun } from '../../shared/history'
-import { findsProblems, describeStep, gherkinLines, midSentence, scenarioKeyword, type Step, type TestCase, type TestRun, type UseStep } from '../../shared/steps'
+import { findsProblems, describeStep, GHERKIN, gherkinLines, midSentence, scenarioKeyword, type Step, type TestCase, type TestRun, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { codeState, ProjectCode } from './ProjectCode'
@@ -120,6 +120,8 @@ export function TestDetail({
   // Na tela, CPF e CNPJ seguem a opção de mascaramento. O teste guarda e usa o valor real.
   const view = settings.mask ? withoutDocuments(test, methods) : { test, methods, names: [] }
   const shown = view.test
+  const { keywords } = settings.testStyle
+  const lang = keywords === 'en' ? 'en' : undefined
   const session = test.session ?? ''
   const opened = test.steps.flatMap((step) =>
     step.action === 'usar' && !findMethod(methods, step.method) ? [] : expandStep(step, methods),
@@ -168,11 +170,13 @@ export function TestDetail({
         <pre className="code">{codeOf(test, methods, names, settings.mask)}</pre>
       ) : (
         <ol className="steps">
-          <li className="heading">Funcionalidade: {shown.feature}</li>
           <li className="heading">
-            {scenarioKeyword(test)}: {shown.name}
+            <span lang={lang}>{GHERKIN[keywords].feature}</span>: {shown.feature}
           </li>
-          {gherkinLines(shown.steps).map((line, index) => {
+          <li className="heading">
+            <span lang={lang}>{scenarioKeyword(test, keywords)}</span>: {shown.name}
+          </li>
+          {gherkinLines(shown.steps, keywords).map((line, index) => {
             const done = running ? index < current.step : lastRun !== null && (failedStep === null || index < failedStep)
             const step = shown.steps[index]!
             return (
@@ -208,7 +212,8 @@ export function TestDetail({
           })}
           {examples && (
             <li className="heading">
-              Exemplos{running && `: ${current.example + 1} de ${examples.rows.length}`}
+              <span lang={lang}>{GHERKIN[keywords].examples}</span>
+              {running && `: ${current.example + 1} de ${examples.rows.length}`}
               <table className="examples">
                 <thead>
                   <tr>

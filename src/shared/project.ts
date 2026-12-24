@@ -2,6 +2,7 @@ import { fieldSecrets, innerSecrets, isSecretName, mapTexts, secretColumns, swap
 import { documentsIn, documentsOf, isCnpj, isCpf } from './documents'
 import type { Environment } from './environments'
 import { findMethod, isAppTest, type Method } from './methods'
+import { DEFAULT_PREFERENCES, type Goals, type TestStyle } from './preferences'
 import { checkScreen, linkConfirmed, proposeScreens, relink, type SiteScreen } from './screens'
 import type { LeafStep, Step, TestCase } from './steps'
 import type { Suite } from './suites'
@@ -40,6 +41,20 @@ export interface ProjectContent {
   /** Dados que valem em qualquer ambiente. */
   data: Datum[]
   login: ProjectLogin | null
+  /** Ausentes enquanto ninguém escolheu: a pasta de quem não usa as opções não muda. */
+  testStyle?: TestStyle
+  goals?: Goals
+}
+
+const isDefault = (key: 'testStyle' | 'goals', value: unknown) => JSON.stringify(value) === JSON.stringify(DEFAULT_PREFERENCES[key])
+/** Põe as opções no conteúdo do projeto. As que estão no padrão ficam de fora. */
+export function withOptions(content: ProjectContent, patch: { testStyle?: TestStyle | undefined; goals?: Goals | undefined }): ProjectContent {
+  const { testStyle, goals, ...rest } = { ...content, ...(patch.testStyle && { testStyle: patch.testStyle }), ...(patch.goals && { goals: patch.goals }) }
+  return {
+    ...rest,
+    ...(testStyle && !isDefault('testStyle', testStyle) && { testStyle }),
+    ...(goals && !isDefault('goals', goals) && { goals }),
+  }
 }
 
 export const ITEM_KINDS = ['teste', 'tela', 'fluxo'] as const

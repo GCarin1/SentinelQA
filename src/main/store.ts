@@ -252,8 +252,8 @@ export class Store {
 
   saveSettings(patch: Partial<Settings>): Settings {
     if (this.project) {
-      const { environments, suites, data, environment, ...rest } = patch
-      const own = { ...(environments && { environments }), ...(suites && { suites }), ...(data && { data }) }
+      const { environments, suites, data, testStyle, goals, environment, ...rest } = patch
+      const own = { ...(environments && { environments }), ...(suites && { suites }), ...(data && { data }), ...(testStyle && { testStyle }), ...(goals && { goals }) }
       if (Object.keys(own).length) this.transaction(() => this.project!.change((content) => ({ ...content, ...own })))
       if (environment !== undefined) this.db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(`ambiente:${this.project.content.id}`, JSON.stringify(environment))
       patch = rest

@@ -1,4 +1,4 @@
-import { ENVIRONMENT_COLORS, LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
+import { LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
 import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
@@ -13,7 +13,7 @@ import { checkSuites, foldName, SUITE_GOALS } from '../shared/suites'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
-import { checkData, checkEnvironments } from '../shared/environments'
+import { checkData, checkEnvironments, knownColor } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
@@ -63,7 +63,7 @@ export function exportProfile(store: Store): Uint8Array {
     // Os arquivos para ler seguem o mascaramento. O perfil.json leva o valor real, sem o qual o teste não rodaria no outro computador.
     const { test, names: known } = visibleTest(saved, methods, names, settings.mask)
     const base = `testes/${fileBase('teste', test.id, test.name)}`
-    files[`${base}.feature`] = strToU8(toGherkin(test))
+    files[`${base}.feature`] = strToU8(toGherkin(test, settings.testStyle.keywords))
     // Um teste de aplicativo não tem código Playwright.
     if (!isAppTest(test, methods)) files[`${base}.spec.ts`] = strToU8(toPlaywright(test, known, methods))
   }
@@ -197,6 +197,11 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     summary.knowledge++
   }
   const { suites = [], data = [], themes = [], ...settings } = profile.settings
+  // Com um projeto aberto, a escrita dos testes e as metas são dele: um perfil não as troca.
+  if (store.project) {
+    delete settings.testStyle
+    delete settings.goals
+  }
   // Um tema deste computador fica como está. O do arquivo com o mesmo nome entra com outro.
   const myThemes = store.settings().themes
   const allThemes = [...myThemes]
@@ -357,7 +362,7 @@ function readSettings(value: unknown): Partial<Settings> {
     appClear: boolean,
     theme: string,
     themes: (item, where) => checkThemes(array(object({ id: string, name: string, base: string, css: string }))(item, where)),
-    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, color: optional(oneOf(ENVIRONMENT_COLORS)), stepWait: optional(number), pageWait: optional(number), data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
+    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, color: knownColor, stepWait: optional(number), pageWait: optional(number), data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     data: (item, where) => checkData(array(object({ name: string, value: string, secret: boolean }))(item, where), ''),
     environment: string,
     suites: (item, where) => checkSuites(array(object({ id: string, name: string, goal: oneOf(SUITE_GOALS), tags: array(string) }))(item, where)),

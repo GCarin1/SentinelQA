@@ -1,7 +1,8 @@
 import { addRecorded, checkFrom, WARNINGS, type Picked, type Recorded, type Recording } from '../shared/recording'
 import { withoutDocuments } from '../shared/documents'
 import type { Simulation } from '../shared/simulate'
-import { gherkinLines, isCheck, type Step, type TestCase } from '../shared/steps'
+import { gherkinLines, isCheck, type Keywords, type Step, type TestCase } from '../shared/steps'
+import { parseTags } from '../shared/tags'
 import type { Viewport } from '../shared/types'
 
 /** O que a gravação precisa do navegador embutido ou do celular. */
@@ -38,18 +39,19 @@ export class Recorder {
     private browser: RecordableBrowser,
     /** Reserva o navegador embutido e devolve como liberar. */
     private hold: () => () => void,
-    private save: (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport'>) => TestCase,
+    private save: (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'tags'>) => TestCase,
     private emit: (state: Recording | null) => void,
     /** Mostra CPF e CNPJ pelo nome, e não pelo valor. */
     private mask: () => boolean = () => false,
     /** Aponta os passos para as telas e os fluxos guardados. */
     private prepare: (steps: Step[], start: string) => Step[] = (steps) => steps,
+    private keywords: () => Keywords = () => 'pt',
   ) {}
 
   get state(): Recording | null {
     if (!this.release) return null
     const steps = this.mask() ? withoutDocuments({ steps: this.steps }).test.steps : this.steps
-    return { lines: gherkinLines(steps), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, where: this.where, browser: this.browser.label, warning: this.warning }
+    return { lines: gherkinLines(steps, this.keywords()), hasCheck: this.steps.some(isCheck), count: Math.max(0, this.steps.length - this.base), insert: this.from !== null, where: this.where, browser: this.browser.label, warning: this.warning }
   }
 
   private get where() {
@@ -99,12 +101,12 @@ export class Recorder {
     if (this.steps.length > this.base) this.update(this.steps.slice(0, -1))
   }
 
-  async finish(feature: string, name: string): Promise<TestCase> {
+  async finish(feature: string, name: string, tags: string[] = []): Promise<TestCase> {
     this.required()
     if (!feature.trim() || !name.trim()) throw new Error('Preencha a funcionalidade e o cenário.')
     await this.browser.settled?.()
     if (this.steps.length <= this.base) throw new Error(NOTHING[this.where])
-    const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.prepare(this.steps, ''), viewport: this.browser.viewport })
+    const test = this.save({ feature: feature.trim(), name: name.trim(), steps: this.prepare(this.steps, ''), viewport: this.browser.viewport, ...(tags.length && { tags: parseTags(tags.join(' ')) }) })
     await this.discard()
     return test
   }

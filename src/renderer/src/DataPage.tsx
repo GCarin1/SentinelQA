@@ -1,14 +1,15 @@
 import { Folder, Layers, Lock, Pencil, Plus, Server, Trash2 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { isSecretName, missingSecrets, type Datum } from '../../shared/data'
 import { documentsIn } from '../../shared/documents'
-import { PAGE_WAITS, STEP_WAITS } from '../../shared/preferences'
-import { checkData, checkEnvironments, type Environment } from '../../shared/environments'
+import { checkData, checkEnvironments, COLOR_LABEL, type Environment } from '../../shared/environments'
+import { ENVIRONMENT_COLORS, PAGE_WAITS, STEP_WAITS, type EnvironmentColor } from '../../shared/preferences'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
 import type { TestCase } from '../../shared/steps'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { environmentStyle } from './EnvironmentBand'
 import { Badge } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { canLeave, useUnsaved } from './unsaved'
@@ -119,12 +120,12 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
     if (yes && (await apply({ environments: environments.filter((item) => item.name !== name) }, 'Ambiente excluído.'))) go('')
   }
 
-  const row = (name: string, items: Datum[]) => {
+  const row = (name: string, items: Datum[], color?: EnvironmentColor) => {
     const missing = missingSecrets(items)
     return (
       <li key={name}>
         <button aria-current={name === (current?.name ?? '') ? 'true' : undefined} onClick={() => leave(() => go(name))}>
-          {name ? <Server size={15} aria-hidden /> : <Layers size={15} aria-hidden />}
+          {name ? <Server size={15} className={color && 'env-icon'} style={color && environmentStyle(color)} aria-hidden /> : <Layers size={15} aria-hidden />}
           <div>
             <span>{name || 'Qualquer ambiente'}</span>
             <small>{items.length ? count(items.length, 'dado', 'dados') : 'nenhum dado'}</small>
@@ -150,7 +151,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
         <div className="places">
           <ul className="bug-list scroll" aria-label="Onde o dado vale">
             {row('', data)}
-            {environments.map((item) => row(item.name, item.data ?? []))}
+            {environments.map((item) => row(item.name, item.data ?? [], item.color))}
           </ul>
           <footer>
             <button disabled={environment !== null} onClick={() => leave(() => setEnvironment({ was: '', fields: EMPTY }))}>
@@ -412,7 +413,8 @@ interface EnvironmentFormProps {
 function EnvironmentForm({ initial, isNew, general, cancel, save }: EnvironmentFormProps) {
   const [draft, setDraft] = useState(initial)
   const [start] = useState(initial)
-  useUnsaved('o ambiente', (['name', 'site', 'api', 'stepWait', 'pageWait'] as const).some((key) => draft[key] !== start[key]))
+  const help = useId()
+  useUnsaved('o ambiente', (['name', 'site', 'api', 'color', 'stepWait', 'pageWait'] as const).some((key) => draft[key] !== start[key]))
   const field = (label: string, key: 'name' | 'site' | 'api', placeholder: string) => (
     <label>
       {label}
@@ -460,6 +462,21 @@ function EnvironmentForm({ initial, isNew, general, cancel, save }: EnvironmentF
         endereços são trocados só durante a execução.
       </p>
       {field('Nome do ambiente', 'name', 'Homologação')}
+      <fieldset className="env-colors" aria-describedby={help}>
+        <legend>Cor</legend>
+        <div>
+          {[undefined, ...ENVIRONMENT_COLORS].map((color) => (
+            <label key={color ?? ''}>
+              <input type="radio" name="cor" checked={draft.color === color} onChange={() => setDraft({ ...draft, color })} />
+              <i className={color ? undefined : 'none'} style={color && environmentStyle(color)} aria-hidden />
+              {color ? COLOR_LABEL[color] : 'Sem cor'}
+            </label>
+          ))}
+        </div>
+        <p className="hint" id={help}>
+          Aparece no Navegador e em Testes, para você saber onde está.
+        </p>
+      </fieldset>
       {field('Endereço do site', 'site', 'https://homologacao.exemplo.com')}
       {field('Endereço da API, se for outro', 'api', 'https://api.homologacao.exemplo.com')}
       {wait('Espera em cada passo', 'stepWait', STEP_WAITS)}

@@ -481,6 +481,8 @@ export function App() {
             page === 'agente' && showAll && agentTarget !== 'aplicativo' ? (
               <AgentGrid
                 agents={agents.slice(-10)}
+                environments={settings.environments}
+                environment={settings.environment}
                 previews={previews}
                 selected={agent!.id}
                 select={(id) => {
@@ -491,7 +493,7 @@ export function App() {
             ) : page === 'agente' && (agentTarget ? agentTarget === 'aplicativo' : agent?.app) ? (
               <AgentPhone state={android} agent={agentTarget ? null : agent} notify={setNotice} />
             ) : page === 'agente' && agent && agent.browser !== 'embutido' && !agent.app ? (
-              <AgentGrid agents={[agent]} previews={previews} selected={agent.id} select={setChosenAgent} />
+              <AgentGrid agents={[agent]} environments={settings.environments} environment={settings.environment} previews={previews} selected={agent.id} select={setChosenAgent} />
             ) : null
           }
           side={
@@ -634,6 +636,7 @@ export function App() {
         {page === 'observabilidade' && (
           <ObservabilityPage
             activity={running.length + testProgress.length}
+            goals={settings.goals}
             notify={setNotice}
             openTest={(id) => {
               setOpenTest(id)

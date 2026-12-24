@@ -45,8 +45,9 @@ const begin = (fields: Omit<Building, 'items' | 'nextKey' | 'open' | 'saved'>, s
   return { ...building, saved: JSON.stringify(formOf(building)) }
 }
 
-export const newTest = (): Building =>
-  begin({ id: null, feature: '', name: '', folder: '', tags: '', covers: [], examples: null }, [])
+/** `tags` são as etiquetas de todo teste novo, que a pessoa pode tirar. */
+export const newTest = (tags: string[] = []): Building =>
+  begin({ id: null, feature: '', name: '', folder: '', tags: tags.join(', '), covers: [], examples: null }, [])
 
 export const editTest = ({ id, feature, name, folder = '', tags = [], covers = [], steps, examples = null }: TestCase): Building =>
   begin({ id, feature, name, folder, tags: tags.join(', '), covers, examples }, steps)

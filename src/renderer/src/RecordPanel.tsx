@@ -1,14 +1,17 @@
 import { ChevronRight, Undo2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Recording } from '../../shared/recording'
 import type { Step, TestCase } from '../../shared/steps'
+import type { Settings } from '../../shared/types'
 import { BROWSER_LABEL, type OpenBrowserId } from '../../shared/browsers'
 import { OpenBrowser, useOpenBrowsers } from './OpenBrowser'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { DefaultTags, NameRule } from './NewTestFields'
 import { GherkinLine } from './ui/Gherkin'
 
 interface Props {
+  settings: Settings
   recording: Recording
   picking: boolean
   notify: (notice: Notice | null) => void
@@ -47,9 +50,11 @@ function RecordInOpen({ notify }: Pick<Props, 'notify'>) {
   )
 }
 
-export function RecordPanel({ recording: { lines, hasCheck, count, insert, warning, where, browser }, picking, notify, onSaved, onTaken }: Props) {
+export function RecordPanel({ settings, recording: { lines, hasCheck, count, insert, warning, where, browser }, picking, notify, onSaved, onTaken }: Props) {
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
+  const [tags, setTags] = useState(settings.testStyle.tags.join(', '))
+  const ruleId = useId()
   // A pergunta fica no próprio painel: um diálogo no centro ficaria atrás do site.
   const [leaving, setLeaving] = useState(false)
   const end = useRef<HTMLLIElement>(null)
@@ -129,7 +134,7 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
           className="ask"
           onSubmit={(event) => {
             event.preventDefault()
-            once(() => sentinel.finishRecording(feature, name).then(onSaved))
+            once(() => sentinel.finishRecording(feature, name, [tags]).then(onSaved))
           }}
         >
           <label>
@@ -138,8 +143,10 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
           </label>
           <label>
             Cenário
-            <input value={name} onChange={({ target }) => setName(target.value)} />
+            <input aria-describedby={ruleId} value={name} onChange={({ target }) => setName(target.value)} />
           </label>
+          <NameRule id={ruleId} settings={settings} />
+          <DefaultTags settings={settings} value={tags} change={setTags} />
           {!hasCheck && <p className="hint">Falta uma verificação. Sem ela, o teste só confirma que o caminho abre.</p>}
           <button className="primary" disabled={count < 1 || !feature.trim() || !name.trim()}>
             Salvar teste

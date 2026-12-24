@@ -222,6 +222,8 @@ export interface PromptInput extends References {
   base: string
   /** Dados do ambiente escolhido. Os secretos vêm sem o valor. */
   data?: string[]
+  /** Como a pessoa quer o nome de cada cenário. */
+  nameRule?: string
   history: string[]
   page: PageSnapshot | null
   failures: NetworkEntry[]
@@ -245,7 +247,7 @@ export interface AgentPrompt {
 }
 
 /** Os blocos deste pedido que o conteúdo da página também não pode fechar. */
-const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|duvidas_abertas|foco)\b)/gi
+const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|regra_do_nome|duvidas_abertas|foco)\b)/gi
 
 type Clean = (text: string) => string
 const cleaner = (mask: boolean): Clean => (text) => inBlock(mask ? maskText(text) : text).replace(OWN_BLOCKS, '&lt;')
@@ -337,7 +339,7 @@ ${input.context || 'O usuário não deu mais contexto.'}
 
 <dados_do_ambiente>
 ${clean((input.data ?? []).join('\n')) || 'Nenhum.'}
-</dados_do_ambiente>`
+</dados_do_ambiente>${input.nameRule ? `\n\n<regra_do_nome>\nO nome de cada cenário, em "cenario", segue esta regra: ${clean(input.nameRule)}\n</regra_do_nome>` : ''}`
   // As marcas dos blocos, os avisos de corte e a linha final.
   const focus = clean(input.focus ?? '')
   const free = total - rules.length - asked.length - focus.length - 1_800

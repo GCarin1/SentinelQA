@@ -1,17 +1,20 @@
 import type { Datum } from './data'
 import { describeLocator } from './locators'
+import { COLOR_LABEL } from './environments'
+import { DEFAULT_PREFERENCES } from './preferences'
 import type { ItemKind, ProjectContent } from './project'
-import { gherkinLines, type Step, type TestCase } from './steps'
+import { gherkinLines, splitKeyword, type Keywords, type Step, type TestCase } from './steps'
 import { GOAL_LABEL } from './suites'
 
 /** O que mudou entre duas versões do projeto, nas palavras de quem testa. */
-export type ChangeKind = ItemKind | 'suite' | 'dado' | 'arquivo'
+export type ChangeKind = ItemKind | 'suite' | 'dado' | 'opcao' | 'arquivo'
 export const CHANGE_LABEL: Record<ChangeKind, string> = {
   teste: 'Teste',
   tela: 'Tela',
   fluxo: 'Fluxo',
   suite: 'Suíte',
   dado: 'Dados',
+  opcao: 'Opções',
   arquivo: 'Arquivo',
 }
 export type How = 'novo' | 'alterado' | 'apagado'
@@ -38,6 +41,10 @@ export interface ItemChange {
   /** As duas versões lado a lado. Vazio quando não há texto a comparar. */
   rows: DiffRow[]
 }
+
+/** As opções ficam em um arquivo só, e por isso vão juntas para uma versão. */
+export const OPTIONS_ID = 'preferencias'
+export const OPTIONS_NAME = 'Escrita dos testes e metas'
 
 export const keyOf = (kind: ChangeKind, id: string): string => `${kind}:${id}`
 
@@ -80,19 +87,19 @@ interface Line {
   full: string
   position: number
 }
-/** Um elemento de uma tela muda na tela, e não no teste. */
-const stepLines = (steps: Step[]): Line[] => {
-  const texts = gherkinLines(steps)
+/** Um elemento de uma tela muda na tela, e não no teste. O idioma das palavras-chave também não conta. */
+const stepLines = (steps: Step[], language: Keywords): Line[] => {
+  const texts = gherkinLines(steps, language)
   return steps.map((step, position) => ({
     text: texts[position]!,
     full: JSON.stringify('target' in step && step.target.element ? { ...step, target: step.target.element } : step),
     position,
   }))
 }
-const bare = (text: string) => text.replace(/^(Dado que|Dado|Quando|Então|E) /, '')
+const bare = (text: string) => splitKeyword(text).rest
 
-function compareSteps(before: Step[], after: Step[]): { lines: string[]; rows: DiffRow[] } {
-  const pairs = align(stepLines(before), stepLines(after), (a, b) => a.full === b.full)
+function compareSteps(before: Step[], after: Step[], [old, now]: Languages): { lines: string[]; rows: DiffRow[] } {
+  const pairs = align(stepLines(before, old), stepLines(after, now), (a, b) => a.full === b.full)
   const lines: string[] = []
   const rows = pairs.map(([old, now]): DiffRow => {
     const changed = !old || !now || old.full !== now.full
@@ -108,6 +115,9 @@ function compareSteps(before: Step[], after: Step[]): { lines: string[]; rows: D
   })
   return { lines, rows }
 }
+
+/** Idioma das palavras-chave de cada lado. */
+type Languages = [Keywords, Keywords]
 
 const fromTo = (what: string, before: string, after: string): string[] =>
   before === after ? [] : [!before ? `${what}: ${after}` : !after ? `${what} saiu: ${before}` : `${what}: era ${before}, agora ${after}`]
@@ -151,8 +161,9 @@ function compareTests(
   before: Test,
   after: Test,
   rules: (cover: NonNullable<TestCase['covers']>[number]) => string,
+  languages: Languages,
 ): Pick<ItemChange, 'lines' | 'rows'> {
-  const steps = compareSteps(before.steps, after.steps)
+  const steps = compareSteps(before.steps, after.steps, languages)
   const examples = compareExamples(before.examples, after.examples)
   const size = ({ viewport }: Test) => (viewport ? `${viewport.width} x ${viewport.height}` : '')
   return {
@@ -214,8 +225,23 @@ function compareData(before: Datum[], after: Datum[]): string[] {
   ]
 }
 
-const onlySide = (steps: Step[], side: 'before' | 'after'): DiffRow[] =>
-  gherkinLines(steps).map((text) => ({ before: null, after: null, [side]: text, changed: true }))
+/** As opções do projeto, com o padrão no lugar do que ninguém escolheu. */
+const optionsOf = ({ testStyle = DEFAULT_PREFERENCES.testStyle, goals = DEFAULT_PREFERENCES.goals }: ProjectContent) => ({ testStyle, goals })
+type Options = ReturnType<typeof optionsOf>
+function compareOptions(before: Options, after: Options): string[] {
+  const language = ({ testStyle }: Options) => (testStyle.keywords === 'en' ? 'inglês' : 'português')
+  const goal = (value: number | null, unit: string) => (value === null ? '' : `${value}${unit}`)
+  return [
+    ...fromTo('Palavras-chave', language(before), language(after)),
+    ...compareList('Etiquetas de todo teste novo', before.testStyle.tags, after.testStyle.tags),
+    ...fromTo('Regra para o nome do cenário', before.testStyle.nameRule, after.testStyle.nameRule),
+    ...fromTo('Meta de testes passando, no mínimo', goal(before.goals.pass, '%'), goal(after.goals.pass, '%')),
+    ...fromTo('Meta de testes instáveis, no máximo', goal(before.goals.unstable, ''), goal(after.goals.unstable, '')),
+  ]
+}
+
+const onlySide = (steps: Step[], side: 'before' | 'after', language: Keywords): DiffRow[] =>
+  gherkinLines(steps, language).map((text) => ({ before: null, after: null, [side]: text, changed: true }))
 
 /** As mudanças de um conteúdo para o outro. Os itens novos vêm no fim de cada tipo. */
 export function compareContents(
@@ -246,13 +272,16 @@ export function compareContents(
     for (const item of old) if (!kept.has(id(item))) add(item, 'apagado', whole(item, 'before'))
   }
   const steps = (count: number) => many(count, 'passo', 'passos')
+  const options = { before: optionsOf(before), after: optionsOf(after) }
+  const languages: Languages = [options.before.testStyle.keywords, options.after.testStyle.keywords]
+  const language = (side: 'before' | 'after') => options[side].testStyle.keywords
 
   compare(
     'teste',
     [before.tests, after.tests],
     ({ uid }) => uid,
-    (old, now) => ({ place: now.folder ?? '', ...compareTests(old, now, ({ doc, rule }) => ruleName(doc, rule)) }),
-    (test, side) => ({ place: test.folder ?? '', lines: [steps(test.steps.length)], rows: onlySide(test.steps, side) }),
+    (old, now) => ({ place: now.folder ?? '', ...compareTests(old, now, ({ doc, rule }) => ruleName(doc, rule), languages) }),
+    (test, side) => ({ place: test.folder ?? '', lines: [steps(test.steps.length)], rows: onlySide(test.steps, side, language(side)) }),
   )
   compare(
     'tela',
@@ -266,10 +295,10 @@ export function compareContents(
     [before.methods, after.methods],
     ({ uid }) => uid,
     (old, now) => {
-      const { lines, rows } = compareSteps(old.steps, now.steps)
+      const { lines, rows } = compareSteps(old.steps, now.steps, languages)
       return { lines: [...fromTo('Nome', old.name, now.name), ...compareList('Dados que recebe', old.params, now.params), ...lines], rows }
     },
-    (method, side) => ({ lines: [steps(method.steps.length)], rows: onlySide(method.steps, side) }),
+    (method, side) => ({ lines: [steps(method.steps.length)], rows: onlySide(method.steps, side, language(side)) }),
   )
   compare(
     'suite',
@@ -311,6 +340,7 @@ export function compareContents(
             const lines = [
               ...fromTo('Site', before.site, item.site),
               ...fromTo('API', before.api, item.api),
+              ...fromTo('Cor', before.color ? COLOR_LABEL[before.color] : '', item.color ? COLOR_LABEL[item.color] : ''),
               ...compareData(before.data ?? [], item.data ?? []),
             ]
             return lines.map((line) => `${item.name}, ${line}`)
@@ -321,6 +351,8 @@ export function compareContents(
     },
     ({ list }) => ({ lines: [`Ambientes: ${list.map(({ name }) => name).join(', ')}`] }),
   )
+  const lines = compareOptions(options.before, options.after)
+  if (lines.length) out.push({ key: keyOf('opcao', OPTIONS_ID), kind: 'opcao', id: OPTIONS_ID, name: OPTIONS_NAME, how: 'alterado', place: '', lines, rows: [] })
   return out
 }
 
@@ -372,6 +404,7 @@ export function suggestMessage(changes: Pick<ItemChange, 'kind' | 'name' | 'how'
     fluxo: 'o fluxo',
     suite: 'a suíte',
     dado: 'os dados:',
+    opcao: 'as opções:',
     arquivo: 'o arquivo',
   }
   const plural: Record<ChangeKind, [string, string]> = {
@@ -380,6 +413,7 @@ export function suggestMessage(changes: Pick<ItemChange, 'kind' | 'name' | 'how'
     fluxo: ['fluxo', 'fluxos'],
     suite: ['suíte', 'suítes'],
     dado: ['lista de dados', 'listas de dados'],
+    opcao: ['lista de opções', 'listas de opções'],
     arquivo: ['arquivo', 'arquivos'],
   }
   const main = changes.some(({ kind }) => kind !== 'arquivo') ? changes.filter(({ kind }) => kind !== 'arquivo') : changes

@@ -57,9 +57,9 @@ export function createIdeSession(store: Store, automation: Automation, events: I
   let closed = false
   const clean = (text: string) => (store.settings().mask ? maskText(text) : text)
   const gherkin = (test: TestCase) => {
-    const { environments, mask, data: general } = store.settings()
+    const { environments, mask, data: general, testStyle } = store.settings()
     const data = dataNames(environments, general)
-    return clean(toGherkin(visibleTest(withoutSecrets(test, data), [], data, mask).test))
+    return clean(toGherkin(visibleTest(withoutSecrets(test, data), [], data, mask).test, testStyle.keywords))
   }
   const running = (): IdeAgent => {
     if (!agent) throw new Error('Nenhum navegador aberto. Use navegador_iniciar.')
@@ -78,7 +78,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
     },
     consultar_especificacoes(args) {
       const known = automation.known(String(args['assunto'] ?? ''), [])
-      const rest = `Dados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean((known.data ?? []).join('\n')) || 'Nenhum.'}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      const rest = `Dados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean((known.data ?? []).join('\n')) || 'Nenhum.'}${known.nameRule ? `\n\nRegra para o nome de cada cenário: ${clean(known.nameRule)}` : ''}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
       const room = charsFor(store.settings().contextLimits.remote) - rest.length - 1_800
       const blocks = fitReferences(known, room, known.mask).map(({ tag, text }) => `${TITLES[tag]}:\n${text}`)
       return [...blocks, rest].join('\n\n')

@@ -2,6 +2,8 @@ import { checkName, type Datum } from './data'
 import { ENVIRONMENT_COLORS, PREFERENCE_CHECKS, type EnvironmentColor, type Preferences } from './preferences'
 import type { Step } from './steps'
 
+export const COLOR_LABEL: Record<EnvironmentColor, string> = { azul: 'Azul', verde: 'Verde', ocre: 'Ocre', vinho: 'Vinho', violeta: 'Violeta', cinza: 'Cinza' }
+
 export interface Environment {
   name: string
   /** Endereços sem caminho, como https://homologacao.exemplo.com. */
@@ -21,6 +23,17 @@ export interface Environment {
 export function waitsIn({ stepWait, pageWait, environments, environment }: Pick<Preferences, 'stepWait' | 'pageWait'> & { environments: Environment[]; environment: string }): Pick<Preferences, 'stepWait' | 'pageWait'> {
   const own = environments.find(({ name }) => name === environment)
   return { stepWait: own?.stepWait ?? stepWait, pageWait: own?.pageWait ?? pageWait }
+}
+
+/** Uma cor de outra versão do aplicativo vale como "Sem cor". */
+export const knownColor = (value: unknown): EnvironmentColor | undefined => ENVIRONMENT_COLORS.find((color) => color === value)
+
+/** Ambiente da página aberta. Quando dois têm o mesmo endereço, vale o escolhido em Testes. */
+export function environmentOf(address: string, environments: Environment[], chosen: string): Environment | null {
+  if (!URL.canParse(address)) return null
+  const { origin: from } = new URL(address)
+  const same = environments.filter(({ site, api }) => site === from || api === from)
+  return same.find(({ name }) => name === chosen) ?? same[0] ?? null
 }
 
 function origin(address: string, where: string): string {

@@ -214,7 +214,7 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
         <pre className="code">{code}</pre>
       ) : (
         <ol className="steps">
-          {gherkinLines(shown.steps).map((line, index) => (
+          {gherkinLines(shown.steps, settings.testStyle.keywords).map((line, index) => (
             <li key={index} style={{ '--i': index } as CSSProperties}>
               <GherkinLine text={line} />
             </li>

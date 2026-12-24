@@ -306,6 +306,7 @@ async function createWindow(): Promise<void> {
     (state) => emit('recording', state),
     () => store.settings().mask,
     (steps) => reuseMethods(steps, store.methods()),
+    () => store.settings().testStyle.keywords,
   )
   const siteRecorder = new Recorder(
     browser,
@@ -314,6 +315,7 @@ async function createWindow(): Promise<void> {
     (state) => emit('recording', state),
     () => store.settings().mask,
     (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
+    () => store.settings().testStyle.keywords,
   )
   const openCapture = new OpenCapture(() => ({ url: browser.url, viewport: browser.viewport }))
   const openRecorder = new Recorder(
@@ -323,6 +325,7 @@ async function createWindow(): Promise<void> {
     (state) => emit('recording', state),
     () => store.settings().mask,
     (steps, start) => reuseMethods(automation.screens.adopt(steps, start && screenPath(start)), store.methods()),
+    () => store.settings().testStyle.keywords,
   )
   /** A gravação em andamento. Só há uma por vez. */
   const recorder = () => (appRecorder.state ? appRecorder : openRecorder.state ? openRecorder : siteRecorder)
@@ -634,7 +637,7 @@ async function createWindow(): Promise<void> {
       if (appRecorder.state) await capture.settled()
       recorder().undo()
     },
-    finishRecording: (feature, name) => recorder().finish(feature, name),
+    finishRecording: (feature, name, tags) => recorder().finish(feature, name, tags),
     discardRecording: () => recorder().discard(),
     clearLogs: async () => browser.clearLogs(),
     requestDetail: async (id) => browser.detail(id),
@@ -653,7 +656,7 @@ async function createWindow(): Promise<void> {
       const test = requestToTest(request, MAX_BODY)
       // Os parâmetros da página podem trazer dados da sessão.
       const { origin, pathname } = new URL(browser.url || request.url)
-      return store.addTest({ ...test, steps: [{ action: 'abrir', url: origin + (browser.url ? pathname : '/') }, ...test.steps] })
+      return store.addTest({ ...test, tags: store.settings().testStyle.tags, steps: [{ action: 'abrir', url: origin + (browser.url ? pathname : '/') }, ...test.steps] })
     },
     async setNetworkCondition(condition) {
       if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
@@ -689,7 +692,7 @@ async function createWindow(): Promise<void> {
         ],
         viewport: browser.viewport,
         examples: null,
-        tags: [],
+        tags: store.settings().testStyle.tags,
         covers: [],
         folder: '',
       })
@@ -720,7 +723,7 @@ async function createWindow(): Promise<void> {
         steps: [site ? { action: 'abrir', url: origin + pathname } : { action: 'abrir-app', app: place }, step],
         viewport: site ? browser.viewport : null,
         examples: null,
-        tags: [],
+        tags: store.settings().testStyle.tags,
         covers: [],
         folder: '',
       })
@@ -1120,7 +1123,7 @@ async function createWindow(): Promise<void> {
         filters: [{ name: 'Página HTML', extensions: ['html'] }],
       })
       if (canceled || !filePath) return null
-      writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null))
+      writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null, new Date(), store.settings().testStyle.keywords))
       shell.showItemInFolder(filePath)
       return filePath
     },

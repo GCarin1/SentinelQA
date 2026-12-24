@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { checkEnvironments } from '../shared/environments'
-import { loginFlows, suggestLogin, type ItemKind, type ProjectContent, type ProjectLogin } from '../shared/project'
+import { loginFlows, suggestLogin, withOptions, type ItemKind, type ProjectContent, type ProjectLogin } from '../shared/project'
 import type { NewProject, ProjectDefaults, ProjectItem, ProjectView } from '../shared/types'
 import type { OpenProject } from './project'
 import { ProjectFolder, type SecretValues } from './project-files'
@@ -84,7 +84,7 @@ export class Projects {
     if (!isAbsolute(dir)) throw new Error('Escolha a pasta em que o projeto será criado.')
     const id = randomUUID()
     const content = this.store.local((): ProjectContent => {
-      const { environments, data, suites } = this.store.settings()
+      const { environments, data, suites, testStyle, goals } = this.store.settings()
       const base: ProjectContent = {
         id,
         name: label,
@@ -107,7 +107,7 @@ export class Projects {
       const tests = this.store.tests().map(({ id: _id, lastRun: _lastRun, ...test }) => ({ ...test, uid: randomUUID() }))
       const methods = this.store.methods().map((method) => ({ ...method, uid: randomUUID() }))
       const chosen = login === null ? null : methods.filter((method) => method.name === login)
-      return {
+      return withOptions({
         ...base,
         tests,
         methods,
@@ -116,7 +116,7 @@ export class Projects {
         environments: ordered,
         data,
         login: chosen?.length ? this.loginFor(login!, tests, chosen) : null,
-      }
+      }, { testStyle, goals })
     })
     const target = resolve(dir)
     ProjectFolder.create(target, content, { secrets: this.options.secrets(id), copies: this.options.copies, workflow })

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { keyOf, merge, type ChangeKind } from '../shared/changes'
+import { keyOf, merge, OPTIONS_ID, type ChangeKind } from '../shared/changes'
 import type { ItemKind } from '../shared/project'
 import { foldName } from '../shared/suites'
 import type { Choice } from '../shared/versions'
-import { DIRS, json, outputs, ROOT_FILE, signatureOf, tableFile } from './project-files'
+import { DIRS, json, OPTIONS_FILE, outputs, ROOT_FILE, signatureOf, tableFile } from './project-files'
 
 type Files = Map<string, string>
 /** Um item inteiro: os dados, a tabela de exemplos e o código escrito à mão. */
@@ -20,6 +20,7 @@ const isCoded = (kind: ChangeKind): kind is ItemKind => (CODED as readonly strin
 const FIXED: [string, ChangeKind, string][] = [
   ['data/dados.json', 'dado', 'dados'],
   ['data/ambientes.json', 'dado', 'ambientes'],
+  [OPTIONS_FILE, 'opcao', OPTIONS_ID],
   [ROOT_FILE, 'arquivo', ROOT_FILE],
 ]
 const fields = (body: unknown) =>
@@ -85,6 +86,10 @@ export class ProjectMerge {
 
   constructor(base: Files, mine: Files, theirs: Files) {
     this.sides = { base: docsOf(base), mine: docsOf(mine), theirs: docsOf(theirs) }
+    // Sem o arquivo de opções, vale o padrão: voltar a ele muda um campo, e não apaga os que o outro lado escolheu.
+    const options = keyOf('opcao', OPTIONS_ID)
+    const all = Object.values(this.sides)
+    if (all.some((docs) => docs.has(options))) for (const docs of all) if (!docs.has(options)) docs.set(options, { kind: 'opcao', id: OPTIONS_ID, body: {} })
     for (const key of new Set([...this.sides.mine.keys(), ...this.sides.theirs.keys()])) {
       if (!this.join(key, 'minha').conflict) continue
       const [own, other] = [this.sides.mine.get(key), this.sides.theirs.get(key)]
@@ -161,6 +166,7 @@ export class ProjectMerge {
       const fixed = FIXED.find(([, kind, id]) => kind === doc.kind && id === doc.id)
       const text = (value: unknown) => (typeof value === 'string' ? value : json(value))
       files.set(fixed ? fixed[0] : `${DIRS[doc.kind as keyof typeof DIRS]}/${doc.id}.json`, text(doc.body))
+      if (doc.kind === 'opcao' && !Object.keys(fields(doc.body)).length && typeof doc.body !== 'string') files.set(OPTIONS_FILE, null)
       const place = placeOf(doc)
       if (doc.table !== undefined) files.set(tableFile(place), text(doc.table))
       if (!isCoded(doc.kind) || !place) continue

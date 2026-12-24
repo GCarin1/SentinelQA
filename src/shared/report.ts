@@ -4,12 +4,12 @@ import { attemptsText, seconds } from './history'
 import { maskText } from './mask'
 import { withoutSecrets } from './data'
 import { withoutDocuments } from './documents'
-import { gherkinLines, midSentence, type TestCase } from './steps'
+import { gherkinLines, midSentence, type Keywords, type TestCase } from './steps'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. `image` dá a captura da falha, um JPEG em base64. */
-export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date()): string {
+export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date(), language: Keywords = 'pt'): string {
   const visible = (test: TestCase) => (mask ? withoutDocuments(test).test : test)
   const text = (value: string) => escape(mask ? maskText(value) : value)
   const when = (date: string | Date) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -33,7 +33,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
       viewport && `${viewport.width} x ${viewport.height}`,
       `teste ${id}`,
     ].filter(Boolean)
-    const lines = gherkinLines(steps).map((line, index) => {
+    const lines = gherkinLines(steps, language).map((line, index) => {
       const broken = lastRun && !lastRun.ok && lastRun.failedStep === index
       return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}</p>` : ''}</li>`
     })

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
-import { compareContents, keyOf, needsOf, type ItemChange } from '../shared/changes'
+import { compareContents, keyOf, needsOf, OPTIONS_ID, OPTIONS_NAME, type ItemChange } from '../shared/changes'
 import type { ItemKind, ProjectContent } from '../shared/project'
 import { secretValues } from '../shared/data'
 import type { Step, TestCase } from '../shared/steps'
@@ -24,7 +24,7 @@ import {
 } from '../shared/versions'
 import { findGit, Git, GitError, withoutCredentials } from './git'
 import type { OpenProject } from './project'
-import { DIRS, outputs, ProjectFolder, ROOT_FILE, signatureOf, tableFile, type Parsed } from './project-files'
+import { DIRS, OPTIONS_FILE, outputs, ProjectFolder, ROOT_FILE, signatureOf, tableFile, type Parsed } from './project-files'
 import { ProjectMerge } from './versions-merge'
 
 const PROJECT_DIRS = ['.sentinelqa', 'data', 'tests', 'features', 'pages', 'flows', 'core']
@@ -926,6 +926,7 @@ export class Versions {
         ].find((item) => item.id === id)
         if (found) return found.name
       }
+      if (kind === 'opcao') return OPTIONS_NAME
       return kind === 'arquivo'
         ? id === ROOT_FILE
           ? 'Configuração do projeto'
@@ -942,7 +943,7 @@ export class Versions {
         const files = [own, other].flatMap(({ parsed }) =>
           place(parsed) ? [...outputs(kind as ItemKind, place(parsed)!), ...(kind === 'teste' ? [tableFile(place(parsed)!)] : [])] : [],
         )
-        const main = kind === 'dado' ? `data/${id}.json` : kind === 'arquivo' ? id : `${DIRS[kind as keyof typeof DIRS]}/${id}.json`
+        const main = kind === 'dado' ? `data/${id}.json` : kind === 'opcao' ? OPTIONS_FILE : kind === 'arquivo' ? id : `${DIRS[kind as keyof typeof DIRS]}/${id}.json`
         const side = sides.get(key)
         const [a, b] = await Promise.all([last(mine, [main, ...files], mineGone), last(theirs, [main, ...files], theirsGone)])
         return { key, kind, name: nameOf(kind, id), mine: a, theirs: b, both, rows: side?.rows ?? [], lines: side?.lines ?? [] }
@@ -1411,7 +1412,7 @@ function group(
 ) {
   const lost = new Set([...before.broken, ...after.broken])
   const list = compareContents(before.state.content, after.state.content, ruleName).filter(({ id }) => !lost.has(id))
-  const owners = new Map<string, { kind: ItemKind | 'suite' | 'dado'; id: string; name: string; place: string }>()
+  const owners = new Map<string, { kind: ItemKind | 'suite' | 'dado' | 'opcao'; id: string; name: string; place: string }>()
   for (const { state, places } of [before, after]) {
     const { tests, screens, methods, suites } = state.content
     const own = (kind: ItemKind, id: string, name: string, folder = '') => {
@@ -1430,6 +1431,8 @@ function group(
     ['ambientes', 'Ambientes'],
   ] as const
   for (const [id, name] of data) if (!lost.has(`data/${id}.json`)) owners.set(`data/${id}.json`, { kind: 'dado', id, name, place: '' })
+
+  if (!lost.has(OPTIONS_FILE)) owners.set(OPTIONS_FILE, { kind: 'opcao', id: OPTIONS_ID, name: OPTIONS_NAME, place: '' })
 
   const files = new Map<string, string[]>()
   const derived: string[] = []
@@ -1453,7 +1456,7 @@ function group(
         derived.push(file)
         continue
       }
-      if (owner.kind === 'dado') {
+      if (owner.kind === 'dado' || owner.kind === 'opcao') {
         base.push(file)
         continue
       }
@@ -1485,6 +1488,14 @@ function group(
       })
     }
   }
+  // O idioma das palavras-chave refaz os .feature, que vão para a versão com a escolha.
+  const language = ({ state }: Parsed) => state.content.testStyle?.keywords ?? 'pt'
+  const options = keyOf('opcao', OPTIONS_ID)
+  if (files.has(options) && language(before) !== language(after))
+    for (const file of derived.splice(0)) {
+      if (file.endsWith('.feature')) put(options, file)
+      else derived.push(file)
+    }
   // Sem uma tela ou um fluxo que explique, o código gerado mudou porque o aplicativo mudou.
   const loose = derived.length && !list.some(({ kind }) => kind === 'tela' || kind === 'fluxo') ? derived.splice(0) : []
   if (base.length || loose.length) {

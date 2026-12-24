@@ -13,11 +13,12 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { checkExamples, type Datum } from '../shared/data'
-import { checkEnvironments, type Environment } from '../shared/environments'
+import { checkEnvironments, knownColor, type Environment } from '../shared/environments'
 import { isAppTest } from '../shared/methods'
 import {
   linkToScreens,
   protect,
+  withOptions,
   type DamagedFile,
   type EditedFile,
   type ItemKind,
@@ -27,9 +28,9 @@ import {
   type ProjectTest,
 } from '../shared/project'
 import { SECURITY_CORE, securityCore, TAGS_CORE, tagsCore, ACCESSIBILITY_CORE, accessibilityCore, COMMON, withAccessibility, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
-import { isAppStep, toGherkin, type Step, type TestCase } from '../shared/steps'
+import { isAppStep, toGherkin, type Keywords, type Step, type TestCase } from '../shared/steps'
 import { checkSuites, SUITE_GOALS } from '../shared/suites'
-import { ENVIRONMENT_COLORS } from '../shared/preferences'
+import { DEFAULT_PREFERENCES, PREFERENCE_CHECKS, type Goals, type TestStyle } from '../shared/preferences'
 import {
   array,
   boolean,
@@ -53,6 +54,8 @@ import { slug } from './exporter'
 const FORMAT = 1
 const HOME = '.sentinelqa'
 export const ROOT_FILE = `${HOME}/projeto.json`
+/** Escrita dos testes e metas. Só existe quando alguém escolhe algo, e uma versão anterior do aplicativo o ignora. */
+export const OPTIONS_FILE = `${HOME}/preferencias.json`
 const LOGIN_FILE = 'tests/entrar.setup.ts'
 const ENV_FILE = '.env.example'
 const MAX_FILE = 5 * 1024 * 1024
@@ -131,6 +134,38 @@ export interface Parsed {
 
 const byName = <T extends { name: string }>(items: T[]) =>
   items.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (a.name < b.name ? -1 : 1))
+
+// Os campos ficam no mesmo nível, para a junção de versões decidir um a um.
+function readOptions(source: Record<string, unknown>): { testStyle: TestStyle; goals: Goals } {
+  const { testStyle, goals } = DEFAULT_PREFERENCES
+  /** Um valor de uma versão mais nova do aplicativo vale como o padrão. */
+  const known = <T>(work: () => T, fallback: T): T => {
+    try {
+      return work()
+    } catch {
+      return fallback
+    }
+  }
+  const style = <K extends keyof TestStyle>(key: K, value: unknown): TestStyle[K] =>
+    value === undefined ? testStyle[key] : known(() => PREFERENCE_CHECKS.testStyle({ ...testStyle, [key]: value })[key], testStyle[key])
+  const goal = (key: keyof Goals, value: unknown): number | null =>
+    value === undefined ? null : known(() => PREFERENCE_CHECKS.goals({ ...goals, [key]: value })[key], null)
+  return {
+    testStyle: { keywords: style('keywords', source['palavrasChave']), tags: style('tags', source['etiquetas']), nameRule: style('nameRule', source['regraDoNome']) },
+    goals: { pass: goal('pass', source['metaDeAprovacao']), unstable: goal('unstable', source['metaDeInstaveis']) },
+  }
+}
+
+function optionsJson({ testStyle, goals }: ProjectContent): Record<string, unknown> | null {
+  const chosen = {
+    ...(testStyle && testStyle.keywords !== 'pt' && { palavrasChave: testStyle.keywords }),
+    ...(testStyle?.tags.length && { etiquetas: testStyle.tags }),
+    ...(testStyle?.nameRule && { regraDoNome: testStyle.nameRule }),
+    ...(goals && goals.pass !== null && { metaDeAprovacao: goals.pass }),
+    ...(goals && goals.unstable !== null && { metaDeInstaveis: goals.unstable }),
+  }
+  return Object.keys(chosen).length ? chosen : null
+}
 
 /** Um projeto em uma pasta: lê e grava os testes, as telas, os fluxos, as suítes e os dados. */
 export class ProjectFolder {
@@ -442,12 +477,14 @@ export class ProjectFolder {
     const data = attempt('data/dados.json', () => this.data(this.listOf('data/dados.json'), ''))
     const environments = attempt('data/ambientes.json', () =>
       checkEnvironments(
-        array(object({ nome: string, site: string, api: string, dados: array(record), cor: optional(oneOf(ENVIRONMENT_COLORS)), esperaPasso: optional(number), esperaPagina: optional(number) }))(
+        array(object({ nome: string, site: string, api: string, dados: array(record), cor: knownColor, esperaPasso: optional(number), esperaPagina: optional(number) }))(
           this.listOf('data/ambientes.json'),
           'ambientes',
         ).map((item) => ({ name: item.nome, site: item.site, api: item.api, data: this.data(item.dados, item.nome), color: item.cor, stepWait: item.esperaPasso, pageWait: item.esperaPagina })),
       ),
     )
+    const options = attempt(OPTIONS_FILE, () => (this.text(OPTIONS_FILE) === null ? {} : readOptions(this.json(OPTIONS_FILE))))
+    if (options === null) broken.add(OPTIONS_FILE)
     if (suites === null) broken.add(DIRS.suite)
     if (data === null) broken.add('data/dados.json')
     if (environments === null) broken.add('data/ambientes.json')
@@ -460,7 +497,7 @@ export class ProjectFolder {
         return { method: name, values: read.valores }
       })(root['entrada'] ?? null, 'entrada'),
     )
-    const content: ProjectContent = {
+    const content: ProjectContent = withOptions({
       id: string(root['id'], 'id'),
       name: string(root['nome'], 'nome'),
       tests,
@@ -470,7 +507,7 @@ export class ProjectFolder {
       environments: environments ?? [],
       data: data ?? [],
       login,
-    }
+    }, options ?? {})
 
     const edited: EditedFile[] = []
     const inspect = (kind: ItemKind, id: string, name: string) => {
@@ -520,7 +557,7 @@ export class ProjectFolder {
   // ---- Gravação ----
 
   private save(next: ProjectContent, { state, places, broken }: Parsed, force = new Set<string>()): void {
-    const content = protect(linkToScreens(next, randomUUID))
+    const content = protect(linkToScreens(withOptions(next, {}), randomUUID))
     const files = this.assign(content, places, broken)
     const wanted = new Map<string, string>()
     /** Arquivos que têm um dono e a assinatura dele. */
@@ -552,11 +589,14 @@ export class ProjectFolder {
           [`flows/${files.methods.get(item.uid)!}.ts`]: flowCode(item, content, files),
         })
     }
+    // Sem conseguir ler as opções, cada arquivo continua no idioma em que está.
+    const language = (file: string): Keywords =>
+      broken.has(OPTIONS_FILE) ? (/^# language: en$/m.test(this.text(file) ?? '') ? 'en' : 'pt') : (content.testStyle?.keywords ?? 'pt')
     for (const test of content.tests) {
       if (test.manual) continue
       const place = files.tests.get(test.uid)!
       add('teste', test.uid, test.name, changed('teste', test.uid) || old.get(tableFile(place)) !== structured.get(tableFile(place)), {
-        [`features/${place}.feature`]: toGherkin(test),
+        [`features/${place}.feature`]: toGherkin(test, language(`features/${place}.feature`)),
         ...(isAppTest(test, content.methods) ? {} : { [`tests/${place}.spec.ts`]: testCode(test, content, files, place) }),
       })
     }
@@ -722,6 +762,8 @@ export class ProjectFolder {
     const login =
       content.login && flows.has(content.login.method) ? { fluxo: flows.get(content.login.method)!, valores: content.login.values } : null
     out.set(ROOT_FILE, json({ formato: FORMAT, id: content.id, nome: content.name, entrada: login }))
+    const options = optionsJson(content)
+    if (options) out.set(OPTIONS_FILE, json(options))
     for (const screen of content.screens) {
       out.set(
         `${DIRS.tela}/${screen.id}.json`,

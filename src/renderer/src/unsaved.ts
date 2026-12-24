@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema' | 'o dado' | 'o ambiente' | 'a suíte'
+type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema' | 'o dado' | 'o ambiente' | 'a suíte' | 'o estilo dos testes'
 let dirty: Editing | null = null
 export const setUnsaved = (what: Editing | null): void => void (dirty = what)
 /** Marca a edição enquanto o formulário estiver na tela. */

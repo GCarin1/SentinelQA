@@ -1,17 +1,22 @@
 import { placeOf } from '../../shared/browsers'
+import { environmentOf, type Environment } from '../../shared/environments'
 import type { AgentState } from '../../shared/types'
 import { agentStatus } from './AgentPanel'
+import { environmentStyle } from './EnvironmentBand'
 import { Badge } from './ui/Badge'
 
 interface Props {
   agents: AgentState[]
+  environments: Environment[]
+  /** Ambiente escolhido em Testes. */
+  environment: string
   previews: Record<number, string>
   selected: number
   select: (id: number) => void
 }
 
 /** Os agentes lado a lado, com a imagem mais recente de cada um. Todos cabem na tela, sem rolar. */
-export function AgentGrid({ agents, previews, selected, select }: Props) {
+export function AgentGrid({ agents, environments, environment, previews, selected, select }: Props) {
   const columns = Math.ceil(Math.sqrt(agents.length))
   return (
     <div
@@ -27,6 +32,7 @@ export function AgentGrid({ agents, previews, selected, select }: Props) {
             <span className="who">
               <strong title={agent.title}>{agent.title}</strong>
               <small>
+                <EnvironmentDot place={environmentOf(agent.site ?? '', environments, environment)} />
                 {placeOf(agent)}, {agent.viewport.width} x {agent.viewport.height}
               </small>
             </span>
@@ -42,3 +48,12 @@ export function AgentGrid({ agents, previews, selected, select }: Props) {
     </div>
   )
 }
+
+/** Ambiente da página do agente, antes do navegador. */
+const EnvironmentDot = ({ place }: { place: Environment | null }) =>
+  place?.color ? (
+    <>
+      <i className="env-dot" style={environmentStyle(place.color)} aria-hidden />
+      {place.name},{' '}
+    </>
+  ) : null

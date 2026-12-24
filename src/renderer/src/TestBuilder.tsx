@@ -36,7 +36,7 @@ import type { KnowledgeDoc } from '../../shared/knowledge'
 import { callMethod, expandSteps, findMethod, isAppTest, type Method } from '../../shared/methods'
 import { plain } from '../../shared/network'
 import { usualAction, type ScreenElement, type SiteScreen } from '../../shared/screens'
-import { gherkinLines, isAppStep, isCheck, type Step, type TestCase } from '../../shared/steps'
+import { gherkinLines, isAppStep, isCheck, type Keywords, type Step, type TestCase } from '../../shared/steps'
 import type { Suite } from '../../shared/suites'
 import { testsOfSuite } from '../../shared/suites'
 import { parseTags } from '../../shared/tags'
@@ -52,6 +52,7 @@ import { APP_STEPS, NEW_STEPS } from './StepEditor'
 import { glide, leave, scrolling, useReorder } from './reorder'
 import { ElementFields, isElementStep, StepFields } from './StepFields'
 import { canLeave } from './unsaved'
+import { NameRule } from './NewTestFields'
 import { VersionChoice } from './VersionChoice'
 import { Badge } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
@@ -230,15 +231,19 @@ export function TestBuilder({
             )}
           </div>
           <div className="org">
-            <label className="wide">
-              Cenário
-              <input
-                autoFocus={building.id === null && !building.name}
-                placeholder="O que este teste mostra"
-                value={building.name}
-                onChange={({ target }) => change({ ...building, name: target.value })}
-              />
-            </label>
+            <div className="wide">
+              <label>
+                Cenário
+                <input
+                  aria-describedby={`${lists}-n`}
+                  autoFocus={building.id === null && !building.name}
+                  placeholder="O que este teste mostra"
+                  value={building.name}
+                  onChange={({ target }) => change({ ...building, name: target.value })}
+                />
+              </label>
+              {building.id === null && <NameRule id={`${lists}-n`} settings={settings} />}
+            </div>
             <label>
               Funcionalidade
               <input
@@ -359,6 +364,7 @@ export function TestBuilder({
                     screens={screens}
                     names={[...columns, ...names]}
                     mask={settings.mask}
+                    keywords={settings.testStyle.keywords}
                   />
                   {items.length === 0 && (
                     <div className="first-step">
@@ -477,7 +483,7 @@ export function TestBuilder({
         </div>
       </form>
       {changed && choosing && (
-        <VersionChoice building={building} test={changed} change={change} close={() => setChoosing(false)} notify={notify} />
+        <VersionChoice keywords={settings.testStyle.keywords} building={building} test={changed} change={change} close={() => setChoosing(false)} notify={notify} />
       )}
     </>
   )
@@ -492,6 +498,7 @@ interface CardsProps {
   screens: SiteScreen[]
   names: string[]
   mask: boolean
+  keywords: Keywords
 }
 
 const MARK_LABEL = {
@@ -502,10 +509,10 @@ const MARK_LABEL = {
   mudou: 'Mudou depois de rodar',
 }
 
-function StepCards({ debug, list, building, change, methods, screens, names, mask }: CardsProps) {
+function StepCards({ debug, list, building, change, methods, screens, names, mask, keywords }: CardsProps) {
   const { items, open } = building
   const steps = stepsOf(building)
-  const lines = gherkinLines(mask ? withoutDocuments({ steps }).test.steps : steps)
+  const lines = gherkinLines(mask ? withoutDocuments({ steps }).test.steps : steps, keywords)
   /** Passo que recebe o foco depois de mudar de lugar. */
   const follow = useRef<number | null>(null)
   const [said, say] = useState('')

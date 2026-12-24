@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Gauge, Globe, MousePoin
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { OFFLINE_NOTE } from '../../shared/condition'
 import type { NetworkCondition } from '../../shared/preferences'
+import { environmentOf } from '../../shared/environments'
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { Step, TestCase } from '../../shared/steps'
@@ -10,6 +11,7 @@ import type { ApiCapture, Draft, Settings, TestDraft, Viewport } from '../../sha
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { ApiCapturePanel } from './ApiCapturePanel'
+import { EnvironmentBand } from './EnvironmentBand'
 import { LogsPanel } from './LogsPanel'
 import { MeasuresPanel } from './MeasuresPanel'
 import { RecordPanel } from './RecordPanel'
@@ -137,6 +139,7 @@ export function BrowserPage({
     }
   }, [visible, Boolean(cover), marking])
 
+  const place = environmentOf(page?.url ?? '', settings.environments, settings.environment)
   const applyViewport = (size: Viewport | null) => {
     setViewport(size)
     void act(sentinel.setViewport(size))
@@ -250,6 +253,7 @@ export function BrowserPage({
             <span className="label">{page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}</span>
           </button>
         </form>
+        {place?.color && <EnvironmentBand color={place.color} text={place.name} />}
         {(simulations.length > 0 || condition) && (
           <div className="simulations" role="group" aria-label="Simulações ligadas">
             {condition && (
@@ -358,7 +362,7 @@ export function BrowserPage({
       </div>
       {side}
       {recording && !draft && !side && (
-        <RecordPanel recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} onTaken={onTaken} />
+        <RecordPanel settings={settings} recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} onTaken={onTaken} />
       )}
       {apiCapture && free && !measures && (
         <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} simulations={simulations} setSimulations={setSimulations} />

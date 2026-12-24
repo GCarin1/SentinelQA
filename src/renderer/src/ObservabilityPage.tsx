@@ -1,9 +1,11 @@
 import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
-import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { NETWORK_PHRASE } from '../../shared/condition'
 import { attemptsText, passedOnRetry } from '../../shared/history'
 import { placeOf } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
+import { passMet, shownRate, unstableGoal, unstableMet } from '../../shared/goals'
+import type { Goals } from '../../shared/preferences'
 import { countProblems, PROBLEM_LEVEL_LABEL, type ProblemCount } from '../../shared/problems'
 import { SEVERITY_LABEL, type Run } from '../../shared/types'
 import { cachedShare, type ContextUse, type TokenUse } from '../../shared/budget'
@@ -30,11 +32,13 @@ const dayLabel = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`
 interface Props {
   /** Muda quando uma execução começa ou termina, e a página busca os dados de novo. */
   activity: number
+  /** Metas de Configurações. Só aparecem aqui. */
+  goals: Goals
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
 }
 
-export function ObservabilityPage({ activity, notify, openTest }: Props) {
+export function ObservabilityPage({ activity, goals, notify, openTest }: Props) {
   const [days, setDays] = useState(30)
   // O período fica junto com os dados: enquanto o novo não chega, a tela segue coerente com o anterior.
   const [loaded, setLoaded] = useState<{ days: number; history: History } | null>(null)
@@ -75,13 +79,13 @@ export function ObservabilityPage({ activity, notify, openTest }: Props) {
           ))}
         </div>
       </div>
-      <Tiles metrics={metrics} before={summarize(previous, loaded.days)} days={loaded.days} />
+      <Tiles metrics={metrics} goals={goals} before={summarize(previous, loaded.days)} days={loaded.days} />
       <div className="charts">
         <RunsChart key={loaded.days} days={weekly ? byWeek(metrics.days) : metrics.days} weekly={weekly} />
         <SeverityChart metrics={metrics} />
         {problems && problems.tests > 0 && <ProblemsChart problems={problems} openTest={openTest} />}
       </div>
-      <HealthTable key={`saude-${loaded.days}`} health={metrics.health} openTest={openTest} />
+      <HealthTable key={`saude-${loaded.days}`} health={metrics.health} goals={goals} openTest={openTest} />
       <RunList key={loaded.days} runs={current.runs} />
     </div>
   )
@@ -115,13 +119,41 @@ function Change({
   )
 }
 
-function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; days: number }) {
+function Tiles({ metrics, goals, before, days }: { metrics: Metrics; goals: Goals; before: Metrics; days: number }) {
   const { passRate, passed, testRuns, bugs, aiRuns, costUsd, unpriced, estimatedTokens, usage } = metrics
-  const tiles = [
+  const met = passMet(goals, passed, testRuns)
+  const unstable = metrics.health.filter((test) => test.unstable).length
+  const tiles: { label: string; value: string; hint: string; goal?: ReactNode; below?: boolean; change?: ReactNode }[] = [
     {
       label: 'Aprovação dos testes',
-      value: passRate === null ? 'Sem dados' : percent.format(passRate),
+      value: passRate === null ? 'Sem dados' : goals.pass === null ? percent.format(passRate) : shownRate(passed, testRuns),
       hint: testRuns ? `${number.format(passed)} de ${number.format(testRuns)} execuções` : 'Nenhum teste executado',
+      below: met === false,
+      goal: (goals.pass !== null || unstableMet(goals, unstable, testRuns) === false) && (
+        <div className="goal">
+          {goals.pass !== null &&
+            (met === null ? (
+              <small>Meta: {goals.pass}%. Sem execuções para comparar.</small>
+            ) : (
+              <>
+                <Badge tone={met ? 'ok' : 'aviso'}>{met ? 'Meta atingida' : 'Abaixo da meta'}</Badge>
+                <small>Meta: {goals.pass}%</small>
+              </>
+            ))}
+          {unstableMet(goals, unstable, testRuns) === false && (
+            <button
+              className="link"
+              onClick={() => {
+                const title = document.getElementById(HEALTH)
+                title?.scrollIntoView({ block: 'start' })
+                title?.focus({ preventScroll: true })
+              }}
+            >
+              {unstable === 1 ? '1 instável' : `${number.format(unstable)} instáveis`}, acima da meta
+            </button>
+          )}
+        </div>
+      ),
       change: passRate !== null && (
         <Change
           now={Math.round(passRate * 100)}
@@ -164,11 +196,12 @@ function Tiles({ metrics, before, days }: { metrics: Metrics; before: Metrics; d
   ]
   return (
     <dl className="tiles">
-      {tiles.map(({ label, value, hint, change }) => (
-        <div key={label}>
+      {tiles.map(({ label, value, hint, goal, below, change }) => (
+        <div key={label} className={below ? 'below' : undefined}>
           <dt>{label}</dt>
           <dd>{value}</dd>
           <small>{hint}</small>
+          {goal}
           {change}
         </div>
       ))}
@@ -344,18 +377,29 @@ function ProblemsChart({ problems: { tests, accepted, levels, failing }, openTes
   )
 }
 
+/** Título da Saúde dos testes, para onde o bloco de aprovação leva. */
+const HEALTH = 'saude-dos-testes'
 type Order = 'falhas' | 'duracao'
 
-function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id: number) => void }) {
+function HealthTable({ health, goals, openTest }: { health: TestHealth[]; goals: Goals; openTest: (id: number) => void }) {
   const [shown, setShown] = useState(5)
   const [order, setOrder] = useState<Order>('falhas')
-  if (health.length === 0) return null
+  const limit = goals.unstable
+  if (health.length === 0)
+    return limit === null ? null : (
+      <section className="health" aria-label="Saúde dos testes">
+        <h3>Saúde dos testes</h3>
+        <p className="hint">Sem execuções para comparar com a meta.</p>
+      </section>
+    )
   const unstable = health.filter((test) => test.unstable).length
   const sorted = order === 'falhas' ? health : health.toSorted((a, b) => b.averageMs - a.averageMs)
   return (
     <section className="health" aria-label="Saúde dos testes">
       <div className="row">
-        <h3>Saúde dos testes</h3>
+        <h3 id={HEALTH} tabIndex={-1}>
+          Saúde dos testes
+        </h3>
         <div className="segmented" role="group" aria-label="Ordenar">
           <button aria-pressed={order === 'falhas'} onClick={() => setOrder('falhas')}>
             Mais falhas
@@ -371,6 +415,12 @@ function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id
           : unstable === 1
             ? '1 teste instável no período.'
             : `${unstable} testes instáveis no período.`}{' '}
+        {limit !== null && (
+          <>
+            {unstableGoal(limit)}{' '}
+            <Badge tone={unstable <= limit ? 'ok' : 'aviso'}>{unstable <= limit ? 'Meta atingida' : 'Acima da meta'}</Badge>{' '}
+          </>
+        )}
         Entram só os testes que ainda estão salvos.
       </p>
       <table>
