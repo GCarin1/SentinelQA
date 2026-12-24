@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { missingSections, type BugSection } from '../shared/bug-template'
+import { setMaskFields } from '../shared/mask-fields'
 import type { SpendSource } from '../shared/spending'
 import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
@@ -32,6 +34,7 @@ interface BugRow {
   status: Bug['status']
   origin: string
   unseen: number
+  missing: string
   created_at: string
 }
 
@@ -166,10 +169,13 @@ export class Store {
     // Banco criado antes das pastas e da sessão por teste.
     const added = [['tests', 'folder', "TEXT NOT NULL DEFAULT ''"], ['tests', 'session', "TEXT NOT NULL DEFAULT ''"],
       // Banco criado antes dos projetos em pasta. Vazio é um teste só deste computador.
-      ['tests', 'scope', "TEXT NOT NULL DEFAULT ''"], ['tests', 'uid', "TEXT NOT NULL DEFAULT ''"]]
+      ['tests', 'scope', "TEXT NOT NULL DEFAULT ''"], ['tests', 'uid', "TEXT NOT NULL DEFAULT ''"],
+      // Banco criado antes do modelo do relato: um bug antigo não ganha o aviso de seção vazia.
+      ['bugs', 'missing', "TEXT NOT NULL DEFAULT '[]'"]]
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
+    setMaskFields(this.settings().maskFields)
   }
 
   get isOpen(): boolean {
@@ -263,6 +269,7 @@ export class Store {
     for (const [key, value] of Object.entries(patch)) {
       if (key in DEFAULT_SETTINGS) put.run(key, JSON.stringify(value))
     }
+    if (patch.maskFields) setMaskFields(patch.maskFields)
     return this.settings()
   }
 
@@ -277,12 +284,12 @@ export class Store {
   addBug(
     draft: Pick<Draft, 'evidence' | 'images'>,
     text: BugText,
-    { createdAt = this.nextInstant(), origin = null, unseen = true }: Partial<Pick<Bug, 'createdAt' | 'origin' | 'unseen'>> = {},
+    { createdAt = this.nextInstant(), origin = null, unseen = true, missing = [] }: Partial<Pick<Bug, 'createdAt' | 'origin' | 'unseen' | 'missing'>> = {},
   ): Bug {
     const images = draft.images.map(({ name, label }) => ({ name, label }))
     const { lastInsertRowid } = this.db
       .prepare(
-        'INSERT INTO bugs (title, description, severity, evidence, images, origin, unseen, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO bugs (title, description, severity, evidence, images, origin, unseen, missing, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         text.title,
@@ -292,6 +299,7 @@ export class Store {
         JSON.stringify(images),
         JSON.stringify(origin),
         Number(unseen),
+        JSON.stringify(missing),
         createdAt,
       )
     const id = Number(lastInsertRowid)
@@ -311,8 +319,8 @@ export class Store {
 
   updateBug(id: number, text: BugText): Bug {
     this.db
-      .prepare('UPDATE bugs SET title = ?, description = ?, severity = ? WHERE id = ?')
-      .run(text.title, text.description, text.severity, id)
+      .prepare('UPDATE bugs SET title = ?, description = ?, severity = ?, missing = ? WHERE id = ?')
+      .run(text.title, text.description, text.severity, JSON.stringify(missingSections(text.description, this.bug(id).missing ?? [])), id)
     return this.bug(id)
   }
 
@@ -784,6 +792,7 @@ function toBug(row: BugRow): Bug {
     status: row.status,
     origin: JSON.parse(row.origin),
     unseen: row.unseen === 1,
+    missing: JSON.parse(row.missing) as BugSection[],
     createdAt: row.created_at,
   }
 }

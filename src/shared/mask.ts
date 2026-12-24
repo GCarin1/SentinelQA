@@ -1,14 +1,18 @@
 import { cleanApp } from './app-bug'
 import { isCnpj, isCpf } from './documents'
-import type { Evidence, NetworkDetail } from './types'
+import { coverFields, isOwnField, MASK, valueEnd } from './mask-fields'
+import { coverCards, coverCellphones, isCard } from './personal-numbers'
+import type { AppEvidence, Evidence, NetworkDetail } from './types'
 
-export const MASK = '[mascarado]'
+export { MASK }
 
 const SECRET_KEY =
-  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|private[-_]?key|token|secret|passw(or)?d|passphrase|passcode|(^|[-_])pwd|^(pass|otp|pin|jwt|sid|session)$|^x-(auth|session)|senha|credential|session[-_]?id|csrf|xsrf|^(cpf|cnpj|rg|cvv|cvc|e-?mail|telefone|celular|phone)$|card[-_]?number|numero[-_]?cartao/i
+  /^(proxy-)?authorization$|^(set-)?cookie$|api[-_]?key|private[-_]?key|token|secret|passw(or)?d|passphrase|passcode|(^|[-_])pwd|^(pass|otp|pin|jwt|sid|session)$|^x-(auth|session)|senha|telefone|celular|credential|session[-_]?id|csrf|xsrf|^(cpf|cnpj|rg|cvv|cvc|e-?mail|phone)$|card[-_]?number|numero[-_]?cartao/i
+/** Nome de um campo cujo valor não pode sair, entre os conhecidos e os da pessoa. */
+const isSecret = (key: string): boolean => SECRET_KEY.test(key) || isOwnField(key)
 
 const NAMES = 'token|secret|senha|password|passwd|passphrase|pwd|api[-_]?key|private[-_]?key|session[-_]?id|cpf|cnpj'
-const JSON_NAMES = `${NAMES}|authorization|cookie|e-?mail`
+const JSON_NAMES = `${NAMES}|authorization|cookie|e-?mail|telefone|celular`
 
 type Replacement = string | ((found: string, ...groups: string[]) => string)
 const PATTERNS: [RegExp, Replacement][] = [
@@ -16,14 +20,15 @@ const PATTERNS: [RegExp, Replacement][] = [
   [
     /<(?:input|meta)\b(?:"[^"]*"|'[^']*'|[^>"'])*(?:>|["'][^"']*$|$)/gi,
     (tag) =>
-      [...tag.matchAll(/\s(?:name|id|type|autocomplete)\s*=\s*["']?([^"'\s>]+)/gi)].some(([, name]) => SECRET_KEY.test(name!))
+      [...tag.matchAll(/\s(?:name|id|type|autocomplete)\s*=\s*["']?([^"'\s>]+)/gi)].some(([, name]) => SECRET_KEY.test(name!)) ||
+      [...tag.matchAll(/\s(?:name|id|placeholder|aria-label|title)\s*=\s*(?:"([^"]*)|'([^']*)|([^"'\s>]+))/gi)].some(([, a, b, c]) => isOwnField(a ?? b ?? c!))
         ? tag.replace(/(\s(?:value|content)\s*=\s*)(?:"[^"]*"?|'[^']*'?|[^\s>]+)/gi, `$1"${MASK}"`)
         : tag,
   ],
   // Formulário com arquivos: o nome vem em uma linha e o valor depois de uma linha vazia
   [
     /(form-data;[^\r\n]*?\bname="([^"\r\n]*)"[^\r\n]*(?:\r?\n[^\r\n]+)*\r?\n\r?\n)([\s\S]*?)(?=\r?\n--|$)/gi,
-    (all, head, name) => (SECRET_KEY.test(name!) ? head + MASK : all),
+    (all, head, name) => (isSecret(name!) ? head + MASK : all),
   ],
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, `$1 ${MASK}`],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, MASK],
@@ -32,9 +37,11 @@ const PATTERNS: [RegExp, Replacement][] = [
   [/(?<![\w.%+-])[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
   [/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, MASK],
   [/\b[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}\b/g, MASK],
-  [/\b(?:\d{4}[ -]){3}\d{4}\b/g, MASK],
+  [/\b(?:\d{4}[ -]){3}\d{4}(?:[ -]\d{3})?\b/g, MASK],
   // CPF ou CNPJ sem pontuação: só quando os dígitos verificadores conferem, para não esconder outros números
   [/(?<!\d)(?:\d{14}|\d{11})(?!\d)/g, (digits) => (isCpf(digits) || isCnpj(digits) ? MASK : digits)],
+  // Telefone fixo, ou sem DDD, ao lado do nome do campo. "No celular: a tela travou" não é um número.
+  [/((?:telefone|celular)[\w-]*(?: [\p{L}.º]{1,20}){0,2}(?:["']?\s*[=:]\s*["']?|", valor: |" com "))[+(\d][\d\s().+-]{5,30}\d/giu, `$1${MASK}`],
   // "chave": "valor" em JSON cortado ou embutido em outro texto
   [new RegExp(`("[\\w-]*(?:${JSON_NAMES})[\\w-]*"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`, 'gi'), `$1${MASK}`],
   // O mesmo, em JSON guardado dentro de um texto de outro JSON
@@ -42,18 +49,25 @@ const PATTERNS: [RegExp, Replacement][] = [
   // <senha>valor</senha> em XML
   [new RegExp(`(<[\\w:.-]*(?:${JSON_NAMES})[\\w.-]*(?:\\s[^<>]*)?>)[^<]+(?=</)`, 'gi'), `$1${MASK}`],
   // Parâmetro de endereço
-  [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (SECRET_KEY.test(decodeURIComponentSafe(key!)) || (key === 'code' && all.length > 22) ? `${start}${key}=${MASK}` : all)],
+  [/([?&])([^=&?#\s"'<>]+)=([^&#\s"'<>]+)/g, (all, start, key) => (isSecret(decodeURIComponentSafe(key!)) || (key === 'code' && all.length > 22) ? `${start}${key}=${MASK}` : all)],
   // chave=valor em formulários e textos soltos
   [new RegExp(`(?<![\\w-])([\\w-]*(?:${NAMES})[\\w-]*)(["']?\\s*[=:]\\s*["']?)([^\\s"'&,;}<]+)`, 'gi'), `$1$2${MASK}`],
 ]
 
 export function maskText(text: string): string {
-  return PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), maskFields(text))
+  const known = PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement as string), maskFields(coverFields(text)))
+  // Por último: o número pode ser parte de um e-mail ou de um token, que já saiu inteiro.
+  const safe = coverCellphones(coverCards(known, MASK), MASK)
+  // Em um parâmetro pode haver outro endereço ou um JSON codificado.
+  return safe.replace(/(^|[?&])([^=&?#\s"'<>]+=)([^&#\s"'<>]+)/g, (all, start: string, key: string, value: string) => {
+    if (key.includes('%') && isSecret(decodeURIComponentSafe(key.slice(0, -1)))) return start + key + MASK
+    return /%[\da-f]{2}|\+/i.test(value) ? start + key + maskEncoded(value) : all
+  })
 }
 
 /** Campos com nome de segredo em um JSON cortado ou embutido em outro texto. O valor sai inteiro, também quando é uma lista ou um objeto. */
 function maskFields(text: string): string {
-  const key = /"([\w $.-]{1,80})"\s*:\s*/g
+  const key = /"([^"\\\n]{1,80})"\s*:\s*/g
   let out = ''
   let from = 0
   for (let found = key.exec(text); found; found = key.exec(text)) {
@@ -67,29 +81,30 @@ function maskFields(text: string): string {
   return out + text.slice(from)
 }
 
-/** Onde termina o valor JSON que começa em `at`. Em um texto cortado, no fim dele. */
-function valueEnd(text: string, at: number): number {
-  let depth = 0
-  for (let index = at; index < text.length; index++) {
-    const char = text[index]!
-    if (char === '"') {
-      for (index++; index < text.length && text[index] !== '"'; index++) if (text[index] === '\\') index++
-      if (!depth) return Math.min(index + 1, text.length)
-    } else if (char === '[' || char === '{') depth++
-    else if (char === ']' || char === '}') {
-      if (depth <= 1) return depth ? index + 1 : index
-      depth--
-    } else if (!depth && /[,\s]/.test(char)) return index
+let nested = 0
+/** Mascara o que está codificado, e o que já não tem nada a esconder fica como veio. */
+function maskEncoded(value: string): string {
+  if (nested > 2) return value
+  const inner = decodeURIComponentSafe(value.replaceAll('+', ' '))
+  nested++
+  try {
+    const safe = maskText(inner)
+    return safe === inner ? value : encodeURIComponent(safe).replaceAll(encodeURIComponent(MASK), MASK)
+  } finally {
+    nested--
   }
-  return text.length
 }
 
 function maskValue(value: unknown, key = ''): unknown {
-  if (SECRET_KEY.test(key) && value !== null && value !== '') return MASK
+  if (isSecret(key) && value !== null && value !== '') return MASK
   if (typeof value === 'string') return maskText(value)
+  if (typeof value === 'number') return Math.abs(value) >= 1e10 && maskText(String(value)) !== String(value) ? MASK : value
   if (Array.isArray(value)) return value.map((item) => maskValue(item))
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, maskValue(v, k)]))
+    const entries = Object.entries(value)
+    // Lista de campos, como [{"name": "matricula", "value": "..."}]
+    const named = entries.some(([k, v]) => /^(?:name|key|id|field|label|nome|chave|campo)$/i.test(k) && typeof v === 'string' && isOwnField(v))
+    return Object.fromEntries(entries.map(([k, v]) => [k, named && /^(?:value|val|content|valor|conteudo)$/i.test(k) && v !== null && v !== '' ? MASK : maskValue(v, k)]))
   }
   return value
 }
@@ -101,11 +116,13 @@ export function maskHeaders(headers: Record<string, string>): Record<string, str
 export function maskBody(body: string | null): string | null {
   if (!body) return body
   try {
-    return JSON.stringify(maskValue(JSON.parse(body)), null, 2)
+    // Um número maior que o JavaScript guarda perderia os últimos dígitos na leitura, e com eles a conferência do cartão.
+    const whole = body.replace(/((?:^|[:[,])\s*)(\d{17,19})(?=\s*(?:[,}\]]|$))/g, (all, start: string, digits: string) => (isCard(digits) ? `${start}"${MASK}"` : all))
+    return JSON.stringify(maskValue(JSON.parse(whole)), null, 2)
   } catch {
     // Não é JSON (ou foi cortado): formulários e textos passam pelos padrões.
     const form = body.replace(/(^|&)([^=&\s]+)=([^&]*)/g, (all, sep: string, key: string) =>
-      SECRET_KEY.test(decodeURIComponentSafe(key)) ? `${sep}${key}=${MASK}` : all,
+      isSecret(decodeURIComponentSafe(key)) ? `${sep}${key}=${MASK}` : all,
     )
     return maskText(form)
   }
@@ -115,7 +132,8 @@ function decodeURIComponentSafe(text: string): string {
   try {
     return decodeURIComponent(text)
   } catch {
-    return text
+    // Sistemas antigos codificam em ISO-8859-1.
+    return text.replace(/%([\da-f]{2})/gi, (_all, code: string) => String.fromCharCode(parseInt(code, 16)))
   }
 }
 
@@ -129,6 +147,14 @@ export const maskRequest = (request: NetworkDetail): NetworkDetail => ({
   responseHeaders: maskHeaders(request.responseHeaders),
   responseBody: maskBody(request.responseBody),
 })
+
+/** Um elemento que tem o nome de um campo da pessoa mostra o valor dele como texto. */
+function maskApp(app: AppEvidence): AppEvidence {
+  const { element } = app
+  if (!element || ![element.resourceId, element.description].some(isOwnField)) return cleanApp(app, maskText)
+  const { text } = element
+  return cleanApp(app, (value) => maskText(text && !isOwnField(text) ? value.replaceAll(text, MASK) : value))
+}
 
 export function maskEvidence(evidence: Evidence): Evidence {
   const { element, request, apis, app } = evidence
@@ -148,9 +174,9 @@ export function maskEvidence(evidence: Evidence): Evidence {
         example: evidence.test.example && maskText(evidence.test.example),
       },
     }),
-    element: element && { ...element, selector: maskText(element.selector), text: maskText(element.text), html: maskText(element.html) },
+    element: element && { ...element, selector: maskText(element.selector), text: element.text && isOwnField(element.selector) && !isOwnField(element.text) ? MASK : maskText(element.text), html: maskText(element.html) },
     request: request && maskRequest(request),
     ...(apis && { apis: apis.map(maskRequest) }),
-    ...(app && { app: cleanApp(app, maskText) }),
+    ...(app && { app: maskApp(app) }),
   }
 }

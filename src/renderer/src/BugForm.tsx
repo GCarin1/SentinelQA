@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
+import { fillText, joinNames, missingSections, onlyStart, readyToFill, titleText, withoutBlank, withSections, withStart, type BugSection } from '../../shared/bug-template'
 import { NETWORK_LABEL } from '../../shared/condition'
 import { SEVERITIES, SEVERITY_LABEL, type AiChoice, type BugText, type Evidence, type Settings } from '../../shared/types'
 import { taskAi } from '../../shared/task-models'
@@ -18,10 +19,32 @@ interface Props {
   createLabel?: string
   /** Para um bug já salvo: só salva o que mudou, e sair com mudança pergunta antes. */
   saved?: boolean
+  /** Modelo do relato: o começo do título e as seções que não podem ficar vazias. Um bug já salvo não é conferido. */
+  template?: { start: string; sections: BugSection[] }
+  /** Seções que o agente deixou vazias neste bug salvo. O cursor abre na primeira. */
+  complete?: BugSection[]
 }
 
-export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel, saved = false }: Props) {
-  const [text, setText] = useState(initial)
+const NO_SECTIONS: BugSection[] = []
+
+export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel, saved = false, template, complete = NO_SECTIONS }: Props) {
+  const { start, sections } = template ?? { start: '', sections: NO_SECTIONS }
+  // O que o modelo já escreveu não conta como mudança da pessoa.
+  const [opening] = useState<BugText>(() => ({
+    ...initial,
+    title: start ? withStart(start, initial.title) + (initial.title.trim() ? '' : ' ') : initial.title,
+    description: complete.length ? readyToFill(initial.description, complete).text : withSections(initial.description, sections),
+  }))
+  const [text, setText] = useState(opening)
+  const help = useId()
+  const title = useRef<HTMLInputElement>(null)
+  const description = useRef<HTMLTextAreaElement>(null)
+  /** Onde pôr o cursor depois que o texto novo estiver na tela. */
+  const [cursor, setCursor] = useState<{ at: number } | null>(() => (complete.length ? { at: readyToFill(initial.description, complete).at } : null))
+  const [titleError, setTitleError] = useState('')
+  const [asked, setAsked] = useState<{ missing: BugSection[]; byAi: boolean } | null>(null)
+  // A mensagem fica até a seção ser preenchida, e diz só o que ainda falta.
+  const missing = asked ? missingSections(text.description, asked.missing) : NO_SECTIONS
   const [previous, setPrevious] = useState<BugText | null>(null)
   const [busy, setBusy] = useState<'ia' | 'salvar' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -31,13 +54,45 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
   // A severidade também muda no alto do detalhe e na seleção: o formulário acompanha, sem perder o texto.
   useEffect(() => setText((now) => ({ ...now, severity: initial.severity })), [initial.severity])
   // O texto é salvo sem espaços nas pontas.
-  const changed = (['title', 'description', 'severity'] as const).some((key) => text[key].trim() !== initial[key].trim())
+  const changed = text.severity !== initial.severity || (['title', 'description'] as const).some((key) => ![initial[key].trim(), opening[key].trim()].includes(text[key].trim()))
   useEffect(() => {
     if (!saved) return
     // Sair no meio de um pedido perderia a resposta da IA.
     setUnsaved(changed || busy === 'ia' ? 'o bug' : null)
   }, [changed, busy])
   useEffect(() => () => void (saved && setUnsaved(null)), [])
+
+  useEffect(() => {
+    if (!start) return
+    const field = title.current
+    field?.focus()
+    field?.setSelectionRange(field.value.length, field.value.length)
+  }, [])
+  useEffect(() => {
+    const field = description.current
+    if (!cursor || !field) return
+    field.focus()
+    field.setSelectionRange(cursor.at, cursor.at)
+    // Em uma janela baixa, o aviso ficaria atrás do botão de salvar.
+    document.getElementById(`${help}-falta`)?.scrollIntoView({ block: 'nearest' })
+  }, [cursor])
+
+  /** Diz o que falta e leva ao campo, sem perder o que foi escrito. */
+  const incomplete = (now: BugText, byAi = false): boolean => {
+    if (!template) return false
+    if (onlyStart(start, now.title)) {
+      setTitleError(titleText(start))
+      title.current?.focus()
+      return true
+    }
+    const left = missingSections(now.description, sections)
+    if (!left.length) return false
+    const { text: next, at } = readyToFill(now.description, sections)
+    setText({ ...now, description: next })
+    setAsked({ missing: left, byAi })
+    setCursor({ at })
+    return true
+  }
 
   const during = async (kind: 'ia' | 'salvar', work: () => Promise<unknown>) => {
     setBusy(kind)
@@ -51,11 +106,25 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
     }
   }
   const organize = async () => {
-    const answer = await ask([text.title, text.description].filter(Boolean).join('\n\n'), picked ?? undefined)
+    // Títulos sem texto e o começo do modelo não dizem nada à IA.
+    const answer = await ask([onlyStart(start, text.title) ? '' : text.title, template ? withoutBlank(text.description) : text.description].filter(Boolean).join('\n\n'), picked ?? undefined)
     setPicked(null)
     setPrevious(text)
     setText(answer)
+    setTitleError('')
+    setAsked(null)
     return answer
+  }
+
+  const createWithAi = async () => {
+    let answer: BugText | null = null
+    await during('ia', async () => {
+      const found = await organize()
+      // Um relato incompleto fica no formulário, para a pessoa terminar.
+      if (template && (onlyStart(start, found.title) || missingSections(found.description, sections).length)) answer = found
+      else await submit(found)
+    })
+    if (answer) incomplete(answer, true)
   }
 
   return (
@@ -63,14 +132,29 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
       className="bug-form"
       onSubmit={(event) => {
         event.preventDefault()
-        void during('salvar', () => submit(text))
+        if (!incomplete(text)) void during('salvar', () => submit(text))
       }}
     >
       <fieldset disabled={busy !== null}>
         <label>
           Título
-          <input value={text.title} required onChange={({ target }) => setText({ ...text, title: target.value })} />
+          <input
+            ref={title}
+            value={text.title}
+            required
+            aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? `${help}-titulo` : undefined}
+            onChange={({ target }) => {
+              setText({ ...text, title: target.value })
+              if (!onlyStart(start, target.value)) setTitleError('')
+            }}
+          />
         </label>
+        {titleError && (
+          <p className="error-text" id={`${help}-titulo`} role="alert">
+            {titleError}
+          </p>
+        )}
         <label>
           Severidade
           <select value={text.severity} onChange={({ target }) => setText({ ...text, severity: target.value as BugText['severity'] })}>
@@ -84,12 +168,25 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
         <label>
           Descrição
           <textarea
+            ref={description}
             rows={9}
+            aria-invalid={missing.length ? true : undefined}
+            aria-describedby={[missing.length && `${help}-falta`, sections.length && `${help}-secoes`].filter(Boolean).join(' ') || undefined}
             placeholder="O que aconteceu e o que você esperava? Uma frase já ajuda a IA."
             value={text.description}
             onChange={({ target }) => setText({ ...text, description: target.value })}
           />
         </label>
+        {missing.length > 0 && (
+          <p className="error-text" id={`${help}-falta`} role="alert">
+            {asked!.byAi ? `A IA não preencheu ${joinNames(missing)}. Complete e salve.` : fillText(missing)}
+          </p>
+        )}
+        {sections.length > 0 && (
+          <p className="hint" id={`${help}-secoes`}>
+            {sections.length === 1 ? 'Obrigatória' : 'Obrigatórias'}: {joinNames(sections)}.
+          </p>
+        )}
         <div className={saved ? 'dock' : 'flow'}>
           <AiSelect label="IA" value={ai} ideOnly={settings.ideOnly} onChange={setPicked} />
           <div className="row wrap">
@@ -98,7 +195,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
               {busy === 'ia' ? `Aguardando ${aiName(ai)}` : 'Organizar com IA'}
             </button>
             {createLabel && (
-              <button type="button" onClick={() => during('ia', async () => submit(await organize()))}>
+              <button type="button" onClick={() => void createWithAi()}>
                 {createLabel}
               </button>
             )}

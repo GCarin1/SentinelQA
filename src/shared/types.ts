@@ -1,3 +1,4 @@
+import type { BugSection } from './bug-template'
 import { DEFAULT_PREFERENCES, type NetworkCondition, type Preferences } from './preferences'
 import type { NoticeTarget } from './notices'
 import type { Cleaned, CleanupPreview, StorageKind, StorageView, UnusedSecret } from './storage'
@@ -203,6 +204,8 @@ export interface BugOrigin {
 
 export interface Bug extends BugText {
   id: number
+  /** Seções exigidas que o agente ou a IDE deixou vazias ao relatar. */
+  missing?: BugSection[]
   status: BugStatus
   /** Execução de agente que encontrou o bug, ou null. */
   origin: BugOrigin | null

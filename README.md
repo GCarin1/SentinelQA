@@ -8,7 +8,7 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Relato de interface:** clique em um elemento e o bug nasce com seletor, dimensões, estilos e capturas de tela.
 - **Relato de API:** escolha uma requisição e o bug nasce com método, URL, status, cabeçalhos, corpo e resposta.
 - **A IA que você já tem:** assinatura Claude ou Cursor, agente da IDE, chave de API ou modelo local.
-- **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar.
+- **Mascaramento opcional** de senhas, tokens e dados pessoais ao enviar à IA e ao exportar. Em **Configurações > Privacidade**, acrescente outros campos, como matrícula, e experimente antes de salvar.
 - **Agentes de IA:** peça em português e veja o agente operar o navegador, criar testes, explorar o sistema e relatar bugs. Até seis ao mesmo tempo, cada um no próprio navegador, viewport e monitor, e você orienta cada um enquanto ele trabalha. Para cada agente, escolha a IA e a duração, acompanhe as rodadas e use **Concluir agora** quando já bastar.
 - **Fundamentos de teste incluídos:** o agente já conhece as técnicas do ISTQB para teste funcional, exploratório, negativo, de front, de back, de integração e automação. Você descreve a tarefa, e ele escolhe os cenários pelo risco.
 - **Automação sem repetição:** passos que se repetem viram fluxos, que os próximos testes reutilizam.
@@ -397,6 +397,10 @@ O trabalho acontece em janelas novas. O SentinelQA não se conecta às outras ab
 
 Conferido com Chromium no Linux. Falta conferir no Edge, no Windows, no Mac e em uma máquina gerenciada pela empresa.
 
+## Usar um modelo de relato
+
+Em **Configurações > Bugs**, defina a severidade inicial, as seções obrigatórias e o começo do título, como `[{ambiente}]`. Um relato novo já abre preenchido e só é salvo com as seções escritas. Os do agente e da IDE são salvos mesmo incompletos e mostram o que falta.
+
 ## Exportar bugs
 
 Configure cada destino uma vez em **Configurações** e envie pela página **Bugs**. O SentinelQA só cria o item: mudanças de status feitas lá não voltam.
@@ -443,7 +447,7 @@ Em **Configurações > Aparência**, escolha o tamanho do texto (Normal, Grande 
 
 ## Levar o perfil para outro computador
 
-Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste, endereços de servidores de IA e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados.
+Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste, endereços de servidores de IA e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados. Importar só acrescenta campos à sua lista de mascaramento, nunca tira.
 
 ## Desenvolver
 

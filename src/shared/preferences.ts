@@ -1,4 +1,6 @@
 import { checkSites, checkWords } from './agent-limits'
+import { checkBugTemplate, type BugTemplate } from './bug-template'
+import { checkMaskFields } from './mask-fields'
 import { cleanShortcuts } from './shortcuts'
 import { parseTags } from './tags'
 import { checkTaskModels, USUAL_MODELS, type TaskModels } from './task-models'
@@ -80,6 +82,9 @@ export interface Preferences {
   goals: Goals
   /** IA de cada tarefa. */
   taskModels: TaskModels
+  bugTemplate: BugTemplate
+  /** Outros nomes de campo a mascarar. */
+  maskFields: string[]
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -99,6 +104,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   testStyle: { keywords: 'pt', tags: [], nameRule: '' },
   goals: { pass: null, unstable: null },
   taskModels: USUAL_MODELS,
+  bugTemplate: { severity: 'media', sections: [], title: '' },
+  maskFields: [],
 }
 
 /** Só valem neste computador: não vão no perfil nem são trocadas por um. */
@@ -153,6 +160,8 @@ export const PREFERENCE_CHECKS: { [K in keyof Preferences]: (value: Preferences[
     return { pass, unstable }
   },
   taskModels: checkTaskModels,
+  bugTemplate: (value) => checkBugTemplate(value),
+  maskFields: (value) => checkMaskFields(value),
 }
 export const PREFERENCE_KEYS = Object.keys(DEFAULT_PREFERENCES) as (keyof Preferences)[]
 

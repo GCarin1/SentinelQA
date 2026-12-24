@@ -18,7 +18,8 @@ import { SCREENS, type Screen } from './focus'
 export interface AgentBug {
   title: string
   description: string
-  severity: Severity
+  /** Nulo quando a IA não disse uma que existe. */
+  severity: Severity | null
   requestId: number | null
   /** Defeito de tela: o número do elemento na lista ou o texto que aparece nele. */
   place: number | string | null
@@ -224,6 +225,8 @@ export interface PromptInput extends References {
   data?: string[]
   /** Como a pessoa quer o nome de cada cenário. */
   nameRule?: string
+  /** Modelo do relato de bug. */
+  reportRule?: string
   history: string[]
   page: PageSnapshot | null
   failures: NetworkEntry[]
@@ -247,7 +250,7 @@ export interface AgentPrompt {
 }
 
 /** Os blocos deste pedido que o conteúdo da página também não pode fechar. */
-const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|regra_do_nome|duvidas_abertas|foco)\b)/gi
+const OWN_BLOCKS = /<(?=\s*\/?\s*(?:contexto|metodos_existentes|testes_existentes|testes_relacionados|aprendizados|dados_do_ambiente|regra_do_nome|modelo_do_relato|duvidas_abertas|foco)\b)/gi
 
 type Clean = (text: string) => string
 const cleaner = (mask: boolean): Clean => (text) => inBlock(mask ? maskText(text) : text).replace(OWN_BLOCKS, '&lt;')
@@ -339,7 +342,7 @@ ${input.context || 'O usuário não deu mais contexto.'}
 
 <dados_do_ambiente>
 ${clean((input.data ?? []).join('\n')) || 'Nenhum.'}
-</dados_do_ambiente>${input.nameRule ? `\n\n<regra_do_nome>\nO nome de cada cenário, em "cenario", segue esta regra: ${clean(input.nameRule)}\n</regra_do_nome>` : ''}`
+</dados_do_ambiente>${input.nameRule ? `\n\n<regra_do_nome>\nO nome de cada cenário, em "cenario", segue esta regra: ${clean(input.nameRule)}\n</regra_do_nome>` : ''}${input.reportRule ? `\n\n<modelo_do_relato>\n${clean(input.reportRule)}\n</modelo_do_relato>` : ''}`
   // As marcas dos blocos, os avisos de corte e a linha final.
   const focus = clean(input.focus ?? '')
   const free = total - rules.length - asked.length - focus.length - 1_800
@@ -525,7 +528,7 @@ export function parseTurn(answer: string): AgentTurn {
         {
           title,
           description: text(bug['descricao']).trim(),
-          severity: SEVERITIES.includes(severity) ? severity : 'media',
+          severity: SEVERITIES.includes(severity) ? severity : null,
           requestId: typeof bug['requisicao'] === 'number' ? bug['requisicao'] : null,
           place: parsePlace(bug['elemento']),
         },

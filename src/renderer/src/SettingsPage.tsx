@@ -28,8 +28,10 @@ import { canLeave } from './unsaved'
 import { foldName } from '../../shared/suites'
 import type { BlockProps, SearchItem, SettingsSection } from './settings/common'
 import { AgentLimitsBlock, limitsItems } from './settings/AgentLimitsBlock'
+import { BugTemplateBlock, bugTemplateItems } from './settings/BugTemplateBlock'
 import { DiagnosticBlock, diagnosticItems } from './settings/DiagnosticBlock'
 import { GoalsBlock, goalsItems } from './settings/GoalsBlock'
+import { MaskBlock, maskItems } from './settings/MaskBlock'
 import { NoticesBlock, noticesItems } from './settings/NoticesBlock'
 import { RunBlock, runItems } from './settings/RunBlock'
 import { ShortcutsBlock, shortcutsItems } from './settings/ShortcutsBlock'
@@ -70,7 +72,7 @@ const GROUPS: { title: string; sections: { id: SettingsSection; label: string; I
     title: 'Testes e bugs',
     sections: [
       { id: 'testes', label: 'Testes', Icon: ListChecks, items: [...runItems, ...goalsItems, ...styleItems, { id: '', label: 'Ambientes de teste', words: 'homologação produção endereço site dados senha' }] },
-      { id: 'bugs', label: 'Bugs', Icon: Bug, items: [{ id: '', label: 'Exportação de bugs', words: 'jira businessmap obsidian markdown' }] },
+      { id: 'bugs', label: 'Bugs', Icon: Bug, items: [...bugTemplateItems, { id: '', label: 'Exportação de bugs', words: 'jira businessmap obsidian markdown' }] },
     ],
   },
   {
@@ -84,7 +86,7 @@ const GROUPS: { title: string; sections: { id: SettingsSection; label: string; I
   {
     title: 'Dados',
     sections: [
-      { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck, items: [{ id: 'mascarar', label: 'Mascarar dados sensíveis', words: 'lgpd senha cpf token esconder' }] },
+      { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck, items: [{ id: 'mascarar', label: 'Mascarar dados sensíveis', words: 'lgpd senha cpf token esconder' }, ...maskItems] },
       { id: 'armazenamento', label: 'Armazenamento', Icon: HardDrive, items: storageItems },
       { id: 'perfil', label: 'Perfil', Icon: UserRound, items: [{ id: '', label: 'Exportar e importar perfil', words: 'backup cópia arquivo levar' }] },
     ],
@@ -382,6 +384,7 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
             reloadKeys={loadKeys}
             reloadSettings={reload}
             notify={notify}
+            before={<BugTemplateBlock {...block} />}
           />
         )}
         {section === 'privacidade' && (
@@ -392,9 +395,10 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
               Mascarar dados sensíveis ao enviar à IA e ao exportar
             </label>
             <p className="hint">
-              Cobre senhas, tokens, cookies, e-mails, CPF, CNPJ e cartões reconhecidos no texto. As capturas de tela não são enviadas à IA,
+              Cobre senhas, tokens, cookies, e-mails, CPF, CNPJ, cartões e celulares com DDD reconhecidos no texto. As capturas de tela não são enviadas à IA,
               mas são exportadas sem alteração. Os bugs salvos neste computador guardam os dados originais.
             </p>
+            <MaskBlock {...block} />
           </section>
         )}
         {section === 'perfil' && (

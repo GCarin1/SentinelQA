@@ -44,6 +44,7 @@ import { ShortcutsPanel } from './ShortcutsPanel'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
 import { pausePreview, setTheme } from './theme'
+import { setMaskFields } from '../../shared/mask-fields'
 import { canClose, canLeave, setPending, setUnsaved } from './unsaved'
 import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
@@ -95,6 +96,7 @@ export function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [ready, setReady] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
+  useMemo(() => setMaskFields(settings.maskFields), [settings.maskFields])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [openBug, setOpenBug] = useState<number | null>(null)
   /** Execução de agente cujos bugs a pessoa pediu para ver. */

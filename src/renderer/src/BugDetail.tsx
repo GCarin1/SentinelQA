@@ -1,5 +1,6 @@
 import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Smartphone, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { joinNames } from '../../shared/bug-template'
 import { apiOf, originText, placeOf } from '../../shared/bug-list'
 import { placeOf as whereRan } from '../../shared/browsers'
 import { NETWORK_PHRASE } from '../../shared/condition'
@@ -83,6 +84,9 @@ export function BugDetail({
 }: Props) {
   const tip = useTip()
   const [editing, setEditing] = useState(false)
+  /** A edição foi aberta para preencher o que o agente deixou vazio. */
+  const [completing, setCompleting] = useState(false)
+  const { missing = [] } = bug
   const { evidence } = bug
   const { app } = evidence
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -204,7 +208,7 @@ export function BugDetail({
           )}
           <button
             aria-pressed={editing}
-            onClick={() => (editing ? void canLeave().then((yes) => yes && setEditing(false)) : setEditing(true))}
+            onClick={() => (editing ? void canLeave().then((yes) => yes && setEditing(false)) : (setCompleting(false), setEditing(true)))}
           >
             <Pencil size={14} aria-hidden /> {editing ? 'Voltar à leitura' : 'Editar'}
           </button>
@@ -288,6 +292,7 @@ export function BugDetail({
           save={save}
           ask={(note, ai) => sentinel.askBug(bug.id, note, ai)}
           saved
+          complete={completing ? missing : undefined}
           submit={async ({ title, description, severity }) => {
             await sentinel.updateBug(bug.id, { title, description, severity })
             setEditing(false)
@@ -298,6 +303,20 @@ export function BugDetail({
         />
       ) : (
         <section aria-label="Descrição">
+          {missing.length > 0 && (
+            <div className="note warn unfinished">
+              <Pencil size={16} aria-hidden />
+              <p>O agente não preencheu {joinNames(missing)}.</p>
+              <button
+                onClick={() => {
+                  setCompleting(true)
+                  setEditing(true)
+                }}
+              >
+                Completar
+              </button>
+            </div>
+          )}
           {bug.description.trim() ? (
             <Prose text={bug.description} />
           ) : (

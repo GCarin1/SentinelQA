@@ -1,3 +1,4 @@
+import { joinNames } from '../../shared/bug-template'
 import { passedOnRetry } from '../../shared/history'
 import { charsFor } from '../../shared/budget'
 import { fitReferences, parsePlace } from '../agents/protocol'
@@ -78,7 +79,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
     },
     consultar_especificacoes(args) {
       const known = automation.known(String(args['assunto'] ?? ''), [])
-      const rest = `Dados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean((known.data ?? []).join('\n')) || 'Nenhum.'}${known.nameRule ? `\n\nRegra para o nome de cada cenário: ${clean(known.nameRule)}` : ''}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
+      const rest = `Dados do ambiente de teste. Para usar um deles, escreva o nome entre os sinais no valor da ação. Preencha e crie registros com o que você já tem, sem pedir permissão, e não apague o que você não criou:\n${clean((known.data ?? []).join('\n')) || 'Nenhum.'}${known.nameRule ? `\n\nRegra para o nome de cada cenário: ${clean(known.nameRule)}` : ''}${known.reportRule ? `\n\nModelo do relato de bug:\n${clean(known.reportRule)}` : ''}\n\nPráticas de teste:\n${TESTING_KNOWLEDGE}`
       const room = charsFor(store.settings().contextLimits.remote) - rest.length - 1_800
       const blocks = fitReferences(known, room, known.mask).map(({ tag, text }) => `${TITLES[tag]}:\n${text}`)
       return [...blocks, rest].join('\n\n')
@@ -141,7 +142,8 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       const id = await running().report(bugText(args), request, parsePlace(args['elemento']))
       if (id === null) return 'Este defeito já foi relatado.'
       events.bugChanged(id)
-      return `Bug ${id} criado.`
+      const { missing = [] } = store.bug(id)
+      return `Bug ${id} criado.${missing.length ? ` Faltou preencher: ${joinNames(missing)}. Complete com atualizar_bug.` : ''}`
     },
     atualizar_bug(args) {
       const { id } = store.updateBug(integer(args, 'id'), bugText(args))

@@ -1,3 +1,5 @@
+import { BUG_SECTIONS } from '../shared/bug-template'
+import { joinMaskFields } from '../shared/mask-fields'
 import { LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
 import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
@@ -177,7 +179,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       const bugs = new Set(store.bugs().map(({ createdAt }) => createdAt))
       for (const bug of profile.bugs) {
         if (bugs.has(bug.createdAt)) continue
-        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, { createdAt: bug.createdAt, origin: bug.origin, unseen: false })
+        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, { createdAt: bug.createdAt, origin: bug.origin, unseen: false, ...(bug.missing && { missing: bug.missing }) })
         added.push(id)
         for (const link of bug.links) store.addLink(id, link)
         store.setBugStatus(id, bug.status)
@@ -211,6 +213,8 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     if (allThemes.length < MAX_THEMES && !myThemes.some(({ id }) => id === item.id))
       allThemes.push({ ...item, name: freeName(item.name.trim(), [...THEMES, ...allThemes].map(({ name }) => name), 60) })
   }
+  // Um arquivo só acrescenta campos: trocar a lista deixaria de cobrir o que já era coberto aqui.
+  if (settings.maskFields) settings.maskFields = joinMaskFields(store.settings().maskFields, settings.maskFields)
   if (allThemes.length > myThemes.length) store.saveSettings({ themes: checkThemes(allThemes) })
   // O tema escolhido no arquivo pode não ter cabido.
   if (themes.some(({ id }) => id === settings.theme) && !allThemes.some(({ id }) => id === settings.theme)) delete settings.theme
@@ -312,6 +316,8 @@ const bug = object({
   // Ausente em perfis de versões anteriores.
   origin: (value, where) => (value === undefined ? null : nullable(object({ run: string, name: string }))(value, where)),
   evidence,
+  // Ausente em perfis de versões anteriores.
+  missing: optional(array(oneOf(BUG_SECTIONS))),
   images: array(object({ name: matching(/^[\w-]+\.png$/), label: string })),
   links: array(object({ target: oneOf(['jira', 'businessmap']), label: string, url: webUrl, createdAt: date })),
   createdAt: date,
@@ -372,6 +378,8 @@ function readSettings(value: unknown): Partial<Settings> {
   // As que só valem neste computador ficam como estão, mesmo que o arquivo as traga.
   for (const key of PREFERENCE_KEYS)
     if (!LOCAL_PREFERENCES.some((name) => name === key)) Object.assign(checks, { [key]: (item: unknown) => (PREFERENCE_CHECKS[key] as (value: unknown) => unknown)(item) })
+  // Um campo que não serve não derruba os outros da lista.
+  checks.maskFields = (item, where) => joinMaskFields([], array(string)(item, where))
   const settings: Record<string, unknown> = {}
   for (const [key, check] of Object.entries(checks)) {
     try {

@@ -26,7 +26,9 @@ import { helperFiles, lacksFiles, REINSTALL } from './installed'
 import { createApiConnectors } from './agents/api'
 import { selectAi } from './agents/task-ai'
 import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
-import { organize } from './agents/organize'
+import { titleValues } from '../shared/bug-place'
+import { checkReport, titleStart } from '../shared/bug-template'
+import { organize, type ReportModel } from './agents/organize'
 import { Automation, pageOnly } from './automation'
 import { SiteBrowser } from './browsers/embedded'
 import { downloadBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
@@ -464,7 +466,13 @@ async function createWindow(): Promise<void> {
       return nativeImage.createFromBitmap(data, size).toJPEG(80)
     })
   }
-  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice): Promise<BugText> => {
+  /** Modelo de um relato novo, com o começo do título já preenchido. */
+  const modelOf = (evidence: Draft['evidence']): ReportModel => {
+    const settings = store.settings()
+    const { severity, sections, title } = settings.bugTemplate
+    return { severity, sections, start: titleStart(title, titleValues(evidence, settings, store.project?.content.name ?? '')) }
+  }
+  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice, template?: ReportModel): Promise<BugText> => {
     const { connector, model } = selected(await automation.readyAi('bug', ai))
     automation.spending.check(connector)
     const started = Date.now()
@@ -486,7 +494,7 @@ async function createWindow(): Promise<void> {
         actions: [],
       })
     try {
-      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask, store.settings().contextLimits)
+      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask, store.settings().contextLimits, template)
       record(null, answer)
       return text
     } catch (error) {
@@ -835,7 +843,10 @@ async function createWindow(): Promise<void> {
     },
     saveTest: async (form) => automation.saveTest(form, browser.viewport),
     async saveBug(draftId, text) {
-      const bug = store.addBug(draftById(draftId), checkText(text))
+      const draft = draftById(draftId)
+      const { start, sections } = modelOf(draft.evidence)
+      checkReport(text, start, sections)
+      const bug = store.addBug(draft, checkText(text))
       drafts.delete(draftId)
       return bug
     },
@@ -955,7 +966,11 @@ async function createWindow(): Promise<void> {
       browser.setViewport(viewport)
       return summary
     },
-    askDraft: (draftId, note, ai) => ask(note, draftById(draftId).evidence, ai),
+    async askDraft(draftId, note, ai) {
+      const { evidence, severity } = draftById(draftId)
+      const model = modelOf(evidence)
+      return ask(note, evidence, ai, { ...model, severity: severity ?? model.severity })
+    },
     askBug: (id, note, ai) => ask(note, store.bug(id).evidence, ai),
     browsers: async () => listBrowsers(),
     browserProfiles: async () => profiles.state,

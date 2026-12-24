@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { SecretId } from '../../shared/connectors'
 import { TRACKER_NAME, type BoardPlaces, type TrackerId } from '../../shared/trackers'
 import type { ModelOption, Settings } from '../../shared/types'
@@ -15,6 +15,8 @@ interface Props {
   reloadKeys: () => Promise<unknown>
   reloadSettings: () => Promise<unknown>
   notify: (notice: Notice | null) => void
+  /** O que vem antes da exportação. */
+  before?: ReactNode
 }
 
 export function TrackerSettings(props: Props) {
@@ -22,6 +24,7 @@ export function TrackerSettings(props: Props) {
   return (
     <section className="wide">
       <h2>Bugs</h2>
+      {props.before}
       <h3>Exportação de bugs</h3>
       <p className="hint">Os tokens ficam criptografados pelo sistema operacional e são apagados se o site ou a conta mudar.</p>
       <div className="cards">

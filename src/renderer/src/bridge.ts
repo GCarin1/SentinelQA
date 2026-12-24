@@ -18,6 +18,13 @@ export function useEvent<K extends keyof Events>(event: K, initial: Events[K] | 
   return value
 }
 
+/** O estado de agora, para quem precisa dele já na primeira vez em que aparece. */
+export function latestOf<K extends keyof Events>(event: K): Events[K] | null {
+  let found: Events[K] | null = null
+  sentinel.on(event, (payload) => void (found = payload))()
+  return found
+}
+
 /** O Electron prefixa os erros do processo principal com detalhes que não ajudam o usuário. */
 export function messageOf(error: unknown): string {
   return String(error instanceof Error ? error.message : error).replace(

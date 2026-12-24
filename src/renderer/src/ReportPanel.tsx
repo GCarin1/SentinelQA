@@ -1,7 +1,9 @@
 import { PenLine, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { titleValues } from '../../shared/bug-place'
+import { titleStart } from '../../shared/bug-template'
 import type { Bug, Draft, Settings } from '../../shared/types'
-import { sentinel } from './bridge'
+import { latestOf, sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
 import { ImageEditor } from './ImageEditor'
 import { Zoom } from './ui/Zoom'
@@ -23,6 +25,12 @@ interface Props {
 
 export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChange, onMarking, zoom = false, children }: Props) {
   const [marking, setMarking] = useState<Draft['images'][number] | null>(null)
+  // O relato aberto fica com o modelo que tinha, mesmo que as configurações mudem.
+  const [template] = useState(() => ({
+    start: titleStart(settings.bugTemplate.title, titleValues(draft.evidence, settings, latestOf('project')?.name ?? '')),
+    sections: settings.bugTemplate.sections,
+    severity: settings.bugTemplate.severity,
+  }))
   const mark = (image: typeof marking) => {
     setMarking(image)
     onMarking?.(image !== null)
@@ -52,7 +60,8 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
       {draft.evidence.app?.notice && <p className="warning-text">{draft.evidence.app.notice}</p>}
       {children}
       <BugForm
-        initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? 'media' }}
+        initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? template.severity }}
+        template={template}
         settings={settings}
         save={save}
         ask={(note, ai) => sentinel.askDraft(draft.id, note, ai)}

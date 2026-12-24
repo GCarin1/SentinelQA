@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cleanApp } from '../shared/app-bug'
+import { titleValues } from '../shared/bug-place'
+import { missingSections, reportRule, titleStart, withStart } from '../shared/bug-template'
 import { MASK, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
@@ -1468,7 +1470,7 @@ export class Automation {
 
   /** O que a IA precisa saber e que não depende da página. O montador escolhe o que cabe. */
   known(goal: string, docs: number[], hosts = new Set<string>(), app: string | null = null): Omit<PromptInput, 'app' | 'mode' | 'context' | 'site' | 'history' | 'page' | 'failures' | 'consoleErrors' | 'turnsLeft' | 'limit'> {
-    const { mask, testStyle } = this.store.settings()
+    const { mask, testStyle, bugTemplate } = this.store.settings()
     const all = this.store.knowledge()
     const chosen = all.filter(({ id }) => docs.includes(id))
     const { tests, methods } = this.reusable(app)
@@ -1483,6 +1485,7 @@ export class Automation {
       lessons: this.store.lessons.list(),
       data: this.environmentData(),
       nameRule: testStyle.nameRule,
+      reportRule: reportRule(bugTemplate),
       mask,
     }
   }
@@ -1934,7 +1937,7 @@ export class Automation {
     }
   }
 
-  private async reportBug({ session, port, history, steps, start }: Context, text: BugText, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
+  private async reportBug({ session, port, history, steps, start }: Context, text: Omit<BugText, 'severity'> & { severity: BugText['severity'] | null }, requestId: number | null, place: string[] | string | undefined): Promise<number | null> {
     if (history.includes(`Defeito relatado: ${text.title}`)) return null
     const known = requestId !== null && port.detail(requestId) ? requestId : undefined
     const { title, description, severity } = text
@@ -1942,7 +1945,15 @@ export class Automation {
     const { app } = draft.evidence
     // Os passos dizem "a senha de teste", mas a tela e o registro do fechamento podem repetir o que foi digitado.
     if (app) draft.evidence.app = cleanApp({ ...app, steps: gherkinLines(steps.slice(start)) }, this.withoutSecrets(steps))
-    const bug = this.store.addBug(draft, { title, description, severity }, { origin: { run: session.run, name: session.state.title } })
+    // Um relato incompleto é salvo: perder o defeito seria pior. O bug diz o que falta.
+    const settings = this.store.settings()
+    const { bugTemplate: model } = settings
+    const prefix = titleStart(model.title, titleValues(draft.evidence, settings, this.store.project?.content.name ?? ''))
+    const bug = this.store.addBug(
+      draft,
+      { title: withStart(prefix, title), description, severity: severity ?? model.severity },
+      { origin: { run: session.run, name: session.state.title }, missing: missingSections(description, model.sections) },
+    )
     history.push(`Defeito relatado: ${title}`)
     this.patch(session, { bugs: session.state.bugs + 1 })
     this.add(session, 'mensagem', `Bug ${bug.id} criado: ${bug.title}`)
