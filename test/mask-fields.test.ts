@@ -11,6 +11,9 @@ import { bugReport } from '../src/shared/markdown'
 import { MASK, maskBody, maskEvidence, maskHeaders, maskRequest, maskText } from '../src/shared/mask'
 import { checkMaskFields, MAX_MASK_FIELDS, setMaskFields, withMaskFields } from '../src/shared/mask-fields'
 import { batchNotice } from '../src/shared/notices'
+import { testReport } from '../src/shared/report'
+import { isCpf } from '../src/shared/documents'
+import type { TestCase } from '../src/shared/steps'
 import { evidence } from './fixtures'
 
 const newStore = () => new Store(mkdtempSync(join(tmpdir(), 'mascara-')))
@@ -183,4 +186,45 @@ it('importar um perfil só acrescenta campos', () => {
   expect(read().maskFields).toEqual(mine)
   source.close()
   target.close()
+})
+
+it('a coluna de uma tabela com o nome só no cabeçalho sai coberta, também no relatório', () => {
+  setMaskFields(['matrícula'])
+  expect(maskText(`Exemplos:\n  | nome | matricula |\n  | Ana | ${VALUE} |\n  | Bia | ${VALUE} |\nEntão vejo "Ana"`)).toBe(`Exemplos:\n  | nome | matricula |\n  | Ana | ${MASK} |\n  | Bia | ${MASK} |\nEntão vejo "Ana"`)
+  expect(maskText('| matricula | nota |\n|---|---|')).toBe('| matricula | nota |\n|---|---|')
+  const test = { id: 1, feature: 'Escola', name: 'Buscar', viewport: null, lastRun: null, steps: [{ action: 'ver-texto', value: '<matricula>' }], examples: { columns: ['nome', 'matricula'], rows: [['Ana', VALUE]] } } as unknown as TestCase
+  expect(testReport([test], true)).toContain(`<td>Ana</td><td>${MASK}</td>`)
+  expect(testReport([test], false)).toContain(VALUE)
+})
+
+it('cobre o valor em uma frase, com separadores e com o nome em outro par', () => {
+  setMaskFields(['matrícula', 'apelido'])
+  for (const text of [`A matrícula é ${VALUE}`, `{"value":"${VALUE}","name":"matricula"} enviado`, `{\\"valor\\":\\"${VALUE}\\",\\"campo\\":\\"matricula\\"}`, `name=matricula&value=${VALUE}`, `x=1&value=${VALUE}&name=matr%C3%ADcula`]) expect(maskText(text), text).not.toContain(VALUE)
+  for (const text of ['apelido: Ana;Segredo', 'apelido: Ana & Segredo', 'apelido=Ana|Segredo']) expect(maskText(text), text).not.toContain('Segredo')
+  expect(maskText('apelido=Ana; tela=login')).toBe(`apelido=${MASK}; tela=login`)
+  expect(maskText('apelido=; tela=login')).toBe('apelido=; tela=login')
+})
+
+it('o nome não vale montado com duas palavras nem, se é curto, no meio de outra', () => {
+  setMaskFields(['rota', 'cor', 'matrícula'])
+  for (const text of ['erro tamanho: 123456', 'código do socorro: 4411']) expect(maskText(text)).toBe(text)
+  for (const text of [`numRota: ${VALUE}`, `num_rota=${VALUE}`, `codmatriculaaluno=${VALUE}`, `Rota: ${VALUE}`]) expect(maskText(text), text).not.toContain(VALUE)
+})
+
+it('onze dígitos depois de "pedido" ou "protocolo" continuam legíveis, e depois de "celular" não', () => {
+  const digits = `219${random(8)}`.replace(/^2190/, '2198')
+  const shown = isCpf(digits) ? expect.any(String) : expect.stringContaining(digits)
+  for (const text of [`Pedido ${digits}`, `/pedidos/${digits}/itens`, `protocolo nº ${digits}`, `"numero_pedido": "${digits}"`]) expect(maskText(text), text).toEqual(shown)
+  expect(maskBody(`{"pedido":"${digits}","contato":"${digits}"}`)).toContain(`"contato": "${MASK}"`)
+  expect(maskBody(`{"pedido":"${digits}"}`)).toEqual(shown)
+  for (const text of [`celular ${digits}`, `Fale com ${digits}`, `Pedido 21 9${digits.slice(3, 7)}-${digits.slice(7)}`]) expect(maskText(text), text).not.toContain(digits.slice(3, 7))
+})
+
+it('três dígitos depois de um cartão ficam, e um texto repetitivo não trava', () => {
+  expect(maskText(`pago ${card().replace(/(.{4})(?!$)/g, '$1 ')} 200`)).toMatch(/^pago \[mascarado\]( 200)?$/)
+  const plain = card('55').replace(/(.{4})(?!$)/g, '$1 ')
+  expect(maskText(`pago ${plain} 200`)).toBe(`pago ${MASK} 200`)
+  const started = performance.now()
+  maskText('celular'.repeat(30_000))
+  expect(performance.now() - started).toBeLessThan(3000)
 })

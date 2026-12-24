@@ -18,8 +18,9 @@ export function DiagnosticBlock({ notify }: BlockProps) {
       <p className="hint">Um arquivo de texto para enviar a quem dá suporte. Nada sai deste computador sem você mandar.</p>
       <button
         id="gerar-diagnostico"
-        disabled={working}
+        aria-disabled={working || undefined}
         onClick={() => {
+          if (working) return
           setWorking(true)
           setResult(null)
           void sentinel

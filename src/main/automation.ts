@@ -837,18 +837,16 @@ export class Automation {
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
   proposeRepair(id: number, ai?: AiChoice): Promise<Repair> {
     if (this.isApp(id)) return Promise.reject(new Error('A correção por IA ainda não funciona em testes de aplicativo.'))
-    let asking: AskModel
     // Recusado aqui, antes de abrir o navegador.
     try {
-      asking = this.model(ai ?? taskAi(this.store.settings(), 'corrigir'))
-      this.spending.check(asking.connector)
+      this.spending.check(this.model(ai ?? taskAi(this.store.settings(), 'corrigir')).connector)
     } catch (error) {
       return Promise.reject(error)
     }
-    const { connector, model } = asking
     return this.withTest(id, async (test, rounds, target, controller) => {
       const { signal } = controller
-      await this.readyAi('corrigir', ai)
+      // A IA conferida é a mesma que recebe o pedido, também se a escolha mudar agora.
+      const { connector, model } = this.model(await this.readyAi('corrigir', ai))
       if (signal.aborted) throw new Error(abortMessage(signal))
       const steps = rounds[test.lastRun?.failedExamples?.[0] ?? 0] ?? rounds[0]!
       const { failedStep, page } = await this.withBrowser(target, controller, async (port) => {
@@ -1261,6 +1259,7 @@ export class Automation {
     const history: string[] = []
     let failure: string | null = null
     let watching: NodeJS.Timeout | undefined
+    let shared: BrowserPort | undefined
     session.record = (message) => {
       session.record = undefined
       this.store.addRun({
@@ -1279,6 +1278,7 @@ export class Automation {
     try {
       const begin = (port: AgentPort, driver: AgentDriver, site: BrowserPort | null) => {
         const limiter = (session.limiter = driver.guard = this.limiter(site))
+        if (site) (shared = site).unseen = limiter.hides
         // A imagem segue a tela também enquanto a IA pensa. Com a pessoa digitando, ela para.
         watching = setInterval(() => !session.state.waiting && this.showPreview(session, port), PREVIEW_EVERY)
         return work({ session, limiter, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false, plan: [], entered: false, progress: new Progress() })
@@ -1302,6 +1302,8 @@ export class Automation {
       this.add(session, 'erro', failure)
     } finally {
       clearInterval(watching)
+      // O navegador embutido continua com a pessoa, que vê tudo.
+      if (shared) shared.unseen = null
       this.patch(session, { running: false })
       session.record?.(failure)
       if (!signal.aborted && !session.stopped) this.onEnded(session.state)

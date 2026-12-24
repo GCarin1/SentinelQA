@@ -160,7 +160,8 @@ export function StorageBlock({ settings, reload, notify, openPhone, busy }: Bloc
         label="Apagar sozinho o que tiver mais de"
         value={settings.cleanup}
         options={PERIODS}
-        disabled={busy || working}
+        disabled={busy}
+        waiting={working}
         change={(cleanup) => void schedule(cleanup).catch(fail)}
         hint="Vale para vídeos, telas das falhas e histórico, uma vez por dia. Testes, bugs e telas aprovadas nunca são apagados. Com menos de 180 dias, a Observabilidade perde a comparação de 90 dias com o período anterior."
       />

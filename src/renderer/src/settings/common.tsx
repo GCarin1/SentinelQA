@@ -34,7 +34,7 @@ export type SettingsSection =
   | 'privacidade' | 'armazenamento' | 'perfil' | 'novidades' | 'sobre'
 
 /** Lista de escolhas prontas, que vale na hora. */
-export function SelectSetting<T extends string | number>({ id, label, value, options, change, hint, disabled }: {
+export function SelectSetting<T extends string | number>({ id, label, value, options, change, hint, disabled, waiting }: {
   id: string
   label: string
   value: T
@@ -42,6 +42,8 @@ export function SelectSetting<T extends string | number>({ id, label, value, opt
   change: (value: T) => void
   hint?: ReactNode
   disabled?: boolean
+  /** Por um instante não aceita outra escolha, e o foco do teclado continua aqui. */
+  waiting?: boolean
 }) {
   const help = useId()
   return (
@@ -52,8 +54,9 @@ export function SelectSetting<T extends string | number>({ id, label, value, opt
           id={id}
           value={String(value)}
           disabled={disabled}
+          aria-disabled={waiting || undefined}
           aria-describedby={hint ? help : undefined}
-          onChange={({ target }) => change(options[target.selectedIndex]!.value)}
+          onChange={({ target }) => !waiting && change(options[target.selectedIndex]!.value)}
         >
           {options.map((option) => (
             <option key={String(option.value)} value={String(option.value)}>

@@ -42,7 +42,7 @@ main > .toast { animation: none; }
 .start .link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .statusbar { display: flex; justify-content: space-between; gap: 12px; min-height: 26px; padding: 4px 12px; color: var(--muted); font-size: 12px; background: var(--panel); border-top: 1px solid var(--line); }
 
-.logs { position: relative; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.logs { container-type: inline-size; position: relative; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 /* Recolhido, o painel cede ao aviso uma faixa que o site não cobre. */
 .logs.closed { padding-bottom: var(--toast); }
 .resize { position: absolute; top: -4px; left: 0; right: 0; z-index: 1; height: 8px; cursor: ns-resize; touch-action: none; }
@@ -53,6 +53,21 @@ main > .toast { animation: none; }
 .logs header .icon { flex: none; margin-left: -8px; }
 .logs .tabs { flex: 0 1 auto; display: flex; gap: 14px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .logs .tabs .tab { flex: none; white-space: nowrap; }
+.condition { position: relative; flex: none; display: grid; place-items: center; }
+.condition svg { display: none; }
+/* Em painel estreito a lista vira um ícone: as abas precisam do espaço. */
+@container (max-width: 640px) {
+  .logs header { gap: 2px; padding: 0 4px 0 8px; }
+  .logs header .icon { width: 28px; margin-left: 0; }
+  .logs .tabs { gap: 6px; }
+  .logs .count.zero { display: none; }
+  .condition { width: 28px; height: 28px; border-radius: 7px; color: var(--muted); }
+  .condition.on { color: var(--warning); }
+  .condition svg { display: block; }
+  .condition select { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; opacity: 0; }
+  .condition:has(select:focus-visible) { outline: 2px solid var(--accent); }
+  .condition:has(select:not(:disabled):hover) { background: var(--raised); }
+}
 .tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 0 2px; min-height: 36px; color: var(--muted); }
 .tab:hover:not(:disabled) { background: none; color: var(--text); }
 .tab[aria-pressed='true'] { color: var(--text); background: none; border-color: var(--accent); }
@@ -390,6 +405,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .tiles > div { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .tiles dt { color: var(--muted); }
 .tiles dd { margin: 4px 0; font: 600 28px/1.2 var(--display); overflow-wrap: anywhere; }
+/* Um texto no lugar do número cabe inteiro na coluna. */
+.tiles dd.text { font-size: 20px; line-height: 34px; }
 .change { display: flex; align-items: flex-start; gap: 4px; margin-top: 8px; }
 .change svg { margin-top: 2px; }
 .charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 12px; }

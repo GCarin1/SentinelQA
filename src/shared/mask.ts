@@ -1,7 +1,7 @@
 import { cleanApp } from './app-bug'
 import { isCnpj, isCpf } from './documents'
 import { coverFields, isOwnField, MASK, valueEnd } from './mask-fields'
-import { coverCards, coverCellphones, isCard } from './personal-numbers'
+import { coverCards, coverCellphones, isCard, ORDER } from './personal-numbers'
 import type { AppEvidence, Evidence, NetworkDetail } from './types'
 
 export { MASK }
@@ -37,11 +37,12 @@ const PATTERNS: [RegExp, Replacement][] = [
   [/(?<![\w.%+-])[\w.%+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/g, MASK],
   [/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, MASK],
   [/\b[\dA-Z]{2}\.[\dA-Z]{3}\.[\dA-Z]{3}\/[\dA-Z]{4}-\d{2}\b/g, MASK],
-  [/\b(?:\d{4}[ -]){3}\d{4}(?:[ -]\d{3})?\b/g, MASK],
+  // Os três dígitos depois do cartão só fazem parte dele quando o número inteiro confere.
+  [/\b((?:\d{4}[ -]){3}\d{4})([ -]\d{3})?\b/g, (_all, card, tail) => (tail && !isCard((card! + tail).replace(/\D/g, '')) ? MASK + tail : MASK)],
   // CPF ou CNPJ sem pontuação: só quando os dígitos verificadores conferem, para não esconder outros números
   [/(?<!\d)(?:\d{14}|\d{11})(?!\d)/g, (digits) => (isCpf(digits) || isCnpj(digits) ? MASK : digits)],
   // Telefone fixo, ou sem DDD, ao lado do nome do campo. "No celular: a tela travou" não é um número.
-  [/((?:telefone|celular)[\w-]*(?: [\p{L}.º]{1,20}){0,2}(?:["']?\s*[=:]\s*["']?|", valor: |" com "))[+(\d][\d\s().+-]{5,30}\d/giu, `$1${MASK}`],
+  [/((?:telefone|celular)[\w-]{0,40}(?: [\p{L}.º]{1,20}){0,2}(?:["']?\s*[=:]\s*["']?|", valor: |" com "))[+(\d][\d\s().+-]{5,30}\d/giu, `$1${MASK}`],
   // "chave": "valor" em JSON cortado ou embutido em outro texto
   [new RegExp(`("[\\w-]*(?:${JSON_NAMES})[\\w-]*"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*`, 'gi'), `$1${MASK}`],
   // O mesmo, em JSON guardado dentro de um texto de outro JSON
@@ -97,6 +98,8 @@ function maskEncoded(value: string): string {
 
 function maskValue(value: unknown, key = ''): unknown {
   if (isSecret(key) && value !== null && value !== '') return MASK
+  // O nome do campo diz que o número é de um pedido, e não de um celular.
+  if (ORDER.test(key) && /^\d{11}$/.test(String(value))) return maskText(`pedido ${value}`) === `pedido ${value}` ? value : MASK
   if (typeof value === 'string') return maskText(value)
   if (typeof value === 'number') return Math.abs(value) >= 1e10 && maskText(String(value)) !== String(value) ? MASK : value
   if (Array.isArray(value)) return value.map((item) => maskValue(item))

@@ -238,8 +238,11 @@ export class Emulator {
     return false
   }
 
+  private offAt = 0
   /** Um emulador que ficou aberto de outra vez volta a ser nosso. */
   adopt(): void {
+    // Logo depois de desligar, o adb ainda pode mostrar o que já saiu.
+    if (Date.now() - this.offAt < 5000) return
     if (this.state.step === 'desligado' && !this.running) this.update({ step: 'ligado', problem: null })
   }
 
@@ -254,6 +257,7 @@ export class Emulator {
     const until = Date.now() + 60_000
     if (running) await Promise.race([running.exited, sleep(60_000, undefined, { ref: false })])
     else while (Date.now() < until && (await adb.devices().catch(() => [])).some(({ serial }) => serial === EMULATOR)) await sleep(500)
+    this.offAt = Date.now()
     if (this.state.step === 'desligando') this.update({ step: 'desligado' })
   }
 

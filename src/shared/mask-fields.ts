@@ -94,8 +94,30 @@ export function withMaskFields<T>(list: string[], work: () => T): T {
   }
 }
 
+const SHORT_NAME = 4
+/** Onde cada nome da lista aparece. O nome não vale montado com o fim de uma palavra e o começo de outra, nem um nome curto no meio de uma. */
+function* found(text: string): Generator<{ start: number; end: number }> {
+  if (!names) return
+  const { folded, at: places } = fold(text)
+  const size = (index: number) => (text[places[index]!] === '\\' ? 6 : 1)
+  const starts = (index: number) => {
+    if (!index || places[index - 1]! + size(index - 1) < places[index]! || folded[index - 1] === '\n') return true
+    const [before, now] = [text[places[index - 1]!]!, text[places[index]!]!]
+    return /\d/.test(before) !== /\d/.test(now) || (/\p{Ll}/u.test(before) && /\p{Lu}/u.test(now))
+  }
+  names.lastIndex = 0
+  for (let hit = names.exec(folded); hit; hit = names.exec(folded)) {
+    const { 0: name, index } = hit
+    const start = places[index]!
+    const end = places[index + name.length - 1]! + size(index + name.length - 1)
+    const ends = index + name.length >= folded.length || starts(index + name.length)
+    if (starts(index) || (!/\s/.test(text.slice(start, end)) && (name.length > SHORT_NAME || ends))) yield { start, end }
+    else names.lastIndex = index + 1
+  }
+}
+
 /** O nome de um campo, de um parâmetro ou de um cabeçalho está na lista da pessoa. */
-export const isOwnField = (key: string): boolean => names !== null && fold(key).folded.search(names) >= 0
+export const isOwnField = (key: string): boolean => !found(key).next().done
 
 interface Span {
   from: number
@@ -119,9 +141,9 @@ const FILLED = /(?:[^"\n]{0,80}" com |[\w.[\]-]{0,60} é )(?=")/y
 const SEPARATOR = /[\p{L}\p{N}\p{M}_$[\].%+-]{0,60}(?: ?\([^()\n]{0,30}\))?(?:[ \t\u00a0]{1,3}[\p{L}\p{M}º°._-]{1,30}){0,2}[ \t\u00a0]{0,20}(?:(\\*)(["']))?\s{0,20}(?::(?!\/\/)|={1,3}>?)[ \t\u00a0]{0,40}(\r?\n[ \t\u00a0]{0,40})?/uy
 const TAGS = /\s{0,40}(?:<[^<>]{1,500}>\s{0,40}){1,8}/y
 const LABEL_THEN_TAGS = /[^<>\n]{0,40}(?:<[^<>]{1,500}>\s{0,40}){1,8}/y
-const SAME_LINE = /s?(?:[ \t]{1,3}n[º°o.]{1,2})?["']?[ \t\u00a0|;/(#_.-]{1,10}["']?([^\s,;&"'<>{}|/()]{4,60})/iy
+const SAME_LINE = /s?(?:[ \t]{1,3}(?:n[º°o.]{1,2}|é|foi|era|is))?["']?[ \t\u00a0|;/(#_.-]{1,10}["']?([^\s,;&"'<>{}|/()]{4,60})/iy
 const NEXT_LINE = /[^\n\t\d]{0,30}\n\s{0,40}([^\r\n]{3,80})(?=\r?\n|$)/y
-const TOKEN = /([ \t\u00a0]{0,20}(?:,[ \t\u00a0]{0,20})?)((?:[^\s,;&"<>{}|\\]|\\(?!["n\\])|,(?=\d))+)/y
+const TOKEN = /([ \t\u00a0]{0,20}(?:[,;&|][ \t\u00a0]{0,20})?)((?:[^\s,;&"<>{}|\\]|\\(?!["n\\])|,(?=\d))+)/y
 const KEY_AHEAD = /[ \t\u00a0]*[\p{L}_][\p{L}\p{N}_.-]{0,40}[ \t]{0,3}[:=]/uy
 
 const digitsIn = (text: string): number => text.replace(/\D/g, '').length
@@ -129,22 +151,61 @@ const digitsIn = (text: string): number => text.replace(/\D/g, '').length
 /** Troca o valor dos campos da pessoa em qualquer texto: JSON inteiro ou cortado, XML, HTML, endereço, passo de teste ou frase. */
 export function coverFields(text: string): string {
   if (!names || !text) return text
-  const { folded, at: places } = fold(text)
   let out = ''
   let from = 0
-  for (const { 0: name, index } of folded.matchAll(names)) {
-    const start = places[index]!
-    const last = places[index + name.length - 1]!
-    const end = last + (text[last] === '\\' ? 6 : 1)
+  // A lista vem pronta: cobrir um valor usa a mesma expressão de busca.
+  for (const { start, end } of [...found(text)]) {
     if (start < from) continue
-    const found = valueOf(text, start, end)
-    if (!found || found.to <= found.from) continue
-    out += text.slice(from, found.from) + (found.text ?? MASK)
-    from = found.to
+    const value = valueOf(text, start, end)
+    if (!value || value.to <= value.from) continue
+    out += text.slice(from, value.from) + (value.text ?? MASK)
+    from = value.to
   }
   out += text.slice(from)
+  out = coverPairs(coverTables(out))
   // Nos passos, o valor pode vir antes do nome do campo.
   return out.replace(/"([^"\n]{1,500})"( em "([^"\n]{1,200})")/g, (all, _value, rest: string, label: string) => (isOwnField(label) ? `"${MASK}"${rest}` : all))
+}
+
+/** Tabela com o nome só no cabeçalho, como a dos exemplos de um teste. */
+function coverTables(text: string): string {
+  if (!/^[ \t]*\|/m.test(text)) return text
+  let own: boolean[] | null = null
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!/^[ \t]*\|/.test(line)) {
+        own = null
+        return line
+      }
+      const cells = line.split(/(?<!\\)\|/)
+      if (!own) {
+        own = cells.map((cell) => isOwnField(cell))
+        return line
+      }
+      return cells.map((cell, index) => (own![index] && /[^\s:-]/.test(cell) ? ` ${MASK} ` : cell)).join('|')
+    })
+    .join('\n')
+}
+
+const PAIR_NAME = '(?:name|key|id|field|label|nome|chave|campo)'
+const PAIR_VALUE = '(?:value|valor|val|content|conteudo)'
+const VALUE_THEN_NAME = new RegExp(`((\\\\*)"${PAIR_VALUE}\\2"\\s{0,20}:\\s{0,20})(?:\\2"[^"\\\\\\n]{1,500}\\2"|[\\w.+-]{1,100})(\\s{0,20},\\s{0,20}\\2"${PAIR_NAME}\\2"\\s{0,20}:\\s{0,20}\\2"([^"\\\\\\n]{1,120})\\2")`, 'gi')
+const FORM_NAME_FIRST = new RegExp(`(\\b${PAIR_NAME}=([^&=\\s]{1,120})&${PAIR_VALUE}=)[^&\\s"']{1,2000}`, 'gi')
+const FORM_VALUE_FIRST = new RegExp(`(\\b${PAIR_VALUE}=)[^&\\s"']{1,2000}(&${PAIR_NAME}=([^&=\\s"']{1,120}))`, 'gi')
+/** O nome em um campo e o valor em outro, nas ordens que `valueOf` não alcança. */
+function coverPairs(text: string): string {
+  const own = (name: string) => {
+    try {
+      return isOwnField(decodeURIComponent(name.replaceAll('+', ' ')))
+    } catch {
+      return isOwnField(name)
+    }
+  }
+  return text
+    .replace(VALUE_THEN_NAME, (all, start: string, bars: string, rest: string, name: string) => (isOwnField(name) ? `${start}${bars}"${MASK}${bars}"${rest}` : all))
+    .replace(FORM_NAME_FIRST, (all, start: string, name: string) => (own(name) ? start + MASK : all))
+    .replace(FORM_VALUE_FIRST, (all, start: string, rest: string, name: string) => (own(name) ? start + MASK + rest : all))
 }
 
 function valueOf(text: string, start: number, end: number): Span | null {
@@ -177,7 +238,7 @@ function valueOf(text: string, start: number, end: number): Span | null {
   const same = at(SAME_LINE, text, end)
   if (same && digitsIn(same[1]!) > 3) return { from: SAME_LINE.lastIndex - same[1]!.length, to: SAME_LINE.lastIndex - /[.)\]:]*$/.exec(same[1]!)![0].length }
   // Rótulo sozinho na linha, com o valor na de baixo, como o texto de uma página.
-  if (!/(?:^|\n)[^\n\t\d]{0,30}$/.test(before)) return null
+  if (!/(?:^|\n)(?![ \t]*\|)[^\n\t\d]{0,30}$/.test(before)) return null
   const next = at(NEXT_LINE, text, end)
   return next && digitsIn(next[1]!) > 2 ? { from: NEXT_LINE.lastIndex - next[1]!.length, to: NEXT_LINE.lastIndex } : null
 }
@@ -230,14 +291,14 @@ function valueAt(text: string, from: number, bars: string, inJson: boolean, inAd
     return { from, to, text: json }
   }
   const first = at(TOKEN, text, from)
-  if (!first) return null
+  if (!first || /[,;&|]/.test(first[1]!)) return null
   let to = TOKEN.lastIndex
   const numbers = /\d/.test(first[2]!)
   // Um número pode vir em grupos, e um nome, em várias palavras. O próximo campo da mesma linha fica.
   while (!inAddress) {
     const next = at(TOKEN, text, to)
     if (!next || at(KEY_AHEAD, text, to + next[1]!.length)) break
-    if (numbers && (next[1]!.includes(',') || !/\d|^(?:[A-Z]{1,4}|[-–/.])$/.test(next[2]!))) break
+    if (numbers && (/[,;&|]/.test(next[1]!) || !/\d|^(?:[A-Z]{1,4}|[-–/.])$/.test(next[2]!))) break
     to += next[0].length
   }
   return { from, to: to - /[.)\]]*$/.exec(text.slice(Math.max(from + 1, to - 5), to))![0].length }

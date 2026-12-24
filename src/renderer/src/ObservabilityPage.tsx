@@ -200,7 +200,7 @@ function Tiles({ metrics, goals, before, days }: { metrics: Metrics; goals: Goal
       {tiles.map(({ label, value, hint, goal, below, change }) => (
         <div key={label} className={below ? 'below' : undefined}>
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd className={/^\D+$/.test(value) ? 'text' : undefined}>{value}</dd>
           <small>{hint}</small>
           {goal}
           {change}

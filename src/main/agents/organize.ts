@@ -1,4 +1,4 @@
-import { sectionsForAi, withStart, type BugSection } from '../../shared/bug-template'
+import { beginsWith, sectionsForAi, withStart, type BugSection } from '../../shared/bug-template'
 import { charsFor, DEFAULT_LIMITS, estimateTokens, limitFor, type ContextLimits, type ContextUse } from '../../shared/budget'
 import { evidenceToMarkdown } from '../../shared/markdown'
 import { maskEvidence, maskText } from '../../shared/mask'
@@ -129,7 +129,7 @@ export async function organize(
   if (template?.start) {
     // A IA só viu o começo mascarado: ele sai antes de entrar o de verdade.
     const seen = mask ? maskText(template.start) : template.start
-    const own = text.title.toLowerCase().startsWith(seen.toLowerCase()) ? text.title.slice(seen.length).trim() : text.title
+    const own = beginsWith(text.title, seen) ? text.title.slice(seen.length).trim() : text.title
     text = { ...text, title: withStart(template.start, own) }
   }
   return { ...answer, text, context: { limit, calls: 1, largest: estimateTokens(prompt), parts: {} } }

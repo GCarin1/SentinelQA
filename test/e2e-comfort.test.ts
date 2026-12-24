@@ -265,6 +265,9 @@ it('trocar uma tecla recusa a reservada, avisa do conflito, vale na hora e volta
   await ui.locator('dialog[open]').getByText('2 atalhos trocados serão perdidos.').waitFor()
   await ui.locator('dialog[open]').getByRole('button', { name: 'Voltar ao padrão' }).click()
   await vi.waitFor(async () => expect((await settings()).shortcuts).toEqual({}))
+  // O teclado continua no botão, que agora não tem o que fazer.
+  await vi.waitFor(async () => expect(await ui.evaluate(() => document.activeElement?.textContent)).toBe('Voltar todos ao padrão'))
+  expect(await button('Voltar todos ao padrão').getAttribute('aria-disabled')).toBe('true')
 }, 40_000)
 
 it('uma tecla inválida guardada é ignorada, e a tela continua', async () => {
@@ -334,3 +337,42 @@ it('a densidade e o tamanho mudam na hora pelas configurações', async () => {
   expect(await height()).toBeCloseTo(41, 0)
   expect(sentinel.errors).toEqual([])
 }, 30_000)
+
+it('com a janela pequena, as abas do painel cabem ao lado da condição da rede, e o texto dos números não é partido', async () => {
+  await resize(1280, 800)
+  await button('Observabilidade').click()
+  const lines = (text: string) =>
+    ui.locator('.tiles dd', { hasText: text }).evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size
+    })
+  await ui.locator('.tiles dd', { hasText: 'Indisponível' }).waitFor()
+  expect(await lines('Indisponível')).toBe(1)
+  await resize(1024, 640)
+  await button('Agente').click()
+  const network = ui.getByLabel('Condição da rede', { exact: true })
+  await network.waitFor()
+  const hidden = () =>
+    ui.evaluate(() => {
+      const bar = document.querySelector('.logs .tabs')!
+      return [...bar.querySelectorAll('button')].filter((item) => item.getBoundingClientRect().right > bar.getBoundingClientRect().right + 1).map((item) => item.textContent)
+    })
+  await sentinel.uiShot('abas-estreitas')
+  await vi.waitFor(async () => expect(await hidden()).toEqual([]))
+  await network.selectOption('3g')
+  await vi.waitFor(async () => expect(await network.inputValue()).toBe('3g'))
+  await sentinel.uiShot('abas-estreitas-3g')
+  await network.selectOption('')
+}, 30_000)
+
+it('o diagnóstico aberto pelo teclado devolve o foco ao botão', async () => {
+  await ui.keyboard.press('Control+,')
+  await ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name: 'Sobre' }).click()
+  await button('Gerar diagnóstico').focus()
+  await ui.keyboard.press('Enter')
+  await ui.getByLabel('Texto do diagnóstico').waitFor()
+  await ui.keyboard.press('Escape')
+  await ui.locator('dialog[open]').waitFor({ state: 'detached' })
+  await vi.waitFor(async () => expect(await ui.evaluate(() => document.activeElement?.id)).toBe('gerar-diagnostico'))
+}, 20_000)

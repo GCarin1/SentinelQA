@@ -114,3 +114,19 @@ it('o bug guarda o que falta só na criação, e a indicação some ao preencher
   store.close()
   target.close()
 })
+
+it('uma palavra que começa com as mesmas letras não é o começo do título', async () => {
+  expect(withStart('Log', 'Login falha')).toBe('Log Login falha')
+  expect(withStart('[Loja]', '[loja] Total errado')).toBe('[loja] Total errado')
+  const connector = { id: 'claude', ask: async () => ({ text: '{"title":"Pedidos somem da lista","description":"x","severity":"media"}', costUsd: null }) } as never
+  const { text } = await organize(connector, 'm', 'n', evidence, true, DEFAULT_LIMITS, { sections: [], start: 'Pedido', severity: 'media' })
+  expect(text.title).toBe('Pedido Pedidos somem da lista')
+})
+
+it('um bloco de código que não fecha não esconde as seções de baixo', () => {
+  const { text } = readyToFill('### Resumo\nok\n\n```\nError: x', ['Resultado esperado'])
+  const filled = `${text}Deveria abrir`
+  expect(missingSections(filled, ['Resumo', 'Resultado esperado'])).toEqual([])
+  expect(withSections(filled, ['Resultado esperado'])).toBe(filled)
+  expect(missingSections('```\n### Resumo\nx\n```', ['Resumo'])).toEqual(['Resumo'])
+})

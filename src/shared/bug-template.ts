@@ -60,10 +60,16 @@ export function titleStart(title: string, values: Partial<Record<TitleField, str
     .trim()
 }
 
+/** O título já tem o começo, e não só uma palavra com as mesmas letras. */
+export function beginsWith(title: string, start: string): boolean {
+  const [own, first] = [foldName(title), foldName(start)]
+  return own.startsWith(first) && !(/[\p{L}\p{N}]$/u.test(first) && /^[\p{L}\p{N}]/u.test(own.slice(first.length)))
+}
+
 /** Põe o começo, sem repetir o que o título já tem. */
 export function withStart(start: string, title: string): string {
   const own = title.trim()
-  if (!start || foldName(own).startsWith(foldName(start))) return own
+  if (!start || beginsWith(own, start)) return own
   return `${start} ${own}`
 }
 export const onlyStart = (start: string, title: string): boolean => !title.trim() || (start !== '' && foldName(title) === foldName(start))
@@ -83,9 +89,13 @@ function headingsOf(text: string): Heading[] {
   const found: Heading[] = []
   let at = 0
   let fence = ''
-  for (const line of text.split('\n')) {
-    const mark = /^\s*(```|~~~)/.exec(line)?.[1]
-    if (mark && (!fence || fence === mark)) fence = fence ? '' : mark
+  const lines = text.split('\n')
+  const fenceOf = (line: string) => /^\s*(```|~~~)/.exec(line)?.[1]
+  // Um bloco que não fecha, como um log colado pela metade, não esconde os títulos de baixo.
+  const last = new Map(lines.map((line, index) => [fenceOf(line), index]))
+  for (const [index, line] of lines.entries()) {
+    const mark = fenceOf(line)
+    if (mark && (fence ? fence === mark : last.get(mark)! > index)) fence = fence ? '' : mark
     else if (!fence) {
       const [, marks = ''] = /^\s{0,3}(#{1,6})(?=\s|\p{L})/u.exec(line) ?? []
       const section = BUG_SECTIONS.find((name) => {

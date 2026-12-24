@@ -15,7 +15,7 @@ import { checkSuites, foldName, SUITE_GOALS } from '../shared/suites'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
-import { checkData, checkEnvironments, knownColor } from '../shared/environments'
+import { checkData, checkEnvironments, knownColor, knownPageWait, knownWait } from '../shared/environments'
 import { callMethod, checkMethodName, editedMethod, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
@@ -368,7 +368,7 @@ function readSettings(value: unknown): Partial<Settings> {
     appClear: boolean,
     theme: string,
     themes: (item, where) => checkThemes(array(object({ id: string, name: string, base: string, css: string }))(item, where)),
-    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, color: knownColor, stepWait: optional(number), pageWait: optional(number), data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
+    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, color: knownColor, stepWait: knownWait, pageWait: knownPageWait, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     data: (item, where) => checkData(array(object({ name: string, value: string, secret: boolean }))(item, where), ''),
     environment: string,
     suites: (item, where) => checkSuites(array(object({ id: string, name: string, goal: oneOf(SUITE_GOALS), tags: array(string) }))(item, where)),

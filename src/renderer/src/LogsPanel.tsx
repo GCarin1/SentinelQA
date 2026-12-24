@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, FileDown, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, FileDown, Gauge, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { failed, hostOf, matchesLog, type ConsoleFilter } from '../../shared/network'
 import { NETWORK_OPTIONS } from '../../shared/condition'
@@ -121,13 +121,13 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
       <header>
         <div className="tabs">
           <button className="tab" aria-pressed={open && tab === 'rede'} onClick={() => show('rede')}>
-            Rede <span className={failures > 0 ? 'count bad' : 'count'}>{failures > 0 ? `${failures} com falha` : network.length}</span>
+            Rede <span className={failures > 0 ? 'count bad' : network.length ? 'count' : 'count zero'}>{failures > 0 ? `${failures} com falha` : network.length}</span>
           </button>
           <button className="tab" aria-pressed={open && tab === 'console'} onClick={() => show('console')}>
-            Console <span className={errors > 0 ? 'count bad' : 'count'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
+            Console <span className={errors > 0 ? 'count bad' : logs.length ? 'count' : 'count zero'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
           </button>
           <button className="tab" aria-pressed={open && tab === 'tags'} onClick={() => show('tags')}>
-            Tags <span className="count">{tags.length}</span>
+            Tags <span className={tags.length ? 'count' : 'count zero'}>{tags.length}</span>
           </button>
           <button className="tab" aria-pressed={open && tab === 'acessibilidade'} onClick={() => show('acessibilidade')}>
             Acessibilidade {checked && <span className={checked.issues.length ? 'count bad' : 'count'}>{checked.issues.length}</span>}
@@ -137,20 +137,23 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
           </button>
         </div>
         <div className="spacer" />
-        <select
-          id="condicao-da-rede"
-          aria-label="Condição da rede"
-          title={locked ? 'Espere o teste ou o agente terminar' : 'Condição da rede do navegador embutido'}
-          disabled={locked}
-          value={condition}
-          onChange={({ target }) => setCondition(target.value as NetworkCondition)}
-        >
-          {NETWORK_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <span className={condition === '' ? 'condition' : 'condition on'}>
+          <Gauge size={15} aria-hidden />
+          <select
+            id="condicao-da-rede"
+            aria-label="Condição da rede"
+            title={locked ? 'Espere o teste ou o agente terminar' : 'Condição da rede do navegador embutido'}
+            disabled={locked}
+            value={condition}
+            onChange={({ target }) => setCondition(target.value as NetworkCondition)}
+          >
+            {NETWORK_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </span>
         {open && tab === 'rede' && (
           <button
             className="icon"

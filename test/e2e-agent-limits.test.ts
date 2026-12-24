@@ -48,6 +48,9 @@ const pages: Record<string, () => string> = {
   '/formulario': () => `<form action="/feito/formulario" method="post"><input aria-label="Motivo" name="m"><button type="button">Limpar</button><button>Excluir conta</button></form>
     <div><input aria-label="Codigo" onkeydown="if(event.key==='Enter')${send('solto')}"><button onclick="${send('solto')}">Excluir codigo</button></div>
     <button id="foco" onclick="${send('foco')}">Excluir com foco</button>`,
+  '/pula': () => `<select id="s" aria-label="Acao" onchange="if(this.value==='Excluir selecionados')${send('pula')}"><option>Escolha</option><option disabled>Arquivar</option><option>Excluir selecionados</option></select>`,
+  '/sombra-lista': () => `<div id="h"></div><script>const r=document.querySelector('#h').attachShadow({mode:'open'});r.innerHTML='<select aria-label="Acao"><option>Escolha</option><option>Excluir selecionados</option></select>';r.querySelector('select').onchange=()=>${send('sombralista')}</script>`,
+  '/reenvia': () => '<h1>Reenvia</h1>',
   '/lista': () => `<select aria-label="Acao em massa" onchange="${send('lista')}"><option>Escolha</option><option>Excluir selecionados</option><option>Exportar</option></select>`,
   '/atalho': () => `<a href="/feito/link">Excluir pedido 1</a><a href="/pedidos">Pedidos</a><a href="/pedidos">Excluir varios</a>`,
   '/fora': () => `<a href="http://${other}/link">Pagamento</a><button onclick="location.href='http://${other}/codigo'">Seguir</button>
@@ -75,7 +78,9 @@ const open = async (at: 'shop' | 'other') => {
     if (request.url !== '/favicon.ico') hits[at].push(`${request.method} ${request.url}`)
     if (request.url!.startsWith('/ir')) return void response.writeHead(302, { Location: `http://${other}/destino` }).end()
     if (request.url!.startsWith('/perto')) return void response.writeHead(302, { Location: '/pedidos' }).end()
-    const body = at === 'shop' ? pages[request.url!]?.() ?? '<h1>Feito</h1>' : '<h1>Segredo do outro sistema</h1><button>Entrar</button>'
+    if (request.url!.startsWith('/trocar')) return void response.writeHead(302, { Location: '/chegou' }).end()
+    if (at === 'other' && request.url!.startsWith('/falha')) return void response.writeHead(500).end('x')
+    const body = at === 'shop' ? pages[request.url!]?.() ?? '<h1>Feito</h1>' : `<h1>Segredo do outro sistema</h1><button>Entrar</button><script>console.error('aviso-de-fora');fetch('/falha?conta=chamada-de-fora')</script>`
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><title>${at}</title>${body}`)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -301,7 +306,7 @@ it('o site liberado uma vez abre, e depois de sair volta a ser barrado', async (
   say('visita', 7, { concluido: true })
   const state = await until(id, (item) => !item.running)
   expect(refused(state)).toHaveLength(2)
-  expect(hits.other).toEqual(['GET /pagar'])
+  expect(hits.other.filter((line) => !line.includes('/falha'))).toEqual(['GET /pagar'])
 }, 60_000)
 
 it('a ação barrada que se repete encerra o agente citando a regra', async () => {
@@ -381,4 +386,55 @@ it('a pessoa define os limites na tela, com os erros em cada campo, e o pedido a
   await ui.getByRole('button', { name: 'Mudar os limites' }).click()
   await words.waitFor()
   expect(sentinel.errors).toEqual([])
+}, 60_000)
+
+it.each(BROWSERS)('console e requisições do site fora da lista não chegam à IA, no %s', async (browser) => {
+  await limits([], [shop])
+  const state = await play(`vaza${browser}`, [[go('/fora')], [click('Seguir')], [{ acao: 'ver-texto', valor: 'Seguir' }]], { browser })
+  expect(refused(state)).toHaveLength(1)
+  let all = ''
+  for (let n = 1; existsSync(join(dir, `vaza${browser}-${n}.pedido`)); n++) all += promptOf(`vaza${browser}`, n)
+  expect(all).toContain('Seguir')
+  expect(all.includes('aviso-de-fora'), 'console').toBe(false)
+  expect(all.includes('chamada-de-fora'), 'requisicao').toBe(false)
+}, 90_000)
+
+it.each(BROWSERS)('a seta que pula opção desabilitada é barrada, no %s', async (browser) => {
+  await limits(['Excluir'])
+  const seta = { acao: 'tecla', valor: 'ArrowDown' }, tab = { acao: 'tecla', valor: 'Tab' }
+  await play(`pula${browser}`, [[go('/pula')], [tab, seta]], { browser })
+  expect(did('pula')).toBe(0)
+}, 90_000)
+
+it.each(BROWSERS)('a seta na lista dentro de um componente é barrada, no %s', async (browser) => {
+  await limits(['Excluir'])
+  const seta = { acao: 'tecla', valor: 'ArrowDown' }, tab = { acao: 'tecla', valor: 'Tab' }
+  await play(`som${browser}`, [[go('/sombra-lista')], [tab, seta]], { browser })
+  expect(did('sombralista')).toBe(0)
+}, 90_000)
+
+it('PUT redirecionado por 302 mantém o método com e sem limites', async () => {
+  const seen: string[][] = []
+  for (const [i, words] of [[], ['Excluir']].entries()) {
+    await limits(words)
+    hits.shop.length = 0
+    await play(`put${i}`, [[go('/reenvia')], [{ acao: 'requisicao', metodo: 'PUT', url: '/trocar', status: 200 }]], { browser: 'chrome' })
+    seen.push(hits.shop.filter((l) => l.includes('chegou')))
+  }
+  expect(seen[1]).toEqual(seen[0])
+}, 120_000)
+
+it('na IDE, o console do site fora da lista também não chega', async () => {
+  await limits([], [shop])
+  await api('connectIde', 'cursor')
+  const { mcpServers } = JSON.parse(readFileSync(join(sentinel.home, '.cursor', 'mcp.json'), 'utf8'))
+  const ide = new McpClient(mcpServers.sentinelqa, 'cursor-teste')
+  await ide.start()
+  try {
+    const page = await ide.tool('navegador_iniciar', { url: `http://${shop}/fora`, objetivo: 'Pedidos' })
+    const ref = Number(/\[(\d+)\] [^"]*"Seguir"/.exec(page)![1])
+    const out = await ide.tool('navegador_agir', { acoes: [{ acao: 'clicar', ref }] }) + await ide.tool('navegador_ler')
+    expect(out).toContain('Voltei de')
+    expect(out).not.toContain('aviso-de-fora')
+  } finally { ide.stop() }
 }, 60_000)

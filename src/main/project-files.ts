@@ -13,7 +13,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { checkExamples, type Datum } from '../shared/data'
-import { checkEnvironments, knownColor, type Environment } from '../shared/environments'
+import { checkEnvironments, knownColor, knownPageWait, knownWait, type Environment } from '../shared/environments'
 import { isAppTest } from '../shared/methods'
 import {
   linkToScreens,
@@ -477,7 +477,7 @@ export class ProjectFolder {
     const data = attempt('data/dados.json', () => this.data(this.listOf('data/dados.json'), ''))
     const environments = attempt('data/ambientes.json', () =>
       checkEnvironments(
-        array(object({ nome: string, site: string, api: string, dados: array(record), cor: knownColor, esperaPasso: optional(number), esperaPagina: optional(number) }))(
+        array(object({ nome: string, site: string, api: string, dados: array(record), cor: knownColor, esperaPasso: knownWait, esperaPagina: knownPageWait }))(
           this.listOf('data/ambientes.json'),
           'ambientes',
         ).map((item) => ({ name: item.nome, site: item.site, api: item.api, data: this.data(item.dados, item.nome), color: item.cor, stepWait: item.esperaPasso, pageWait: item.esperaPagina })),

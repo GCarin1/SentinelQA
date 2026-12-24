@@ -155,7 +155,7 @@ export function ShortcutsBlock({ settings, save }: BlockProps) {
         </ul>
         <p className="hint">Estas teclas não mudam. {say('Mod+Alt+0')} é a saída quando um tema deixa a tela ilegível.</p>
       </div>
-      <button disabled={!changed.length} onClick={() => void restoreAll()}>
+      <button aria-disabled={!changed.length || undefined} onClick={() => changed.length > 0 && void restoreAll()}>
         Voltar todos ao padrão
       </button>
     </>

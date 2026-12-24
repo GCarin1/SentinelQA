@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QUIET, readAutostart, setAutostart, startsQuiet } from '../src/main/autostart'
 import { Notices } from '../src/main/notices'
 import { DEFAULT_PREFERENCES } from '../src/shared/preferences'
-import { batchNotice, spendNotice } from '../src/shared/notices'
+import { batchNotice, spendNotice, wantsBatch } from '../src/shared/notices'
 import type { AgentState } from '../src/shared/types'
 
 let settings = DEFAULT_PREFERENCES.notices
@@ -134,4 +134,9 @@ it('sem suporte, o início automático diz o motivo e não toca no sistema', () 
   expect(() => setAutostart(login({ on: false, packaged: false }), 'win32', true)).toThrow('aplicativo instalado')
   expect(linux.calls).toEqual([])
   expect([startsQuiet(linux, 'win32', ['app', QUIET]), startsQuiet(linux, 'win32', ['app']), startsQuiet(linux, 'darwin', [])]).toEqual([true, false, true])
+})
+
+it('no modo de falha, um grupo que não conseguiu rodar também avisa', () => {
+  expect(wantsBatch('falha', { failed: [], skipped: { count: 5, reason: 'Sem celular' } })).toBe(true)
+  expect(wantsBatch('falha', { failed: [] })).toBe(false)
 })

@@ -21,10 +21,10 @@ export interface NoticeTarget {
   project: { id: string; name: string } | null
 }
 
-export const wantsBatch = (mode: NoticeSettings['batch'], { failed }: Pick<BatchResult, 'failed'>): boolean =>
-  mode === 'sempre' || (mode === 'falha' && failed.length > 0)
+export const wantsBatch = (mode: NoticeSettings['batch'], result: Pick<BatchResult, 'failed' | 'blocked' | 'skipped'>): boolean =>
+  mode === 'sempre' || (mode === 'falha' && result.failed.length + pending(result) > 0)
 
-const pending = ({ blocked = [], skipped }: BatchResult): number => blocked.length + (skipped?.count ?? 0)
+const pending = ({ blocked = [], skipped }: Pick<BatchResult, 'blocked' | 'skipped'>): number => blocked.length + (skipped?.count ?? 0)
 const notStarted = (count: number) => (count === 1 ? '1 não começou' : `${count} não começaram`)
 
 /** O aviso fica à vista na tela bloqueada: os nomes passam pelo mascaramento. */

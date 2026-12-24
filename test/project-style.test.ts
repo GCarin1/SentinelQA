@@ -233,3 +233,15 @@ it('um perfil leva a cor e as opções, uma cor desconhecida não derruba os amb
   expect(open).not.toHaveProperty('testStyle')
   expect(open).not.toHaveProperty('goals')
 })
+
+it('a espera do ambiente aparece nas mudanças, e uma que esta versão não conhece vale como a geral', async () => {
+  const ana = await starter()
+  const { content: before } = content(ana)
+  const [main] = before.environments
+  expect(compareContents(before, { ...before, environments: [{ ...main!, color: 'azul', stepWait: 30, pageWait: 60 }] })[0]!.lines).toEqual([`${main!.name}, Cor: Azul`, `${main!.name}, Espera em cada passo: 30 s`, `${main!.name}, Espera para abrir uma página: 60 s`])
+  ana.store.saveSettings({ environments: [{ ...main!, stepWait: 10 }] })
+  const file = join(ana.dir, 'data/ambientes.json')
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"esperaPasso": 10', '"esperaPasso": 20'))
+  expect(content(ana).content.environments).toMatchObject([{ name: main!.name }])
+  expect(content(ana).content.environments[0]).not.toHaveProperty('stepWait', 20)
+})

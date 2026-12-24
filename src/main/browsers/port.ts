@@ -42,6 +42,8 @@ export interface BrowserPort {
   fetch(request: ApiRequest, signal: AbortSignal, patience?: number, follow?: (url: string) => void): Promise<{ status: number; body: string }>
   /** Problemas de segurança visíveis no que a página já recebeu, sem pedir nada ao site. */
   checkSecurity(): Promise<SecurityReport>
+  /** Páginas cujas chamadas e cujo console não podem sair daqui, como as de um site fora da lista do agente. */
+  unseen: ((page: string) => boolean) | null
   detail(requestId: number): NetworkDetail | null
   failures(): NetworkDetail[]
   /** Eventos do Google Analytics enviados desde então, em milissegundos. */
@@ -112,6 +114,10 @@ export const isData = (type: string) => /^(xhr|fetch)$/i.test(type)
 /** A página mudou, cancelou a chamada ou só queria avisar um servidor: a resposta já tinha chegado. */
 export const wasInterrupted = (status: number | null, reason: string) => status !== null && status < 400 && /ERR_ABORTED|ERR_BLOCKED_BY_ORB|NS_BINDING_ABORTED|cancell?ed/i.test(reason)
 export const hasFailed = (entry: NetworkDetail) => entry.error !== null || (entry.status ?? 0) >= 400
+
+/** A página que fez a chamada, ou a própria página que ela abriria, não pode ser lida. */
+export const isUnseen = (unseen: BrowserPort['unseen'], page: string, entry?: NetworkDetail): boolean =>
+  unseen !== null && (unseen(page) || (entry !== undefined && /^document$/i.test(entry.type) && unseen(entry.url)))
 
 /** CSS que para a página para uma comparação de telas e cobre o que muda sempre. */
 export const STILL = '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }'

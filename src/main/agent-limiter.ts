@@ -92,6 +92,9 @@ export class Limiter implements Guard {
     this.inside = false
   }
 
+  /** Página cujas chamadas e cujo console não vão para a IA. */
+  hides = (page: string): boolean => this.outside(page) !== null
+
   // ---- Guard: no instante da ação ----
 
   async touch({ items, field, blind, urls }: Touch): Promise<void> {

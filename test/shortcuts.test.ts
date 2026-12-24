@@ -109,3 +109,7 @@ it('o texto cresce só até a página ter 1024 x 640', () => {
       expect(height / zoom).toBeGreaterThanOrEqual(640)
     }
 })
+
+it('as teclas que movem o cursor ou apagam em um campo são reservadas', () => {
+  for (const keys of ['Mod+Backspace', 'Mod+Delete', 'Mod+ArrowLeft', 'Mod+Shift+ArrowLeft', 'Mod+Home', 'Mod+End', 'Mod+Insert', 'Mod+Shift+V', 'Alt+Backspace', 'Alt+ArrowLeft']) expect(keysProblem(keys), keys).not.toBeNull()
+})

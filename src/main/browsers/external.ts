@@ -19,7 +19,7 @@ import { PAGE_TIMEOUT } from '../driver'
 import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { elementImages, image } from './image'
 import type { Login } from './login'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido' | OpenBrowserId>
 
@@ -135,7 +135,7 @@ export class ExternalBrowser implements BrowserPort {
   /** Scripts da página, para ler o texto só quando alguém pede a análise. */
   private scripts = new WeakMap<NetworkDetail, Awaited<ReturnType<Page['goto']>> & object>()
   private pending = new Set<Request>()
-  private errors: string[] = []
+  private errors: { text: string; page: string }[] = []
   private nextId = 1
   private rules: Simulation[] = []
   /** A página aberta já recebeu a condição de rede. */
@@ -350,9 +350,9 @@ export class ExternalBrowser implements BrowserPort {
     })
     if (!this.browser) page.on('popup', (popup) => this.attach(popup))
     page.on('dialog', (dialog) => void dialog.accept().catch(() => {}))
-    page.on('console', (message) => message.type() === 'error' && this.logError(message.text()))
-    page.on('pageerror', (error) => this.logError(error.message))
-    page.on('request', (request) => this.onRequest(request))
+    page.on('console', (message) => message.type() === 'error' && this.logError(message.text(), page.url()))
+    page.on('pageerror', (error) => this.logError(error.message, page.url()))
+    page.on('request', (request) => this.onRequest(request, page.url()))
     // O status fica conhecido antes do fim: uma resposta abandonada no meio não vira falha.
     page.on('response', (response) => {
       const entry = this.entries.get(response.request())
@@ -368,12 +368,12 @@ export class ExternalBrowser implements BrowserPort {
     })
   }
 
-  private logError(text: string): void {
-    this.errors.push(text.slice(0, 4000))
+  private logError(text: string, page: string): void {
+    this.errors.push({ text: text.slice(0, 4000), page })
     if (this.errors.length > 50) this.errors.shift()
   }
 
-  private onRequest(request: Request): void {
+  private onRequest(request: Request, page: string): void {
     if (!/^https?:/i.test(request.url())) return
     const entry: NetworkDetail = {
       id: this.nextId++,
@@ -393,6 +393,7 @@ export class ExternalBrowser implements BrowserPort {
     this.entries.set(request, entry)
     this.pending.add(request)
     this.network.push(entry)
+    this.pageOf.set(entry, page)
     this.tagLog.add(entry)
     if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
   }
@@ -500,8 +501,8 @@ export class ExternalBrowser implements BrowserPort {
         if (!next) break
         follow(next.href)
         const { origin } = new URL(url)
-        // Como um navegador: o corpo só segue em 307 e 308, e a credencial não passa para outro servidor.
-        if (!/^30[78]$/.test(String(response.status())) && !/^(GET|HEAD)$/i.test(method)) [method, body, headers] = ['GET', undefined, Object.fromEntries(Object.entries(headers).filter(([name]) => !/^content-/i.test(name)))]
+        // Como um navegador: só um POST redirecionado, ou qualquer 303, vira GET sem corpo, e a credencial não passa para outro servidor.
+        if (response.status() === 303 ? !/^(GET|HEAD)$/i.test(method) : /^30[12]$/.test(String(response.status())) && /^POST$/i.test(method)) [method, body, headers] = ['GET', undefined, Object.fromEntries(Object.entries(headers).filter(([name]) => !/^content-/i.test(name)))]
         if (next.origin !== origin) headers = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(authorization|cookie)$/i.test(name)))
         url = next.href
         response = await send()
@@ -518,12 +519,16 @@ export class ExternalBrowser implements BrowserPort {
     return this.tagLog.list(since)
   }
 
+  unseen: BrowserPort['unseen'] = null
+  /** Endereço aberto quando cada chamada começou. */
+  private pageOf = new WeakMap<object, string>()
+
   failures(): NetworkDetail[] {
-    return this.network.filter(hasFailed)
+    return this.network.filter((entry) => hasFailed(entry) && !isUnseen(this.unseen, this.pageOf.get(entry) ?? '', entry))
   }
 
   consoleErrors(): string[] {
-    return this.errors.slice(-10)
+    return this.errors.filter(({ page }) => !isUnseen(this.unseen, page)).slice(-10).map(({ text }) => text)
   }
 
   async draft(title: string, requestId?: number, place?: DefectPlace): Promise<Draft> {

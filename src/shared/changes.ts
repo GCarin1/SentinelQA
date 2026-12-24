@@ -323,6 +323,7 @@ export function compareContents(
     (old, now) => ({ lines: compareData(old.list, now.list) }),
     ({ list }) => ({ lines: [`Dados: ${list.map(({ name }) => name).join(', ')}`] }),
   )
+  const wait = (value: number | undefined) => (value === undefined ? '' : `${value} s`)
   const places = ({ environments }: ProjectContent) =>
     environments.length ? [{ name: 'Ambientes', id: 'ambientes', list: environments }] : []
   compare(
@@ -341,6 +342,8 @@ export function compareContents(
               ...fromTo('Site', before.site, item.site),
               ...fromTo('API', before.api, item.api),
               ...fromTo('Cor', before.color ? COLOR_LABEL[before.color] : '', item.color ? COLOR_LABEL[item.color] : ''),
+              ...fromTo('Espera em cada passo', wait(before.stepWait), wait(item.stepWait)),
+              ...fromTo('Espera para abrir uma página', wait(before.pageWait), wait(item.pageWait)),
               ...compareData(before.data ?? [], item.data ?? []),
             ]
             return lines.map((line) => `${item.name}, ${line}`)

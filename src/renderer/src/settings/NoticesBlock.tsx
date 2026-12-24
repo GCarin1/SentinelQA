@@ -13,7 +13,7 @@ export const noticesItems: SearchItem[] = [
 
 const BATCH: { value: NoticeSettings['batch']; label: string }[] = [
   { value: 'sempre', label: 'Sempre' },
-  { value: 'falha', label: 'Só se algum falhar' },
+  { value: 'falha', label: 'Só se algum falhar ou não rodar' },
   { value: 'nunca', label: 'Nunca' },
 ]
 

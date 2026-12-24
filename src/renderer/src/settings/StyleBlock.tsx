@@ -101,7 +101,7 @@ export function StyleBlock({ settings: { testStyle }, reload, notify }: BlockPro
         label="Palavras-chave"
         value={testStyle.keywords}
         options={KEYWORDS}
-        disabled={working}
+        waiting={working}
         change={(value) => void setKeywords(value)}
         hint={`Só as palavras-chave mudam. O texto dos passos continua em português. ${whereItApplies(project)}`}
       />

@@ -35,7 +35,7 @@ import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEM
 import { cropTo, elementImages, image, outline } from './image'
 import { PAGE_TIMEOUT } from '../driver'
 import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
@@ -767,13 +767,17 @@ export class SiteBrowser implements BrowserPort {
     return this.tagLog.list(since)
   }
 
+  unseen: BrowserPort['unseen'] = null
+  /** Endereço aberto quando cada chamada ou aviso aconteceu. */
+  private pageOf = new WeakMap<object, string>()
+
   failures(): NetworkDetail[] {
-    return this.network.filter(hasFailed)
+    return this.network.filter((entry) => hasFailed(entry) && !isUnseen(this.unseen, this.pageOf.get(entry) ?? '', entry))
   }
 
   consoleErrors(): string[] {
     return this.logs
-      .filter((log) => log.level === 'error')
+      .filter((log) => log.level === 'error' && !isUnseen(this.unseen, this.pageOf.get(log) ?? ''))
       .slice(-10)
       .map((log) => log.text)
   }
@@ -1250,6 +1254,7 @@ export class SiteBrowser implements BrowserPort {
     }
     this.active.set(params.requestId, entry)
     this.network.push(entry)
+    this.pageOf.set(entry, this.url)
     if (!this.tagLog.add(entry) && request.hasPostData && !request.postData) void this.lateBody(entry)
     if (this.network.length > MAX_ENTRIES) dropOldest(this.network)
     this.scheduleFlush()
@@ -1300,7 +1305,9 @@ export class SiteBrowser implements BrowserPort {
   }
 
   private log(level: ConsoleEntry['level'], text: string, source: string): void {
-    this.logs.push({ id: this.nextId++, level, text: text.slice(0, 4000), source, at: new Date().toISOString() })
+    const entry = { id: this.nextId++, level, text: text.slice(0, 4000), source, at: new Date().toISOString() }
+    this.logs.push(entry)
+    this.pageOf.set(entry, this.url)
     if (this.logs.length > MAX_ENTRIES) this.logs.shift()
     this.scheduleFlush()
   }

@@ -1,7 +1,8 @@
 import { placeOf } from './browsers'
 import { NETWORK_LABEL } from './condition'
 import { attemptsText, seconds } from './history'
-import { maskText } from './mask'
+import { MASK, maskText } from './mask'
+import { isOwnField } from './mask-fields'
 import { withoutSecrets } from './data'
 import { withoutDocuments } from './documents'
 import { gherkinLines, midSentence, type Keywords, type TestCase } from './steps'
@@ -21,7 +22,8 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     const { examples } = visible(withoutSecrets(test))
     if (!examples) return ''
     const failed = test.lastRun?.failedExamples ?? []
-    const cells = (tag: string, row: string[]) => row.map((cell) => `<${tag}>${text(cell)}</${tag}>`).join('')
+    const own = examples.columns.map((column) => mask && isOwnField(column))
+    const cells = (tag: string, row: string[]) => row.map((cell, index) => `<${tag}>${tag === 'td' && own[index] && cell ? MASK : text(cell)}</${tag}>`).join('')
     const rows = examples.rows.map((row, index) => `<tr${failed.includes(index) ? ' class="broken"' : ''}><td>${index + 1}</td>${cells('td', row)}</tr>`)
     return `<table><tr><th>Exemplo</th>${cells('th', examples.columns)}</tr>${rows.join('')}</table>`
   }

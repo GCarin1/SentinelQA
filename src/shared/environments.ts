@@ -1,5 +1,5 @@
 import { checkName, type Datum } from './data'
-import { ENVIRONMENT_COLORS, PREFERENCE_CHECKS, type EnvironmentColor, type Preferences } from './preferences'
+import { ENVIRONMENT_COLORS, PAGE_WAITS, PREFERENCE_CHECKS, STEP_WAITS, type EnvironmentColor, type Preferences } from './preferences'
 import type { Step } from './steps'
 
 export const COLOR_LABEL: Record<EnvironmentColor, string> = { azul: 'Azul', verde: 'Verde', ocre: 'Ocre', vinho: 'Vinho', violeta: 'Violeta', cinza: 'Cinza' }
@@ -26,6 +26,9 @@ export function waitsIn({ stepWait, pageWait, environments, environment }: Pick<
 }
 
 /** Uma cor de outra versão do aplicativo vale como "Sem cor". */
+/** Um tempo que esta versão não conhece vale como o geral, e o ambiente continua. */
+export const knownWait = (value: unknown): number | undefined => (STEP_WAITS.includes(value as never) ? (value as number) : undefined)
+export const knownPageWait = (value: unknown): number | undefined => (PAGE_WAITS.includes(value as never) ? (value as number) : undefined)
 export const knownColor = (value: unknown): EnvironmentColor | undefined => ENVIRONMENT_COLORS.find((color) => color === value)
 
 /** Ambiente da página aberta. Quando dois têm o mesmo endereço, vale o escolhido em Testes. */

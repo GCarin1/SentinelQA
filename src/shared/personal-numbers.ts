@@ -65,4 +65,9 @@ const CELLPHONE = new RegExp(
   `(?<!\\d|\\d\\.)(?:(?:\\+|00)?55${GAP})?(?:\\(${GAP}0?${AREA}${GAP}\\)${GAP}(?:${NUMBER}|9\\d{4}\\.\\d{4})|0?${AREA}${GAP}(?:${NUMBER})|0?${AREA}\\.9\\d{4}[.-]\\d{4})(?!\\d|\\.\\d)`,
   'g',
 )
-export const coverCellphones = (text: string, mask: string): string => text.replace(CELLPHONE, mask)
+/** Nome de um número que não é telefone. */
+export const ORDER = /(?:pedido|protocolo|ordem|nota|processo|transa[cç][aã]o|contrato|c[oó]digo|order)s?(?:[_-]?(?:id|n[uú]mero|number))?$/i
+const AFTER_NAME = /(?:[\s"':=#/.]|n[º°o.]{1,2}){0,12}$/i
+/** Onze dígitos juntos logo depois de "pedido", "protocolo" e outros nomes assim continuam legíveis. */
+export const coverCellphones = (text: string, mask: string): string =>
+  text.replace(CELLPHONE, (found, index: number) => (/^\d{11}$/.test(found) && ORDER.test(text.slice(Math.max(0, index - 40), index).replace(AFTER_NAME, '')) ? found : mask))

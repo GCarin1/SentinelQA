@@ -504,10 +504,13 @@ export const ENTER_TOUCH = `(() => {
 /** A opção que o passo escolhe. Sem valor, a que a seta alcança na lista em foco. */
 export const OPTION_TOUCH = (value: string | null, step = 0) => `(() => {
   ${TOUCH}
-  const el = ${value === null ? 'document.activeElement' : 'window.__sentinelTarget'}
+  let el = ${value === null ? 'document.activeElement' : 'window.__sentinelTarget'}
+  if (${value === null}) while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement
   if (!el || el.localName !== 'select') return answer([], true)
   const wanted = ${JSON.stringify(value)}
-  const option = wanted === null ? el.options[el.selectedIndex + ${step}] : [...el.options].find((o) => clean(o.text) === wanted || o.value === wanted)
+  // Como o navegador, a seta pula o que está desabilitado.
+  const next = (at) => { do at += ${step || 1}; while (el.options[at] && (el.options[at].disabled || (el.options[at].parentNode.localName === 'optgroup' && el.options[at].parentNode.disabled))); return el.options[at] }
+  const option = wanted === null ? next(el.selectedIndex) : [...el.options].find((o) => clean(o.text) === wanted || o.value === wanted)
   if (!option) return answer([], true)
   return { items: [{ names: [option.text, option.label].map(clean).filter(Boolean), key: keyOf(option) }], field: true, blind: false, urls: [] }
 })()`

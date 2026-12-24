@@ -88,7 +88,9 @@ function parse(keys: string): { mod: boolean; alt: boolean; key: string } | null
   return { mod: parts.includes('Mod'), alt: parts.includes('Alt'), key }
 }
 
-const RESERVED = ['Mod+C', 'Mod+V', 'Mod+X', 'Mod+Z', 'Mod+Shift+Z', 'Mod+Y', 'Mod+A', 'Mod+Alt+0', 'Alt+F4', 'F1']
+const RESERVED = ['Mod+C', 'Mod+V', 'Mod+X', 'Mod+Z', 'Mod+Shift+Z', 'Mod+Y', 'Mod+A', 'Mod+Shift+V', 'Mod+Alt+0', 'Alt+F4', 'F1']
+/** Movem o cursor ou apagam em qualquer campo. As de fábrica, com Alt e seta para cima ou para baixo, ficam. */
+const WRITING = /^(Backspace|Delete|Insert|Home|End|ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/
 /** O menu do Mac responde antes do aplicativo. */
 const RESERVED_MAC = ['Mod+Q', 'Mod+W', 'Mod+H', 'Mod+Alt+H', 'Mod+M']
 
@@ -98,7 +100,7 @@ export function keysProblem(keys: string, mac = false): string | null {
   if (!parts) return 'Esta tecla não serve para um atalho. Escolha outra.'
   const { mod, alt, key } = parts
   const [ctrl, option] = [showKeys('Mod', mac), showKeys('Alt', mac)]
-  if (RESERVED.includes(keys) || (mac && RESERVED_MAC.includes(keys)) || key === 'Tab' || key === 'Escape') return `${showKeys(keys, mac)} já tem um uso fixo. Escolha outra.`
+  if (RESERVED.includes(keys) || (mac && RESERVED_MAC.includes(keys)) || (WRITING.test(key) && !(alt && /^Arrow(Up|Down)$/.test(key))) || key === 'Tab' || key === 'Escape') return `${showKeys(keys, mac)} já tem um uso fixo. Escolha outra.`
   if (!mod && !alt && !FUNCTION.test(key)) return `Use ${ctrl}, ${option} ou uma tecla de função, como F8. Uma letra sozinha atrapalharia a escrita.`
   // No ABNT2, o Windows entrega AltGr como Ctrl e Alt juntos.
   if (mod && alt && (single(key) || key === 'Plus')) return `${ctrl}+${option} escreve símbolos em alguns teclados. Escolha outra.`
