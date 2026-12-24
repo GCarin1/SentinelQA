@@ -183,9 +183,11 @@ export function reuseMethods(steps: Step[], methods: Method[]): Step[] {
 /** Método que já faz o mesmo que estes passos. */
 export const equivalent = (steps: Step[], methods: Method[]): Method | undefined => methods.find((method) => valuesFor(method, steps) !== null)
 
+export const METHOD_NAME_LIMIT = 80
+
 export function checkMethodName(name: string, methods: Method[]): string {
   if (!name.trim()) throw new Error('Dê um nome ao fluxo.')
-  const text = checkName(name.replace(/\s+/g, ' ')).slice(0, 80).trim()
+  const text = checkName(name.replace(/\s+/g, ' ')).slice(0, METHOD_NAME_LIMIT).trim()
   if (findMethod(methods, text)) throw new Error(`Já existe um fluxo chamado ${text}.`)
   return text
 }

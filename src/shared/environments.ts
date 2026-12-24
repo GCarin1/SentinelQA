@@ -39,7 +39,7 @@ export function environmentOf(address: string, environments: Environment[], chos
   return same.find(({ name }) => name === chosen) ?? same[0] ?? null
 }
 
-function origin(address: string, where: string): string {
+export function origin(address: string, where: string): string {
   const text = address.trim()
   if (!/^https?:\/\//i.test(text) || !URL.canParse(text)) throw new Error(`${where}: informe um endereço completo, com http ou https.`)
   const url = new URL(text)

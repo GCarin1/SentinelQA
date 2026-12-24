@@ -7,6 +7,7 @@ import {
   elementUses,
   freeName,
   kindName,
+  NAME_LIMIT,
   STATUS_LABEL,
   withElements,
   type ElementStatus,
@@ -19,7 +20,7 @@ import {
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
-import { useUnsaved } from './unsaved'
+import { canLeave, useUnsaved } from './unsaved'
 import { useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import type { ProjectView } from '../../shared/types'
@@ -86,10 +87,15 @@ export function ScreensPage({
   const screen = listed.find(({ id }) => id === place.screen) ?? listed[0]
   const code = codeState(project, (item) => item.kind === 'tela' && item.id === screen?.id)
   const element = screen?.elements.find(({ id }) => id === place.element)
-  const act = async (work: () => Promise<void>) => {
+  /** Devolve se deu certo: com erro, o formulário continua como estava. */
+  const act = async (work: () => Promise<void>): Promise<boolean> => {
     setWorking(true)
-    await work().catch(fail)
+    const done = await work().then(
+      () => true,
+      (error) => (fail(error), false),
+    )
     setWorking(false)
+    return done
   }
   const store = async (next: SiteScreen, confirmed = false) => {
     setScreens(await sentinel.saveScreen(next, confirmed))
@@ -257,7 +263,7 @@ export function ScreensPage({
               const fragile = item.elements.filter(({ status }) => status === 'fragil').length
               return (
                 <li key={item.id}>
-                  <button aria-current={item === screen ? 'true' : undefined} onClick={() => setPlace({ screen: item.id, element: null })}>
+                  <button aria-current={item === screen ? 'true' : undefined} onClick={() => item !== screen && void canLeave().then((yes) => yes && setPlace({ screen: item.id, element: null }))}>
                     <AppWindow size={15} aria-hidden />
                     <div>
                       <span>{item.name}</span>
@@ -284,7 +290,7 @@ export function ScreensPage({
               uses={uses}
               code={code && <ProjectCode state={code} notify={notify} />}
               busy={busy || working || code !== null}
-              select={(id) => setPlace({ screen: screen.id, element: id })}
+              select={(id) => id !== element?.id && void canLeave('o elemento').then((yes) => yes && setPlace({ screen: screen.id, element: id }))}
               check={() => act(async () => setScreens(await sentinel.checkScreen(screen.id)))}
               grab={() => fromPage(screen)}
               save={(next) => act(() => store(next))}
@@ -298,7 +304,7 @@ export function ScreensPage({
               element={element}
               use={uses.get(element.id)}
               busy={busy || working || code !== null}
-              close={() => setPlace({ screen: screen.id, element: null })}
+              close={() => void canLeave('o elemento').then((yes) => yes && setPlace({ screen: screen.id, element: null }))}
               save={(next) =>
                 act(async () => {
                   await store({ ...screen, elements: screen.elements.map((item) => (item.id === next.id ? next : item)) })
@@ -343,9 +349,9 @@ interface DetailProps {
   code: ReactNode
   busy: boolean
   select: (id: string) => void
-  check: () => Promise<void>
-  grab: () => Promise<void>
-  save: (screen: SiteScreen) => Promise<void>
+  check: () => Promise<unknown>
+  grab: () => Promise<unknown>
+  save: (screen: SiteScreen) => Promise<boolean>
   remove: () => void
   repick: (element: ScreenElement) => void
 }
@@ -361,12 +367,12 @@ function ScreenDetail({ screen, selected, uses, code, busy, select, check, grab,
           className="row wrap"
           onSubmit={(event) => {
             event.preventDefault()
-            void save({ ...screen, ...renaming }).then(() => setRenaming(null))
+            void save({ ...screen, ...renaming }).then((done) => done && setRenaming(null))
           }}
         >
           <label>
             Nome da tela
-            <input autoFocus value={renaming.name} onChange={({ target }) => setRenaming({ ...renaming, name: target.value })} />
+            <input autoFocus maxLength={NAME_LIMIT} value={renaming.name} onChange={({ target }) => setRenaming({ ...renaming, name: target.value })} />
           </label>
           <label>
             Abre em
@@ -466,7 +472,7 @@ interface PanelProps {
   use: ElementUse | undefined
   busy: boolean
   close: () => void
-  save: (element: ScreenElement) => Promise<void>
+  save: (element: ScreenElement) => Promise<unknown>
   show: (selectors: string[]) => void
   repick: () => void
   remove: () => void
@@ -478,6 +484,7 @@ function ElementPanel({ element, use, busy, close, save, show, repick, remove }:
   const group = useId()
   const selectors = [first, ...element.selectors.filter((item) => item !== first)]
   const changed = name.trim() !== element.name || first !== element.selectors[0]
+  useUnsaved('o elemento', changed)
   const count = use?.tests.length ?? 0
   return (
     <aside className="element-panel scroll" aria-label={element.name}>
@@ -501,7 +508,7 @@ function ElementPanel({ element, use, busy, close, save, show, repick, remove }:
       >
         <label>
           Nome usado nos testes
-          <input value={name} onChange={({ target }) => setName(target.value)} />
+          <input maxLength={NAME_LIMIT} value={name} onChange={({ target }) => setName(target.value)} />
         </label>
         <small>
           {count

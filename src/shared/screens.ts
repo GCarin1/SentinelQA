@@ -2,6 +2,9 @@ import { describeLocator, parseLocator, roleName, sameElement } from './locators
 import type { Method } from './methods'
 import { isAppStep, type LeafStep, type Step, type Target, type TestCase } from './steps'
 
+/** Maior nome de tela e de elemento. */
+export const NAME_LIMIT = 80
+
 export const ELEMENT_STATUS = ['estavel', 'fragil', 'nao-achado'] as const
 export type ElementStatus = (typeof ELEMENT_STATUS)[number]
 export const STATUS_LABEL: Record<ElementStatus, string> = { estavel: 'Estável', fragil: 'Frágil', 'nao-achado': 'Não achado' }
@@ -258,7 +261,7 @@ export function proposeScreens(tests: TestSteps[], methods: Method[], screens: S
       proposal.elements.push(
         saved
           ? { id: saved.id, name: saved.name, kind: saved.kind, selectors: saved.selectors, uses: 0 }
-          : { id: null, name: freeName(target.label.trim().slice(0, 80) || 'Elemento', taken), kind: kindOf(target.selectors, action), selectors: target.selectors, uses: 0 },
+          : { id: null, name: freeName(target.label.trim().slice(0, NAME_LIMIT) || 'Elemento', taken), kind: kindOf(target.selectors, action), selectors: target.selectors, uses: 0 },
       )
       proposal.owners.push(new Set())
       at = proposal.elements.length - 1
@@ -281,12 +284,12 @@ export function linkConfirmed(tests: TestSteps[], methods: Method[], confirmed: 
 
 /** Confere uma tela escrita à mão ou lida de um arquivo. */
 export function checkScreen(screen: SiteScreen, others: SiteScreen[]): SiteScreen {
-  const name = screen.name.replace(/\s+/g, ' ').trim().slice(0, 80)
+  const name = screen.name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT)
   if (!name) throw new Error('Dê um nome à tela.')
   if (others.some((item) => same(item.name, name))) throw new Error(`Já existe uma tela chamada ${name}.`)
   const names: string[] = []
   const elements = screen.elements.map((element) => {
-    const label = element.name.replace(/\s+/g, ' ').trim().slice(0, 80)
+    const label = element.name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT)
     if (!label) throw new Error('Dê um nome ao elemento.')
     if (names.some((item) => same(item, label))) throw new Error(`Já existe um elemento chamado ${label} nesta tela.`)
     names.push(label)
@@ -304,7 +307,7 @@ export function withElements(screens: SiteScreen[], url: string, name: string, f
   const names = found.map((element) => {
     const saved = elements.find((item) => sameElement(item, element))
     if (saved) return saved.name
-    const label = freeName(element.name.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Elemento', elements.map((item) => item.name))
+    const label = freeName(element.name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT) || 'Elemento', elements.map((item) => item.name))
     elements.push({ id: '', name: label, kind: element.kind, selectors: element.selectors, status: element.status, checkedAt: null })
     return label
   })

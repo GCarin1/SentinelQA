@@ -33,7 +33,7 @@ import { findsProblems, describeStep, GHERKIN, gherkinLines, midSentence, scenar
 import type { AiChoice, Bug, Repair } from '../../shared/types'
 import { keysOf } from '../../shared/shortcuts'
 import { messageOf, sentinel } from './bridge'
-import { useUnsaved } from './unsaved'
+import { canLeave, useUnsaved } from './unsaved'
 import { useKeydown, useShortcuts, useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import { Problems } from './Problems'
@@ -116,6 +116,7 @@ export function TestDetail({
   const [editing, setEditing] = useState<{ feature: string; name: string } | null>(null)
   useUnsaved('o novo nome', editing !== null && (editing.name !== test.name || editing.feature !== test.feature))
   const [tagging, setTagging] = useState<string | null>(null)
+  useUnsaved('as etiquetas', tagging !== null && tagging !== (test.tags?.join(', ') ?? ''))
   const [moving, setMoving] = useState(false)
   const [repair, setRepair] = useState<Repair | null>(null)
   const [repairing, setRepairing] = useState(false)
@@ -616,9 +617,8 @@ export function TestDetail({
             <MenuItem
               icon={<Copy size={14} aria-hidden />}
               onClick={() =>
-                sentinel
-                  .duplicateTest(test.id)
-                  .then(({ id }) => open(id))
+                void canLeave()
+                  .then(async (yes) => yes && open((await sentinel.duplicateTest(test.id)).id))
                   .catch(fail)
               }
             >

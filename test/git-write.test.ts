@@ -426,6 +426,28 @@ it('restaurar não passa por cima de uma mudança mais nova sem guardar o que co
   expect(kept).toContain('texto-mais-novo')
 })
 
+it('restaurar um teste que foi renomeado depois não deixa dois arquivos dele', async () => {
+  const who = await starter()
+  changeTest(who, ID.apply, (item) => ({ ...item, tags: ['antiga'] }))
+  const id = await who.versions.discard((await who.versions.changes()).map(({ key }) => key))
+  changeTest(who, ID.apply, (item) => ({ ...item, name: 'Outro nome' }))
+  await saveAll(who)
+  const count = () => Object.keys(files(who.dir)).filter((file) => /\.(spec\.ts|feature)$/.test(file)).length
+  const before = count()
+  await who.versions.restoreDiscarded(id)
+  expect(testOf(who, ID.apply)!.tags).toEqual(['antiga'])
+  expect(count()).toBe(before)
+  expect(Object.keys(files(who.dir)).filter((file) => file.includes('outro-nome'))).toEqual([])
+})
+
+it('uma branch com nome que o Git não aceita ao lado de outra diz qual e como resolver', async () => {
+  const who = await starter()
+  await expect(who.versions.createBranch('main/cupom')).rejects.toThrow('junto com a branch main. Troque a barra por hífen, como main-cupom.')
+  await expect(who.versions.createBranch('x'.repeat(300))).rejects.toThrow('longo demais')
+  await who.versions.createBranch('cupom/novo')
+  await expect(who.versions.createBranch('cupom')).rejects.toThrow('cupom/novo')
+})
+
 it('a cópia vale por 30 dias e depois é apagada', async () => {
   const who = await starter()
   const mark = `marca-${uid().slice(0, 8)}`

@@ -139,3 +139,9 @@ describe('resposta da IA', () => {
     expect(parseBugText('{"title":"T","description":"D","severity":"urgente"}').severity).toBe('media')
   })
 })
+
+it('um bloco de código aberto na descrição não engole as seções seguintes', () => {
+  const report = (description: string) => bugToMarkdown({ ...bug, description }, false)
+  expect(report('Veja:\n```js\nlet a')).toContain('let a\n```\n')
+  for (const whole of ['Veja:\n```js\nlet a\n```\nfim', 'Use ``` no texto', 'sem código']) expect(report(whole)).toContain(`${whole}\n\n`)
+})

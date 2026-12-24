@@ -67,6 +67,9 @@ export interface TestsPlace extends ScreenPlace {
 export interface Props {
   place: TestsPlace
   setPlace: (place: TestsPlace) => void
+  /** Relato da falha de um teste. Fica no aplicativo para sobreviver à troca de página. */
+  draft: Draft | null
+  setDraft: (draft: Draft | null) => void
   building: Building | null
   setBuilding: (building: Building | null) => void
   /** Há uma gravação em andamento. */
@@ -143,6 +146,8 @@ export function TestsPage({
   openBug,
   place,
   setPlace,
+  draft,
+  setDraft,
   building,
   setBuilding,
   recording,
@@ -160,7 +165,6 @@ export function TestsPage({
   const [screens, setScreens] = useState<SiteScreen[]>([])
   const [history, setHistory] = useState<Record<number, PastRun[]>>({})
   const [bugs, setBugs] = useState<Bug[]>([])
-  const [draft, setDraft] = useState<Draft | null>(null)
   const [screenRevision, setScreenRevision] = useState(0)
   const [feature, setFeature] = useState('')
   const [search, setSearch] = useState('')
@@ -168,9 +172,9 @@ export function TestsPage({
   const [tag, setTag] = useState('')
   /** Só estes testes, os que falharam ou repetiram na execução em grupo. */
   const [only, setOnly] = useState<{ ids: number[]; label: string } | null>(null)
-  /** O que a barra de seleção está pedindo. */
   /** Testes que a pessoa está exportando. */
   const [exporting, setExporting] = useState<number[] | null>(null)
+  /** O que a barra de seleção está pedindo. */
   const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
   const [newTags, setNewTags] = useState('')
   const [grouping, setGrouping] = useState<Grouping>(localStorage.getItem(GROUPING_KEY) === 'funcionalidade' ? 'funcionalidade' : 'pasta')
@@ -190,8 +194,6 @@ export function TestsPage({
       .catch(fail)
   // Um teste também roda por agendamento ou pela IDE: ao fim de cada um, a lista traz o resultado.
   useEffect(() => void load(), [progress.length, batch?.done, project])
-  // Um relato que não foi salvo termina ao ser trocado ou ao sair da página.
-  useEffect(() => () => void (draft && sentinel.discardDraft(draft.id)), [draft?.id])
   /** Um teste que a pessoa pediu para ver não pode ficar escondido por um filtro. */
   const showAll = () => {
     setSearch('')
@@ -229,7 +231,8 @@ export function TestsPage({
   const grouped = grouping === 'funcionalidade' || folders.length > 0
   const groupOf = (item: TestCase) => (grouping === 'pasta' ? (item.folder ?? '') : item.feature)
   const sections = grouped
-    ? [...new Set(listed.map(groupOf))]
+    ? // Uma pasta só com subpastas também aparece, para ser executada inteira.
+      [...new Set([...listed.map(groupOf), ...(grouping === 'pasta' ? foldersOf(listed) : [])])]
         // Sem pasta fica por último.
         .sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b, 'pt-BR'))
         .map((name) => ({ name, items: listed.filter((item) => groupOf(item) === name) }))
@@ -722,7 +725,10 @@ export function TestsPage({
           )}
           <ul className="bug-list rows">
             {sections.flatMap(({ name, items }) => {
-              const members = items.map(({ id }) => id)
+              /** Só tem subpastas. */
+              const parent = grouped && items.length === 0
+              const within = parent ? listed.filter((item) => inFolder(item, name)) : items
+              const members = within.map(({ id }) => id).filter((id) => !parent || ids.includes(id))
               const label = name || 'Sem pasta'
               return [
                 grouped && (
@@ -730,15 +736,15 @@ export function TestsPage({
                     <input
                       type="checkbox"
                       aria-label={`Selecionar o grupo ${label}`}
-                      checked={members.every((id) => chosen.includes(id))}
-                      disabled={isClosed(name)}
+                      checked={members.length > 0 && members.every((id) => chosen.includes(id))}
+                      disabled={(!parent && isClosed(name)) || members.length === 0}
                       onChange={() => toggleAll(members)}
                     />
-                    <button aria-expanded={!isClosed(name)} onClick={() => toggleGroup(name)}>
-                      <ChevronRight size={14} aria-hidden />
+                    <button className="folder-name" aria-expanded={parent ? undefined : !isClosed(name)} disabled={parent} onClick={() => toggleGroup(name)}>
+                      {!parent && <ChevronRight size={14} aria-hidden />}
                       {grouping === 'pasta' && <Folder size={14} aria-hidden />}
                       <span>{label}</span>
-                      <small>{items.length}</small>
+                      <small>{within.length}</small>
                     </button>
                     <button
                       className="run-group"
@@ -814,8 +820,8 @@ export function TestsPage({
             key={test.id}
             test={test}
             methods={methods}
-            edit={() => setBuilding(editTest(test))}
-            debug={() => setBuilding({ ...editTest(test), debug: true })}
+            edit={() => void canLeave().then((yes) => yes && setBuilding(editTest(test)))}
+            debug={() => void canLeave().then((yes) => yes && setBuilding({ ...editTest(test), debug: true }))}
             history={history[test.id] ?? []}
             project={project}
             versions={versions}

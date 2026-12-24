@@ -16,6 +16,7 @@ import { CONNECTOR_NAME } from '../../shared/connectors'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useUnsaved } from './unsaved'
 import { Badge } from './ui/Badge'
 
 const written = (value: number | null) =>
@@ -96,6 +97,8 @@ export function SpendSettings({ settings: { spendLimits }, reload, notify, round
   useEffect(() => {
     void sentinel.spending().then(setView, (error) => setFailed(messageOf(error)))
   }, [spendLimits, round])
+
+  useUnsaved('os limites de gasto', run !== written(spendLimits.run) || month !== written(spendLimits.month))
 
   const read = { run: parseAmount(run), month: parseAmount(month) }
   const wrong = (value: number | null) => (tried && value !== null && !(value >= 0.01) ? BAD_AMOUNT : undefined)

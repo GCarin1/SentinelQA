@@ -88,3 +88,9 @@ it('um banco de versão anterior ganha etiquetas e regras sem perder os testes',
 it('uma rota citada no meio do texto é mais uma regra, e não apaga as outras', () => {
   expect(rulesOf('- O desconto é de no máximo 10%\nGET /pedidos devolve a lista\n- Pedido sem item não fecha')).toEqual(['O desconto é de no máximo 10%', 'GET /pedidos devolve a lista', 'Pedido sem item não fecha'])
 })
+
+it('regras que só diferem pelo sinal de comparação são diferentes', () => {
+  const doc = { id: 1, title: 'Regras', content: '- O desconto deve ser < 10%\n- O desconto deve ser > 10%', updatedAt: '' } as KnowledgeDoc
+  const test = { id: 1, name: 'T', feature: 'F', steps: [], covers: [{ doc: 'Regras', rule: 'O desconto deve ser < 10%' }], lastRun: null } as unknown as TestCase
+  expect(coverageOf([doc], [test])[0]!.rules.map(({ state }) => state)).toEqual(['nao-executado', 'sem-teste'])
+})

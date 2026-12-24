@@ -10,6 +10,9 @@ import { setUnsaved } from './unsaved'
 
 interface Props {
   initial: BugText
+  /** O que já estava escrito quando a pessoa saiu da página. */
+  kept?: BugText
+  onText?: (text: BugText) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   ask: (note: string, ai?: AiChoice) => Promise<BugText>
@@ -27,7 +30,7 @@ interface Props {
 
 const NO_SECTIONS: BugSection[] = []
 
-export function BugForm({ initial, settings, save, ask, submit, submitLabel, createLabel, saved = false, template, complete = NO_SECTIONS }: Props) {
+export function BugForm({ initial, kept, onText, settings, save, ask, submit, submitLabel, createLabel, saved = false, template, complete = NO_SECTIONS }: Props) {
   const { start, sections } = template ?? { start: '', sections: NO_SECTIONS }
   // O que o modelo já escreveu não conta como mudança da pessoa.
   const [opening] = useState<BugText>(() => ({
@@ -35,7 +38,7 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
     title: start ? withStart(start, initial.title) + (initial.title.trim() ? '' : ' ') : initial.title,
     description: complete.length ? readyToFill(initial.description, complete).text : withSections(initial.description, sections),
   }))
-  const [text, setText] = useState(opening)
+  const [text, setText] = useState(kept ?? opening)
   const help = useId()
   const title = useRef<HTMLInputElement>(null)
   const description = useRef<HTMLTextAreaElement>(null)
@@ -52,7 +55,13 @@ export function BugForm({ initial, settings, save, ask, submit, submitLabel, cre
   const [picked, setPicked] = useState<AiChoice | null>(null)
   const ai = picked ?? taskAi(settings, 'bug')
   // A severidade também muda no alto do detalhe e na seleção: o formulário acompanha, sem perder o texto.
-  useEffect(() => setText((now) => ({ ...now, severity: initial.severity })), [initial.severity])
+  const severity = useRef(initial.severity)
+  useEffect(() => {
+    if (severity.current === initial.severity) return
+    severity.current = initial.severity
+    setText((now) => ({ ...now, severity: initial.severity }))
+  }, [initial.severity])
+  useEffect(() => onText?.(text), [text])
   // O texto é salvo sem espaços nas pontas.
   const changed = text.severity !== initial.severity || (['title', 'description'] as const).some((key) => ![initial[key].trim(), opening[key].trim()].includes(text[key].trim()))
   useEffect(() => {

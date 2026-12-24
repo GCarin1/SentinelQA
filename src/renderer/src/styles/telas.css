@@ -165,7 +165,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .bug-detail > * { flex: none; }
 .bug-detail > :not(.detail-head) { animation: rise var(--base) var(--ease); }
 .detail-head { position: sticky; top: 0; z-index: 2; display: grid; gap: 12px; margin: 0 -24px; padding: 18px 24px 14px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.detail-head h2 { font-size: 20px; }
+.detail-head h2 { font-size: 20px; overflow-wrap: anywhere; }
 .detail-head .bug-form { max-width: 640px; }
 .bug-detail > .tabs { margin-top: -18px; }
 .with-shots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); align-items: start; gap: 28px; max-width: 1120px; }
@@ -279,7 +279,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .days button[aria-pressed='true'] { color: var(--text); }
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
-.tags li { padding: 1px 9px; border-radius: 11px; font-size: 12px; color: var(--accent); background: var(--accent-soft); }
+.tags li { min-width: 0; overflow-wrap: anywhere; padding: 1px 9px; border-radius: 11px; font-size: 12px; color: var(--accent); background: var(--accent-soft); }
 .tagging { margin-top: 8px; }
 .tagging input { width: 260px !important; }
 .screen-change { display: grid; gap: 10px; }
@@ -306,6 +306,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .rules { margin: 0; padding: 0; list-style: none; }
 .rules > li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .rules > li.hint { display: block; }
+.rules > li > .row { justify-content: flex-end; }
 .rules p { margin: 0; overflow-wrap: anywhere; }
 .rules .linked { justify-content: flex-start; gap: 4px; }
 .rules .linked .link { min-width: 0; padding-left: 0; text-align: left; white-space: normal; }
@@ -512,6 +513,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .editor-bar { position: sticky; bottom: 0; z-index: 1; padding: 12px 0; border-top: 1px solid var(--line); background: var(--bg); box-shadow: 0 32px var(--bg); }
 .agent-progress { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .agent-progress .row { justify-content: space-between; }
+.agent-progress .row.wrap > small { flex: 1 0 auto; }
 .agent-progress progress { width: 100%; }
 .entry.fim { white-space: pre-line; }
 
@@ -633,8 +635,9 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .rows .place { font-family: var(--mono); }
 .rows .folder { top: 0; margin: 0; padding: 0 24px 0 0; border-bottom: 1px solid var(--line); }
 .rows .folder > input { margin: 0 5px 0 25px; }
-.rows .folder > button[aria-expanded] { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; font-weight: 600; }
-.rows .folder > button[aria-expanded] span { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .folder > .folder-name { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; font-weight: 600; }
+.rows .folder > .folder-name:disabled { color: inherit; background: none; border-color: transparent; }
+.rows .folder > .folder-name span { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .folder > .run-group { width: auto; min-height: 26px; padding: 0 10px; align-items: center; gap: 6px; border-color: var(--line-strong); }
 .rows .narrow { display: none; }
 /* Sem largura para tudo, o nome do teste vem antes. */
@@ -846,7 +849,8 @@ select.severity.critica { border-left-color: var(--error); }
 .elements th:nth-child(4) { width: 70px; }
 .elements th:nth-child(5) { width: 130px; }
 .elements th { font-size: 12px; font-weight: 400; color: var(--muted); }
-.elements .link { padding: 0; text-align: left; white-space: normal; }
+.elements td { overflow-wrap: anywhere; }
+.elements .link { min-width: 0; padding: 0; text-align: left; white-space: normal; }
 .elements .selected { background: var(--accent-soft); }
 .elements .selected td:first-child { box-shadow: inset 3px 0 var(--accent); }
 .element-panel { display: grid; gap: 16px; align-content: start; padding: 18px; border-left: 1px solid var(--line); background: var(--panel); animation: from-side var(--slow) var(--ease); }
@@ -1444,7 +1448,7 @@ td.tag-name button { padding: 0; min-height: 0; font-weight: 600; color: var(--t
 [data-density='compacta'] .rows .thumb.api { font-size: 10px; line-height: 1.2; }
 [data-density='compacta'] .rows .thumb.api b { display: block; font-size: 11px; }
 [data-density='compacta'] :is(.bug-row, .test-row):not(.columns) { contain-intrinsic-height: 41px; }
-[data-density='compacta'] .rows .folder > button[aria-expanded] { min-height: 32px; }
+[data-density='compacta'] .rows .folder > .folder-name { min-height: 32px; }
 .text-settings { max-width: 680px; }
 .text-settings > div { display: grid; gap: 6px; align-content: start; }
 .text-settings > div > span { color: var(--muted); }

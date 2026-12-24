@@ -51,7 +51,8 @@ function fromLine(line: string): string[] {
   return line.split(/(?<=[.;!?])\s+/).filter((sentence) => DUTY.test(sentence))
 }
 
-const key = (text: string) => plain(tidy(text)).replace(/[^a-z0-9]+/g, ' ').trim()
+/** Sinais de comparação ficam: "menor que 10" e "maior que 10" são regras diferentes. */
+const key = (text: string) => plain(tidy(text)).replace(/[^a-z0-9<>=≤≥]+/g, ' ').trim()
 
 function stateOf(tests: TestCase[]): RuleState {
   if (!tests.length) return 'sem-teste'
@@ -76,7 +77,7 @@ export function coverageOf(docs: KnowledgeDoc[], tests: TestCase[]): DocCoverage
   })
 }
 
-const words = (text: string) => new Set(key(text).split(' ').filter((word) => word.length > 3))
+const words = (text: string) => new Set(key(text).split(/[ <>=≤≥]+/).filter((word) => word.length > 3))
 
 /** Testes com mais palavras em comum com a regra, do mais parecido para o menos. É só uma sugestão: quem liga é a pessoa. */
 export function suggestTests(rule: string, tests: TestCase[], limit = 3): TestCase[] {

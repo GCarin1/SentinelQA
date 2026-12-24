@@ -287,7 +287,10 @@ export function SettingsPage({ start, openData, openPhone, goTo, busy, settings,
               event.preventDefault()
               results.current?.querySelector('button')?.focus()
             }
-            if (event.key === 'Enter' && found[0]) open(found[0].section, found[0].id)
+            if (event.key !== 'Enter') return
+            if (found[0]) return open(found[0].section, found[0].id)
+            const place = elsewhere.find(({ page }) => page)
+            if (place?.page) goTo(place.page, place.tab)
           }}
         >
           <Search size={14} aria-hidden />

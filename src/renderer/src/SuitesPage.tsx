@@ -58,11 +58,12 @@ export function SuitesPage({ tests, tags, settings, save, busy, views, run, open
         : 'Os testes e as etiquetas deles continuam. Só o conjunto é apagado.',
       action: 'Excluir suíte',
     })
-    if (yes)
-      await save({
-        suites: suites.filter((item) => item.id !== suite.id),
-        ...(planned ? { schedule: { ...schedule, enabled: false, feature: '' } } : {}),
-      })
+    if (!yes) return
+    if (form?.id === suite.id) setForm(null)
+    await save({
+      suites: suites.filter((item) => item.id !== suite.id),
+      ...(planned ? { schedule: { ...schedule, enabled: false, feature: '' } } : {}),
+    })
   }
   const matching = form ? testsOfSuite({ tags: parseTags(form.tags) }, tests).length : 0
   return (
@@ -90,7 +91,7 @@ export function SuitesPage({ tests, tags, settings, save, busy, views, run, open
           >
             <label>
               Nome da suíte
-              <input autoFocus value={form.name} onChange={({ target }) => setForm({ ...form, name: target.value })} />
+              <input autoFocus maxLength={80} value={form.name} onChange={({ target }) => setForm({ ...form, name: target.value })} />
             </label>
             <label>
               Objetivo
@@ -179,7 +180,7 @@ export function SuitesPage({ tests, tags, settings, save, busy, views, run, open
                       className="icon"
                       aria-label={`Editar a suíte ${suite.name}`}
                       title="Editar"
-                      onClick={() => setForm({ ...suite, tags: suite.tags.join(', ') })}
+                      onClick={() => void canLeave().then((yes) => yes && setForm({ ...suite, tags: suite.tags.join(', ') }))}
                     >
                       <Pencil size={14} />
                     </button>
@@ -202,7 +203,7 @@ export function SuitesPage({ tests, tags, settings, save, busy, views, run, open
                           .toSorted((a, b) => Number(a.lastRun?.ok ?? true) - Number(b.lastRun?.ok ?? true))
                           .map((test) => (
                             <li key={test.id}>
-                              <button className="link" onClick={() => openTest(test.id)}>
+                              <button className="link" onClick={() => void canLeave().then((yes) => yes && openTest(test.id))}>
                                 {test.name}
                               </button>
                               {test.lastRun ? (

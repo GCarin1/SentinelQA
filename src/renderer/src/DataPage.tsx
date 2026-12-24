@@ -91,11 +91,13 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
       text: uses ? `${count(uses, 'teste usa', 'testes usam')} este nome.` : 'Nenhum teste usa este nome.',
       action: 'Excluir dado',
     })
-    if (yes)
-      await store(
-        list.filter((item) => item.name !== name),
-        'Dado excluído.',
-      )
+    if (!yes) return
+    const done = await store(
+      list.filter((item) => item.name !== name),
+      'Dado excluído.',
+    )
+    // O formulário do dado que não existe mais não teria o que salvar.
+    if (done && editing === name) setEditing(null)
   }
   const saveEnvironment = async ({ was, fields }: { was: string; fields: Environment }) => {
     try {

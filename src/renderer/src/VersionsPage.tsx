@@ -57,6 +57,7 @@ export function VersionsPage({ view, notify, openTest }: Props) {
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const ready = view?.state === 'pronto'
 
+  const [message, setMessage] = useState('')
   /** Fora de uma branch, só dá para escolher uma. */
   const loose = view?.state === 'ocupado' && !view.branch
   useEffect(() => {
@@ -349,6 +350,8 @@ export function VersionsPage({ view, notify, openTest }: Props) {
           outgoing={outgoing}
           incoming={incoming}
           discarded={discarded}
+          message={message}
+          setMessage={setMessage}
           save={(keys, message) =>
             new Promise((resolve) =>
               signed(() => void act(() => sentinel.saveVersion(keys, message), 'Versão salva neste computador.').then(resolve)),

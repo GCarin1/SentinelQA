@@ -171,7 +171,9 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
           saving.current = true
           void act(sentinel.saveKnowledge(doc), (next) => {
             notify({ kind: 'ok', text: 'Especificação salva.' })
-            if (doc.id === null) showNew(next)
+            if (doc.id === null) return showNew(next)
+            // O que foi escrito durante a gravação continua na tela.
+            setDraft((now) => (now && now !== doc ? now : (next.find(({ id }) => id === doc.id) ?? now)))
           }).finally(() => (saving.current = false))
         }}
       >

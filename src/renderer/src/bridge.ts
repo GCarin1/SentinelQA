@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Bridge, Events } from '../../shared/types'
 
 declare global {
@@ -23,6 +23,16 @@ export function latestOf<K extends keyof Events>(event: K): Events[K] | null {
   let found: Events[K] | null = null
   sentinel.on(event, (payload) => void (found = payload))()
   return found
+}
+
+/** Ignora um pedido enquanto o anterior não termina: um clique duplo não faz a ação duas vezes. */
+export function useOnce(): (work: () => Promise<unknown>) => void {
+  const running = useRef(false)
+  return (work) => {
+    if (running.current) return
+    running.current = true
+    void work().finally(() => (running.current = false))
+  }
 }
 
 /** O Electron prefixa os erros do processo principal com detalhes que não ajudam o usuário. */

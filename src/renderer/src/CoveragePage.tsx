@@ -166,6 +166,7 @@ export function CoveragePage({ notify, openTest, goToKnowledge, askAgent }: Prop
                     </select>
                   )}
                 </div>
+                <div className="row wrap">
                 {linking !== text && current === 'sem-teste' && (
                   <button onClick={() => askAgent(`Crie um teste que confira esta regra do documento "${doc.title}":\n${text}`)}>
                     <Bot size={14} aria-hidden /> Pedir ao agente
@@ -176,6 +177,7 @@ export function CoveragePage({ notify, openTest, goToKnowledge, askAgent }: Prop
                     <Link2 size={14} aria-hidden /> Ligar teste
                   </button>
                 )}
+                </div>
               </li>
             )
           })}

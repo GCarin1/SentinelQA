@@ -9,6 +9,18 @@ function fence(content: string, lang = ''): string {
   return `${ticks}${lang}\n${content}\n${ticks}`
 }
 
+/** Fecha o bloco de código que a pessoa deixou aberto, para ele não engolir as seções seguintes. */
+function closeFence(text: string): string {
+  let open = ''
+  for (const line of text.split('\n')) {
+    const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (!mark) continue
+    if (!open) open = mark[1]![0] === '`' && mark[2]!.includes('`') ? '' : mark[1]!
+    else if (mark[1]!.startsWith(open) && !mark[2]!.trim()) open = ''
+  }
+  return open ? `${text}\n${open}` : text
+}
+
 /** Código dentro de uma linha, com cerca maior que as crases do conteúdo. */
 function code(content: string): string {
   const ticks = '`'.repeat(Math.max(0, ...[...content.matchAll(/`+/g)].map((m) => m[0].length)) + 1)
@@ -144,7 +156,7 @@ export function bugReport(bug: Bug, mask: boolean): { title: string; body: strin
       '',
       '## Descrição',
       '',
-      text(bug.description) || 'Sem descrição.',
+      closeFence(text(bug.description)) || 'Sem descrição.',
       '',
       evidenceToMarkdown(evidence),
     ].join('\n'),

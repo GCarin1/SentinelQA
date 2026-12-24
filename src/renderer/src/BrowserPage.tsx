@@ -9,7 +9,7 @@ import type { Step, TestCase } from '../../shared/steps'
 import type { ElementMeasures } from '../../shared/element-style'
 import type { ApiCapture, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
 import type { Notice } from './App'
-import { messageOf, sentinel, useEvent } from './bridge'
+import { messageOf, sentinel, useEvent, useOnce } from './bridge'
 import { ApiCapturePanel } from './ApiCapturePanel'
 import { EnvironmentBand } from './EnvironmentBand'
 import { LogsPanel } from './LogsPanel'
@@ -97,6 +97,7 @@ export function BrowserPage({
   /** O editor de imagem está aberto, e o site o cobriria. */
   const [marking, setMarking] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
+  const once = useOnce()
 
   // Lido uma vez: a lista de endereços não muda enquanto a tela inicial está aberta.
   const [lastUrl] = useState(settings.lastUrl)
@@ -146,8 +147,7 @@ export function BrowserPage({
 
   const place = environmentOf(page?.url ?? '', settings.environments, settings.environment)
   const applyViewport = (size: Viewport | null) => {
-    setViewport(size)
-    void act(sentinel.setViewport(size))
+    void act(sentinel.setViewport(size).then(() => setViewport(size)))
   }
   const preset = PRESETS.findIndex(({ size }) => size.width === viewport?.width && size.height === viewport.height)
   const isCustom = custom || (viewport !== null && preset < 0)
@@ -227,7 +227,16 @@ export function BrowserPage({
                   defaultValue={viewport[side]}
                   onBlur={({ target }) => {
                     const value = Number(target.value)
-                    if (value !== viewport[side]) applyViewport({ ...viewport, [side]: value })
+                    if (value === viewport[side]) return
+                    const size = { ...viewport, [side]: value }
+                    // Uma medida recusada volta à anterior: a próxima mudança partiria dela.
+                    void sentinel.setViewport(size).then(
+                      () => setViewport(size),
+                      (error) => {
+                        target.value = String(viewport[side])
+                        notify({ kind: 'erro', text: messageOf(error) })
+                      },
+                    )
                   }}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter') return
@@ -360,7 +369,7 @@ export function BrowserPage({
           onSecurityTest={(finding) => void act(sentinel.testSecurity(finding.level).then(onRecorded))}
           recording={recording !== null}
           onTagTest={(event, params) => void act(sentinel.testTag('site', event, params).then(onRecorded))}
-          onTest={(id) => void act(sentinel.testFromRequest(id).then(onRecorded))}
+          onTest={(id) => once(() => act(sentinel.testFromRequest(id).then(onRecorded)))}
           notify={notify}
           act={act}
         />

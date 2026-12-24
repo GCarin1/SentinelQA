@@ -2,7 +2,8 @@ import { FolderOpen, Lightbulb, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Lesson } from '../../shared/lessons'
 import type { Notice } from './App'
-import { messageOf, sentinel } from './bridge'
+import { messageOf, sentinel, useOnce } from './bridge'
+import { canLeave, useUnsaved } from './unsaved'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 
@@ -28,6 +29,10 @@ export function LessonsPage({ views, notify }: Props) {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [])
+  const original = lessons?.find(({ file }) => file === draft?.file) ?? EMPTY
+  useUnsaved('o aprendizado', draft !== null && (draft.title !== original.title || draft.content !== original.content))
+  const once = useOnce()
+  const leave = (then: () => void) => void canLeave().then((yes) => yes && then())
   if (!lessons) return <Skeleton />
 
   const lesson = draft ?? lessons[0] ?? EMPTY
@@ -69,7 +74,7 @@ export function LessonsPage({ views, notify }: Props) {
             <button onClick={() => void sentinel.openLessons().catch(fail)}>
               <FolderOpen size={14} aria-hidden /> Abrir pasta
             </button>
-            <button className="grow" onClick={() => setDraft(EMPTY)}>
+            <button className="grow" onClick={() => leave(() => setDraft(EMPTY))}>
               <Plus size={14} aria-hidden /> Novo
             </button>
           </div>
@@ -77,7 +82,7 @@ export function LessonsPage({ views, notify }: Props) {
         <ul className="bug-list scroll">
           {lessons.map((item) => (
             <li key={item.file}>
-              <button aria-current={item.file === lesson.file ? 'true' : undefined} onClick={() => setDraft(item)}>
+              <button aria-current={item.file === lesson.file ? 'true' : undefined} onClick={() => item.file !== lesson.file && leave(() => setDraft(item))}>
                 <div>
                   <span>{item.title}</span>
                   <small>{[item.origin === 'agente' ? 'Anotado pelo agente' : 'Seu', item.place].filter(Boolean).join(', ')}</small>
@@ -98,7 +103,7 @@ export function LessonsPage({ views, notify }: Props) {
           className="bug-detail scroll knowledge"
           onSubmit={(event) => {
             event.preventDefault()
-            void save()
+            once(save)
           }}
         >
           <header className="detail-head">

@@ -24,7 +24,7 @@ import {
 } from '../shared/versions'
 import { findGit, Git, GitError, withoutCredentials } from './git'
 import type { OpenProject } from './project'
-import { DIRS, OPTIONS_FILE, outputs, ProjectFolder, ROOT_FILE, signatureOf, tableFile, type Parsed } from './project-files'
+import { DIRS, OPTIONS_FILE, outputs, PLACE, ProjectFolder, ROOT_FILE, signatureOf, tableFile, type Parsed } from './project-files'
 import { ProjectMerge } from './versions-merge'
 
 const PROJECT_DIRS = ['.sentinelqa', 'data', 'tests', 'features', 'pages', 'flows', 'core']
@@ -741,8 +741,22 @@ export class Versions {
       const copy = join(this.copies(), id)
       const { files } = JSON.parse(readFileSync(join(copy, 'descarte.json'), 'utf8')) as { files: { file: string; there: boolean }[] }
       const changed = new Set((await this.status()).map(({ file }) => file))
-      if (files.some(({ file }) => changed.has(file)))
+      // Um item renomeado depois do descarte já tem o código em outro lugar, e ficaria com dois.
+      const place = (path: string): string[] => {
+        const kind = (['teste', 'tela', 'fluxo'] as const).find((item) => path.includes(`/${DIRS[item]}/`))
+        if (!kind || !existsSync(path)) return []
+        try {
+          const where: unknown = JSON.parse(readFileSync(path, 'utf8')).arquivo
+          return typeof where === 'string' && PLACE[kind].test(where) ? outputs(kind, where) : []
+        } catch {
+          return []
+        }
+      }
+      const back = new Set(files.map(({ file }) => file))
+      const moved = files.flatMap(({ file, there }) => (there ? place(join(git.dir, ...file.split('/'))) : [])).filter((file) => !back.has(file))
+      if ([...back, ...moved].some((file) => changed.has(file)))
         throw new Error('Estes itens têm outras mudanças a salvar. Salve uma versão antes de restaurar.')
+      for (const file of moved) rmSync(join(git.dir, file), { force: true })
       for (const { file, there } of files) {
         const path = join(git.dir, file)
         if (!there) rmSync(path, { force: true })
@@ -1129,6 +1143,9 @@ export class Versions {
       const list = await this.branchList()
       if (list.some((item) => item.name.toLowerCase() === wanted.toLowerCase()))
         throw new Error(`Já existe uma branch com o nome ${wanted}.`)
+      // Para o Git, a barra separa pastas: "loja" e "loja/cupom" não podem existir juntas.
+      const near = list.find(({ name: other }) => other.startsWith(`${wanted}/`) || wanted.startsWith(`${other}/`))
+      if (near) throw new Error(`Este nome não pode existir junto com a branch ${near.name}. Troque a barra por hífen, como ${wanted.replaceAll('/', '-')}.`)
       const parent = await this.current()
       await git.run(['switch', '--quiet', '--no-track', '--create', wanted])
       await git.run(['config', '--local', `branch.${wanted}.sentinelqa-origem`, parent])

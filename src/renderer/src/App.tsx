@@ -109,6 +109,9 @@ export function App() {
   const unseenBugs = useEvent('unseenBugs', 0)
   const apiCapture = useEvent('apiCapture', null)
   const [measures, setMeasures] = useState<ElementMeasures | null>(null)
+  /** Relato da falha de um teste, na página Testes. */
+  const [failureDraft, setFailureDraft] = useState<Draft | null>(null)
+  useEffect(() => () => void (failureDraft && sentinel.discardDraft(failureDraft.id)), [failureDraft?.id])
   const [testDraft, setTestDraft] = useState<TestDraft | null>(null)
   const [agentGoal, setAgentGoal] = useState<{ text: string; app?: string } | null>(null)
   const [appDraft, setAppDraft] = useState<Draft | null>(null)
@@ -266,6 +269,7 @@ export function App() {
   useEffect(() => void (ready && reload()), [project])
   useEffect(() => {
     setOpenTest(null)
+    setFailureDraft(null)
     setBuilding(null)
     setVisit(null)
     setGroupResult(null)
@@ -329,7 +333,7 @@ export function App() {
   // Com um relato ou um teste aberto no painel, o menu do elemento não o troca por outro.
   const editing = draft !== null || testDraft !== null
   useEffect(() => void sentinel.setReporting(editing), [editing])
-  useEffect(() => setPending(draft || appDraft ? 'o bug' : testDraft ? 'o teste' : null), [draft, appDraft, testDraft])
+  useEffect(() => setPending(draft || appDraft || failureDraft ? 'o bug' : testDraft ? 'o teste' : null), [draft, appDraft, failureDraft, testDraft])
 
   useEffect(() => {
     if (notice?.kind !== 'ok') return
@@ -609,10 +613,14 @@ export function App() {
                 setAll={setAllAgents}
                 settings={settings}
                 notify={setNotice}
-                openTest={(id) => {
-                  setOpenTest(id)
-                  setPage('testes')
-                }}
+                openTest={(id) =>
+                  void sentinel.listTests().then((list) => {
+                    if (!list.some((test) => test.id === id))
+                      return setNotice({ kind: 'erro', text: `O teste ${id} não está aqui. Ele foi excluído ou é de outro projeto.` })
+                    setOpenTest(id)
+                    setPage('testes')
+                  }, fail)
+                }
                 openBugs={(run) => {
                   setBugRun(run)
                   setOpenBug(null)
@@ -650,6 +658,8 @@ export function App() {
         )}
         {page === 'testes' && (
           <TestsPage
+            draft={failureDraft}
+            setDraft={setFailureDraft}
             place={testsPlace}
             setPlace={setTestsPlace}
             building={building}

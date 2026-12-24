@@ -794,3 +794,12 @@ it('gravar não deixa arquivo provisório para trás', () => {
   folder.update((content) => edit(content, uid.coupon, (item) => ({ ...item, name: 'Outro nome' })))
   expect(Object.keys(files(dir)).filter((path) => path.endsWith('.novo'))).toEqual([])
 })
+
+it('o arquivo principal danificado ou ausente é citado pelo nome', () => {
+  const { dir, reopen } = make()
+  const main = join(dir, '.sentinelqa', 'projeto.json')
+  writeFileSync(main, '{}')
+  expect(() => reopen().inspect()).toThrow('.sentinelqa/projeto.json: conteúdo inesperado em formato.')
+  rmSync(main)
+  expect(() => reopen().inspect()).toThrow('pode ter sido movida')
+})

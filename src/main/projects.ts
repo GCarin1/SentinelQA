@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
-import { checkEnvironments } from '../shared/environments'
+import { checkEnvironments, origin as siteOrigin } from '../shared/environments'
 import { loginFlows, suggestLogin, withOptions, type ItemKind, type ProjectContent, type ProjectLogin } from '../shared/project'
 import type { NewProject, ProjectDefaults, ProjectItem, ProjectView } from '../shared/types'
 import type { OpenProject } from './project'
@@ -101,7 +101,7 @@ export class Projects {
         login: null,
       }
       const known = copy ? environments : []
-      const own = site.trim() ? checkEnvironments([{ name: 'Principal', site, api: '' }])[0]! : null
+      const own = site.trim() ? checkEnvironments([{ name: 'Principal', site: siteOrigin(site, 'Endereço do sistema'), api: '' }])[0]! : null
       const main =
         known.find((item) => item.site === own?.site) ??
         (own && { ...own, name: known.some((item) => item.name === own.name) ? new URL(own.site).host : own.name })

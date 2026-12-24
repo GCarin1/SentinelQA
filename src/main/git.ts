@@ -44,6 +44,8 @@ export const findGit = (): string | null => places().find((path) => existsSync(p
 function explain(detail: string): GitError {
   const text = detail.toLowerCase()
   const has = (...parts: string[]) => parts.some((part) => text.includes(part))
+  if (has('unable to create', 'cannot lock ref') && has('file name too long'))
+    return new GitError('O nome da branch é longo demais. Use um nome mais curto.', 'outro', detail)
   if (has('non-fast-forward', 'fetch first', 'stale info', 'cannot lock ref'))
     return new GitError('Há novidades no repositório que você ainda não tem. Receba antes de enviar.', 'novidades', detail)
   if (

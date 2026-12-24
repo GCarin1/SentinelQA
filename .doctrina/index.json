@@ -423,6 +423,14 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
+      },
+      {
+        "id": "0092-corrigir-defeitos-rodada-exploratoria",
+        "title": "Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas",
+        "path": ".doctrina/changes/0092-corrigir-defeitos-rodada-exploratoria",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [

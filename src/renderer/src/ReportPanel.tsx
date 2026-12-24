@@ -2,7 +2,7 @@ import { PenLine, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { titleValues } from '../../shared/bug-place'
 import { titleStart } from '../../shared/bug-template'
-import type { Bug, Draft, Settings } from '../../shared/types'
+import type { Bug, BugText, Draft, Settings } from '../../shared/types'
 import { latestOf, sentinel } from './bridge'
 import { BugForm, EvidenceFacts } from './BugForm'
 import { ImageEditor } from './ImageEditor'
@@ -23,6 +23,9 @@ interface Props {
   children?: ReactNode
 }
 
+/** O que já foi escrito em cada relato aberto, para continuar ao voltar de outra página. */
+const written = new Map<string, BugText>()
+
 export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChange, onMarking, zoom = false, children }: Props) {
   const [marking, setMarking] = useState<Draft['images'][number] | null>(null)
   // O relato aberto fica com o modelo que tinha, mesmo que as configurações mudem.
@@ -41,7 +44,7 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
     <aside className="report scroll">
       <header className="row">
         <h2>Novo bug</h2>
-        <button className="icon" aria-label="Descartar relato" onClick={onDiscard}>
+        <button className="icon" aria-label="Descartar relato" onClick={() => (written.delete(draft.id), onDiscard())}>
           <X size={16} />
         </button>
       </header>
@@ -61,11 +64,13 @@ export function ReportPanel({ draft, settings, save, onSaved, onDiscard, onChang
       {children}
       <BugForm
         initial={{ title: draft.title, description: draft.description ?? '', severity: draft.severity ?? template.severity }}
+        kept={written.get(draft.id)}
+        onText={(text) => void written.set(draft.id, text)}
         template={template}
         settings={settings}
         save={save}
         ask={(note, ai) => sentinel.askDraft(draft.id, note, ai)}
-        submit={(text) => sentinel.saveBug(draft.id, text).then(onSaved)}
+        submit={(text) => sentinel.saveBug(draft.id, text).then((bug) => (written.delete(draft.id), onSaved(bug)))}
         submitLabel="Salvar bug"
         createLabel="Criar com IA"
       />

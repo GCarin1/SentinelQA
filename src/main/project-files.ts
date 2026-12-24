@@ -120,7 +120,7 @@ function fileName(text: string, fallback: string): string {
   return RESERVED.test(name) || /^\d/.test(name) ? `${fallback}-${name}` : name
 }
 
-const PLACE: Record<ItemKind, RegExp> = { teste: /^[a-z0-9-]+\/[a-z0-9-]+$/, tela: /^[a-z0-9-]+$/, fluxo: /^[a-z0-9-]+$/ }
+export const PLACE: Record<ItemKind, RegExp> = { teste: /^[a-z0-9-]+\/[a-z0-9-]+$/, tela: /^[a-z0-9-]+$/, fluxo: /^[a-z0-9-]+$/ }
 const ID = /^[\w-]{1,64}$/
 
 /** Arquivos gerados de cada item. */
@@ -377,7 +377,16 @@ export class ProjectFolder {
     const damaged: DamagedFile[] = []
     const broken = new Set<string>()
     const places = new Map<string, string>()
-    const root = this.json(ROOT_FILE)
+    if (this.text(ROOT_FILE) === null) throw new Error(`O arquivo ${ROOT_FILE} não existe. A pasta do projeto pode ter sido movida ou apagada.`)
+    const root = (() => {
+      try {
+        const source = this.json(ROOT_FILE)
+        number(source['formato'], 'formato')
+        return source
+      } catch (error) {
+        throw new Error(`${ROOT_FILE}: ${error instanceof Damaged ? `conteúdo inesperado em ${error.where}.` : (error as Error).message}`)
+      }
+    })()
     if (number(root['formato'], 'formato') > FORMAT)
       throw new Error('Este projeto foi gravado por uma versão mais nova. Atualize o SentinelQA para abrir.')
 

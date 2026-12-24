@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Edições que não se perdem e ações que não se repetem",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1701,
+      "fingerprint": "d755e03a355ed37c90dcba47326f3189913541e181ee06a2f4bd0439b4279e86",
+      "at": "2026-12-24T20:53:08.318Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Restaurar descarte, nomes de branch e projeto danificado",
+      "kind": "run",
+      "command": "npx vitest run test/git-write.test.ts test/project-files.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 48024,
+      "fingerprint": "d755e03a355ed37c90dcba47326f3189913541e181ee06a2f4bd0439b4279e86",
+      "at": "2026-12-24T20:53:10.469Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Regras com sinais diferentes e bloco de código aberto",
+      "kind": "run",
+      "command": "npx vitest run test/coverage.test.ts test/report.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 871,
+      "fingerprint": "d755e03a355ed37c90dcba47326f3189913541e181ee06a2f4bd0439b4279e86",
+      "at": "2026-12-24T20:53:58.840Z",
+      "runs": 1
+    }
+  }
+}

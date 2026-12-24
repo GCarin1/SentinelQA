@@ -2,6 +2,7 @@ import { Archive, Check, ChevronRight, CloudDownload, Ellipsis, ListChecks, Rota
 import { useState } from 'react'
 import { CHANGE_LABEL, suggestMessage } from '../../shared/changes'
 import type { Change, Commit, Discarded, VersionsView } from '../../shared/versions'
+import { useOnce } from './bridge'
 import { HowBadge, ItemDiff, shortly } from './DiffView'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
@@ -15,6 +16,9 @@ interface Props {
   outgoing: Commit[]
   incoming: Commit[]
   discarded: Discarded[]
+  /** Fica na página, para continuar ao voltar de outra aba. */
+  message: string
+  setMessage: (message: string) => void
   save: (keys: string[], message: string) => Promise<boolean>
   discard: (keys: string[]) => void
   restore: (id: string) => void
@@ -34,10 +38,10 @@ function together(changes: Change[], key: string, reverse: boolean): string[] {
   return [...found]
 }
 
-export function ChangesView({ view, changes, outgoing, incoming, discarded, save, discard, restore, openTest }: Props) {
+export function ChangesView({ view, changes, outgoing, incoming, discarded, message, setMessage, save, discard, restore, openTest }: Props) {
   /** O que a pessoa tirou da versão. Uma mudança nova entra marcada. */
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
-  const [message, setMessage] = useState('')
+  const once = useOnce()
   const [selected, setSelected] = useState<string | null>(null)
   const chosen = changes.filter(({ key }) => !left.has(key))
   const nameOf = (key: string) => changes.find((change) => change.key === key)?.name ?? key
@@ -152,10 +156,12 @@ export function ChangesView({ view, changes, outgoing, incoming, discarded, save
             className="save-version"
             onSubmit={(event) => {
               event.preventDefault()
-              void save(
-                chosen.map(({ key }) => key),
-                message.trim() || suggestMessage(chosen),
-              ).then((done) => done && setMessage(''))
+              once(() =>
+                save(
+                  chosen.map(({ key }) => key),
+                  message.trim() || suggestMessage(chosen),
+                ).then((done) => done && setMessage('')),
+              )
             }}
           >
             <label>

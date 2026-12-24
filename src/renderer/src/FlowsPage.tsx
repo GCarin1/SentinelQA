@@ -1,7 +1,7 @@
 import { Blocks, Code, Copy, ListOrdered, Pencil, Trash2, Ungroup } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { dataNames } from '../../shared/data'
-import type { Method } from '../../shared/methods'
+import { METHOD_NAME_LIMIT, type Method } from '../../shared/methods'
 import { withoutDocuments } from '../../shared/documents'
 import { gherkinLines, isAppStep, methodsToPlaywright, type LeafStep, type TestCase } from '../../shared/steps'
 import type { ProjectView, Settings } from '../../shared/types'
@@ -148,7 +148,7 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
           >
             <label>
               Nome do fluxo
-              <input autoFocus value={name} onChange={({ target }) => setName(target.value)} />
+              <input autoFocus maxLength={METHOD_NAME_LIMIT} value={name} onChange={({ target }) => setName(target.value)} />
             </label>
             <div className="row wrap">
               <button className="primary">Salvar nome</button>
@@ -159,7 +159,7 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
           </form>
         )}
         <div className="row wrap">
-          <button disabled={locked || editing} onClick={() => setEditing(true)}>
+          <button disabled={locked || editing || name !== null} onClick={() => setEditing(true)}>
             <ListOrdered size={14} aria-hidden /> Editar passos
           </button>
           <button disabled={locked || editing} onClick={() => setName(method.name)}>
@@ -228,7 +228,7 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
           <ul className="plain">
             {users.map(({ id, name: title }) => (
               <li key={id}>
-                <button className="link" onClick={() => openTest(id)}>
+                <button className="link" onClick={() => void canLeave().then((yes) => yes && openTest(id))}>
                   {title}
                 </button>{' '}
                 <small className="hint">nº {id}</small>

@@ -32,7 +32,7 @@ import {
   type Viewport,
 } from '../../shared/types'
 import type { Notice } from './App'
-import { messageOf, sentinel } from './bridge'
+import { messageOf, sentinel, useOnce } from './bridge'
 import { taskAi } from '../../shared/task-models'
 import { AiSelect, aiName } from './AiSelect'
 import { BrowserSelect } from './BrowserSelect'
@@ -113,6 +113,7 @@ export function AgentPanel({
   openBugs,
 }: Props) {
   const [creating, setCreating] = useState(false)
+  const once = useOnce()
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
   useEffect(() => void (goal && setCreating(true)), [goal])
@@ -185,7 +186,7 @@ export function AgentPanel({
                     className="icon"
                     aria-label="Remover agente"
                     title="Remover da lista"
-                    onClick={() => sentinel.removeAgent(item.id).catch(fail)}
+                    onClick={() => once(() => sentinel.removeAgent(item.id).catch(fail))}
                   >
                     <X size={14} />
                   </button>
@@ -616,12 +617,15 @@ function Conversation({
     void end.current?.scrollIntoView({ block: 'end' })
   }, [agent.entries.length])
 
+  const once = useOnce()
   const instruct = () => {
     if (!text.trim()) return
-    sentinel
-      .instructAgent(agent.id, text)
-      .then(() => setText(''))
-      .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+    once(() =>
+      sentinel
+        .instructAgent(agent.id, text)
+        .then(() => setText(''))
+        .catch((error) => notify({ kind: 'erro', text: messageOf(error) })),
+    )
   }
 
   return (
@@ -770,7 +774,7 @@ function Progress({ agent, openBugs, openTest, conclude }: { agent: AgentState; 
       </div>
       {running && !agent.paused && <progress aria-label="Rodadas" max={turns} value={turn} />}
       <SpendProgress agent={agent} />
-      <div className="row">
+      <div className="row wrap">
         <small>
           {agent.mode !== 'tarefa' &&
             (planned > 0
