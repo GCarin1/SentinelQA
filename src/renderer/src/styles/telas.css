@@ -345,6 +345,14 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .subnav button { justify-content: flex-start; gap: 10px; background: none; border-color: transparent; color: var(--muted); }
 .subnav button:hover { background: var(--hover); border-color: transparent; color: var(--text); }
 .subnav button[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
+.subnav > .search { margin: 0 4px 8px; }
+.subnav-list { flex: 1; display: grid; align-content: start; gap: 14px; min-height: 0; overflow: hidden auto; }
+.subnav .found { display: grid; justify-items: start; gap: 0; padding-block: 5px; text-align: left; white-space: normal; }
+.subnav .nav-group button { min-height: 30px; padding-block: 2px; }
+@media (max-height: 720px) { .subnav .nav-group button { min-height: 28px; } .subnav-list { gap: 8px; } }
+.select-setting, .lines-field { display: grid; gap: 6px; }
+.select-setting select { max-width: 320px; }
+.settings .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .settings { padding: 22px 28px 32px; display: grid; align-content: start; gap: 32px; }
 .settings section { max-width: 680px; display: grid; align-content: start; gap: 14px; animation: rise var(--base) var(--ease); }
 .settings section.wide { max-width: 1120px; }

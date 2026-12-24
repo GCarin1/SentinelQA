@@ -1,3 +1,4 @@
+import { ENVIRONMENT_COLORS, LOCAL_PREFERENCES, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
 import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
@@ -71,7 +72,8 @@ export function exportProfile(store: Store): Uint8Array {
     for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento, os servidores de IA, os limites de gasto e os preços só valem neste computador.
-  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, appHosts: _appHosts, project: _project, projects: _projects, ...preferences } = settings
+  const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, appHosts: _appHosts, project: _project, projects: _projects, ...others } = settings
+  const preferences = Object.fromEntries(Object.entries(others).filter(([key]) => !LOCAL_PREFERENCES.some((name) => name === key)))
   const data = {
     formato: FORMAT,
     exportadoEm: new Date().toISOString(),
@@ -354,13 +356,16 @@ function readSettings(value: unknown): Partial<Settings> {
     appClear: boolean,
     theme: string,
     themes: (item, where) => checkThemes(array(object({ id: string, name: string, base: string, css: string }))(item, where)),
-    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
+    environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, color: optional(oneOf(ENVIRONMENT_COLORS)), stepWait: optional(number), pageWait: optional(number), data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     data: (item, where) => checkData(array(object({ name: string, value: string, secret: boolean }))(item, where), ''),
     environment: string,
     suites: (item, where) => checkSuites(array(object({ id: string, name: string, goal: oneOf(SUITE_GOALS), tags: array(string) }))(item, where)),
     jira: texts(DEFAULT_SETTINGS.jira),
     businessmap: texts(DEFAULT_SETTINGS.businessmap),
   }
+  // As que só valem neste computador ficam como estão, mesmo que o arquivo as traga.
+  for (const key of PREFERENCE_KEYS)
+    if (!LOCAL_PREFERENCES.some((name) => name === key)) Object.assign(checks, { [key]: (item: unknown) => (PREFERENCE_CHECKS[key] as (value: unknown) => unknown)(item) })
   const settings: Record<string, unknown> = {}
   for (const [key, check] of Object.entries(checks)) {
     try {

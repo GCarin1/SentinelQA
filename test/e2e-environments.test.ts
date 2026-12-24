@@ -23,7 +23,7 @@ const toTests = async () => {
 /** Os ambientes ficam em Testes, Dados. Configurações só leva até lá. */
 const openData = async () => {
   await button('Configurações').click()
-  await button('Ambientes de teste').click()
+  await ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name: 'Testes' }).click()
   await button('Abrir os dados dos testes').click()
 }
 const place = (name: string) => ui.getByRole('list', { name: 'Onde o dado vale' }).getByRole('button', { name: new RegExp(`^${name}`) })

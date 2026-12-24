@@ -1,5 +1,5 @@
 import { Download, FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { contrastRatio } from '../../shared/element-style'
 import { freeName } from '../../shared/screens'
 import {
@@ -27,6 +27,8 @@ interface Props {
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice) => void
+  /** Opções que aparecem antes do tema. */
+  before?: ReactNode
 }
 
 /** Pares que precisam ser lidos: o que se escreve, sobre o quê e o contraste mínimo. */
@@ -74,7 +76,7 @@ function Sample({ colors }: Pick<Theme, 'colors'>) {
 }
 
 /** Escolha do tema e edição dos temas próprios, com o resultado na hora. */
-export function ThemeSettings({ settings, save, notify }: Props) {
+export function ThemeSettings({ settings, save, notify, before }: Props) {
   const { theme, themes } = settings
   const [editing, setEditing] = useState<OwnTheme | null>(null)
   const [shown, setShown] = useState<Record<ThemeColor, string> | null>(null)
@@ -219,6 +221,8 @@ export function ThemeSettings({ settings, save, notify }: Props) {
   return (
     <section className="wide">
       <h2>Aparência</h2>
+      {before}
+      <h3>Tema</h3>
       <p className="hint">Muda as cores do SentinelQA. O site testado e as capturas continuam como são.</p>
       <div className="theme-choice" role="radiogroup" aria-label="Tema">
         <div className="themes">

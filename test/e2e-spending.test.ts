@@ -33,7 +33,7 @@ const button = (name: string) => ui.getByRole('button', { name, exact: true })
 const go = (name: string) => (name === 'Agente' ? ui.locator('.sidebar .nav', { hasText: 'Agente' }).click() : button(name).first().click())
 const toLimits = async () => {
   await go('Configurações')
-  await ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name: 'Inteligência artificial' }).click()
+  await ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name: 'Modelos e gastos' }).click()
   await ui.getByRole('heading', { name: 'Limite de gasto' }).waitFor()
 }
 const perRun = () => ui.getByRole('textbox', { name: 'Por execução', exact: true })

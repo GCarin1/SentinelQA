@@ -1,4 +1,5 @@
 import { checkName, type Datum } from './data'
+import { ENVIRONMENT_COLORS, PREFERENCE_CHECKS, type EnvironmentColor } from './preferences'
 import type { Step } from './steps'
 
 export interface Environment {
@@ -9,6 +10,11 @@ export interface Environment {
   api: string
   /** Ausente em ambientes salvos por uma versão anterior. */
   data?: Datum[]
+  /** Faixa que identifica o ambiente nas telas. */
+  color?: EnvironmentColor
+  /** Esperas em segundos, quando são diferentes das gerais. */
+  stepWait?: number
+  pageWait?: number
 }
 
 function origin(address: string, where: string): string {
@@ -33,12 +39,21 @@ export function checkData(data: Datum[], environment: string): Datum[] {
 /** Confere e normaliza os ambientes antes de salvar. */
 export function checkEnvironments(list: Environment[]): Environment[] {
   const names = new Set<string>()
-  return list.map(({ name, site, api, data = [] }) => {
+  return list.map(({ name, site, api, data = [], color, stepWait, pageWait }) => {
     const label = name.trim()
     if (!label) throw new Error('Dê um nome ao ambiente.')
     if (names.has(label.toLowerCase())) throw new Error(`Já existe um ambiente chamado ${label}.`)
     names.add(label.toLowerCase())
-    return { name: label, site: origin(site, `Site de ${label}`), api: api.trim() ? origin(api, `API de ${label}`) : '', data: checkData(data, label) }
+    if (color !== undefined && !ENVIRONMENT_COLORS.includes(color)) throw new Error(`${label}: escolha uma cor da lista.`)
+    return {
+      name: label,
+      site: origin(site, `Site de ${label}`),
+      api: api.trim() ? origin(api, `API de ${label}`) : '',
+      data: checkData(data, label),
+      ...(color && { color }),
+      ...(stepWait !== undefined && { stepWait: PREFERENCE_CHECKS.stepWait(stepWait) }),
+      ...(pageWait !== undefined && { pageWait: PREFERENCE_CHECKS.pageWait(pageWait) }),
+    }
   })
 }
 

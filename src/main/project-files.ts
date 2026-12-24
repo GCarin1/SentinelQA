@@ -29,6 +29,7 @@ import {
 import { SECURITY_CORE, securityCore, TAGS_CORE, tagsCore, ACCESSIBILITY_CORE, accessibilityCore, COMMON, withAccessibility, envExample, flowCode, loginCode, rootFiles, screenCode, testCode, type Files } from '../shared/project-code'
 import { isAppStep, toGherkin, type Step, type TestCase } from '../shared/steps'
 import { checkSuites, SUITE_GOALS } from '../shared/suites'
+import { ENVIRONMENT_COLORS } from '../shared/preferences'
 import {
   array,
   boolean,
@@ -441,10 +442,10 @@ export class ProjectFolder {
     const data = attempt('data/dados.json', () => this.data(this.listOf('data/dados.json'), ''))
     const environments = attempt('data/ambientes.json', () =>
       checkEnvironments(
-        array(object({ nome: string, site: string, api: string, dados: array(record) }))(
+        array(object({ nome: string, site: string, api: string, dados: array(record), cor: optional(oneOf(ENVIRONMENT_COLORS)), esperaPasso: optional(number), esperaPagina: optional(number) }))(
           this.listOf('data/ambientes.json'),
           'ambientes',
-        ).map((item) => ({ name: item.nome, site: item.site, api: item.api, data: this.data(item.dados, item.nome) })),
+        ).map((item) => ({ name: item.nome, site: item.site, api: item.api, data: this.data(item.dados, item.nome), color: item.cor, stepWait: item.esperaPasso, pageWait: item.esperaPagina })),
       ),
     )
     if (suites === null) broken.add(DIRS.suite)
@@ -765,7 +766,16 @@ export class ProjectFolder {
     out.set('data/dados.json', json(data(content.data)))
     out.set(
       'data/ambientes.json',
-      json(content.environments.map(({ name, site, api, data: own = [] }) => ({ nome: name, site, api, dados: data(own) }))),
+      json(content.environments.map(({ name, site, api, data: own = [], color, stepWait, pageWait }) => ({
+          nome: name,
+          site,
+          api,
+          // Só o que foi escolhido, para o arquivo de quem não usa estas opções continuar igual.
+          ...(color && { cor: color }),
+          ...(stepWait && { esperaPasso: stepWait }),
+          ...(pageWait && { esperaPagina: pageWait }),
+          dados: data(own),
+        }))),
     )
     return out
   }

@@ -1,3 +1,4 @@
+import { DEFAULT_PREFERENCES, type Preferences } from './preferences'
 import { DEFAULT_THEME, type OwnTheme } from './themes'
 import type { AppCheck } from './app-accessibility'
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
@@ -225,7 +226,7 @@ export interface ConnectorStatus {
   models: ModelOption[]
 }
 
-export interface Settings {
+export interface Settings extends Preferences {
   mask: boolean
   connector: ConnectorId
   /** Na IDE, o modelo é a IDE que responde. */
@@ -295,6 +296,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  ...DEFAULT_PREFERENCES,
   mask: true,
   connector: 'claude',
   models: { claude: 'sonnet', cursor: '', anthropic: 'claude-opus-5-6', openai: '', ollama: '', lmstudio: '', ide: '' },

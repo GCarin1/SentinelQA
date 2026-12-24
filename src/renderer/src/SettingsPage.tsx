@@ -1,4 +1,4 @@
-import { Info, Palette, Layers, RefreshCw, ScrollText, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { Ban, Bell, Bug, HardDrive, Info, Keyboard, ListChecks, Palette, RefreshCw, ScrollText, Search, ShieldCheck, SlidersHorizontal, Sparkles, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   CONNECTOR_GROUPS,
@@ -24,6 +24,18 @@ import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 import { Badge, type Tone } from './ui/Badge'
 import { canLeave } from './unsaved'
+import { foldName } from '../../shared/suites'
+import type { BlockProps, SearchItem, SettingsSection } from './settings/common'
+import { AgentLimitsBlock, limitsItems } from './settings/AgentLimitsBlock'
+import { DiagnosticBlock, diagnosticItems } from './settings/DiagnosticBlock'
+import { GoalsBlock, goalsItems } from './settings/GoalsBlock'
+import { NoticesBlock, noticesItems } from './settings/NoticesBlock'
+import { RunBlock, runItems } from './settings/RunBlock'
+import { ShortcutsBlock, shortcutsItems } from './settings/ShortcutsBlock'
+import { StartBlock, startItems } from './settings/StartBlock'
+import { StorageBlock, storageItems } from './settings/StorageBlock'
+import { StyleBlock, styleItems } from './settings/StyleBlock'
+import { TextBlock, textItems } from './settings/TextBlock'
 
 const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
   pronto: 'Conectado',
@@ -43,16 +55,58 @@ const STATE_TONE: Record<ConnectorStatus['state'], Tone> = {
   incompativel: 'aviso',
 }
 
-const SECTIONS = [
-  { id: 'ia', label: 'Inteligência artificial', Icon: Sparkles },
-  { id: 'aparencia', label: 'Aparência', Icon: Palette },
-  { id: 'ambientes', label: 'Ambientes de teste', Icon: Layers },
-  { id: 'destinos', label: 'Exportação de bugs', Icon: Send },
-  { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck },
-  { id: 'perfil', label: 'Perfil', Icon: UserRound },
-  { id: 'novidades', label: 'Novidades', Icon: ScrollText },
-  { id: 'sobre', label: 'Sobre', Icon: Info },
-] as const
+const GROUPS: { title: string; sections: { id: SettingsSection; label: string; Icon: typeof Info; items: SearchItem[] }[] }[] = [
+  {
+    title: 'IA e agente',
+    sections: [
+      { id: 'ia', label: 'Inteligência artificial', Icon: Sparkles, items: [{ id: '', label: 'Conexões de IA', words: 'claude cursor anthropic openai ollama lm studio chave api modelo local ide mcp' }] },
+      { id: 'modelos', label: 'Modelos e gastos', Icon: SlidersHorizontal, items: [{ id: '', label: 'Limite de gasto', words: 'custo dólar preço mês' }, { id: '', label: 'Limite de cada pedido', words: 'tokens contexto' }] },
+      { id: 'agente', label: 'Limites do agente', Icon: Ban, items: limitsItems },
+    ],
+  },
+  {
+    title: 'Testes e bugs',
+    sections: [
+      { id: 'testes', label: 'Testes', Icon: ListChecks, items: [...runItems, ...goalsItems, ...styleItems, { id: '', label: 'Ambientes de teste', words: 'homologação produção endereço site dados senha' }] },
+      { id: 'bugs', label: 'Bugs', Icon: Bug, items: [{ id: '', label: 'Exportação de bugs', words: 'jira businessmap obsidian markdown' }] },
+    ],
+  },
+  {
+    title: 'Aplicativo',
+    sections: [
+      { id: 'aparencia', label: 'Aparência', Icon: Palette, items: [...textItems, { id: '', label: 'Tema', words: 'cor cores claro escuro css' }] },
+      { id: 'abertura', label: 'Abertura e avisos', Icon: Bell, items: [...startItems, ...noticesItems] },
+      { id: 'atalhos', label: 'Atalhos de teclado', Icon: Keyboard, items: shortcutsItems },
+    ],
+  },
+  {
+    title: 'Dados',
+    sections: [
+      { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck, items: [{ id: 'mascarar', label: 'Mascarar dados sensíveis', words: 'lgpd senha cpf token esconder' }] },
+      { id: 'armazenamento', label: 'Armazenamento', Icon: HardDrive, items: storageItems },
+      { id: 'perfil', label: 'Perfil', Icon: UserRound, items: [{ id: '', label: 'Exportar e importar perfil', words: 'backup cópia arquivo levar' }] },
+    ],
+  },
+  {
+    title: 'SentinelQA',
+    sections: [
+      { id: 'novidades', label: 'Novidades', Icon: ScrollText, items: [] },
+      { id: 'sobre', label: 'Sobre', Icon: Info, items: [...diagnosticItems, { id: 'versoes', label: 'Versões oferecidas', words: 'atualização beta estável' }] },
+    ],
+  },
+]
+const SECTIONS = GROUPS.flatMap(({ sections }) => sections)
+
+/** Opções e seções que têm todas as palavras digitadas, em qualquer ordem. */
+export function searchSettings(text: string): { section: SettingsSection; place: string; id: string; label: string }[] {
+  const words = foldName(text).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return SECTIONS.flatMap(({ id: section, label: place, items }) => [{ id: '', label: place, words: '' }, ...items].map(({ id, label, words: more }) => ({ section, place, id, label, all: foldName(`${label} ${more} ${place}`), own: foldName(label) })))
+    .filter(({ all }) => words.every((word) => all.includes(word)))
+    .sort((a, b) => Number(words.every((word) => b.own.includes(word))) - Number(words.every((word) => a.own.includes(word))))
+    .slice(0, 8)
+    .map(({ section, place, id, label }) => ({ section, place, id, label }))
+}
 
 interface Props {
   /** Seção que abre primeiro. */
@@ -67,7 +121,7 @@ interface Props {
   notify: (notice: Notice | null) => void
 }
 
-export type SettingsSection = (typeof SECTIONS)[number]['id']
+export type { SettingsSection }
 
 export function SettingsPage({ start, openData, settings, save, reload, update, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
@@ -75,6 +129,26 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
   const [version, setVersion] = useState('')
   const [section, setSection] = useState(start)
   const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const found = searchSettings(query)
+  const results = useRef<HTMLDivElement>(null)
+  /** Controle a mostrar depois que a seção abrir. */
+  const target = useRef('')
+  const open = (next: SettingsSection, id = '') =>
+    void canLeave().then((yes) => {
+      if (!yes) return
+      target.current = id
+      setQuery('')
+      setSection(next)
+      if (next === section) show()
+    })
+  const show = () => {
+    const field = target.current ? document.getElementById(target.current) : null
+    target.current = ''
+    field?.scrollIntoView({ block: 'center' })
+    field?.focus({ preventScroll: true })
+  }
+  useEffect(show, [section])
   const lastCheck = useRef(0)
   const [round, setRound] = useState(0)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -171,15 +245,55 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
     )
   }
 
+  const block: BlockProps = { settings, save, reload, notify, open, openData }
   return (
     <div className="split">
       <nav className="subnav" aria-label="Seções das configurações">
         <h2>Configurações</h2>
-        {SECTIONS.map(({ id, label, Icon }) => (
-          <button key={id} aria-current={id === section ? 'true' : undefined} onClick={() => void canLeave().then((yes) => yes && setSection(id))}>
-            <Icon size={15} strokeWidth={1.75} aria-hidden /> {label}
-          </button>
-        ))}
+        <div
+          className="search"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query) {
+              event.stopPropagation()
+              setQuery('')
+            }
+            if (event.key === 'ArrowDown' && found.length) {
+              event.preventDefault()
+              results.current?.querySelector('button')?.focus()
+            }
+            if (event.key === 'Enter' && found[0]) open(found[0].section, found[0].id)
+          }}
+        >
+          <Search size={14} aria-hidden />
+          <input type="search" aria-label="Buscar nas configurações" placeholder="Buscar" value={query} onChange={({ target: field }) => setQuery(field.value)} />
+        </div>
+        <span className="sr-only" role="status">
+          {query.trim() && (found.length === 1 ? '1 resultado' : `${found.length} resultados`)}
+        </span>
+        <div className="subnav-list" ref={results}>
+          {query.trim() ? (
+            <>
+              {found.map(({ section: where, place, id, label }) => (
+                <button key={`${where} ${id} ${label}`} className="found" onClick={() => open(where, id)}>
+                  <span>{label}</span>
+                  {label !== place && <small>{place}</small>}
+                </button>
+              ))}
+              {!found.length && <p className="hint">Nada com "{query.trim()}". Tente outra palavra, como tempo, som ou senha.</p>}
+            </>
+          ) : (
+            GROUPS.map(({ title, sections }) => (
+              <div key={title} className="nav-group" role="group" aria-label={title}>
+                <small aria-hidden>{title}</small>
+                {sections.map(({ id, label, Icon }) => (
+                  <button key={id} aria-current={id === section ? 'true' : undefined} onClick={() => open(id)}>
+                    <Icon size={15} strokeWidth={1.75} aria-hidden /> {label}
+                  </button>
+                ))}
+              </div>
+            ))
+          )}
+        </div>
       </nav>
       <div className="settings scroll" key={section}>
         {section === 'ia' && (
@@ -204,21 +318,55 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
               </div>
             ))}
             <IdeSettings settings={settings} save={save} reload={reload} round={round} changed={check} notify={notify} />
+          </section>
+        )}
+        {section === 'modelos' && (
+          <section className="wide">
+            <h2>Modelos e gastos</h2>
             <SpendSettings settings={settings} reload={reload} notify={notify} round={round} />
             <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>
         )}
-        {section === 'aparencia' && <ThemeSettings settings={settings} save={save} notify={notify} />}
-        {section === 'ambientes' && (
+        {section === 'agente' && (
           <section>
-            <h2>Ambientes de teste</h2>
+            <h2>Limites do agente</h2>
+            <AgentLimitsBlock {...block} />
+          </section>
+        )}
+        {section === 'abertura' && (
+          <section>
+            <h2>Abertura e avisos</h2>
+            <StartBlock {...block} />
+            <NoticesBlock {...block} />
+          </section>
+        )}
+        {section === 'atalhos' && (
+          <section>
+            <h2>Atalhos de teclado</h2>
+            <ShortcutsBlock {...block} />
+          </section>
+        )}
+        {section === 'armazenamento' && (
+          <section>
+            <h2>Armazenamento</h2>
+            <StorageBlock {...block} />
+          </section>
+        )}
+        {section === 'aparencia' && <ThemeSettings settings={settings} save={save} notify={notify} before={<TextBlock {...block} />} />}
+        {section === 'testes' && (
+          <section>
+            <h2>Testes</h2>
+            <RunBlock {...block} />
+            <GoalsBlock {...block} />
+            <StyleBlock {...block} />
+            <h3>Ambientes de teste</h3>
             <p className="hint">
               Os endereços do sistema, as senhas e os outros valores que os testes usam ficam na página Testes, na parte Dados.
             </p>
             <button onClick={openData}>Abrir os dados dos testes</button>
           </section>
         )}
-        {section === 'destinos' && (
+        {section === 'bugs' && (
           <TrackerSettings
             settings={settings}
             save={save}
@@ -233,7 +381,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
           <section>
             <h2>Privacidade</h2>
             <label className="check">
-              <input type="checkbox" checked={settings.mask} onChange={({ target }) => void save({ mask: target.checked })} />
+              <input id="mascarar" type="checkbox" checked={settings.mask} onChange={({ target }) => void save({ mask: target.checked })} />
               Mascarar dados sensíveis ao enviar à IA e ao exportar
             </label>
             <p className="hint">
@@ -293,7 +441,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
                 <span>
                   A versão {update.version} {update.status === 'pronta' ? 'foi baixada' : 'está disponível'}.
                 </span>
-                <button onClick={() => setSection('novidades')}>Novidades</button>
+                <button onClick={() => open('novidades')}>Novidades</button>
                 <UpdateButton update={update} notify={notify} />
               </div>
             ) : null}
@@ -306,6 +454,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
             <label>
               Versões oferecidas
               <select
+                id="versoes"
                 value={settings.updateChannel || (isTestVersion(version) ? 'beta' : 'estavel')}
                 onChange={({ target }) => void save({ updateChannel: target.value as UpdateChannel }).then(() => search(false))}
               >
@@ -317,6 +466,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
               Uma versão de teste sai antes e pode ter falhas. O aplicativo procura sozinho a cada 4 horas e avisa no alto da janela. Código
               aberto.
             </p>
+            <DiagnosticBlock {...block} />
           </section>
         )}
       </div>

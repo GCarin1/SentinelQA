@@ -501,7 +501,7 @@ export function App() {
                 android={android}
                 aim={setAgentTarget}
                 reload={reload}
-                openSettings={() => setPage('configuracoes')}
+                openSettings={() => openSettings('modelos')}
                 goalTaken={() => setAgentGoal(null)}
                 agents={agents}
                 agent={agent}

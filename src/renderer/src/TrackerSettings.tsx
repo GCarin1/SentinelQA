@@ -21,7 +21,8 @@ export function TrackerSettings(props: Props) {
   const { settings, reloadSettings, notify } = props
   return (
     <section className="wide">
-      <h2>Exportação de bugs</h2>
+      <h2>Bugs</h2>
+      <h3>Exportação de bugs</h3>
       <p className="hint">Os tokens ficam criptografados pelo sistema operacional e são apagados se o site ou a conta mudar.</p>
       <div className="cards">
         <JiraCard {...props} />

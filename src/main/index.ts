@@ -68,6 +68,7 @@ import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
+import { checkPreferences } from '../shared/preferences'
 import { checkThemes, resolveTheme } from '../shared/themes'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
@@ -1249,6 +1250,7 @@ async function createWindow(): Promise<void> {
         const entries = Object.entries(patch.endpoints).map(([id, address]) => [id, secureBase(address, false)])
         patch = { ...patch, endpoints: Object.fromEntries(entries) as Settings['endpoints'] }
       }
+      patch = checkPreferences(patch)
       if (patch.data) patch = { ...patch, data: checkData(patch.data, '') }
       // Só abrir e fechar um projeto muda qual está aberto.
       const { project: _project, projects: _projects, ...allowed } = patch
