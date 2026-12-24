@@ -53,6 +53,8 @@ export class Updater {
   async check(): Promise<string | null> {
     if (['baixando', 'pronta', 'instalando'].includes(this.state.status)) return this.state.version
     const releases = await this.releases()
+    // O download pode ter começado durante a consulta.
+    if (['baixando', 'pronta', 'instalando'].includes(this.state.status)) return this.state.version
     // A lista do GitHub ordena beta.9 depois de beta.13, então quem escolhe é a comparação dos números.
     const version = newestVersion(releases, app.getVersion(), this.channel(), updateFile(process.platform, this.arch))
     this.set({ status: version ? 'disponivel' : 'nenhuma', version, message: version && this.swapFailed() ? 'A última troca de versão não deu certo, e a anterior foi mantida. Tente de novo ou instale pelo Terminal.' : null })

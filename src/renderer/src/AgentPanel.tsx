@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AndroidState } from '../../shared/android'
 import { BROWSER_LABEL, isOpenBrowser, keepsProfile, placeOf, type BrowserId } from '../../shared/browsers'
 import type { KnowledgeDoc } from '../../shared/knowledge'
+import { replaceRepeated } from './repeated-docs'
 import {
   AGENT_TURNS,
   type AgentDuration,
@@ -280,9 +281,15 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
   const attach = () =>
     sentinel
       .importKnowledge()
-      .then((next) => {
+      .catch((error) => {
+        notify({ kind: 'erro', text: messageOf(error) })
+        // Os arquivos que vieram antes do erro já entraram.
+        return sentinel.listKnowledge()
+      })
+      .then((next) => replaceRepeated(docs, next))
+      .then(({ docs: next, imported }) => {
         setDocs(next)
-        setChosen([...chosen, ...next.filter(({ id }) => !docs.some((doc) => doc.id === id)).map(({ id }) => id)])
+        setChosen((now) => [...new Set([...now, ...imported])])
       })
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
@@ -646,7 +653,7 @@ function Conversation({
         )}
         <div ref={end} />
       </div>
-      {agent.running && (
+      {agent.running && !agent.concluding && (
         <form
           className="ask"
           onSubmit={(event) => {

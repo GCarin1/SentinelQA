@@ -35,7 +35,7 @@ const tidy = (text: string) => text.replace(/\*\*|__|`/g, '').replace(/\s+/g, ' 
 /** Regras de um documento: operações de uma API, cenários, itens de lista e frases que obrigam ou proíbem algo. */
 export function rulesOf(content: string): string[] {
   const lines = content.split(/\r?\n/).map((line) => line.trim())
-  const operations = lines.filter((line) => OPERATION.test(line))
+  const operations = /^API /.test(content) || OPERATION.test(lines.find(Boolean) ?? '') ? lines.filter((line) => OPERATION.test(line)) : []
   // No resumo de um contrato de API, os itens de lista são os campos.
   const found = operations.length ? operations : lines.flatMap(fromLine)
   return [...new Set(found.map((text) => tidy(text).slice(0, 300)).filter((text) => text.split(' ').length > 1))].slice(0, MAX_RULES)
@@ -43,6 +43,7 @@ export function rulesOf(content: string): string[] {
 
 function fromLine(line: string): string[] {
   if (/^#|^\|?[-:| ]+\|?$/.test(line)) return []
+  if (OPERATION.test(line)) return [line]
   const scenario = SCENARIO.exec(line)
   if (scenario) return [scenario[1]!]
   const item = ITEM.exec(line)

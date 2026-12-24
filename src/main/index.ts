@@ -1263,6 +1263,7 @@ async function createWindow(): Promise<void> {
           continue
         }
         const content = readText(readFileSync(file))
+        if (!content.trim()) throw new Error(`${basename(file)} está vazio.`)
         const api = summarizeOpenApi(content)
         if (!api && size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)
         store.saveKnowledge({ id: null, ...(api ?? { title: basename(file), content }) })

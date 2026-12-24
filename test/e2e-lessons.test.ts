@@ -32,7 +32,8 @@ const sent: { type: string; text: string; cache_control?: object }[][] = []
 let ui: TestApp['ui']
 const folder = join(sentinel.dir, 'dados', 'aprendizados')
 const api = <T>(name: string, ...args: unknown[]): Promise<T> => ui.evaluate(([method, values]) => (window as any).sentinel[method as string](...(values as unknown[])), [name, args] as const)
-const go = (name: string) => ui.getByRole('button', { name, exact: true }).click()
+/** Bugs e Testes também são seções das Configurações: vale a página, na barra lateral. */
+const go = (name: string) => (/^(Bugs|Testes)$/.test(name) ? ui.locator('.sidebar') : ui).getByRole('button', { name, exact: true }).click()
 const ask = async (goal: string) => {
   await go('Agente')
   const again = ui.getByRole('button', { name: 'Novo agente' })
@@ -171,7 +172,7 @@ it('as novidades da versão são lidas antes de baixar', async () => {
 it('o limite por pedido é escolhido na tela, o agente avisa o que ficou de fora e a observabilidade mostra cada parte', async () => {
   await api('saveKnowledge', { id: null, title: 'Regras', content: Array.from({ length: 200 }, (_, index) => `Regra ${index} de logística. ${'carga e descarga '.repeat(30)}`).join('\n\n') })
   await go('Configurações')
-  await go('Inteligência artificial')
+  await go('Modelos e gastos')
   const field = ui.getByLabel('Assinatura, API e IDE')
   const save = ui.locator('form', { has: field }).getByRole('button', { name: 'Salvar' })
   await field.fill('500')

@@ -118,8 +118,9 @@ export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
         </header>
         <ul className="rules">
           {rules.map(({ text, tests: linked, state: current }) => {
-            const suggested = suggestTests(text, tests)
-            const free = [...suggested, ...tests.filter((test) => !suggested.includes(test))].filter((test) => !linked.includes(test))
+            // Comparar com todos os testes é caro: só a regra em ligação precisa.
+            const suggested = linking === text ? suggestTests(text, tests) : []
+            const free = linking === text ? [...suggested, ...tests.filter((test) => !suggested.includes(test))].filter((test) => !linked.includes(test)) : []
             return (
               <li key={text}>
                 <StatusIcon tone={STATES[current].tone} />
@@ -163,7 +164,7 @@ export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
                     </select>
                   )}
                 </div>
-                {linking !== text && free.length > 0 && (
+                {linking !== text && linked.length < tests.length && (
                   <button onClick={() => setLinking(text)}>
                     <Link2 size={14} aria-hidden /> Ligar teste
                   </button>

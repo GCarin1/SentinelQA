@@ -19,6 +19,9 @@ const password = (list: ReturnType<typeof paths>, documento: string, host = 'app
 it('um CPF, um valor ou uma data no pedido não viram endereço', () => {
   expect(hostsIn('Entre com 123.456.789-09, saldo 1.250 em 10.12.2026, arquivo regras.pdf')).toEqual([])
   expect(hostsIn('Em app.exemplo.com.br e https://x.test/a ou localhost:3000 e 10.0.0.5:8080')).toEqual(['app.exemplo.com.br', 'x.test', 'localhost:3000', '10.0.0.5:8080'])
+  // Um e-mail, uma frase sem espaço depois do ponto e o nome de uma tecnologia não liberam nenhum servidor.
+  expect(hostsIn('Entre com ana.silva@exemplo.com e confira o carrinho.Depois saia. O site usa Vue.js, Node.js e dados.xml. Abra a lista.Com calma')).toEqual([])
+  expect(hostsIn('Abra LOJA.COM.BR, intranet.empresa:8080, painel.empresa/pedidos e http://sistema.empresa')).toEqual(['loja.com.br', 'intranet.empresa:8080', 'painel.empresa', 'sistema.empresa'])
 })
 
 it('mostra à IA os passos do teste mais próximo, marca o dado do pedido e nunca a senha', () => {

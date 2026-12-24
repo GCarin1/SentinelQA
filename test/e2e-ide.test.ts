@@ -10,7 +10,8 @@ const system = new ExampleSystem()
 const sentinel = new TestApp('return {}')
 let ui: TestApp['ui']
 let ide: McpClient
-const go = (name: string) => ui.getByRole('button', { name, exact: true }).click()
+/** Bugs e Testes também são seções das Configurações: vale a página, na barra lateral. */
+const go = (name: string) => (/^(Bugs|Testes)$/.test(name) ? ui.locator('.sidebar') : ui).getByRole('button', { name, exact: true }).click()
 const refOf = (page: string, label: string) => Number(new RegExp(`\\[(\\d+)\\] [^"]*"${label}"`).exec(page)![1])
 
 beforeAll(async () => {

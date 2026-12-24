@@ -116,9 +116,12 @@ export function createIdeSession(store: Store, automation: Automation, events: I
         ...(Array.isArray(args['regras']) ? { rules: args['regras'].map(String) } : {}),
       })
       const outcome = before.includes(test.id) ? 'já cobre este cenário' : 'salvo'
-      return `Teste ${test.id} ${outcome}.\n\n${gherkin(test)}`
+      return [`Teste ${test.id} ${outcome}.`, gherkin(test), ...running().notes()].join('\n\n')
     },
     async navegador_encerrar() {
+      // Fechar agora perderia o que a pessoa acabou de pedir.
+      const notes = running().notes()
+      if (notes.length) return `O navegador continua aberto: a pessoa escreveu antes de você encerrar.\n\n${notes.join('\n\n')}\n\nSiga a orientação e chame navegador_encerrar de novo.`
       await running().finish()
       agent = null
       return 'Navegador encerrado.'

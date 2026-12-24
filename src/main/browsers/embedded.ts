@@ -35,7 +35,7 @@ import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEM
 import { cropTo, elementImages, image, outline } from './image'
 import { PAGE_TIMEOUT } from '../driver'
 import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
@@ -709,7 +709,7 @@ export class SiteBrowser implements BrowserPort {
   async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT): Promise<{ status: number; body: string }> {
     const { url, method, body } = request
     return inCondition(this.condition, signal, patience, async () => {
-      const response = await this.view.webContents.session.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+      const response = await this.view.webContents.session.fetch(requestUrl(url, this.url), {
         method,
         credentials: 'include',
         signal: AbortSignal.any([signal, AbortSignal.timeout(patience)]),

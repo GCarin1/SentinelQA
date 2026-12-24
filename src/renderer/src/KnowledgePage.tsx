@@ -2,6 +2,7 @@ import { BookOpen, FileUp, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { Doubt } from '../../shared/doubts'
 import type { KnowledgeDoc } from '../../shared/knowledge'
+import { replaceRepeated } from './repeated-docs'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { DoubtsPage } from './DoubtsPage'
@@ -69,8 +70,21 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
   if (lessons) return <LessonsPage views={views} notify={notify} />
 
   const showNew = (next: KnowledgeDoc[]) => setDraft(next.find(({ id }) => !docs.some((old) => old.id === id)) ?? draft)
-  // Importar não descarta um texto em edição.
-  const imported = changed ? undefined : showNew
+  const importing = (work: Promise<KnowledgeDoc[]>) =>
+    work
+      .catch((error) => {
+        notify({ kind: 'erro', text: messageOf(error) })
+        // Numa importação com vários arquivos, os que vieram antes do erro já entraram.
+        return sentinel.listKnowledge()
+      })
+      .then((next) => replaceRepeated(docs, next))
+      .then(({ docs: next, imported }) => {
+        setDocs(next)
+        // Importar não descarta um texto em edição.
+        const [first] = imported
+        if (!changed && first !== undefined) setDraft(next.find(({ id }) => id === first) ?? null)
+      })
+      .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
   const drop = {
     onDragOver: (event: DragEvent) => {
       event.preventDefault()
@@ -83,11 +97,11 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
       event.preventDefault()
       setDragging(false)
       const files = [...event.dataTransfer.files].map((file) => sentinel.pathOf(file)).filter(Boolean)
-      if (files.length) void act(sentinel.importKnowledge(files), imported)
+      if (files.length) void importing(sentinel.importKnowledge(files))
     },
   }
   const importButton = (
-    <button onClick={() => act(sentinel.importKnowledge(), imported)}>
+    <button onClick={() => void importing(sentinel.importKnowledge())}>
       <FileUp size={14} aria-hidden /> Importar arquivos
     </button>
   )

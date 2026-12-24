@@ -57,6 +57,22 @@ export function checkExamples({ columns, rows }: Examples, steps: Step[]): Examp
   return { columns: names, rows: rows.map((row) => names.map((_, index) => row[index] ?? '')) }
 }
 
+/** Conferências que passariam sempre com um texto vazio, e a lista em que não há o que escolher. */
+const NEEDS_TEXT = ['ver-texto', 'nao-ver-texto', 'ver-url', 'ver-valor', 'selecionar']
+
+/** Recusa uma linha que deixa uma conferência sem texto. */
+export function checkCells(examples: Examples, steps: Step[]): Examples {
+  examples.rows.forEach((row, line) => {
+    for (const [index, step] of steps.entries()) {
+      if (!NEEDS_TEXT.includes(step.action) || !('value' in step)) continue
+      const empty = examples.columns.filter((name, column) => step.value.includes(`<${name}>`) && !row[column]?.trim())
+      const text = empty.reduce((all, name) => all.replaceAll(`<${name}>`, ''), step.value)
+      if (empty.length && !text.trim()) throw new Error(`Linha ${line + 1} dos exemplos: preencha ${empty.join(' e ')}, que o passo ${index + 1} confere.`)
+    }
+  })
+  return examples
+}
+
 /** Células de um trecho copiado de uma planilha. O Excel põe entre aspas as que têm quebra de linha. */
 function cellsOf(text: string): string[][] {
   const rows: string[][] = [[]]
@@ -150,9 +166,15 @@ export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?
       if (!known.has(name)) return literal
       return encode(valueOf(name))
     })
-  return (examples?.rows ?? [[]]).map((row) => {
+  return (examples?.rows ?? [[]]).map((row, line, all) => {
     const swap = fill(new Map((examples?.columns ?? []).map((name, index) => [name, row[index] ?? ''])))
-    return steps.map((step) => mapTexts(step, swap))
+    return steps.map((step, index) => {
+      const ready = mapTexts(step, swap)
+      // Também vale para um valor vazio que chegou por um fluxo ou por um dado do ambiente.
+      if (NEEDS_TEXT.includes(step.action) && 'value' in step && step.value.trim() && !('value' in ready && ready.value.trim()))
+        throw new Error(`${all.length > 1 ? `Linha ${line + 1} dos exemplos: o` : 'O'} passo ${index + 1} ficou sem texto. Preencha ${step.value.trim()}.`)
+      return ready
+    })
   })
 }
 

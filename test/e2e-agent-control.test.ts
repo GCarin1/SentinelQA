@@ -26,7 +26,8 @@ let origin = ''
 let visited: string[] = []
 let ui: TestApp['ui']
 const ides: McpClient[] = []
-const go = (name: string) => ui.getByRole('button', { name, exact: true }).click()
+/** Bugs e Testes também são seções das Configurações: vale a página, na barra lateral. */
+const go = (name: string) => (/^(Bugs|Testes)$/.test(name) ? ui.locator('.sidebar') : ui).getByRole('button', { name, exact: true }).click()
 
 beforeAll(async () => {
   const cli = join(sentinel.dir, 'bin', 'cursor-agent')

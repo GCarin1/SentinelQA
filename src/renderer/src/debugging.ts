@@ -44,7 +44,8 @@ export function useDebug({ id, items, examples }: Pick<Building, 'id' | 'items' 
   const [row, setRow] = useState(0)
   // A pessoa edita enquanto os passos rodam: cada volta lê o que está na tela agora.
   const live = useRef({ items, examples, anchor, row, going })
-  live.current = { ...live.current, items, examples, row }
+  // A linha escolhida pode ter saído da tabela: vale a que a tela mostra.
+  live.current = { ...live.current, items, examples, row: Math.min(row, Math.max(0, (examples?.rows.length ?? 1) - 1)) }
   const place = (key: number | null) => {
     live.current.anchor = key
     setAnchor(key)

@@ -109,23 +109,26 @@ it('os limites recusam zero, negativo, texto e número duvidoso, e o válido é 
   expect(sentinel.errors).toEqual([])
 })
 
-it('o preço fica no modelo, e salvar o preço não apaga o limite que está sendo escrito', async () => {
-  await toLimits()
+it('o preço fica no modelo, junto da conexão, e salvar o preço não muda os limites', async () => {
+  const toPrice = async () => {
+    await go('Configurações')
+    await ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name: 'Inteligência artificial' }).click()
+  }
+  await toPrice()
   const form = ui.locator('details.price-form')
   await form.locator('> summary').click()
   await form.getByRole('textbox', { name: 'Entrada, por milhão' }).fill('3')
   await form.getByRole('button', { name: 'Salvar preço' }).click()
   await form.getByRole('status').filter({ hasText: 'os dois preços' }).waitFor()
   await form.getByRole('textbox', { name: 'Saída, por milhão' }).fill('15')
-  await perMonth().fill('200')
   await form.getByRole('button', { name: 'Salvar preço' }).click()
   await form.getByText('Preço salvo.', { exact: false }).waitFor()
   expect(await settings()).toMatchObject({ prices: { 'openai/modelo-um': { priceIn: 3, priceOut: 15 } }, spendLimits: { run: 0.05, month: 100 } })
-  const typed = await perMonth().inputValue()
   await go('Bugs')
-  await toLimits()
+  await toPrice()
   expect(await ui.locator('details.price-form > summary').innerText()).toContain('US$ 3,00 e US$ 15,00')
-  expect(typed, 'limite escrito e ainda não salvo').toBe('200')
+  await toLimits()
+  expect(await perMonth().inputValue()).toBe('100,00')
 })
 
 it('o pedido escrito continua ao ir às Configurações e voltar', async () => {

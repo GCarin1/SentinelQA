@@ -6,7 +6,7 @@ import { cleanApp } from '../shared/app-bug'
 import { MASK, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
-import { allData, checkExamples, dataIn, type Datum, redact, resolveSteps, secretCleaner, type Examples, withExamples } from '../shared/data'
+import { allData, checkExamples, checkCells, dataIn, type Datum, redact, resolveSteps, secretCleaner, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
 import type { Lesson, LessonText } from '../shared/lessons'
 import { type DoubtText } from '../shared/doubts'
@@ -42,7 +42,7 @@ import type { SiteBrowser } from './browsers/embedded'
 import type { OpenBrowsers } from './browsers/open'
 import { ExternalBrowser, hasVideoRecorder, listBrowsers } from './browsers/external'
 import type { ProfileFolders } from './browsers/profiles'
-import type { BrowserPort } from './browsers/port'
+import { normalizeUrl, requestUrl, type BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
 import { Cancelled, Driver, NeedsPerson, type StepRunner, type Waits, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
 import { Spending } from './spending'
@@ -157,6 +157,8 @@ export interface IdeAgent {
   /** Devolve o número do bug, ou null quando ele já tinha sido relatado. */
   report(bug: BugText, requestId: number | null, place: number | string | null): Promise<number | null>
   save(named: AgentScenario): TestCase
+  /** O que a pessoa escreveu e a IDE ainda não leu. */
+  notes(): string[]
   /** Fecha o navegador e espera ele ficar livre. */
   finish(): Promise<void>
 }
@@ -461,7 +463,7 @@ export class Automation {
       tags: parseTags(form.tags.join(' ')),
       covers: form.covers,
       steps: id === null ? this.screens.adopt(checked) : this.screens.relink(checked),
-      examples: form.examples && checkExamples(form.examples, checked),
+      examples: form.examples && checkCells(checkExamples(form.examples, checked), checked),
     }
     if (id === null) return this.store.addTest({ ...next, viewport, ...(copyOf !== undefined && { copyOf }) })
     const before = this.store.test(id)
@@ -529,10 +531,10 @@ export class Automation {
       const methods = this.store.methods()
       const called = step.action === 'usar' ? callMethod(methods, step.method, step.values) : checkLeaf(step, 0)
       const open = inEnvironment(expandSteps(this.screens.relink([called]), methods).steps, environments, environment)
-      const rounds = resolveSteps({ steps: open, examples }, environments, environment, data)
+      const [round] = resolveSteps({ steps: open, examples: examples && { ...examples, rows: [examples.rows[row] ?? examples.rows.at(-1) ?? []] } }, environments, environment, data)
       // Lidas a cada passo: a pessoa pode aumentar a espera sem recomeçar a depuração.
       runner.waits = waitsOf(settings)
-      const { failedStep, message } = await runner.runAll(rounds[row] ?? rounds[0]!, AbortSignal.any([turn.signal, debug.controller.signal]))
+      const { failedStep, message } = await runner.runAll(round!, AbortSignal.any([turn.signal, debug.controller.signal]))
       if (failedStep === null) return result(true, step.action === 'ver-tela' ? 'A imagem só é comparada quando o teste é executado.' : null)
       return result(false, step.action === 'usar' ? `No passo ${failedStep + 1} do fluxo, ${describeStep(open[failedStep]!)}: ${message}` : message)
     } catch (error) {
@@ -980,6 +982,8 @@ export class Automation {
     return new Promise((resolve, reject) => {
       const ended: Promise<void> = this.run(session, target, () => ({ connector: 'IDE', model: null, costUsd: null }), (context) =>
         new Promise<void>((finish) => {
+          // Interrompido enquanto o navegador abria: o aviso já passou.
+          if (signal.aborted) return finish()
           signal.addEventListener('abort', () => finish())
           resolve(this.ideAgent(context, new Set([new URL(url).host]), () => {
             finish()
@@ -1002,13 +1006,13 @@ export class Automation {
       if (signal.aborted) throw new Error(`${abortMessage(signal)} Pergunte ao usuário antes de abrir outro navegador.`)
       if (!session.state.running) throw new Error('Este navegador já foi encerrado.')
     }
+    const notes = () => session.inbox.splice(0).map((text) => `O usuário orienta: ${text}`)
     const read = async (): Promise<string> => {
       check()
       page = await driver.snapshot()
       this.showPreview(session, port)
-      const notes = session.inbox.splice(0).map((text) => `O usuário orienta: ${text}`)
       const failures = describeFailures(port.failures().slice(-15), port.consoleErrors())
-      return [...notes, clean(`${describePage(page)}\n\nFalhas observadas:\n${failures}`)].join('\n\n')
+      return [...notes(), clean(`${describePage(page)}\n\nFalhas observadas:\n${failures}`)].join('\n\n')
     }
     return {
       read,
@@ -1030,6 +1034,7 @@ export class Automation {
         check()
         return this.saveSteps(context, named, true)
       },
+      notes,
       finish,
     }
   }
@@ -1063,6 +1068,7 @@ export class Automation {
   instruct(id: number, text: string): void {
     const session = this.session(id)
     if (!session.state.running) throw new Error('Este agente já terminou. Inicie outro.')
+    if (session.state.concluding) throw new Error('Este agente está concluindo e não lê mais orientações. Inicie outro.')
     session.inbox.push(text)
     this.add(session, 'pedido', text)
     // Quem responde a um agente parado quer que ele siga. No teto de gasto, seguir é outra decisão.
@@ -1224,13 +1230,14 @@ export class Automation {
     let titled = false
     /** O pedido pode ser dividido nas primeiras respostas. Depois, o agente já está no meio do trabalho. */
     let splitting = whole && !app && asksTeam(goal) ? 2 : 0
-    for (let turn = 0; turn < turns; turn++) {
+    // O que a pessoa pediu na última rodada ainda ganha a sua.
+    for (let turn = 0; turn < turns || session.inbox.length > 0 || (session.state.concluding && !closing); turn++) {
       if (signal.aborted) throw new Cancelled()
       if (closing) return askedToEnd
       await this.waitForMoney(session, signal)
       closing = session.state.concluding
       if (closing) history.push('O usuário pediu para concluir agora. Não faça mais ações. Se o cenário atual já foi verificado, envie "teste" com o nome dele. Responda com "concluido": true.')
-      this.patch(session, { turn: turn + 1 })
+      this.patch(session, { turn: Math.min(turn + 1, turns) })
       const page = await driver.snapshot()
       this.showPreview(session, port)
       this.confirmLogin(context, page)
@@ -1243,9 +1250,9 @@ export class Automation {
       }
       const others = whole ? this.sameRequest(session) : []
       if (others.length) splitting = 0
-      const key = `${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
+      const key = `${this.store.tests().length} ${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
       if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed, app) }
-      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : turns - turn, limit: use.limit, focus: focusText({ goal, guidance, viewport: app ? null : session.state.viewport, plan: context.plan, entered: context.entered, others, team: splitting > 0, idle: progress.idle }) })
+      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : Math.max(1, turns - turn), limit: use.limit, focus: focusText({ goal, guidance, viewport: app ? null : session.state.viewport, plan: context.plan, entered: context.entered, others, team: splitting > 0, idle: progress.idle }) })
       const size = estimateTokens(prompt.text)
       Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
       for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
@@ -1289,7 +1296,8 @@ export class Automation {
       progress.round([signatureOf(page), ...context.actions.slice(before).filter(({ ok }) => ok).map(({ text }) => text), ...plan.bugs.map(({ title }) => title), ...(plan.test ? [`${session.state.testIds.length} ${plan.test.name}`] : [])])
       for (const doubt of plan.doubts ?? []) this.reportDoubt(context, doubt)
       for (const lesson of plan.lessons ?? []) this.takeNote(context, lesson)
-      const waits = Boolean(plan.wait) && !failed && !closing
+      // A orientação que chegou enquanto a IA pensava pode ser a resposta.
+      const waits = Boolean(plan.wait) && !failed && !closing && !session.inbox.length
       const ending = plan.done && !waits && !failed && session.inbox.length === 0
       const covered = mode === 'tarefa' ? [] : this.pointTo(context, plan.covered ?? [])
       if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
@@ -1602,7 +1610,10 @@ export class Automation {
       /** Passos simples já executados desta ação. */
       const done: LeafStep[] = []
       try {
-        const { step, saved } = make()
+        const made = make()
+        const { saved } = made
+        // Um caminho, como /pedidos, segue da página aberta e fica completo no teste salvo.
+        const step = made.step.action === 'abrir' ? { ...made.step, url: fromPage(made.step.url, port.url) } : made.step
         label = describeStep(step)
         this.update(session, entry, { text: label })
         const leaves = expandStep(step, methods)
@@ -1941,15 +1952,23 @@ export function pageOnly(url: string): string {
   return origin + pathname
 }
 
-/** Endereços escritos no texto. Um CPF, um valor ou uma data têm pontos, mas não são servidores. */
+/** Finais de domínio aceitos em um endereço escrito sem http. */
+const DOMAIN = /\.(?:com|net|org|gov|edu|mil|info|biz|dev|app|cloud|tech|online|site|store|shop|web|page|run|xyz|io|ai|co|me|tv|br|pt|us|uk|ca|au|de|fr|es|it|nl|ch|ar|mx|cl|uy|py|pe|eu|jp|in|cn|local|localhost|internal|intranet|corp|lan|home|test|example)$/
+
+/** Endereços escritos no texto. Um CPF, um valor, um e-mail ou uma frase sem espaço depois do ponto não são servidores. */
 export function hostsIn(text: string): string[] {
   // Um arquivo citado no pedido, como regras.pdf, não é um servidor.
-  return [...text.matchAll(/(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?/gi)].flatMap(([url]) => {
+  return [...text.matchAll(/(?<![\w@.%+-])(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?![\w.%+-]*@)(?::\d+)?(?=(\/\w)?)/gi)].flatMap(([url, path]) => {
     const full = /^https?:/i.test(url) ? url : `http://${url}`
-    if (full !== url && !/^localhost|[a-z][\w-]*(?::\d+)?$|^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/i.test(url)) return []
-    return URL.canParse(full) && !/^[^/:]+\.(?:pdf|docx?|md|txt|ya?ml|json|csv|xlsx?|feature|png|jpe?g)$/i.test(url) ? [new URL(full).host] : []
+    if (full !== url) {
+      const known = /^localhost(?::\d+)?$|^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/i.test(url) || DOMAIN.test(url) || DOMAIN.test(url.toLowerCase()) && url === url.toUpperCase()
+      if (!known && !(/[a-z][\w-]*(?::\d+)?$/i.test(url) && (path || /:\d+$/.test(url)))) return []
+    }
+    return URL.canParse(full) && !/^[^/:]+\.(?:pdf|docx?|md|txt|ya?ml|json|csv|xlsx?|feature|png|jpe?g|[jt]sx?|xml|html?|css|py|log|zip|apk)$/i.test(url) ? [new URL(full).host] : []
   })
 }
+
+const fromPage = (url: string, page: string): string => (/^\/(?![\\/])/.test(url.trim()) && /^https?:/i.test(page) ? new URL(page).origin + url.trim() : url)
 
 /** Servidor da página aberta ou pacote do aplicativo. */
 const systemOf = ({ url }: AgentPort): string => (URL.canParse(url) ? new URL(url).host : url)
@@ -1972,7 +1991,8 @@ function checkApp(step: LeafStep, app: string): void {
 /** O agente só age nos servidores do sistema testado: os do pedido, o da página aberta e as APIs dela. */
 function checkHost(step: LeafStep, port: AgentPort, allowed: Set<string>): void {
   if (step.action !== 'abrir' && step.action !== 'requisicao') return
-  const { host } = new URL(step.url, port.url || undefined)
+  // A mesma conta do navegador: lido de outro jeito, um endereço sem http passaria por outro servidor.
+  const { host } = new URL(step.action === 'abrir' ? normalizeUrl(step.url) : requestUrl(step.url, port.url))
   // APIs chamadas pela página entram na lista conforme aparecem.
   if (step.action === 'requisicao') port.hosts.forEach((item) => allowed.add(item))
   if (!allowed.has(host)) throw new Error(`${host} está fora do sistema testado. Inclua o endereço no pedido para liberar.`)

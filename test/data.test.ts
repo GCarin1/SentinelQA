@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
-import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withExamples, withoutSecrets, type Datum } from '../src/shared/data'
+import { checkCells, checkExamples, pasteCells, redact, resolveSteps, secretColumns, withExamples, withoutSecrets, type Datum } from '../src/shared/data'
 import { checkEnvironments, inEnvironment } from '../src/shared/environments'
 import { testReport } from '../src/shared/report'
 import { toGherkin, toPlaywright, type LeafStep, type Step, type TestCase } from '../src/shared/steps'
@@ -173,4 +173,14 @@ it('ao exportar, a senha sai também de listas, objetos, JSON em texto e XML', (
   expect(body(JSON.stringify({ dados: '{"senha":"um"}' }))).toMatchObject({ body: JSON.stringify({ dados: '{"senha":""}' }) })
   expect(body('<senha>um</senha><nome>Ana</nome>')).toMatchObject({ body: '<senha></senha><nome>Ana</nome>' })
   expect(body('{"senha": "<chave>", "pin": <chave>}')).toMatchObject({ body: '{"senha": "<chave>", "pin": <chave>}' })
+})
+
+it('uma linha sem o texto que o passo confere é recusada, e um campo pode ficar vazio', () => {
+  const see: LeafStep[] = [{ action: 'ver-texto', value: '<mensagem>' }]
+  const type: LeafStep[] = [{ action: 'preencher', target: { label: 'Nome', selectors: ['#nome'] }, value: '<mensagem>' }]
+  const examples = { columns: ['mensagem'], rows: [['Salvo'], [' ']] }
+  expect(() => checkCells(examples, see)).toThrow('Linha 2 dos exemplos: preencha mensagem, que o passo 1 confere.')
+  expect(() => resolveSteps({ steps: see, examples }, [], '')).toThrow('Linha 2 dos exemplos: o passo 1 ficou sem texto. Preencha <mensagem>.')
+  expect(checkCells(examples, type)).toBe(examples)
+  expect(resolveSteps({ steps: type, examples }, [], '')).toHaveLength(2)
 })

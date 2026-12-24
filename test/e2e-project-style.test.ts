@@ -216,7 +216,8 @@ it('o agente segue a regra, mostra o ambiente e salva com as etiquetas', async (
 
 it('com um projeto aberto, trocar o idioma pergunta antes de regravar os arquivos', async () => {
   const dir = join(sentinel.dir, 'loja')
-  await api('createProject', { name: 'Loja', dir, site: '', copy: true, login: null, workflow: false })
+  // O agente do teste anterior ainda pode estar terminando.
+  await vi.waitFor(() => api('createProject', { name: 'Loja', dir, site: '', copy: true, login: null, workflow: false }), { timeout: 15_000, interval: 300 })
   const features = () =>
     readdirSync(join(dir, 'features'), { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.feature'))

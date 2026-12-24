@@ -93,6 +93,8 @@ export const RECORDER = `(() => {
     }
     const field = fieldOf(el)
     if (field) {
+      // O valor do controle deslizante já foi gravado. Um clique no centro dele o mudaria.
+      if (field.type === 'range') return
       const target = describe(field)
       return void (target ? send({ type: 'clicar', target }) : warn('elemento'))
     }
@@ -107,6 +109,49 @@ export const RECORDER = `(() => {
     if (!target) return warn('elemento')
     send({ type: 'clicar', target })
     if (!action && isClosed(el) && !el.children.length && !clean(el.textContent)) warn('fechado')
+    else if (shownByHover(el)) warn('mouse')
+  }, true)
+
+  /** O estilo da página só mostra este elemento com o mouse em cima de outro. */
+  const shownByHover = (el) => {
+    const shows = (rules) => [...rules].some((rule) => {
+      if (rule.cssRules && rule.cssRules.length && shows(rule.cssRules)) return true
+      const text = rule.selectorText
+      if (!text || !text.includes(':hover')) return false
+      const { display, visibility, opacity } = rule.style
+      if (!(display && display !== 'none') && visibility !== 'visible' && !(Number(opacity) > 0)) return false
+      return text.split(',').some((part) => {
+        if (!/:hover[^\\s>+~]*[\\s>+~]/.test(part)) return false
+        try { return el.closest(part) !== null } catch { return false }
+      })
+    })
+    return [...document.styleSheets].some((sheet) => {
+      // A folha de outro endereço não pode ser lida.
+      try { return shows(sheet.cssRules) } catch { return false }
+    })
+  }
+
+  addEventListener('dblclick', (event) => {
+    const el = elementOf(event)
+    // Em um campo ou em um texto, o duplo clique só seleciona a palavra.
+    if (el && !fieldOf(el) && (nearest(el, interactive) || getComputedStyle(el).cursor === 'pointer' || String(getSelection()).trim() === '')) warn('duplo')
+  }, true)
+
+  addEventListener('dragstart', (event) => elementOf(event) && warn('arrasto'), true)
+  let pressed = null
+  addEventListener('pointerdown', (event) => {
+    const el = event.button === 0 && elementOf(event)
+    pressed = el ? { el, x: event.clientX, y: event.clientY } : null
+  }, true)
+  addEventListener('pointerup', (event) => {
+    const from = pressed
+    pressed = null
+    if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) < 12) return
+    const { el } = from
+    if (fieldOf(el)) return
+    // Selecionar um texto com o mouse não é uma ação no site.
+    if (String(getSelection()).trim() && inside(el, event.composedPath()[0], around)) return
+    warn('arrasto')
   }, true)
 
   addEventListener('input', (event) => {
@@ -132,10 +177,13 @@ export const RECORDER = `(() => {
 
   addEventListener('keydown', (event) => {
     if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return
-    if (!['Enter', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
+    const other = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Delete', 'Backspace'].includes(event.key)
+    if (!other && !['Enter', 'Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
     const el = elementOf(event)
     if (!el) return
     const field = fieldOf(el)
+    // Em um componente da página, estas teclas mudam algo que o teste não vai repetir.
+    if (other) return void (!field && (el.hasAttribute('role') || !/^(input|select|button|a|summary)$/.test(el.localName)) && nearest(el, '[tabindex],[role]') && warn('tecla'))
     const press = () => send({ type: 'tecla', value: event.key, target: field && describe(field) })
     if (event.key === 'Escape') return press()
     if (event.key !== 'Enter') return void (nearest(el, listLike) && press())

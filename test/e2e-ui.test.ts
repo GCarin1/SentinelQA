@@ -141,6 +141,20 @@ it('arrastar um arquivo importa, e um tipo não aceito é recusado', async () =>
   await drop('programa.exe', 'x')
   await ui.getByText('programa.exe não é aceito').waitFor()
   expect(await ui.locator('.bug-list button').count()).toBe(1)
+  // O mesmo arquivo de novo não duplica. A versão nova pergunta antes, e trocar deixa um só.
+  await drop('regras.md', 'Só gerente aprova.')
+  await drop('regras.md', 'Só diretor aprova.')
+  await ui.getByRole('heading', { name: 'Trocar regras.md?' }).waitFor()
+  await sentinel.uiShot('documento-repetido')
+  await ui.getByRole('button', { name: 'Trocar pelo novo' }).click()
+  await vi.waitFor(async () => expect(await ui.getByLabel('Conteúdo').inputValue()).toBe('Só diretor aprova.'))
+  expect(await ui.locator('.bug-list button').count()).toBe(1)
+  await drop('regras.md', 'Só o dono aprova.')
+  await ui.getByRole('button', { name: 'Manter os dois' }).click()
+  await vi.waitFor(async () => expect(await ui.locator('.bug-list button').count()).toBe(2))
+  await drop('vazio.txt', '  ')
+  await ui.getByText('vazio.txt está vazio').waitFor()
+  expect(await ui.locator('.bug-list button').count()).toBe(2)
 })
 
 it('com "reduzir movimento", nada anima', async () => {

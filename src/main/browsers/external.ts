@@ -19,7 +19,7 @@ import { PAGE_TIMEOUT } from '../driver'
 import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { elementImages, image } from './image'
 import type { Login } from './login'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido' | OpenBrowserId>
 
@@ -479,7 +479,7 @@ export class ExternalBrowser implements BrowserPort {
   async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT) {
     const { url, method, body } = request
     return inCondition(this.condition, signal, patience, async () => {
-      const response = await this.context.request.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+      const response = await this.context.request.fetch(requestUrl(url, this.url), {
         method,
         signal,
         timeout: patience,

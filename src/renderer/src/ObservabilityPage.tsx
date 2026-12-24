@@ -19,7 +19,8 @@ const PAGE = 50
 const KIND_LABEL: Record<Run['kind'], string> = { teste: 'Teste', agente: 'Agente', texto: 'Texto de bug' }
 
 const number = new Intl.NumberFormat('pt-BR')
-const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 })
+/** Só o que é inteiro aparece como 100%, e o que existe nunca aparece como 0%. */
+const percent = { format: (share: number) => `${share > 0 && share < 1 ? Math.min(99, Math.max(1, Math.round(share * 100))) : Math.round(share * 100)}%` }
 const money = (value: number) =>
   `US$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: value < 1 ? 4 : 2 })}`
 const duration = (ms: number) => {

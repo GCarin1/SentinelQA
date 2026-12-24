@@ -102,6 +102,9 @@ export function normalizeUrl(input: string): string {
   return url.href
 }
 
+/** Endereço de um passo de requisição, que pode ser um caminho da página aberta. */
+export const requestUrl = (url: string, page: string): string => normalizeUrl(new URL(url, page || undefined).href)
+
 export const isData = (type: string) => /^(xhr|fetch)$/i.test(type)
 /** A página mudou, cancelou a chamada ou só queria avisar um servidor: a resposta já tinha chegado. */
 export const wasInterrupted = (status: number | null, reason: string) => status !== null && status < 400 && /ERR_ABORTED|ERR_BLOCKED_BY_ORB|NS_BINDING_ABORTED|cancell?ed/i.test(reason)

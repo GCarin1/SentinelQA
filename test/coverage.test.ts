@@ -84,3 +84,7 @@ it('um banco de versão anterior ganha etiquetas e regras sem perder os testes',
   expect(store.tests()).toMatchObject([{ tags: ['x'], covers: [{ doc: 'D', rule: 'r' }] }])
   store.close()
 })
+
+it('uma rota citada no meio do texto é mais uma regra, e não apaga as outras', () => {
+  expect(rulesOf('- O desconto é de no máximo 10%\nGET /pedidos devolve a lista\n- Pedido sem item não fecha')).toEqual(['O desconto é de no máximo 10%', 'GET /pedidos devolve a lista', 'Pedido sem item não fecha'])
+})

@@ -53,28 +53,35 @@ export function summarizeOpenApi(text: string): { title: string; content: string
     )
   }
 
-  const typeOf = (schema: Node, depth: number): string => {
+  /** Esquemas que um valor cita. */
+  const refsOf = (value: unknown): string[] => {
+    const item = node(value)
+    return [item['$ref'], ...list(item['allOf']).map((part) => node(part)['$ref']), ...(item['items'] === undefined ? [] : refsOf(item['items']))].filter((ref) => typeof ref === 'string')
+  }
+
+  const typeOf = (schema: Node, depth: number, open: string[] = []): string => {
     const options = [...list(schema['oneOf']), ...list(schema['anyOf'])]
     if (options.length) {
-      return depth > MAX_DEPTH ? 'variável' : `um destes: ${options.map((option) => typeOf(schemaOf(option), depth + 1)).join(' ou ')}`
+      return depth > MAX_DEPTH ? 'variável' : `um destes: ${options.map((option) => (refsOf(option).some((ref) => open.includes(ref)) ? 'objeto' : typeOf(schemaOf(option), depth + 1, [...open, ...refsOf(option)]))).join(' ou ')}`
     }
     const names = [schema['type']].flat().filter((name): name is string => typeof name === 'string')
     const isList = names.includes('array') || schema['items'] !== undefined
-    if (isList) return depth > MAX_DEPTH ? 'lista' : `lista de ${typeOf(schemaOf(schema['items']), depth + 1)}${rules(schema)}`
+    if (isList) return depth > MAX_DEPTH ? 'lista' : `lista de ${typeOf(schemaOf(schema['items']), depth + 1, open)}${rules(schema)}`
     const base = names.map((name) => TYPES[name] ?? name).join(' ou ') || (schema['properties'] ? 'objeto' : 'qualquer tipo')
     return `${base}${rules(schema)}`
   }
 
-  /** Uma linha por campo, com os campos internos recuados. */
-  const fields = (schema: Node, depth: number): string[] => {
+  /** Uma linha por campo, com os campos internos recuados. Um esquema já aberto no caminho não abre de novo. */
+  const fields = (schema: Node, depth: number, open: string[]): string[] => {
     const required = new Set(list(schema['required']))
     return Object.entries(node(schema['properties'])).flatMap(([name, value]) => {
       const field = schemaOf(value)
       const inner = field['items'] === undefined ? field : schemaOf(field['items'])
       const about = line(field['description'], 200)
+      const refs = refsOf(value)
       return [
-        `${'  '.repeat(depth)}- ${name}${required.has(name) ? ' (obrigatório)' : ''}: ${typeOf(field, depth)}${about && `. ${about}`}`,
-        ...(depth < MAX_DEPTH ? fields(inner, depth + 1) : []),
+        `${'  '.repeat(depth)}- ${name}${required.has(name) ? ' (obrigatório)' : ''}: ${typeOf(field, depth, [...open, ...refs])}${about && `. ${about}`}`,
+        ...(depth < MAX_DEPTH && !refs.some((ref) => open.includes(ref)) ? fields(inner, depth + 1, [...open, ...refs]) : []),
       ]
     })
   }
@@ -83,7 +90,7 @@ export function summarizeOpenApi(text: string): { title: string; content: string
     if (value === undefined) return []
     const schema = schemaOf(value)
     const inner = schema['items'] === undefined ? schema : schemaOf(schema['items'])
-    return [`${title}: ${typeOf(schema, 0)}`, ...fields(inner, 1)]
+    return [`${title}: ${typeOf(schema, 0, refsOf(value))}`, ...fields(inner, 1, refsOf(value))]
   }
 
   /** Esquema do primeiro formato de um `content` do OpenAPI 3. */

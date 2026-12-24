@@ -14,7 +14,8 @@ const data = join(sentinel.dir, 'dados')
 const vault = join(sentinel.dir, 'cofre')
 const profile = join(sentinel.dir, 'perfil.zip')
 let ui: TestApp['ui']
-const go = (name: string) => ui.getByRole('button', { name, exact: true }).click()
+/** Bugs e Testes também são seções das Configurações: vale a página, na barra lateral. */
+const go = (name: string) => (/^(Bugs|Testes)$/.test(name) ? ui.locator('.sidebar') : ui).getByRole('button', { name, exact: true }).click()
 const pick = (path: string) =>
   sentinel.app.evaluate(({ dialog }, target) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
@@ -95,7 +96,7 @@ it('uma execução do agente mostra ações, duração e custo, ou que o custo f
 
 it('configura o Jira pela interface, com motivo quando o token está errado', async () => {
   await go('Configurações')
-  await go('Exportação de bugs')
+  await ui.locator('.subnav').getByRole('button', { name: 'Bugs', exact: true }).click()
   const jira = ui.getByRole('group', { name: 'Jira' })
   await jira.getByLabel('Site do Jira').fill(server.origin)
   await jira.getByRole('button', { name: 'Usar site' }).click()
@@ -169,7 +170,7 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await go('Excluir bug')
   await vi.waitFor(async () => expect(await ui.locator('.bug-list li:not(.folder) button').count()).toBe(3))
   await go('Configurações')
-  await go('Exportação de bugs')
+  await ui.locator('.subnav').getByRole('button', { name: 'Bugs', exact: true }).click()
   // A conta muda depois da exportação: ao restaurar a antiga, o token atual não pode ir junto.
   const jira = ui.getByRole('group', { name: 'Jira' })
   await jira.getByLabel('E-mail da conta').fill('bia@empresa.com')
@@ -180,7 +181,7 @@ it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await go('Perfil')
   await go('Importar perfil')
   await ui.getByText('Itens novos: testes 0, especificações 0, bugs 1.').waitFor()
-  await go('Exportação de bugs')
+  await ui.locator('.subnav').getByRole('button', { name: 'Bugs', exact: true }).click()
   await jira.getByLabel('Token de API').waitFor()
   expect(await jira.getByLabel('E-mail da conta').inputValue()).toBe('ana@empresa.com')
   await go('Bugs')

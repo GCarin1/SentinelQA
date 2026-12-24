@@ -113,3 +113,13 @@ it('de um contrato grande, a IA recebe a operação do pedido', () => {
   expect(content.length).toBeGreaterThan(80_000)
   expect(pick(knowledgeItems([{ id: 1, title, content }]), 'Teste a API que cria pedidos', 12_000).text).toContain('POST /pedidos: Cria um pedido')
 })
+
+it('um contrato que cita a si mesmo não multiplica o resumo', () => {
+  const self = { $ref: '#/components/schemas/Item' }
+  const properties = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`parente${index}`, index % 3 ? self : index % 2 ? { type: 'array', items: self } : { allOf: [self] }]))
+  const text = JSON.stringify({ openapi: '3.0.3', info: { title: 'Itens' }, paths: { '/itens': { get: { responses: { 200: { description: 'ok', content: { 'application/json': { schema: self } } } } } } }, components: { schemas: { Item: { type: 'object', properties: { nome: { type: 'string' }, ...properties } } } } })
+  const { content } = summarizeOpenApi(text)!
+  expect(content).toContain('- nome: texto')
+  expect(content).toContain('- parente11')
+  expect(content.length).toBeLessThan(2_000)
+})
