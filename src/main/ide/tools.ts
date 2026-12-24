@@ -130,7 +130,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
       clean(store.tests().map((test) => `${test.id}. ${test.feature}: ${test.name} (${lastRun(test)})`).join('\n')) || 'Nenhum teste salvo.',
     ver_teste: (args) => gherkin(store.test(integer(args, 'id'))),
     async executar_teste(args) {
-      const test = await automation.runTest(integer(args, 'id'))
+      const test = await automation.runTest(integer(args, 'id'), true)
       return clean(`Teste ${test.id} ${lastRun(test)}.`)
     },
     listar_bugs: () =>

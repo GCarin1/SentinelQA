@@ -1459,3 +1459,13 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
   .task-models label { grid-template-columns: minmax(0, 1fr); }
   .task-models .warning-text, .task-models .price-form { margin-left: 0; }
 }
+
+/* ---- Limites do agente ---- */
+.limits-form { display: grid; gap: 16px; justify-items: start; }
+.limits-form > div { display: grid; gap: 6px; width: 100%; justify-items: start; }
+.limits-form .lines-field { width: 100%; }
+.limits-form .link { padding: 0; }
+.limit-warning { color: var(--warning); }
+.limit-warning .link, .limit-actions .link { min-height: 0; padding: 0; }
+.limit-actions { margin-top: 5px; }
+.limit-actions > span { color: var(--ok); }

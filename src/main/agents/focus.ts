@@ -114,18 +114,21 @@ export interface Focus {
   /** O pedido cita outras telas ou agentes, e ninguém os abriu ainda. */
   team: boolean
   idle: number
+  /** O que a pessoa não deixa o agente fazer. */
+  limits?: string
 }
 
 const size = (viewport: Viewport) => `${viewport.width} x ${viewport.height}, ${screenOf(viewport)}`
 
 /** Lembrete no fim de cada pedido: o que foi pedido, onde o agente está no plano e o que não repetir. */
-export function focusText({ goal, guidance, viewport, plan, entered, others, team, idle }: Focus): string {
+export function focusText({ goal, guidance, viewport, plan, entered, others, team, idle, limits }: Focus): string {
   const cut = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit)}...` : text)
   const next = plan.findIndex(({ done }) => !done)
   const saved = plan.filter(({ done }) => done).length
   return [
     `Pedido: ${cut(goal, 500)}`,
     guidance && `Última orientação do usuário: ${cut(guidance, 300)}`,
+    limits,
     viewport && `Sua tela: ${size(viewport)}. Você não troca o tamanho dela.`,
     others.length > 0 && `Outro agente já faz este mesmo pedido (${others.map(size).join('; ')}). Faça só a sua tela e não abra outros.`,
     team && `O pedido fala de mais de um agente ou tela. Inclua nesta resposta "outros_agentes": [ {"tela": "${Object.keys(SCREENS).join('|')}", "pedido": "a parte que esse agente faz, completa, sem senha"} ]. Eles abrem sozinhos. Fique com a parte que combina com a sua tela.`,

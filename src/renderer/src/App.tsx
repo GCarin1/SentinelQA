@@ -587,6 +587,7 @@ export function App() {
                 aim={setAgentTarget}
                 reload={reload}
                 openSettings={() => openSettings('modelos')}
+                openLimits={() => openSettings('agente')}
                 goalTaken={() => setAgentGoal(null)}
                 called={calledAgent}
                 answered={() => setCalledAgent(false)}

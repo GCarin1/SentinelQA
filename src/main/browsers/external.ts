@@ -476,16 +476,36 @@ export class ExternalBrowser implements BrowserPort {
     return this.page.keyboard.press(key)
   }
 
-  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT) {
-    const { url, method, body } = request
+  async leave(): Promise<void> {
+    const others = this.own ? this.own.size : this.context.pages().length
+    if (others > 1) await this.page.close()
+    else await this.page.goBack({ waitUntil: 'commit', timeout: 5_000 }).catch(() => {})
+  }
+
+  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT, follow?: (url: string) => void) {
     return inCondition(this.condition, signal, patience, async () => {
-      const response = await this.context.request.fetch(requestUrl(url, this.url), {
-        method,
-        signal,
-        timeout: patience,
-        headers: headersOf(request),
-        ...(body ? { data: body } : {}),
-      })
+      let [url, method, body, headers] = [requestUrl(request.url, this.url), request.method, request.body, headersOf(request)]
+      const send = () =>
+        this.context.request.fetch(url, {
+          method,
+          signal,
+          timeout: patience,
+          headers,
+          ...(body ? { data: body } : {}),
+          ...(follow ? { maxRedirects: 0 } : {}),
+        })
+      let response = await send()
+      for (let hops = 0; follow && hops < 20; hops++) {
+        const next = /^30[12378]$/.test(String(response.status())) && URL.parse(response.headers()['location'] ?? '', url)
+        if (!next) break
+        follow(next.href)
+        const { origin } = new URL(url)
+        // Como um navegador: o corpo só segue em 307 e 308, e a credencial não passa para outro servidor.
+        if (!/^30[78]$/.test(String(response.status())) && !/^(GET|HEAD)$/i.test(method)) [method, body, headers] = ['GET', undefined, Object.fromEntries(Object.entries(headers).filter(([name]) => !/^content-/i.test(name)))]
+        if (next.origin !== origin) headers = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(authorization|cookie)$/i.test(name)))
+        url = next.href
+        response = await send()
+      }
       return { status: response.status(), body: (await response.text()).slice(0, MAX_RESPONSE) }
     })
   }

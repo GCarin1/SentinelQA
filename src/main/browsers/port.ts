@@ -38,7 +38,8 @@ export interface BrowserPort {
   click(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>
   pressKey(key: string): Promise<void>
-  fetch(request: ApiRequest, signal: AbortSignal, patience?: number): Promise<{ status: number; body: string }>
+  /** `follow` confere cada redirecionamento antes de ele acontecer, e lança para impedir. */
+  fetch(request: ApiRequest, signal: AbortSignal, patience?: number, follow?: (url: string) => void): Promise<{ status: number; body: string }>
   /** Problemas de segurança visíveis no que a página já recebeu, sem pedir nada ao site. */
   checkSecurity(): Promise<SecurityReport>
   detail(requestId: number): NetworkDetail | null
@@ -54,6 +55,8 @@ export interface BrowserPort {
   stillShot(ignore: string[]): Promise<Buffer>
   /** Página como está agora, em JPEG. */
   screenshot(): Promise<Buffer>
+  /** Sai da página aberta: fecha a aba que um link abriu ou volta. Quem chama confere onde ficou. */
+  leave(): Promise<void>
   /** Recomeça com a sessão do início. Ausente no embutido, onde a sessão é a da pessoa. */
   reset?: (() => Promise<void>) | undefined
   /** A sessão de agora passa a ser a do início: o login da pessoa vale para os próximos cenários. */

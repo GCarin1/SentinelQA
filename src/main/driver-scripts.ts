@@ -409,3 +409,112 @@ export const FIND_DEFECT = (place: DefectPlace) => `(() => {
   if (top < 0 || left < 0 || bottom > innerHeight || right > innerWidth) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
   return (${DESCRIBE_ELEMENT}).call(el)
 })()`
+
+/** O que uma ação vai acionar, lido da página na hora, e não do que a IA disse. */
+const TOUCH = `
+  ${HELPERS}
+  const CONTROL = 'a,area,button,summary,input,select,textarea,option,[onclick],[contenteditable=""],[contenteditable=true],' +
+    ['button', 'link', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'option', 'switch', 'treeitem', 'checkbox', 'radio', 'textbox', 'combobox'].map((role) => '[role=' + role + ']').join(',')
+  const BUTTONS = 'button,input,[role=button]'
+  const isButton = (el) => el.localName === 'button' || (el.localName === 'input' && /^(button|submit|reset|image)$/.test(el.type))
+  /** Usar um campo não aciona o que o rótulo dele diz. */
+  const isField = (el) => !isButton(el) && !/^(a|area|summary)$/.test(el.localName) &&
+    (/^(input|select|textarea)$/.test(el.localName) || /^(textbox|searchbox|combobox|spinbutton|checkbox|radio|slider|listbox)$/.test(roleOf(el)) || (el.isContentEditable && !/^(button|link|menuitem)/.test(roleOf(el))))
+  const isControl = (el) => el.matches(CONTROL) || el.localName.includes('-')
+  const within = (el) => contents(el).flatMap((node) => (node.nodeType === 1 ? [node, ...within(node)] : []))
+  const attributes = (el) => ['aria-label', 'title', 'alt'].map((name) => el.getAttribute(name))
+  /** Tudo o que serve de nome: um botão só com ícone pode ter o nome no desenho, na dica ou só no código. */
+  const namesOf = (el) => {
+    const inner = within(el)
+    const named = isButton(el) || /^(a|area|summary|option)$/.test(el.localName) || NAMED_BY_CONTENT.test(roleOf(el))
+    const text = shown(el)
+    const described = (el.getAttribute('aria-describedby') || '').split(/\\s+/).map((id) => id && el.getRootNode().getElementById(id)).filter(Boolean)
+    const names = [
+      accessibleName(el), ...attributes(el),
+      ...(named || (text.length <= 120 && !inner.some((node) => isControl(node))) ? [text, clean(spoken(el, null))] : []),
+      ...(named ? inner.flatMap((node) => [...attributes(node), node.localName === 'title' ? node.textContent : '']) : []),
+      isButton(el) && el.localName === 'input' ? el.value : '',
+      ...described.map(rawText),
+    ].map(clean).filter(Boolean)
+    // Um bloco que só envolve outros controles não é o que está sendo acionado.
+    if (names.length || (!named && inner.some((node) => isControl(node)))) return names
+    return ['data-testid', 'data-test', 'data-cy', 'data-action', 'name', 'id', 'class'].map((name) => clean(el.getAttribute(name))).filter(Boolean)
+  }
+  /** O lugar do elemento e o texto em volta: o mesmo botão em outra linha é outro elemento. */
+  const keyOf = (el) => {
+    const path = chain(el, above).map((node) => node.localName + [...(node.parentNode ? node.parentNode.children : [])].indexOf(node)).join('<')
+    const place = nearest(above(el) || el, 'tr,li,article,dialog,form,[role=row],[role=listitem],[role=dialog]') || above(el) || el
+    return path + '|' + rawText(place).slice(0, 400)
+  }
+  const item = (el) => ({ names: namesOf(el), key: keyOf(el) })
+  const formOf = (el) => el.form || nearest(el, 'form')
+  const submits = (el) => (el.localName === 'button' && el.type === 'submit') || (el.localName === 'input' && /^(submit|image)$/.test(el.type))
+  const buttonsOf = (form) => everything(BUTTONS).filter((el) => (el.localName === 'input' ? isButton(el) : true) && formOf(el) === form)
+  const resolve = (address) => { try { return new URL(address, document.baseURI).href } catch { return '' } }
+  const hrefOf = (el) => { const href = el.getAttribute('href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href'); return /^(a|area)$/.test(el.localName) && href && !href.startsWith('#') ? resolve(href) : '' }
+  const actionOf = (form, button) => resolve((button && button.getAttribute('formaction')) || form.getAttribute('action') || location.href)
+  const sending = (form, button) => {
+    const method = ((button && button.getAttribute('formmethod')) || form.getAttribute('method') || 'get').toLowerCase()
+    return method === 'dialog' ? [] : [{ url: actionOf(form, button), get: method !== 'post' }]
+  }
+  /** Endereços a que o elemento leva. "get" diz que abrir o endereço faria o mesmo. */
+  const leadsTo = (el) => {
+    const form = submits(el) && formOf(el)
+    const href = hrefOf(el)
+    return [...(href ? [{ url: href, get: true }] : []), ...(form ? sending(form, el) : [])]
+  }
+  const isFrame = (el) => /^(iframe|frame|object|embed)$/.test(el.localName)
+  const answer = (els, field, blind = false) => ({ items: [...new Set(els)].map(item), field, blind, urls: els.flatMap(leadsTo) })
+`
+
+/** O que o clique neste ponto aciona: o elemento escolhido e o que está de fato sob o ponto. */
+export const CLICK_TOUCH = (x: number, y: number) => `(() => {
+  ${TOUCH}
+  const target = window.__sentinelTarget
+  const top = topAt(${x}, ${y}) || target
+  const all = [...new Set([...chain(top, around), ...chain(target, around)])].filter((el) => isControl(el) || el === target)
+  // Um rótulo passa o clique para o que ele nomeia.
+  const labelled = chain(top, around).filter((el) => el.localName === 'label' && el.control).map((el) => el.control)
+  return answer([...all, ...labelled].filter((el) => !isField(el)), isField(target), isFrame(top))
+})()`
+
+/** O que Enter aciona a partir do elemento em foco: ele mesmo, o item marcado de um menu ou o envio do formulário. */
+export const ENTER_TOUCH = `(() => {
+  ${TOUCH}
+  let el = document.activeElement
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement
+  if (!el || el === document.body) return answer([], false)
+  const marked = el.getAttribute('aria-activedescendant')
+  const active = marked && el.getRootNode().getElementById(marked)
+  const own = chain(el, around).filter((node) => isControl(node) && !isField(node))
+  const pressed = [...(active ? [active] : []), ...own]
+  if (!isField(el)) return answer(pressed, false, isFrame(el))
+  const form = formOf(el)
+  if (form) {
+    const buttons = buttonsOf(form)
+    const first = buttons.find(submits)
+    const found = answer([...pressed, ...(first ? [first] : buttons)], true)
+    return first ? found : { ...found, urls: [...found.urls, ...sending(form, null)] }
+  }
+  // Sem formulário, o código da página costuma tratar Enter como o botão ao lado do campo.
+  const near = chain(el, above).slice(1).map((node) => everything(BUTTONS).filter((button) => (button.localName !== 'input' || isButton(button)) && visible(button) && inside(node, button))).find((buttons) => buttons.length)
+  return answer([...pressed, ...(near && near.length <= 3 ? near : [])], true)
+})()`
+
+/** A opção que o passo escolhe. Sem valor, a que a seta alcança na lista em foco. */
+export const OPTION_TOUCH = (value: string | null, step = 0) => `(() => {
+  ${TOUCH}
+  const el = ${value === null ? 'document.activeElement' : 'window.__sentinelTarget'}
+  if (!el || el.localName !== 'select') return answer([], true)
+  const wanted = ${JSON.stringify(value)}
+  const option = wanted === null ? el.options[el.selectedIndex + ${step}] : [...el.options].find((o) => clean(o.text) === wanted || o.value === wanted)
+  if (!option) return answer([], true)
+  return { items: [{ names: [option.text, option.label].map(clean).filter(Boolean), key: keyOf(option) }], field: true, blind: false, urls: [] }
+})()`
+
+/** Links e envios da página que levam a este endereço. */
+export const LEADING_TO = (url: string, get: boolean) => `(() => {
+  ${TOUCH}
+  const plain = (address) => address.replace(/[#].*$/, '')
+  return everything('a,area,button,input').filter((el) => leadsTo(el).some((way) => way.get === ${get} && plain(way.url) === plain(${JSON.stringify(url)}))).slice(0, 50).map(item)
+})()`

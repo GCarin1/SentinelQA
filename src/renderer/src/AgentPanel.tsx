@@ -1,4 +1,5 @@
 import {
+  Ban,
   Bug as BugIcon,
   Check,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { goalWarning } from '../../shared/agent-limits'
 import type { AndroidState } from '../../shared/android'
 import { BROWSER_LABEL, isOpenBrowser, keepsProfile, placeOf, type BrowserId } from '../../shared/browsers'
 import type { KnowledgeDoc } from '../../shared/knowledge'
@@ -21,6 +23,7 @@ import { replaceRepeated } from './repeated-docs'
 import {
   AGENT_TURNS,
   type AgentDuration,
+  type AgentEntry,
   type AgentMode,
   type AgentState,
   type AiChoice,
@@ -78,6 +81,8 @@ interface Props {
   /** Relê as preferências depois de mudar um limite. */
   reload: () => Promise<unknown>
   openSettings: () => void
+  /** Abre a seção com os limites do agente. */
+  openLimits: () => void
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
   openDoubts: () => void
@@ -100,6 +105,7 @@ export function AgentPanel({
   settings,
   reload,
   openSettings,
+  openLimits,
   notify,
   openTest,
   openDoubts,
@@ -197,6 +203,7 @@ export function AgentPanel({
           settings={settings}
           reload={reload}
           openSettings={openSettings}
+          openLimits={openLimits}
           notify={notify}
           cancel={agent ? () => setCreating(false) : null}
           started={(id) => {
@@ -211,6 +218,7 @@ export function AgentPanel({
           agent={agent}
           reload={reload}
           openSettings={openSettings}
+          openLimits={openLimits}
           notify={notify}
           openTest={openTest}
           openDoubts={openDoubts}
@@ -221,7 +229,7 @@ export function AgentPanel({
   )
 }
 
-interface NewAgentProps extends Pick<Props, 'settings' | 'reload' | 'openSettings' | 'notify' | 'android' | 'aim'> {
+interface NewAgentProps extends Pick<Props, 'settings' | 'reload' | 'openSettings' | 'openLimits' | 'notify' | 'android' | 'aim'> {
   request: Props['goal']
   taken: () => void
   cancel: (() => void) | null
@@ -231,7 +239,7 @@ interface NewAgentProps extends Pick<Props, 'settings' | 'reload' | 'openSetting
 /** Pedido ainda não enviado. Sobrevive à ida até Configurações. */
 const unsent = { goal: '', context: '' }
 
-function NewAgent({ request, taken, android, aim, settings, reload, openSettings, notify, cancel, started }: NewAgentProps) {
+function NewAgent({ request, taken, android, aim, settings, reload, openSettings, openLimits, notify, cancel, started }: NewAgentProps) {
   const [goal, setGoal] = useState(unsent.goal)
   useEffect(() => {
     if (!request) return
@@ -275,6 +283,7 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
     if (!onApp || !connected) return
     void sentinel.androidApps().then(setApps, (error) => notify({ kind: 'erro', text: messageOf(error) }))
   }, [onApp, connected, android.serial])
+  const warning = goalWarning(goal, settings.agentLimits.words)
   const ready = goal.trim() !== '' && (!onApp || (connected && apps.includes(app)))
 
   useEffect(() => {
@@ -363,6 +372,14 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
           onKeyDown={(event) => submitOnEnter(event, start)}
         />
       </label>
+      {warning && (
+        <p className="hint limit-warning" role="status">
+          {warning}{' '}
+          <button type="button" className="link" onClick={openLimits}>
+            Mudar os limites
+          </button>
+        </p>
+      )}
       <div className="segmented" role="group" aria-label="Modo">
         {MODES.map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
@@ -583,11 +600,12 @@ function Conversation({
   agent,
   reload,
   openSettings,
+  openLimits,
   notify,
   openTest,
   openDoubts,
   openBugs,
-}: { agent: AgentState } & Pick<Props, 'reload' | 'openSettings' | 'notify' | 'openTest' | 'openDoubts' | 'openBugs'>) {
+}: { agent: AgentState } & Pick<Props, 'reload' | 'openSettings' | 'openLimits' | 'notify' | 'openTest' | 'openDoubts' | 'openBugs'>) {
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -633,9 +651,11 @@ function Conversation({
             {entry.kind === 'duvida' && <HelpCircle size={14} className="warning-text" aria-label="Dúvida" />}
             {entry.outcome === 'andamento' && <LoaderCircle size={14} className="spin" aria-label="Em andamento" />}
             {entry.outcome === 'ok' && <Check size={14} className="ok-text" aria-label="Concluído" />}
+            {entry.outcome === 'limite' && <Ban size={14} className="warning-text" role="img" aria-label="Não acionado" />}
             {entry.outcome === 'falhou' && <CircleAlert size={14} className="error-text" aria-label="Falhou" />}
             <div>
               {entry.text}
+              {entry.limit && <LimitActions agent={agent} entry={entry.id} limit={entry.limit} openLimits={openLimits} fail={fail} />}
               {entry.detail && <p className="error-text">{entry.detail}</p>}
             </div>
           </div>
@@ -677,6 +697,41 @@ function Conversation({
           </button>
         </form>
       )}
+    </>
+  )
+}
+
+/** A ação barrada: quantas vezes, e a liberação, que só vale com o agente em execução. */
+function LimitActions({ agent, entry, limit: { times, released }, openLimits, fail }: { agent: AgentState; entry: number; limit: NonNullable<AgentEntry['limit']>; openLimits: () => void; fail: (error: unknown) => void }) {
+  const done = useRef<HTMLSpanElement>(null)
+  const pressed = useRef(false)
+  useEffect(() => {
+    // O botão some: sem isto, quem usa o teclado perderia o lugar.
+    if (released && pressed.current) done.current?.focus()
+  }, [released])
+  const release = () => {
+    pressed.current = true
+    sentinel.releaseAgentLimit(agent.id, entry).catch((error) => {
+      pressed.current = false
+      fail(error)
+    })
+  }
+  return (
+    <>
+      {times > 1 && ` ${times} vezes.`}
+      <div className="limit-actions">
+        {released ? (
+          <span ref={done} tabIndex={-1}>
+            Liberado uma vez
+          </span>
+        ) : !agent.running ? (
+          <button className="link" onClick={openLimits}>
+            Mudar os limites
+          </button>
+        ) : (
+          !agent.concluding && <button onClick={release}>Liberar uma vez</button>
+        )}
+      </div>
     </>
   )
 }

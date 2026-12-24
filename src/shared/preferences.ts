@@ -1,3 +1,4 @@
+import { checkSites, checkWords } from './agent-limits'
 import { cleanShortcuts } from './shortcuts'
 import { parseTags } from './tags'
 import { checkTaskModels, USUAL_MODELS, type TaskModels } from './task-models'
@@ -139,7 +140,7 @@ export const PREFERENCE_CHECKS: { [K in keyof Preferences]: (value: Preferences[
   startPage: (value) => (within(START_PAGES, 'Página inicial')(value), value),
   lastPage: (value) => String(value),
   reopenProject: (value) => (flag(value), value),
-  agentLimits: ({ words, sites }) => ({ words: lines(words), sites: lines(sites) }),
+  agentLimits: ({ words, sites }) => ({ words: checkWords(lines(words)), sites: checkSites(lines(sites)) }),
   testStyle({ keywords, tags, nameRule }) {
     within(['pt', 'en'], 'Palavras-chave')(keywords)
     const rule = String(nameRule).trim()

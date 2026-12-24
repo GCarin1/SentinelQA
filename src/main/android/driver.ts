@@ -1,5 +1,5 @@
 import { appOf, KEYS, type LeafStep, type Target } from '../../shared/steps'
-import { crashNotice, matchApp, pointOf, type AppElement, type AppScreen } from '../../shared/android'
+import { appTouch, crashNotice, matchApp, pointOf, type AppElement, type AppScreen } from '../../shared/android'
 import type { TagEvent } from '../../shared/analytics'
 import { tagProblem } from '../../shared/analytics-rules'
 import { Cancelled, delay, NeedsPerson, POLL, STEP_TIMEOUT, StepRunner, TAG_TIMEOUT } from '../driver'
@@ -118,6 +118,7 @@ export class AppDriver extends StepRunner {
       case 'tocar':
       case 'segurar': {
         const { x, y } = await this.place(step.target, signal)
+        await this.check(async () => appTouch(await this.read(), { x, y }))
         await (step.action === 'tocar' ? this.phone.tap(x, y) : this.phone.hold(x, y))
         return true
       }
@@ -125,6 +126,7 @@ export class AppDriver extends StepRunner {
         const { label } = step.target
         if (step.secret && !step.value) throw new NeedsPerson(`Falta informar a senha de teste para "${label}".`)
         const { x, y } = await this.place(step.target, signal)
+        await this.check(async () => appTouch(await this.read(), { x, y }))
         await this.phone.tap(x, y)
         // O foco pode ir para um campo dentro do que foi tocado, e nunca para outro lugar da tela.
         await this.until(signal, async () => {
@@ -143,6 +145,7 @@ export class AppDriver extends StepRunner {
       case 'tecla': {
         const code = KEY_CODES[step.value as (typeof KEYS)[number]]
         if (!code) throw new Error(`Tecla não suportada. Use: ${KEYS.join(', ')}.`)
+        if (step.value === 'Enter') await this.check(async () => appTouch(await this.read(), 'Enter'))
         await this.phone.key(code)
         return true
       }

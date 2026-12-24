@@ -45,6 +45,8 @@ import type { ProfileFolders } from './browsers/profiles'
 import { normalizeUrl, requestUrl, type BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
 import { Cancelled, Driver, NeedsPerson, type StepRunner, type Waits, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
+import { Limiter, LimitRefusal } from './agent-limiter'
+import { limitsText } from '../shared/agent-limits'
 import { Spending } from './spending'
 import { confirmReady } from './agents/task-ai'
 import { taskAi, type AiTask } from '../shared/task-models'
@@ -123,11 +125,18 @@ interface Session {
   record?: ((failure: string | null) => void) | undefined
   /** A pessoa preferiu parar no teto. */
   stopped: boolean
+  /** Null enquanto o navegador ou o celular abre. */
+  limiter: Limiter | null
+  /** Ações barradas, pela entrada do registro. */
+  refusals: Map<number, { refusal: LimitRefusal; released: boolean }>
+  /** O que o aplicativo precisa contar à IA e que não é uma orientação da pessoa. */
+  news: string[]
 }
 
 /** O que uma rodada de agente precisa ter à mão. */
 interface Context {
   session: Session
+  limiter: Limiter
   port: AgentPort
   driver: AgentDriver
   signal: AbortSignal
@@ -376,6 +385,11 @@ export class Automation {
     for (const id of this.batch.running) this.stopTest(id)
   }
 
+  /** Os limites para um trabalho do agente. */
+  private limiter(port: BrowserPort | null): Limiter {
+    return new Limiter(() => this.store.settings().agentLimits, port)
+  }
+
   /** Executa vários testes. Navegador ausente ou interrupção do usuário param o que resta da fila. */
   async runTests(tests: Pick<TestCase, 'id'>[]): Promise<BatchResult> {
     if (this.batch) throw new Error('Já existe uma execução em grupo. Espere terminar.')
@@ -556,11 +570,11 @@ export class Automation {
     await debug?.ended
   }
 
-  async runTest(id: number): Promise<TestCase> {
+  async runTest(id: number, byAgent = false): Promise<TestCase> {
     const { testBrowser, testVideo } = this.store.settings()
     const videoDir = testVideo && !this.isApp(id) && testBrowser !== 'embutido' && hasVideoRecorder() ? mkdtempSync(join(tmpdir(), 'sentinelqa-video-')) : undefined
     try {
-      return await this.recordRun(id, videoDir)
+      return await this.recordRun(id, videoDir, byAgent)
     } finally {
       // Só o vídeo da falha foi copiado; o resto não fica no computador.
       try {
@@ -571,7 +585,7 @@ export class Automation {
     }
   }
 
-  private recordRun(id: number, videoDir: string | undefined): Promise<TestCase> {
+  private recordRun(id: number, videoDir: string | undefined, byAgent: boolean): Promise<TestCase> {
     return this.withTest(id, async (test, rounds, target, controller) => {
       const settings = this.store.settings()
       const { environment, testWatch } = settings
@@ -586,6 +600,17 @@ export class Automation {
         Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
         this.emitProgress()
       }
+      /** Quem executa é um agente: os limites valem, e uma recusa não é uma falha do teste. */
+      const limited = (driver: StepRunner, port: BrowserPort | null) => {
+        if (!byAgent) return () => {}
+        const limiter = this.limiter(port)
+        const perform = driver.perform.bind(driver)
+        driver.guard = limiter
+        driver.perform = (step, signal) => limiter.perform(step, () => perform(step, signal))
+        return () => {
+          if (limiter.refusal) throw new Error(`${limiter.refusal.message} Este teste só pode ser executado pela pessoa, no SentinelQA.`)
+        }
+      }
       const attempt = async (): Promise<Attempt> => {
         const began = Date.now()
         const out: Attempt = { failures: [], screens: [], found: [], checked: new Map(), video: null, final: false }
@@ -597,7 +622,9 @@ export class Automation {
               // Cada linha começa com o aplicativo aberto do início.
               const driver = new AppDriver(android.phone, this.store.settings().appClear)
               driver.waits = waits
+              const confirm = limited(driver, null)
               const { failedStep, message, needsPerson } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
+              confirm()
               if (controller.signal.aborted) throw controller.signal.reason
               if (failedStep !== null) {
                 out.final ||= needsPerson === true
@@ -615,11 +642,13 @@ export class Automation {
               out.checked.set(at, page)
             })
             driver.waits = waits
+            const confirm = limited(driver, port)
             const { failedStep, message, needsPerson } = await driver.runAll(steps, controller.signal, async (step) => {
               at = step
               await onStep(example, step)
               if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
             })
+            confirm()
             if (failedStep === null || controller.signal.aborted) return null
             out.final ||= needsPerson === true
             // Sem a imagem, o resultado continua valendo.
@@ -910,6 +939,9 @@ export class Automation {
       connector: null,
       waived: new Set(),
       stopped: false,
+      limiter: null,
+      refusals: new Map(),
+      news: [],
       state: {
         id: this.nextId++,
         title,
@@ -1023,10 +1055,10 @@ export class Automation {
       if (signal.aborted) throw new Error(`${abortMessage(signal)} Pergunte ao usuário antes de abrir outro navegador.`)
       if (!session.state.running) throw new Error('Este navegador já foi encerrado.')
     }
-    const notes = () => session.inbox.splice(0).map((text) => `O usuário orienta: ${text}`)
+    const notes = () => [...session.news.splice(0), ...session.inbox.splice(0).map((text) => `O usuário orienta: ${text}`)]
     const read = async (): Promise<string> => {
       check()
-      page = await driver.snapshot()
+      page = await this.look(context)
       this.showPreview(session, port)
       const failures = describeFailures(port.failures().slice(-15), port.consoleErrors())
       return [...notes(), clean(`${describePage(page)}\n\nFalhas observadas:\n${failures}`)].join('\n\n')
@@ -1090,6 +1122,54 @@ export class Automation {
     this.add(session, 'pedido', text)
     // Quem responde a um agente parado quer que ele siga. No teto de gasto, seguir é outra decisão.
     if (!session.state.paused) session.resume?.()
+  }
+
+  // ---- Limites do agente ----
+
+  /** Lê a página. Se ela foi sozinha para um site fora da lista, volta antes de ler. */
+  private look(context: Context): Promise<PageSnapshot> {
+    return context.limiter.read(() => context.driver.snapshot(), (refusal) => this.refuse(context, refusal))
+  }
+
+  private perform({ limiter, driver, signal }: Context, step: LeafStep, written: LeafStep = step): Promise<void> {
+    return limiter.perform(step, () => driver.perform(step, signal), written.action === 'requisicao' ? written.url : undefined)
+  }
+
+  /** Mostra a recusa no registro. Uma igual a outra ainda não liberada só aumenta a contagem dela. */
+  private refuse({ session, actions, history }: Context, refusal: LimitRefusal, entry?: number): void {
+    const [known] = [...session.refusals].find(([, item]) => item.refusal.key === refusal.key && !item.released) ?? []
+    if (known !== undefined) {
+      const times = (session.state.entries.find(({ id }) => id === known)?.limit?.times ?? 1) + 1
+      this.patch(session, { entries: session.state.entries.filter(({ id }) => id !== entry) })
+      this.update(session, known, { limit: { times, released: false } })
+    } else {
+      const id = entry ?? this.add(session, 'acao', refusal.message)
+      session.refusals.set(id, { refusal, released: false })
+      this.update(session, id, { text: refusal.message, outcome: 'limite', limit: { times: 1, released: false } })
+    }
+    actions.push({ text: refusal.message.replace(/\.$/, ''), ok: false })
+    history.push(`${refusal.message} É um limite da pessoa, e não um defeito. Não insista nem tente o mesmo de outra forma: siga por outro caminho ou diga na conclusão o que ficou de fora.`)
+  }
+
+  /** A pessoa libera uma ação barrada, pelo botão do registro. Vale uma vez, e quem decide se ainda precisa dela é o agente. */
+  releaseLimit(id: number, entry: number): void {
+    const session = this.session(id)
+    const found = session.refusals.get(entry)
+    if (!session.state.running) throw new Error('Este agente já terminou. Inicie outro.')
+    if (session.state.concluding) throw new Error('Este agente está concluindo e não faz mais ações. Inicie outro.')
+    if (!found || !session.limiter) throw new Error('Esta ação não está mais no registro.')
+    if (found.released) return
+    found.released = true
+    session.limiter.release(found.refusal.key)
+    this.update(session, entry, { limit: { times: session.state.entries.find((item) => item.id === entry)?.limit?.times ?? 1, released: true } })
+    session.news.push(`A pessoa liberou uma vez: ${found.refusal.what}.`)
+  }
+
+  /** O que os limites impediram, para a mensagem final. Vazio quando nada ficou de fora. */
+  private leftOut({ refusals }: Session): string {
+    const texts = [...new Set([...refusals.values()].flatMap(({ refusal, released }) => (released ? [] : [refusal.message])))]
+    if (!texts.length) return ''
+    return `Pelos limites do agente, ficou de fora: ${texts.slice(0, 3).join(' ')}${texts.length > 3 ? ` E mais ${texts.length - 3}.` : ''}`
   }
 
   // ---- Teto de gasto ----
@@ -1195,10 +1275,11 @@ export class Automation {
       })
     }
     try {
-      const begin = (port: AgentPort, driver: AgentDriver) => {
+      const begin = (port: AgentPort, driver: AgentDriver, site: BrowserPort | null) => {
+        const limiter = (session.limiter = driver.guard = this.limiter(site))
         // A imagem segue a tela também enquanto a IA pensa. Com a pessoa digitando, ela para.
         watching = setInterval(() => !session.state.waiting && this.showPreview(session, port), PREVIEW_EVERY)
-        return work({ session, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false, plan: [], entered: false, progress: new Progress() })
+        return work({ session, limiter, port, driver, signal, steps: [], start: 0, actions, history, hidden: new Set(), scrolled: false, plan: [], entered: false, progress: new Progress() })
       }
       const { app } = target
       const reason = await (app
@@ -1206,15 +1287,16 @@ export class Automation {
             const { width, height } = await android.phone.read()
             this.patch(session, { device: android.deviceName, viewport: { width, height } })
             const { port, driver } = agentPhone(android, app.package, app.clear, signal)
-            return begin(port, driver)
+            return begin(port, driver, null)
           })
-        : this.withBrowser(target, session.controller, (port) => begin(port, new Driver(port))))
+        : this.withBrowser(target, session.controller, (port) => begin(port, new Driver(port), port)))
       const { testIds, bugs, doubts, turns } = session.state
       const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
       const left = [count(testIds.length, 'teste', 'testes'), count(bugs, 'bug', 'bugs'), count(doubts, 'dúvida', 'dúvidas')]
-      this.add(session, 'fim', turns === null ? 'Concluído.' : `Concluído. ${reason}\nDeixou ${left.slice(0, 2).join(', ')} e ${left[2]}.`)
+      const out = this.leftOut(session)
+      this.add(session, 'fim', `${turns === null ? 'Concluído.' : `Concluído. ${reason}\nDeixou ${left.slice(0, 2).join(', ')} e ${left[2]}.`}${out && `\n${out}`}`)
     } catch (error) {
-      failure = signal.aborted ? abortMessage(signal) : (error as Error).message
+      failure = signal.aborted ? abortMessage(signal) : [(error as Error).message, this.leftOut(session)].filter(Boolean).join(' ')
       this.add(session, 'erro', failure)
     } finally {
       clearInterval(watching)
@@ -1248,14 +1330,14 @@ export class Automation {
     /** O pedido pode ser dividido nas primeiras respostas. Depois, o agente já está no meio do trabalho. */
     let splitting = whole && !app && asksTeam(goal) ? 2 : 0
     // O que a pessoa pediu na última rodada ainda ganha a sua.
-    for (let turn = 0; turn < turns || session.inbox.length > 0 || (session.state.concluding && !closing); turn++) {
+    for (let turn = 0; turn < turns || session.inbox.length > 0 || session.news.length > 0 || (session.state.concluding && !closing); turn++) {
       if (signal.aborted) throw new Cancelled()
       if (closing) return askedToEnd
       await this.waitForMoney(session, signal)
       closing = session.state.concluding
       if (closing) history.push('O usuário pediu para concluir agora. Não faça mais ações. Se o cenário atual já foi verificado, envie "teste" com o nome dele. Responda com "concluido": true.')
       this.patch(session, { turn: Math.min(turn + 1, turns) })
-      const page = await driver.snapshot()
+      const page = await this.look(context)
       this.showPreview(session, port)
       this.confirmLogin(context, page)
       for (const text of session.inbox.splice(0)) {
@@ -1265,11 +1347,15 @@ export class Automation {
         replan = true
         progress.restart()
       }
+      for (const text of session.news.splice(0)) {
+        history.push(text)
+        progress.restart()
+      }
       const others = whole ? this.sameRequest(session) : []
       if (others.length) splitting = 0
       const key = `${this.store.tests().length} ${session.state.testIds.length} ${allowed.size} ${this.store.doubts().filter(({ answer }) => answer !== null).length}`
       if (known?.key !== key) known = { key, value: this.known(`${goal} ${extra}`, docs, allowed, app) }
-      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : Math.max(1, turns - turn), limit: use.limit, focus: focusText({ goal, guidance, viewport: app ? null : session.state.viewport, plan: context.plan, entered: context.entered, others, team: splitting > 0, idle: progress.idle }) })
+      const prompt = buildAgentPrompt({ ...known.value, app, mode, goal, context: extra, site, history, page, failures: port.failures().filter(({ id }) => !context.hidden.has(id)).slice(-15), consoleErrors: port.consoleErrors().filter((text) => !context.hidden.has(text)), turnsLeft: closing ? 1 : Math.max(1, turns - turn), limit: use.limit, focus: focusText({ goal, guidance, viewport: app ? null : session.state.viewport, plan: context.plan, entered: context.entered, others, team: splitting > 0, idle: progress.idle, limits: limitsText(this.store.settings().agentLimits) }) })
       const size = estimateTokens(prompt.text)
       Object.assign(use, { calls: use.calls + 1, largest: Math.max(use.largest, size) })
       for (const [part, tokens] of Object.entries(prompt.parts)) use.parts[part] = (use.parts[part] ?? 0) + tokens
@@ -1315,7 +1401,7 @@ export class Automation {
       for (const lesson of plan.lessons ?? []) this.takeNote(context, lesson)
       // A orientação que chegou enquanto a IA pensava pode ser a resposta.
       const waits = Boolean(plan.wait) && !failed && !closing && !session.inbox.length
-      const ending = plan.done && !waits && !failed && session.inbox.length === 0
+      const ending = plan.done && !waits && !failed && session.inbox.length === 0 && session.news.length === 0
       const covered = mode === 'tarefa' ? [] : this.pointTo(context, plan.covered ?? [])
       if (ending && covered.length && !plan.actions.length && !plan.test) return 'O que foi pedido já existe nos testes salvos, e nada foi refeito.'
       // Parar para pedir uma senha que um teste salvo já tem é retrabalho para a pessoa.
@@ -1334,7 +1420,9 @@ export class Automation {
         continue
       }
       if (progress.idle >= STOP_AFTER && !ending) {
-        const last = context.actions.findLast(({ ok }) => !ok)
+        // O que os limites barraram já entra no fim da mensagem.
+        const barred = new Set([...session.refusals.values()].map(({ refusal }) => refusal.message.replace(/\.$/, '')))
+        const last = context.actions.findLast(({ ok, text }) => !ok && !barred.has(text))
         throw new Error(`O agente parou de avançar: as últimas ${STOP_AFTER} rodadas só repetiram telas e ações.${last ? ` O que mais atrapalhou foi: ${last.text}.` : ''} Os testes salvos até aqui continuam valendo. Diga no próximo pedido como passar desse ponto.`)
       }
       if (mode === 'tarefa') {
@@ -1538,17 +1626,18 @@ export class Automation {
     const from = steps.length + 1
     try {
       // Sem sessão limpa, a conta continua aberta: basta voltar para onde o login deixou.
-      if (!port.reset) await driver.perform({ action: 'abrir', url: entry.url }, signal).catch((error) => { if (signal.aborted) throw error })
-      if (port.reset || place(port.url) !== place(entry.url) || asksPassword(await driver.snapshot())) {
+      if (!port.reset) await this.perform(context, { action: 'abrir', url: entry.url }).catch((error) => { if (signal.aborted) throw error })
+      if (port.reset || place(port.url) !== place(entry.url) || asksPassword(await this.look(context))) {
         for (const leaf of entry.steps.flatMap((step) => expandStep(step, methods))) {
           const actual = this.withData(leaf)
-          checkHost(actual, port, allowed)
-          await driver.perform(actual, signal)
+          if (!context.limiter.listed) checkHost(actual, port, allowed)
+          await this.perform(context, actual, leaf)
         }
-        if (asksPassword(await driver.snapshot())) throw new Error('A tela ainda pede a senha.')
+        if (asksPassword(await this.look(context))) throw new Error('A tela ainda pede a senha.')
       }
     } catch (error) {
-      this.update(session, line, { outcome: 'falhou', detail: signal.aborted ? abortMessage(signal) : (error as Error).message })
+      if (error instanceof LimitRefusal && !signal.aborted) this.refuse(context, error, line)
+      else this.update(session, line, { outcome: 'falhou', detail: signal.aborted ? abortMessage(signal) : (error as Error).message })
       if (signal.aborted) throw error
       context.entry = undefined
       history.push(`O login não se repetiu sozinho: ${(error as Error).message}`)
@@ -1626,6 +1715,7 @@ export class Automation {
       const entry = this.add(session, 'acao', label, 'andamento')
       /** Passos simples já executados desta ação. */
       const done: LeafStep[] = []
+      let allowedByPerson = ''
       try {
         const made = make()
         const { saved } = made
@@ -1644,11 +1734,12 @@ export class Automation {
           if (!saved) checkSecretUse(leaf, allData(this.store.settings()))
           const actual = this.withData(leaf)
           if (app) checkApp(actual, app)
-          else checkHost(actual, port, allowed)
+          else if (!context.limiter.listed) checkHost(actual, port, allowed)
           try {
-            await driver.perform(actual, signal)
+            await this.perform(context, actual, leaf)
+            if (context.limiter.used) allowedByPerson = context.limiter.used
           } catch (error) {
-            if (step.action !== 'usar' || signal.aborted) throw error
+            if (step.action !== 'usar' || signal.aborted || error instanceof LimitRefusal) throw error
             const open = leaf.action === 'preencher' && usesPassword(step, methods) && /não foi encontrado/.test((error as Error).message)
             throw new Error(`No passo ${part + 1} do fluxo, ${describeStep(leaf)}: ${(error as Error).message}${open ? ' O sistema pode já estar com a conta aberta. Se a tela mostra o sistema, siga dela para o pedido, sem entrar de novo.' : ''}`)
           }
@@ -1660,10 +1751,18 @@ export class Automation {
         if (!app && !context.entered && !context.sent && /^(clicar|tecla)$/.test(leaves.at(-1)!.action) && isLogin(path, methods)) context.sent = { steps: path, url: port.url }
         actions.push({ text: label, ok: true })
         history.push(`Feito: ${label} [passo ${steps.length}]`)
-        this.update(session, entry, { outcome: 'ok' })
+        const what = /^(clicar|tocar)$/.test(step.action) ? `Clicou em "${allowedByPerson}"` : label[0]!.toUpperCase() + label.slice(1)
+        this.update(session, entry, { outcome: 'ok', ...(allowedByPerson && { text: `${what}, liberado por você.` }) })
         this.showPreview(session, port)
         return true
       } catch (error) {
+        if (error instanceof LimitRefusal && !signal.aborted) {
+          // Não conta como falha da tela: a mensagem repetida esconderia a regra.
+          steps.push(...done)
+          this.refuse(context, error, entry)
+          if (done.length) history.push(`Os ${done.length} primeiros passos do fluxo foram feitos.`)
+          return false
+        }
         const detail = signal.aborted ? abortMessage(signal) : (error as Error).message
         this.update(session, entry, { outcome: 'falhou', detail })
         if (signal.aborted) throw error

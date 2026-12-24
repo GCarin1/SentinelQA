@@ -8,7 +8,7 @@ import { judge, localDay, problemsMessage, type Problem, type ProblemKind } from
 import { toProblems, type SecurityReport } from '../shared/security'
 import { AUDIT } from './axe'
 import type { BrowserPort } from './browsers/port'
-import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
+import { CLICK_TOUCH, ENTER_TOUCH, HAS_TEXT, LOCATE, IS_REFUSED, OPTION_TOUCH, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
 
 export const STEP_TIMEOUT = 6_000
 /** Prazo para abrir uma página ou receber a resposta de um passo de API. */
@@ -67,10 +67,38 @@ export interface Waits {
 /** Falha que uma nova tentativa não resolve, porque falta uma ação da pessoa. */
 export class NeedsPerson extends Error {}
 
+/** O que uma ação está prestes a acionar, lido da tela. */
+export interface Touch {
+  /** Do elemento sob o ponto para fora. `key` diz qual ele é, também entre outros iguais. */
+  items: { names: string[]; key: string }[]
+  /** O alvo é um campo: o rótulo dele não diz o que a ação faz. */
+  field: boolean
+  /** A ação cai em um quadro que não dá para ler. */
+  blind: boolean
+  /** Endereços de links e formulários acionados. */
+  urls: { url: string; get: boolean }[]
+}
+
+/** Confere cada ação no último instante e lança o motivo quando ela não pode acontecer. */
+export interface Guard {
+  readonly active: boolean
+  touch(found: Touch): Promise<void>
+  /** Uma requisição direta foi redirecionada. */
+  follow(url: string): void
+}
+
 /** O que é igual em um site e em um aplicativo: a ordem dos passos e a espera. */
 export abstract class StepRunner {
   /** Esperas em ms. Só a execução e a depuração de um teste as trocam: no agente, cada erro custaria mais tempo. */
   waits: Waits = { step: STEP_TIMEOUT, page: PAGE_TIMEOUT }
+
+  /** Limites do agente. Um teste executado pela pessoa não tem. */
+  guard: Guard | null = null
+
+  /** Com limites, confere o que vai ser acionado. A leitura só acontece quando há o que conferir. */
+  protected async check(read: () => Promise<Touch>): Promise<void> {
+    if (this.guard?.active) await this.guard.touch(await read())
+  }
 
   /** O sistema ainda está respondendo. */
   protected abstract get busy(): boolean
@@ -155,6 +183,7 @@ export class Driver extends StepRunner {
         break
       case 'clicar': {
         const { x, y } = await this.ready(step.target, signal)
+        await this.check(() => this.browser.evaluate(CLICK_TOUCH(x, y)))
         await this.browser.click(x, y)
         break
       }
@@ -168,12 +197,15 @@ export class Driver extends StepRunner {
       }
       case 'selecionar': {
         await this.ready(step.target, signal)
+        await this.check(() => this.browser.evaluate(OPTION_TOUCH(step.value)))
         const result = await this.browser.evaluate<string>(SELECT_OPTION(step.value))
         if (result !== 'pronto') throw new Error(`"${step.target.label}" não tem a opção "${step.value}".`)
         break
       }
       case 'tecla':
         if (!(KEYS as readonly string[]).includes(step.value)) throw new Error(`Tecla não suportada. Use: ${KEYS.join(', ')}.`)
+        if (step.value === 'Enter') await this.check(() => this.browser.evaluate(ENTER_TOUCH))
+        if (step.value.startsWith('Arrow')) await this.check(() => this.browser.evaluate(OPTION_TOUCH(null, step.value === 'ArrowDown' ? 1 : -1)))
         await this.browser.pressKey(step.value)
         break
       case 'ver-texto':
@@ -222,7 +254,7 @@ export class Driver extends StepRunner {
       case 'requisicao': {
         const blank = Object.entries(step.headers ?? {}).find(([name, value]) => secretHeader(name, value)?.secret === '')
         if (blank) throw new NeedsPerson(`Falta o valor do cabeçalho ${blank[0]}. Preencha em Editar passos.`)
-        const response = await this.browser.fetch(step, signal, this.waits.page)
+        const response = await this.browser.fetch(step, signal, this.waits.page, this.guard?.active ? (url) => this.guard?.follow(url) : undefined)
         if (response.status !== step.status) {
           throw new Error(`A requisição retornou ${response.status}, e o esperado era ${step.status}.`)
         }

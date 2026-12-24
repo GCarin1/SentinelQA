@@ -389,8 +389,10 @@ export interface AgentEntry {
   kind: 'pedido' | 'mensagem' | 'plano' | 'duvida' | 'acao' | 'erro' | 'fim'
   text: string
   /** Resultado da ação, quando já terminou. */
-  outcome: 'andamento' | 'ok' | 'falhou' | null
+  outcome: 'andamento' | 'ok' | 'falhou' | 'limite' | null
   detail: string | null
+  /** Ação barrada por um limite: quantas vezes, e se a pessoa já a liberou. */
+  limit?: { times: number; released: boolean }
 }
 
 export interface AgentOptions {
@@ -715,6 +717,8 @@ export interface Api {
   concludeAgent(id: number): Promise<void>
   /** A pessoa terminou o que o agente pediu, e ele continua. */
   resumeAgent(id: number): Promise<void>
+  /** Deixa passar uma vez a ação barrada nesta entrada do registro. */
+  releaseAgentLimit(id: number, entry: number): Promise<void>
   /** Decide o que fazer com um agente parado no teto de gasto. */
   continueAgent(id: number, choice: SpendChoice): Promise<void>
   /** Gasto com IA deste mês. */

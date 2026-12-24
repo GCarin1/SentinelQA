@@ -46,6 +46,8 @@ export interface AppElement {
   password: boolean
   enabled: boolean
   focused: boolean
+  /** Recebe as teclas sem ser um campo, como um botão alcançado com Tab. */
+  keyed?: boolean
   /** Dica do campo vazio. */
   hint: string
   /** Lugar na árvore, que muda quando a tela muda. */
@@ -270,6 +272,7 @@ export function readScreen(xml: string, typed = false): AppScreen {
       password,
       enabled: at['enabled'] !== 'false',
       focused: at['focused'] === 'true' && field,
+      ...(at['focused'] === 'true' && !field ? { keyed: true } : {}),
       hint,
       path,
       ...(typed && field && !password ? { value: hinting ? '' : (at['text'] ?? '') } : {}),
@@ -332,6 +335,36 @@ export function appSelectors({ elements }: AppScreen, { resourceId, description,
     ...(text && only((item) => item.className === className && item.text === text) ? [`app-texto=${className}|${text}`] : []),
     ...(hint && only((item) => item.hint === hint) ? [`app-dica=${hint}`] : []),
   ]
+}
+
+const isInput = ({ className, password }: AppElement) => password || FIELD.test(className) || /(CheckBox|RadioButton)$/.test(className)
+
+/** O nome pode estar no elemento, no que ele tem dentro ou só no identificador. Um botão dentro de um item é outro elemento. */
+function touchNames({ elements }: AppScreen, item: AppElement): string[] {
+  const within = new Set([item.id])
+  const inner = elements.filter(({ id, parent, active }) => parent !== null && within.has(parent) && !active && within.add(id))
+  const texts = [item, ...inner].flatMap(({ text, description }) => [text, description]).filter(Boolean)
+  return texts.length ? [...texts, ...(inner.length ? [texts.join(' ')] : [])] : [item.resourceId.split('/').at(-1)!].filter(Boolean)
+}
+
+/** O que um toque ou Enter aciona, do menor elemento até o primeiro que recebe toques. */
+export function appTouch(screen: AppScreen, at: { x: number; y: number } | 'Enter') {
+  const { elements } = screen
+  const up = (item: AppElement | null | undefined): AppElement[] => (item ? [item, ...(item.active || item.parent === null ? [] : up(elements[item.parent]))] : [])
+  const focused = elements.find(({ focused, keyed }) => focused || keyed)
+  const hit = at === 'Enter' ? focused : elementAt(screen, at.x, at.y)
+  const field = !!hit && isInput(hit)
+  const found = field ? [] : up(hit)
+  if (field && at === 'Enter') {
+    // A tecla costuma acionar o botão ao lado do campo.
+    const parents: number[] = []
+    for (let id = hit.parent; id !== null; id = elements[id]!.parent) parents.push(id)
+    const inside = (item: AppElement, id: number): boolean => item.parent !== null && (item.parent === id || inside(elements[item.parent]!, id))
+    const near = parents.map((id) => elements.filter((item) => item.active && !isInput(item) && inside(item, id))).find((buttons) => buttons.length)
+    if (near && near.length <= 3) found.push(...near)
+  }
+  const place = (item: AppElement) => touchNames(screen, item.parent === null ? item : { ...elements[item.parent]!, active: true }).join(' ').slice(0, 400)
+  return { items: found.map((item) => ({ names: touchNames(screen, item), key: `${item.path}|${place(item)}` })), field, blind: false, urls: [] }
 }
 
 /** Todos os elementos que servem na primeira forma que acha algum. */

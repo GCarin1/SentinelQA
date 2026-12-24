@@ -990,6 +990,7 @@ async function createWindow(): Promise<void> {
     },
     concludeAgent: async (id) => automation.conclude(id),
     resumeAgent: async (id) => automation.resume(id),
+    releaseAgentLimit: async (id, entry) => automation.releaseLimit(id, entry),
     continueAgent: async (id, choice) => automation.continue(id, choice),
     spending: async () => automation.spending.view(),
     async stopAgent(id) {

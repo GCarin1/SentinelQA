@@ -3,7 +3,7 @@ import { analyze } from '../security'
 import type { SecurityReport } from '../../shared/security'
 import { randomUUID } from 'node:crypto'
 import { axe } from '../axe'
-import { nativeImage, session, WebContentsView, type BaseWindow, type Debugger, type NativeImage } from 'electron'
+import { nativeImage, net, session, WebContentsView, type BaseWindow, type Debugger, type NativeImage } from 'electron'
 import { isApi } from '../../shared/network'
 import type {
   ApiCapture,
@@ -708,9 +708,50 @@ export class SiteBrowser implements BrowserPort {
   }
 
   /** Requisição direta com os cookies da sessão do site testado. */
-  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT): Promise<{ status: number; body: string }> {
+  async leave(): Promise<void> {
+    const { navigationHistory } = this.view.webContents
+    if (navigationHistory.canGoBack()) navigationHistory.goBack()
+  }
+
+  /** O `fetch` da sessão segue os redirecionamentos sem dizer para onde. */
+  private fetchChecking(call: ApiRequest, url: string, signal: AbortSignal, follow: (url: string) => void): Promise<{ status: number; body: string }> {
+    return new Promise((resolve, reject) => {
+      const { method, body } = call
+      const request = net.request({ method, url, session: this.view.webContents.session, credentials: 'include', useSessionCookies: true, redirect: 'manual' })
+      const stop = (error: Error) => {
+        reject(error)
+        request.abort()
+      }
+      signal.addEventListener('abort', () => stop(signal.reason as Error), { once: true })
+      if (signal.aborted) return stop(signal.reason as Error)
+      for (const [name, value] of Object.entries(headersOf(call))) request.setHeader(name, value)
+      request.on('redirect', (_status, _method, next) => {
+        try {
+          follow(next)
+          request.followRedirect()
+        } catch (error) {
+          stop(error as Error)
+        }
+      })
+      request.on('error', reject)
+      request.on('response', (response) => {
+        const parts: Buffer[] = []
+        let size = 0
+        response.on('data', (part) => {
+          if (size < MAX_RESPONSE) parts.push(part)
+          size += part.length
+        })
+        response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(parts).toString('utf8').slice(0, MAX_RESPONSE) }))
+        response.on('error', reject)
+      })
+      request.end(body)
+    })
+  }
+
+  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT, follow?: (url: string) => void): Promise<{ status: number; body: string }> {
     const { url, method, body } = request
     return inCondition(this.condition, signal, patience, async () => {
+      if (follow) return this.fetchChecking(request, requestUrl(url, this.url), AbortSignal.any([signal, AbortSignal.timeout(patience)]), follow)
       const response = await this.view.webContents.session.fetch(requestUrl(url, this.url), {
         method,
         credentials: 'include',
