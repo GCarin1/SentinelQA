@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.17.1
+**Version:** 0.18.0
 
 ## Purpose
 
@@ -63,6 +63,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o usuário orienta ou pede para concluir na última rodada, o sistema deve dar mais uma rodada ao agente.
 - Quando o agente já está concluindo, o sistema deve recusar uma nova orientação e informar o motivo.
 - Quando a IDE pede para encerrar com uma orientação ainda não lida, o sistema deve devolver a orientação e manter o navegador aberto.
+- Quando o agente termina com testes salvos, o sistema deve oferecer abri-los no resumo da execução.
+- Quando uma regra de documento não tem teste, o sistema deve permitir levar o pedido pronto ao agente, com a regra escrita.
 
 ### State-driven
 
@@ -141,6 +143,8 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 43. [verified] A palavra vale inteira, sem diferenciar maiúsculas e acentos, e o site vale com a porta — verified by `test/agent-limits.test.ts`
 44. [verified] Um endereço sem http ou com barras duplas não leva o agente a outro servidor, e um e-mail no pedido não troca o site em teste — verified by `test/e2e-agent-orders.test.ts`
 45. [verified] Orientação e conclusão na última rodada são atendidas, e um agente interrompido durante a abertura termina — verified by `test/e2e-agent-orders.test.ts`
+46. [verified] a regra sem teste vira o pedido ao agente — verified by `test/e2e-quality.test.ts`
+47. [verified] o resumo abre o teste salvo — verified by `test/e2e-agent.test.ts`
 
 ## Maturity
 

@@ -1,6 +1,7 @@
 # Change 0091-codigo-exportado-fiel-e-melhorias-de-uso — Código exportado fiel e melhorias de uso
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/exportacao/delta.md=fbe38bc5,bf9d9363,d90b5a5b specs/modo-agente/delta.md=26d637d9,6460e44f,a6eead4a,75b67ae6,d90b5a5b specs/perfil/delta.md=ed09cf78,f7e260fc,d90b5a5b specs/projeto-de-testes/delta.md=42c68115,5c155924,069964ce,f1652950,d90b5a5b specs/testes/delta.md=7c97ada8,5f89906c,561f3345,518e171f,d90b5a5b -->

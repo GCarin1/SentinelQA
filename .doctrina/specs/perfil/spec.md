@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.9.2
+**Version:** 0.10.0
 
 ## Purpose
 
@@ -41,6 +41,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando a janela não comporta o tamanho de texto escolhido, o sistema deve usar o maior que cabe.
 - Quando o usuário escolhe uma tecla que já está em uso, o sistema deve dizer por quem e pedir confirmação antes de trocar.
 - Quando um perfil importado traz mais campos para mascarar do que cabem na lista, o sistema deve informar quantos ficaram de fora.
+- Quando o usuário busca nas Configurações algo que se escolhe em outra página, o sistema deve dizer onde fica e levar até lá.
 
 ### State-driven
 
@@ -86,6 +87,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 24. [verified] Depois de salvar pelo teclado, o foco continua no botão — verified by `test/e2e-agent-limits.test.ts`
 25. [verified] Um teste com a senha composta por uma coluna de exemplos volta na importação — verified by `test/regression.test.ts`
 26. [verified] A importação mantém a ordem dos testes e não repete um fluxo igual — verified by `test/regression.test.ts`
+27. [verified] a busca acha o que fica em outra página — verified by `test/e2e-settings.test.ts`
 
 ## Maturity
 

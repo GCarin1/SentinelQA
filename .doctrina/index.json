@@ -94,7 +94,7 @@
         "id": "exportacao",
         "path": ".doctrina/specs/exportacao/spec.md",
         "status": "active",
-        "version": "0.4.1",
+        "version": "0.5.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian",
         "realizes": [
@@ -108,7 +108,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.17.1",
+        "version": "0.18.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -153,7 +153,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.9.2",
+        "version": "0.10.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -183,7 +183,7 @@
         "id": "projeto-de-testes",
         "path": ".doctrina/specs/projeto-de-testes/spec.md",
         "status": "active",
-        "version": "0.3.1",
+        "version": "0.4.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.31.1",
+        "version": "0.32.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -428,14 +428,6 @@
         "id": "0090-exportar-automacao-em-outras-linguagens",
         "title": "Exportar automação em outras linguagens",
         "path": ".doctrina/changes/0090-exportar-automacao-em-outras-linguagens",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0091-codigo-exportado-fiel-e-melhorias-de-uso",
-        "title": "Código exportado fiel e melhorias de uso",
-        "path": ".doctrina/changes/0091-codigo-exportado-fiel-e-melhorias-de-uso",
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
@@ -1839,6 +1831,36 @@
           }
         ],
         "lane": "chore (confident; signals: renomear)"
+      },
+      {
+        "id": "0091-codigo-exportado-fiel-e-melhorias-de-uso",
+        "title": "Código exportado fiel e melhorias de uso",
+        "path": ".doctrina/changes/archive/2026-12-24-0091-codigo-exportado-fiel-e-melhorias-de-uso",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "exportacao",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "projeto-de-testes",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

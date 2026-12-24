@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** captura-de-bugs
 **Last updated:** 2026-12-22
-**Version:** 0.4.1
+**Version:** 0.5.0
 
 ## Purpose
 
@@ -25,6 +25,7 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 - Quando uma exportação falha, o sistema deve preservar o bug e exibir o motivo.
 - Quando a ferramenta cria o item mas recusa parte do conteúdo, o sistema deve guardar o endereço e dizer o que ficou de fora.
 - Quando o usuário exporta o relatório, o sistema deve gravar um HTML único com o resultado mais recente de cada teste e o motivo no passo que falhou.
+- Quando um envio falha porque o destino não está configurado, o sistema deve oferecer no aviso o caminho para configurá-lo.
 
 ### Unwanted-behavior (must-not)
 
@@ -46,6 +47,7 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 10. [verified] O botão grava o arquivo com o resultado da última execução — verified by `test/e2e-tests.test.ts`
 11. [verified] Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta — verified by `test/report.test.ts`
 12. [verified] O relatório HTML sai sem a senha escrita em um passo, com o mascaramento ligado ou desligado — verified by `test/regression.test.ts`
+13. [verified] o aviso do Jira sem configuração leva às Configurações — verified by `test/e2e-bugs.test.ts`
 
 ## Maturity
 

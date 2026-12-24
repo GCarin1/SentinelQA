@@ -1,0 +1,148 @@
+{
+  "change": "0091-codigo-exportado-fiel-e-melhorias-de-uso",
+  "title": "Código exportado fiel e melhorias de uso",
+  "lane": "product",
+  "why": "Código Playwright igual ao aplicativo, gravação do projeto protegida contra fechamento à força, opção vazia em listas, busca por pasta, busca das configurações, Configurar no aviso do Jira, Abrir o teste no resumo do agente e Pedir ao agente nas regras sem teste",
+  "requirements": [
+    {
+      "capability": "exportacao",
+      "requirement": "Quando um envio falha porque o destino não está configurado, o sistema deve oferecer no aviso o caminho para configurá-lo."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando o agente termina com testes salvos, o sistema deve oferecer abri-los no resumo da execução."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "Quando uma regra de documento não tem teste, o sistema deve permitir levar o pedido pronto ao agente, com a regra escrita."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário busca nas Configurações algo que se escolhe em outra página, o sistema deve dizer onde fica e levar até lá."
+    },
+    {
+      "capability": "projeto-de-testes",
+      "requirement": "Quando o aplicativo é fechado à força durante uma gravação, o sistema deve completar ou descartar a gravação inteira na próxima abertura do projeto."
+    },
+    {
+      "capability": "projeto-de-testes",
+      "requirement": "Quando o usuário abre um projeto gerado por uma versão anterior, o sistema deve atualizar o código gerado e manter o que foi alterado à mão."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste é exportado como código, o sistema deve conferir textos, valores e opções de lista do mesmo jeito que o aplicativo confere."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a gravação escolhe a opção sem texto de uma lista, o sistema deve guardar e repetir essa escolha."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário busca testes, o sistema deve achar os que têm todas as palavras no nome, na funcionalidade, na pasta ou nas etiquetas, em qualquer ordem."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "exportacao",
+      "criterion": "o aviso do Jira sem configuração leva às Configurações",
+      "proof": "test/e2e-bugs.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "a regra sem teste vira o pedido ao agente",
+      "proof": "test/e2e-quality.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "o resumo abre o teste salvo",
+      "proof": "test/e2e-agent.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "a busca acha o que fica em outra página",
+      "proof": "test/e2e-settings.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "uma gravação interrompida é completada ou descartada, e nada fora da pasta é tocado",
+      "proof": "test/project-files.test.ts"
+    },
+    {
+      "capability": "projeto-de-testes",
+      "criterion": "o código de uma versão anterior é atualizado ao abrir, menos o alterado à mão",
+      "proof": "test/project-store.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "o código exportado e o aplicativo dão o mesmo resultado nas mesmas páginas",
+      "proof": "test/exported-code.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Código exportado com as conferências do aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/exported-code.test.ts test/methods.test.ts test/steps.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Gravação interrompida e atualização do código ao abrir",
+      "kind": "run",
+      "command": "npx vitest run test/project-files.test.ts test/project-store.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Atalhos de uso nas telas",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/page-code.ts",
+      "src/shared/steps.ts",
+      "src/shared/project-code.ts",
+      "src/main/exporter.ts",
+      "src/main/profile.ts",
+      "test/exported-code.test.ts",
+      "src/main/project-files.ts",
+      "src/main/projects.ts",
+      "test/project-files.test.ts",
+      "test/project-store.test.ts",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/TestsPage.tsx",
+      "src/renderer/src/BugDetail.tsx",
+      "src/renderer/src/AgentPanel.tsx",
+      "src/renderer/src/CoveragePage.tsx",
+      "test/e2e-settings.test.ts"
+    ],
+    "added": [
+      {
+        "path": "src/renderer/src/BugsPage.tsx",
+        "reason": "ligam as telas e a opção vazia",
+        "at": "2026-12-24T18:07:44.265Z"
+      }
+    ]
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
