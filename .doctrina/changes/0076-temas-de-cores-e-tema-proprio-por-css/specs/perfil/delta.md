@@ -42,3 +42,17 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement event: Quando o usuário escolhe um tema, o sistema deve mudar as cores do aplicativo na hora e abrir com elas na próxima vez.
+append-requirement event: Quando o usuário edita um tema próprio, o sistema deve mostrar o resultado antes de salvar e avisar sobre texto com pouco contraste.
+append-requirement event: Quando o usuário usa Ctrl+Alt+0, o sistema deve voltar ao tema Grafite, mesmo com a tela escondida por um CSS.
+append-requirement state: Enquanto o tema acompanha o computador, o sistema deve trocar entre claro e escuro junto com ele.
+append-requirement unwanted: O sistema não deve buscar na internet nada que o CSS de um tema peça, nem mudar as cores do site testado.
+append-criterion [verified] Todo tema pronto tem texto com contraste mínimo de 4,5 para 1 em todas as superfícies — verified by `test/themes.test.ts`
+append-criterion [verified] O tema muda na hora, vale na próxima abertura e acompanha o modo do computador — verified by `test/e2e-themes.test.ts`
+append-criterion [verified] Um tema próprio nasce pelas cores ou por CSS, avisa sobre texto ilegível e só é guardado ao salvar — verified by `test/e2e-themes.test.ts`
+append-criterion [verified] Um CSS que esconde tudo tem saída pelo teclado — verified by `test/e2e-themes.test.ts`
+append-criterion [verified] Os temas próprios vão no arquivo de perfil e somam aos do destino — verified by `test/profile.test.ts`
+bump-version minor
+```

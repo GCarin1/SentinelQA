@@ -4,7 +4,7 @@
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** projeto-de-testes
+- **Affects specs:** projeto-de-testes, testes
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -27,11 +27,12 @@ Senha numérica em JSON e no primeiro campo de um formulário não vai para a pa
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Senhas em número de JSON e no primeiro campo de um formulário dão lugar ao nome de um dado na pasta do projeto.
+- O resultado de uma execução em grupo fica na página Testes.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- A execução agendada continua avisando no canto da tela.
 
 ## Verification
 
@@ -43,9 +44,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

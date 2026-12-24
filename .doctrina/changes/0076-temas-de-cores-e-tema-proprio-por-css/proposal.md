@@ -27,11 +27,13 @@ Temas de cores: padrões prontos, seguir o sistema e tema próprio por CSS
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Nove temas prontos em Configurações > Aparência, mais a opção de seguir o computador.
+- Temas próprios, com lista de cores, CSS livre, resultado na hora, aviso de contraste e arquivo .css.
+- Todas as cores da interface saem de variáveis do tema.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- O site testado, as capturas, o relatório em HTML e a barra de título do sistema não mudam com o tema.
 
 ## Verification
 
@@ -43,9 +45,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

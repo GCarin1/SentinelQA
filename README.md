@@ -398,6 +398,25 @@ Configure cada destino uma vez em **Configurações** e envie pela página **Bug
 
 As credenciais ficam criptografadas pelo sistema e são apagadas se você mudar o site ou a conta.
 
+## Mudar as cores
+
+Em **Configurações > Aparência**, escolha um dos temas prontos (Grafite, Noite, Floresta, Ameixa, Café, Alto contraste, Claro, Névoa ou Papel) ou **Como o computador**, que acompanha o modo claro ou escuro do sistema.
+
+**Criar tema** parte do tema em uso. Mude as cores pela lista ou escreva CSS: o resultado aparece na hora, e nada é guardado até **Salvar tema**. As cores são variáveis:
+
+```css
+:root {
+  color-scheme: dark;
+  --bg: #17181a;      /* Fundo */
+  --text: #eceae6;    /* Texto */
+  --accent: #93afca;  /* Destaque */
+}
+```
+
+Qualquer outra regra de CSS também vale, mas os nomes das classes podem mudar entre versões. **Salvar em arquivo** e **Abrir arquivo CSS** servem para passar o tema a outra pessoa. O CSS não busca nada na internet, e o site testado não muda.
+
+Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite.
+
 ## Levar o perfil para outro computador
 
 Em **Configurações**, use **Exportar perfil** e, no outro computador, **Importar perfil**. O arquivo é um `.zip` comum: os testes também estão nele em Gherkin e Playwright, e os bugs em Markdown. Chaves, tokens, senhas de teste, endereços de servidores de IA e o histórico de execuções não acompanham. Com o mascaramento ligado, os bugs vão mascarados.

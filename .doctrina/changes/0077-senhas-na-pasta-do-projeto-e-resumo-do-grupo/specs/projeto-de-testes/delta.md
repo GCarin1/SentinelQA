@@ -42,3 +42,9 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement unwanted: O sistema não deve gravar na pasta do projeto uma senha escrita como número em um JSON ou no primeiro campo de um formulário.
+append-criterion [verified] Essas senhas ficam fora da pasta, e o corpo roda igual ao original — verified by `test/project-files.test.ts`
+bump-version minor
+```
