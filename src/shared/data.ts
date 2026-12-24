@@ -99,6 +99,9 @@ export const dataIn = ({ environments, data }: { environments: Environment[]; da
 export const dataNames = (environments: Environment[], data: Datum[] = []): string[] => [...new Set(allData({ environments, data }).map(({ name }) => name))]
 
 const inJson = (value: string) => JSON.stringify(value).slice(1, -1)
+const isJson = (text: string) => /^\s*[[{]/.test(text)
+/** Um formulário ou um XML leva o valor como ele é. */
+const bodyCode = (body: string) => (isJson(body) || /^\s*"/.test(body) ? inJson : undefined)
 
 const mapValues = (map: Record<string, string>, change: (value: string, name: string) => string): Record<string, string> =>
   Object.fromEntries(Object.entries(map).map(([name, value]) => [name, change(value, name)]))
@@ -114,12 +117,12 @@ export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: s
         ...step,
         url: swap(step.url),
         ...(step.headers && { headers: mapValues(step.headers, (value) => swap(value)) }),
-        ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }),
+        ...(step.body === undefined ? {} : { body: swap(step.body, bodyCode(step.body)) }),
         ...(step.contains === undefined ? {} : { contains: swap(step.contains) }),
         ...(step.fields && { fields: mapFields(step.fields, (value) => swap(value)) }),
       }
     case 'simular':
-      return { ...step, url: swap(step.url), ...(step.body === undefined ? {} : { body: swap(step.body, inJson) }) }
+      return { ...step, url: swap(step.url), ...(step.body === undefined ? {} : { body: swap(step.body, bodyCode(step.body)) }) }
     case 'ver-evento':
       return step.params ? { ...step, params: mapFields(step.params, (value) => swap(value)) } : step
     default:
@@ -168,15 +171,119 @@ export function secretHeader(name: string, value: string): { scheme: string; sec
 }
 
 const inUrl = /((?:^|[?&#])[^=&?#\s"{}:/]+=)([^&#"\s]*)/g
+/** Usuário e senha antes do endereço. */
+const inHost = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@"'<>]+:)([^\s/@"'<>]+)(?=@)/gi
+const inXml = /(<([\w:.-]+)(?:\s[^<>]*)?>)([^<>]+)(?=<\/\2\s*>)/g
 const inJsonText = /("(?:[^"\\]|\\.)*"\s*:\s*")((?:[^"\\]|\\.)*)(?=")/g
 const inJsonNumber = /("(?:[^"\\]|\\.)*"\s*:\s*)(-?\d[\d.eE+-]*)/g
 const keyOf = (part: string) => part.replace(/^[?&#"]|["=:\s]+$/g, '')
+/** Dentro de um campo secreto, o que só descreve o valor não é segredo. */
+const DESCRIBES = /^(type|tipo|name|nome|kind|scheme|id|exp|iat|expires.*|expira.*)$/i
 
-/** Troca o valor de cada campo com nome de senha em um endereço, formulário ou JSON. `number` escreve o que entra no lugar de um número. */
-export function swapSecrets(text: string, swap: (value: string) => string, number = (next: string) => `"${next}"`): string {
+type Swap = (value: string) => string
+type AsNumber = (next: string) => string
+
+/** Percorre um JSON completo sem mexer na escrita dele. Devolve null quando o texto não é um. Um nome de dado sem aspas vale como valor. */
+function swapInJson(text: string, swap: Swap, number: AsNumber, encoded: boolean): string | null {
+  let at = 0
+  let out = ''
+  const take = (pattern: RegExp): string | null => {
+    pattern.lastIndex = at
+    const found = pattern.exec(text)?.[0] ?? null
+    if (found !== null) at += found.length
+    return found
+  }
+  const space = () => void (out += take(/\s*/y) ?? '')
+  const char = (wanted: string): boolean => {
+    if (text[at] !== wanted) return false
+    out += wanted
+    at++
+    return true
+  }
+  const TEXT = /"(?:[^"\\\u0000-\u001f]|\\.)*"/y
+  const change = (raw: string, secret: boolean): string => {
+    const plain: string = JSON.parse(raw)
+    const inner = raw.slice(1, -1)
+    if (secret) {
+      if (!plain) return raw
+      if (!encoded) return `"${swap(inner)}"`
+      const next = swap(plain)
+      return next === plain ? raw : JSON.stringify(next)
+    }
+    // Um texto pode trazer outro JSON ou um endereço. Ao rodar, só o corpo de fora é codificado.
+    const next =
+      encoded || inner === plain
+        ? swapSecrets(plain, swap, number)
+        : swapSecrets(plain, (value) => {
+            const written = inJson(value)
+            const changed = swap(written)
+            return changed === written ? value : changed
+          }, number)
+    return next === plain ? raw : JSON.stringify(next)
+  }
+  const value = (secret: boolean): boolean => {
+    space()
+    if (char('{')) {
+      space()
+      if (char('}')) return true
+      do {
+        space()
+        const key = take(TEXT)
+        if (key === null) return false
+        out += key
+        space()
+        const name: string = JSON.parse(key)
+        if (!char(':') || !value(isSecretName(name) || (secret && !DESCRIBES.test(name)))) return false
+        space()
+      } while (char(','))
+      return char('}')
+    }
+    if (char('[')) {
+      space()
+      if (char(']')) return true
+      do {
+        if (!value(secret)) return false
+        space()
+      } while (char(','))
+      return char(']')
+    }
+    const found = take(TEXT)
+    if (found !== null) {
+      out += change(found, secret)
+      return true
+    }
+    const digits = take(/-?\d[\d.eE+-]*/y)
+    if (digits !== null) {
+      const next = secret ? swap(digits) : digits
+      out += next === digits ? digits : number(next)
+      return true
+    }
+    const word = take(/true|false|null|<[^<>]+>/y)
+    out += word ?? ''
+    return word !== null
+  }
+  try {
+    if (!value(false)) return null
+    space()
+    return at === text.length ? out : null
+  } catch {
+    // Um texto com escape inválido, ou aninhado demais.
+    return null
+  }
+}
+
+/**
+ * Troca o valor de cada campo com nome de senha em um endereço, formulário, XML ou JSON, inclusive em listas e objetos.
+ * `number` escreve o que entra no lugar de um número. Com `encoded`, `swap` recebe e devolve o valor como ele é, sem os escapes do JSON.
+ */
+export function swapSecrets(text: string, swap: Swap, number: AsNumber = (next) => `"${next}"`, encoded = false): string {
+  const json = isJson(text) ? swapInJson(text, swap, number, encoded) : null
+  if (json !== null) return json
   const change = (all: string, key: string, value: string) => (value && isSecretName(keyOf(key)) ? key + swap(value) : all)
   return text
+    .replace(inHost, (_, start: string, value: string) => start + swap(value))
     .replace(inUrl, change)
+    .replace(inXml, (all, tag: string, name: string, value: string) => (value.trim() && isSecretName(name) ? tag + swap(value) : all))
     .replace(inJsonText, change)
     .replace(inJsonNumber, (all, key: string, value: string) => {
       if (!isSecretName(keyOf(key))) return all
@@ -185,11 +292,23 @@ export function swapSecrets(text: string, swap: (value: string) => string, numbe
     })
 }
 
-/** Valores de senha dentro do endereço e do corpo do passo. */
+/** Conferência de um campo com nome de senha, como data.token. */
+const secretField = ({ path }: FieldCheck): boolean => path.split(/[.[\]]+/).some(isSecretName)
+
+/** Troca as senhas que estão no meio dos textos de um passo que fala com o servidor. Os cabeçalhos ficam de fora. */
+export function swapInner<S extends Step>(step: S, swap: Swap, number?: AsNumber): S {
+  if (step.action !== 'abrir' && step.action !== 'requisicao' && step.action !== 'simular' && step.action !== 'ver-evento') return step
+  const headers = step.action === 'requisicao' ? step.headers : undefined
+  const next = mapTexts(step, (text, encode) => swapSecrets(text, swap, number, encode !== undefined))
+  const cover = (fields: FieldCheck[]) => fields.map((field) => (field.value && secretField(field) ? { ...field, value: swap(field.value) } : field))
+  if (next.action === 'requisicao') return { ...next, ...(headers && { headers }), ...(next.fields && { fields: cover(next.fields) }) } as S
+  return (next.action === 'ver-evento' && next.params ? { ...next, params: cover(next.params) } : next) as S
+}
+
+/** Valores de senha dentro do endereço, do corpo e das conferências do passo. */
 export function innerSecrets(step: Step): string[] {
-  const texts = step.action === 'abrir' ? [step.url] : step.action === 'requisicao' || step.action === 'simular' ? [step.url, step.body ?? ''] : []
   const found: string[] = []
-  for (const text of texts) swapSecrets(text, (value) => (found.push(value), value))
+  swapInner(step, (value) => (found.push(value), value))
   return found
 }
 
@@ -217,11 +336,8 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
     // O nome do dado pode sair; o valor, não.
     steps: test.steps.map((step) => {
       if (step.action === 'preencher') return step.secret && !names.includes(step.value) ? { ...step, value: '' } : step
-      if (step.action === 'abrir' || step.action === 'simular' || step.action === 'requisicao') {
-        // Fica só o nome de um dado.
-        const inner = (text: string) => swapSecrets(text, (value) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? '')
-        step = { ...step, url: inner(step.url), ...('body' in step && step.body !== undefined ? { body: inner(step.body) } : {}) } as Step
-      }
+      // Fica só o nome de um dado.
+      step = swapInner(step, (value) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? '')
       if (step.action === 'requisicao' && step.headers) {
         const clean = (value: string, name: string) => {
           const found = secretHeader(name, value)

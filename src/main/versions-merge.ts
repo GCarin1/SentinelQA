@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { keyOf, merge, type ChangeKind } from '../shared/changes'
 import type { ItemKind } from '../shared/project'
+import { foldName } from '../shared/suites'
 import type { Choice } from '../shared/versions'
 import { DIRS, json, outputs, ROOT_FILE, signatureOf, tableFile } from './project-files'
 
@@ -188,6 +189,9 @@ export class ProjectMerge {
         if (!Array.isArray(steps)) continue
         for (const step of steps as Record<string, unknown>[]) {
           const flow = step['fluxo']
+          // Um lado usou o fluxo e o outro deu a ele mais um parâmetro.
+          const params = typeof flow === 'string' ? fields(final.get(keyOf('fluxo', flow))?.body)['parametros'] : null
+          if (Array.isArray(params)) step['values'] = { ...Object.fromEntries(params.map((name) => [name, ''])), ...fields(step['values']) }
           if (typeof flow === 'string' && !final.has(keyOf('fluxo', flow))) {
             const lost = all.find((item) => item.kind === 'fluxo' && item.id === flow)
             if (lost) {
@@ -214,6 +218,15 @@ export class ProjectMerge {
   /** Itens diferentes, criados dos dois lados com o mesmo nome ou o mesmo arquivo. */
   private settleNames(final: Map<string, Doc>): void {
     const taken = new Set<string>()
+    const environments = final.get(keyOf('dado', 'ambientes'))?.body
+    if (Array.isArray(environments)) {
+      const names = new Set<string>()
+      for (const item of environments.map(fields)) {
+        const base = String(item['nome'] ?? '').trim()
+        for (let copy = 2; names.has(String(item['nome']).trim().toLowerCase()); copy++) item['nome'] = `${base} (${copy})`
+        names.add(String(item['nome']).trim().toLowerCase())
+      }
+    }
     // Quem já estava aqui fica com o nome.
     const order = [...final.entries()].sort(([a], [b]) => Number(this.sides.mine.has(b)) - Number(this.sides.mine.has(a)))
     for (const [, doc] of order) {
@@ -231,7 +244,9 @@ export class ProjectMerge {
       // Dois testes podem ter o mesmo nome.
       if (typeof body['nome'] !== 'string' || (doc.kind !== 'tela' && doc.kind !== 'fluxo' && doc.kind !== 'suite')) continue
       const base = body['nome']
-      const key = (name: string) => `${doc.kind} nome ${name.toLocaleLowerCase('pt-BR')}`
+      // A lista de suítes também não distingue acentos nem espaços repetidos.
+      const same = (name: string) => (doc.kind === 'suite' ? foldName(name.replace(/\s+/g, ' ')) : name.toLocaleLowerCase('pt-BR'))
+      const key = (name: string) => `${doc.kind} nome ${same(name)}`
       for (let copy = 2; taken.has(key(body['nome'] as string)); copy++) body['nome'] = `${base} (${copy})`
       taken.add(key(body['nome'] as string))
     }

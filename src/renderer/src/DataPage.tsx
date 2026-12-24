@@ -10,6 +10,7 @@ import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { Badge } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
+import { canLeave, useUnsaved } from './unsaved'
 
 interface Props {
   tests: TestCase[]
@@ -70,6 +71,8 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
       return false
     }
   }
+  /** Abre outro lugar ou formulário depois de perguntar pela edição aberta. */
+  const leave = (then: () => void) => void canLeave().then((yes) => yes && then())
   const go = (name: string) => {
     setPlace(name)
     setEditing(null)
@@ -119,7 +122,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
     const missing = missingSecrets(items)
     return (
       <li key={name}>
-        <button aria-current={name === (current?.name ?? '') ? 'true' : undefined} onClick={() => go(name)}>
+        <button aria-current={name === (current?.name ?? '') ? 'true' : undefined} onClick={() => leave(() => go(name))}>
           {name ? <Server size={15} aria-hidden /> : <Layers size={15} aria-hidden />}
           <div>
             <span>{name || 'Qualquer ambiente'}</span>
@@ -149,7 +152,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
             {environments.map((item) => row(item.name, item.data ?? []))}
           </ul>
           <footer>
-            <button disabled={environment !== null} onClick={() => setEnvironment({ was: '', fields: EMPTY })}>
+            <button disabled={environment !== null} onClick={() => leave(() => setEnvironment({ was: '', fields: EMPTY }))}>
               <Plus size={14} aria-hidden /> Criar ambiente
             </button>
           </footer>
@@ -172,7 +175,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
                     <>
                       <button
                         onClick={() =>
-                          setEnvironment({ was: current.name, fields: { name: current.name, site: current.site, api: current.api } })
+                          leave(() => setEnvironment({ was: current.name, fields: { name: current.name, site: current.site, api: current.api } }))
                         }
                       >
                         <Pencil size={14} aria-hidden /> Editar ambiente
@@ -259,7 +262,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
                                 className="icon"
                                 aria-label={`Editar ${name}`}
                                 title={`Editar ${name}`}
-                                onClick={() => setEditing(name)}
+                                onClick={() => leave(() => setEditing(name))}
                               >
                                 <Pencil size={14} />
                               </button>
@@ -329,11 +332,15 @@ interface DatumFormProps {
 }
 
 function DatumForm({ initial, inProject, cancel, save }: DatumFormProps) {
-  const [draft, setDraft] = useState<Datum>(
+  const [start] = useState<Datum>(
     initial ? { ...initial, value: initial.secret ? '' : initial.value } : { name: '', value: '', secret: false },
   )
+  const [draft, setDraft] = useState(start)
   const forced = looksSecret(draft)
   const secret = draft.secret || forced
+  useUnsaved('o dado', draft.value !== start.value || draft.name !== start.name || draft.secret !== start.secret)
+  /** Uma senha guardada não aparece: para deixar de ser senha, o valor precisa ser digitado. */
+  const revealed = initial?.secret === true && !secret
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // Uma senha já guardada não é mostrada: sem digitar outra, ela continua.
@@ -359,7 +366,8 @@ function DatumForm({ initial, inProject, cancel, save }: DatumFormProps) {
           autoFocus={initial !== null}
           type={secret ? 'password' : 'text'}
           autoComplete="off"
-          placeholder={initial?.secret ? 'Deixe vazio para manter o atual' : 'Valor usado nos testes'}
+          required={revealed}
+          placeholder={revealed ? 'Digite o valor de novo' : initial?.secret ? 'Deixe vazio para manter o atual' : 'Valor usado nos testes'}
           value={draft.value}
           onChange={({ target }) => setDraft({ ...draft, value: target.value })}
         />
@@ -399,6 +407,8 @@ interface EnvironmentFormProps {
 
 function EnvironmentForm({ initial, isNew, cancel, save }: EnvironmentFormProps) {
   const [draft, setDraft] = useState(initial)
+  const [start] = useState(initial)
+  useUnsaved('o ambiente', draft.name !== start.name || draft.site !== start.site || draft.api !== start.api)
   const field = (label: string, key: 'name' | 'site' | 'api', placeholder: string) => (
     <label>
       {label}

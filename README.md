@@ -415,7 +415,7 @@ Em **Configurações > Aparência**, escolha um dos temas prontos (Grafite, Noit
 
 Qualquer outra regra de CSS também vale, mas os nomes das classes podem mudar entre versões. **Salvar em arquivo** e **Abrir arquivo CSS** servem para passar o tema a outra pessoa. O CSS não busca nada na internet, e o site testado não muda.
 
-Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite.
+Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite sem apagar o que você escreveu.
 
 ## Levar o perfil para outro computador
 

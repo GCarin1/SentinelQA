@@ -1,9 +1,18 @@
+import { useEffect } from 'react'
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema'
+type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema' | 'o dado' | 'o ambiente' | 'a suíte'
 let dirty: Editing | null = null
 export const setUnsaved = (what: Editing | null): void => void (dirty = what)
+/** Marca a edição enquanto o formulário estiver na tela. */
+export function useUnsaved(what: Editing, changed: boolean): void {
+  useEffect(() => {
+    if (!changed) return
+    setUnsaved(what)
+    return () => setUnsaved(null)
+  }, [what, changed])
+}
 /** Relato ou teste aberto no painel lateral: sobrevive à troca de página, mas não ao fechamento do aplicativo. */
 let pending: Editing | null = null
 export const setPending = (what: Editing | null): void => void (pending = what)

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, type Rgba } from '../src/shared/element-style'
-import { checkThemes, presetCss, resolveTheme, setColor, starterCss, THEME_COLORS, THEMES, type OwnTheme, type ThemeColor } from '../src/shared/themes'
+import { checkThemes, colorsOf, presetCss, resolveTheme, setColor, starterCss, THEME_COLORS, THEMES, type OwnTheme, type ThemeColor } from '../src/shared/themes'
 
 const rgb = (hex: string): Rgba => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).concat(1) as Rgba
 const mix = (a: Rgba, b: Rgba, share: number) => [0, 1, 2].map((at) => a[at]! * share + b[at]! * (1 - share)).concat(1) as Rgba
@@ -25,6 +25,7 @@ describe.each(THEMES)('tema $name', ({ colors, light }) => {
         ...(['accent', 'ok', 'warning', 'error'] as const).flatMap((name) => [
           ...(['bg', 'panel', 'float'] as const).map((back): [string, Rgba, Rgba, number] => [`${name} em ${back}`, color(name), color(back), 4.5]),
           // O selo é a cor sobre ela mesma, bem clara.
+          [`selo ${name} selecionado`, color(name), mix(color(name), color('bg'), 0.13), 4.5] as [string, Rgba, Rgba, number],
           [`selo ${name}`, color(name), mix(color(name), color('panel'), 0.13), 4.5] as [string, Rgba, Rgba, number],
         ]),
         ...(['accent', 'warning', 'error'] as const).map((back): [string, Rgba, Rgba, number] => [`letra sobre ${back}`, color('accent-ink'), color(back), 4.5]),
@@ -41,7 +42,7 @@ it('as folhas de estilo não têm cor fixa fora do que é desenhado sobre uma im
   const fixed = readdirSync(dir).flatMap((file) =>
     readFileSync(join(dir, file), 'utf8')
       .split('\n')
-      .filter((line) => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(line) && !/^\s*--shadow|::backdrop|^\.device /.test(line)),
+      .filter((line) => /(#|%23)[0-9a-f]{3,8}\b|rgba?\(/i.test(line.replace("stroke='%238a8d90'", '')) && !/^\s*--shadow|::backdrop|^\.device /.test(line)),
   )
   expect(fixed).toEqual([])
 })
@@ -55,6 +56,12 @@ describe('tema próprio', () => {
     expect(next).toContain('--accent: #123456; /* Destaque */')
     expect(next).toContain(`--accent-ink: ${THEMES[0]!.colors['accent-ink']};`)
     expect(setColor(next, 'accent', THEMES[0]!.colors.accent)).toBe(css)
+  })
+  it('não confunde a cor da tela toda com a de um pedaço dela, e a miniatura usa só cores', () => {
+    expect(setColor('.main{--bg:red}', 'bg', '#000')).toBe('.main{--bg:red}\n:root { --bg: #000; }\n')
+    const css = ':root{--bg:#123; --text:rgb(1 2 3); --accent:url(http://fora.test/x.png)} .x{--panel:red}'
+    const base = THEMES.find(({ id }) => id === 'claro')!.colors
+    expect(colorsOf(own({ css }))).toEqual({ ...base, bg: '#123', text: 'rgb(1 2 3)' })
   })
   it('troca onde o valor vale por último, ignora comentário e acrescenta a cor que falta', () => {
     expect(setColor(':root{--bg:red}.x{}:root{--bg:blue}', 'bg', '#000')).toBe(':root{--bg:red}.x{}:root{--bg:#000}')

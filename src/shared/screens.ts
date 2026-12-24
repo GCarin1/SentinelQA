@@ -90,9 +90,9 @@ export function screenName(url: string): string {
 const same = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0
 
 /** O nome, com um número no fim quando já está em uso. */
-export function freeName(name: string, taken: string[]): string {
+export function freeName(name: string, taken: string[], max = Infinity): string {
   let free = name
-  for (let n = 2; taken.some((item) => same(item, free)); n++) free = `${name} ${n}`
+  for (let n = 2; taken.some((item) => same(item, free)); n++) free = `${name.slice(0, max - ` ${n}`.length)} ${n}`
   return free
 }
 

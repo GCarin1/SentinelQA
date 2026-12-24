@@ -378,8 +378,8 @@ export function BugsPage({
               <span>Título</span>
               <span>Severidade</span>
               <span>Status</span>
-              <span>Origem</span>
-              <span>Página ou API</span>
+              <span className="extra">Origem</span>
+              <span className="extra">Página ou API</span>
               <span>Quando</span>
             </div>
           )}
@@ -443,14 +443,15 @@ export function BugsPage({
                             {placeOf(item)}, {ago(item.createdAt)}
                           </span>
                           <span className="wide">nº {item.id}</span>
+                          <span className="narrow few">, {placeOf(item)}</span>
                         </small>
                       </div>
                       <span className={`wide severity ${item.severity}`}>{SEVERITY_LABEL[item.severity]}</span>
                       <span className="wide">{BUG_STATUS_LABEL[item.status]}</span>
-                      <small className="wide" title={originText(item)}>
+                      <small className="wide extra" title={originText(item)}>
                         {originText(item)}
                       </small>
-                      <small className="wide place" title={placeOf(item)}>
+                      <small className="wide extra place" title={placeOf(item)}>
                         {placeOf(item)}
                       </small>
                       <small className="wide">{ago(item.createdAt)}</small>

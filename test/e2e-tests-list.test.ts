@@ -42,7 +42,7 @@ afterAll(async () => {
 it('em cada pasta, o que falhou vem primeiro, com as últimas execuções e os bugs ligados', async () => {
   await button('Executar a pasta Login').click()
   const summary = ui.getByRole('status', { name: 'Resultado da execução em grupo' })
-  await summary.getByText('1 de 2 falharam: Botão de entrada.').waitFor({ timeout: 20_000 })
+  await summary.getByText('1 de 2 falhou: Botão de entrada.').waitFor({ timeout: 20_000 })
   // Com a lista à vista, o resumo não se repete no aviso, e continua ao voltar de outra página.
   expect(await ui.locator('.toast[data-open=true]').count()).toBe(0)
   await button('Bugs').click()

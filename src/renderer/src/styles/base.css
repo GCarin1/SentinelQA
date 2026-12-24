@@ -7,7 +7,7 @@
   --error-soft: color-mix(in srgb, var(--error) 12%, transparent);
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
   /* Textos e traços apagados, na mistura do texto com o fundo. */
-  --faint: color-mix(in srgb, var(--text) 52%, var(--bg));
+  --faint: color-mix(in srgb, var(--text) 64%, var(--bg));
   --value: color-mix(in srgb, var(--warning) 60%, var(--text));
   --shadow: 0 12px 32px light-dark(rgb(30 35 40 / 18%), rgb(0 0 0 / 38%)), 0 2px 6px light-dark(rgb(30 35 40 / 12%), rgb(0 0 0 / 28%));
   --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;

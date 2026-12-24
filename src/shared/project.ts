@@ -1,4 +1,4 @@
-import { fieldSecrets, innerSecrets, isSecretName, mapTexts, secretColumns, swapSecrets, type Datum } from './data'
+import { fieldSecrets, innerSecrets, isSecretName, mapTexts, secretColumns, swapInner, type Datum } from './data'
 import { documentsIn, documentsOf, isCnpj, isCpf } from './documents'
 import type { Environment } from './environments'
 import { findMethod, isAppTest, type Method } from './methods'
@@ -194,7 +194,6 @@ export function protect(content: ProjectContent): ProjectContent {
       .map((part, index) => (index % 2 || !part.trim() ? part : `<${names.get(part) ?? part}>`))
       .join('')
   // O nome do dado entra sem aspas no lugar de um número, para o corpo continuar com um número ao rodar.
-  const inside = (text: string): string => swap(swapSecrets(text, whole, String))
   const cover = <S extends Step>(step: S): S => {
     if (step.action === 'usar') {
       return {
@@ -205,7 +204,7 @@ export function protect(content: ProjectContent): ProjectContent {
       }
     }
     if (step.action === 'preencher' && step.secret) return { ...step, value: whole(step.value) }
-    const next = mapTexts(step as LeafStep, inside)
+    const next = mapTexts(swapInner(step, whole, String) as LeafStep, swap)
     if (next.action !== 'requisicao' || step.action !== 'requisicao' || !step.headers) return next as S
     const headers = Object.fromEntries(
       Object.entries(step.headers).map(([name, value]) => {

@@ -78,12 +78,29 @@ const declaration = (name: string) => new RegExp(`(--${name}\\s*:\\s*)([^;}]*)`,
 /** Sem os comentários, mas com o mesmo tamanho, para as posições continuarem valendo. */
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, (text) => ' '.repeat(text.length))
 
+/** Onde está o valor que vale para a tela toda: o último em `:root`, `html`, `body` ou `*`. */
+function placeOf(css: string, name: ThemeColor): { start: number; value: string } | null {
+  const plain = withoutComments(css)
+  const last = [...plain.matchAll(declaration(name))].findLast(({ index }) => {
+    const block = plain.lastIndexOf('{', index)
+    const selector = plain.slice(Math.max(...['{', '}', ';'].map((mark) => plain.lastIndexOf(mark, block - 1))) + 1, block)
+    return selector.split(',').some((part) => /^(:root|html|body|\*)$/.test(part.trim()))
+  })
+  return last ? { start: last.index + last[1]!.length, value: css.slice(last.index + last[1]!.length, last.index + last[0].length) } : null
+}
+
 /** Troca o valor de uma cor no CSS, onde ele vale por último, ou a acrescenta. */
 export function setColor(css: string, name: ThemeColor, value: string): string {
-  const last = [...withoutComments(css).matchAll(declaration(name))].at(-1)
-  if (!last) return `${css.trimEnd()}\n:root { --${name}: ${value}; }\n`.trimStart()
-  const start = last.index + last[1]!.length
-  return css.slice(0, start) + value + css.slice(start + last[2]!.length)
+  const place = placeOf(css, name)
+  if (!place) return `${css.trimEnd()}\n:root { --${name}: ${value}; }\n`.trimStart()
+  return css.slice(0, place.start) + value + css.slice(place.start + place.value.length)
+}
+
+/** Cores de um tema próprio para a miniatura. Só entra o que é uma cor escrita por extenso. */
+export const colorsOf = ({ base, css }: OwnTheme): Theme['colors'] => {
+  const { colors } = presetOf(base)
+  const own = THEME_COLORS.map(({ name }) => [name, placeOf(css, name)?.value.trim() ?? ''] as const)
+  return { ...colors, ...Object.fromEntries(own.filter(([, value]) => /^(#[\da-f]{3,8}|[a-z]+|(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([\d\s.,%/+a-z-]*\))$/i.test(value))) }
 }
 
 /** Confere os temas que chegam da tela ou de um perfil. */

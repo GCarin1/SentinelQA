@@ -43,6 +43,13 @@ export function previewTheme(theme: OwnTheme | null): void {
   preview = theme
   apply()
 }
+let onPause = (): void => {}
+/** O editor aberto continua com o CSS, mas para de mostrá-lo. */
+export const whenPaused = (work: () => void): void => void (onPause = work)
+export function pausePreview(): void {
+  previewTheme(null)
+  onPause()
+}
 /** Regras que o navegador entendeu. Zero com texto é um CSS que não vale nada. */
 export const ruleCount = (): number => own.cssRules.length
 

@@ -466,7 +466,7 @@ export function TestDetail({
               {shown.feature}
               {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
               {lastRun &&
-                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${seconds(lastRun.durationMs)})`}
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${seconds(lastRun.durationMs).replace(' ', '\u00a0')})`}
             </p>
             {moving && (
               <FolderForm

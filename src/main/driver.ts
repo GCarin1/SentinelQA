@@ -133,7 +133,7 @@ export class Driver extends StepRunner {
     if (signal.aborted) throw new Cancelled()
     switch (step.action) {
       case 'abrir':
-        await this.browser.open(step.url)
+        await this.browser.open(step.url, signal)
         break
       case 'voltar':
       case 'recarregar':

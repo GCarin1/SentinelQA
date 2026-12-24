@@ -153,3 +153,13 @@ it('Obsidian: a nota aponta para a captura e uma nota anterior fica como estava'
   expect(readFileSync(first, 'utf8')).toBe(note)
   store.close()
 })
+
+it('uma resposta que não é a esperada vira um aviso claro, e não um endereço falso', async () => {
+  const answer = (status: number, body: string) => new Trackers({ key: (id) => keys[id] ?? null, settings: () => settings, image: () => PNG, fetch: async () => new Response(body, { status }) })
+  await expect(answer(200, '{}').send('jira', bug, true)).rejects.toThrow('O Jira não informou o número do item')
+  await expect(answer(200, '{}').jiraTypes('QA')).rejects.toThrow('não respondeu no formato esperado')
+  await expect(answer(200, '{}').boards()).rejects.toThrow('não respondeu no formato esperado')
+  await expect(answer(400, '{"errorMessages":"Sem permissão.","errors":{"campo":{"motivo":"vazio"}}}').send('jira', bug, true)).rejects.toThrow('Sem permissão. vazio')
+  const cut = new Trackers({ key: (id) => keys[id] ?? null, settings: () => settings, image: () => PNG, fetch: async () => ({ ok: true, status: 201, text: () => Promise.reject(new Error('terminated')) }) as never })
+  await expect(cut.send('jira', bug, true)).rejects.toThrow('Confira se o item foi criado antes de repetir.')
+})

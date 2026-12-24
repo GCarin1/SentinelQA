@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { exportProfile, importProfile } from '../src/main/profile'
 import { Store } from '../src/main/store'
 import type { Step } from '../src/shared/steps'
+import { checkSuites } from '../src/shared/suites'
+import { checkThemes } from '../src/shared/themes'
 import { DEFAULT_SETTINGS } from '../src/shared/types'
 import { bug, evidence, SECRETS } from './fixtures'
 
@@ -251,4 +253,29 @@ it('os temas próprios vão no perfil, somam aos daqui e não ocupam o nome de o
   expect(theme).toBe('b')
   expect(themes.map(({ id, name }) => [id, name])).toEqual([['a', 'Do time'], ['b', 'Do time 2']])
   expect(themes[1]!.css).toBe(':root{--bg:#fff}')
+})
+
+it('os ambientes deste computador ficam, e recebem só os dados que faltam', () => {
+  const place = (name: string, value: string, more: string[] = []) => ({ name, site: `https://${value}.test`, api: '', data: [value, ...more].map((item) => ({ name: item, value: item, secret: false })) })
+  fresh.saveSettings({ environments: [place('Produção', 'daqui'), place('Homologação', 'comum')] })
+  source.saveSettings({ environments: [place('homologação', 'comum', ['novo']), place('Outro', 'outro')], environment: 'homologação' })
+  const { settings } = importProfile(fresh, exportProfile(source))
+  expect(settings.environments!.map(({ name, data }) => [name, data!.map((item) => item.name)])).toEqual([
+    ['Produção', ['daqui']],
+    ['Homologação', ['comum', 'novo']],
+    ['Outro', ['outro']],
+  ])
+  expect(settings.environment).toBe('Homologação')
+})
+
+it('depois de importar, os temas e as suítes continuam podendo ser salvos', () => {
+  const long = 'T'.repeat(60)
+  const theme = (id: string, name: string) => ({ id, name, base: 'grafite', css: '' })
+  fresh.saveSettings({ themes: [theme('a', long), ...Array.from({ length: 48 }, (_, at) => theme(`m${at}`, `Meu ${at}`))], suites: [{ id: 's', name: 'fumaca', goal: 'fumaca', tags: ['x'] }] })
+  source.saveSettings({ theme: 'z', themes: [theme('b', long), theme('z', 'Escolhido')], suites: [{ id: 't', name: 'Fumaça', goal: 'fumaca', tags: ['x'] }] })
+  fresh.saveSettings(importProfile(fresh, exportProfile(source)).settings)
+  const { theme: chosen, themes, suites } = fresh.settings()
+  expect(checkThemes(themes)).toHaveLength(50)
+  expect(themes.some(({ id }) => id === chosen)).toBe(true)
+  expect(checkSuites(suites)).toHaveLength(1)
 })

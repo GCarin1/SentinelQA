@@ -67,6 +67,8 @@ export interface TargetElement {
 const SCROLL = '({ x: scrollX, y: scrollY })'
 /** Tempo em que as chamadas depois do clique são atribuídas ao elemento. */
 const CAPTURE_WINDOW = 3000
+/** O mesmo prazo dos navegadores externos. */
+const OPEN_TIMEOUT = 30_000
 
 interface Capture {
   name: string
@@ -360,8 +362,23 @@ export class SiteBrowser implements BrowserPort {
     return hostsOf(this.url, this.network)
   }
 
-  async open(url: string): Promise<void> {
-    await this.navigate(url)
+  async open(url: string, signal?: AbortSignal): Promise<void> {
+    const { webContents } = this.view
+    let late = false
+    const stop = () => !webContents.isDestroyed() && webContents.stop()
+    const timer = setTimeout(() => {
+      late = true
+      stop()
+    }, OPEN_TIMEOUT)
+    signal?.addEventListener('abort', stop, { once: true })
+    try {
+      await this.navigate(url)
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+    }
+    signal?.throwIfAborted()
+    if (late) throw new Error(`A página não abriu em ${OPEN_TIMEOUT / 1000} segundos.`)
     if (this.loadError) throw new Error(this.loadError)
   }
 

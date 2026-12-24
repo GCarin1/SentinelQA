@@ -122,7 +122,7 @@ it('duplica, busca sem acento e repete só as falhas', async () => {
   await ui.getByLabel('Buscar testes').fill('')
   system.received = []
   await button('Repetir a falha').click()
-  await ui.getByText('1 de 1 falharam: Perfil entra.').waitFor({ timeout: 25_000 })
+  await ui.getByText('1 de 1 falhou: Perfil entra.').waitFor({ timeout: 25_000 })
   expect(system.received).toHaveLength(2)
 }, 50_000)
 

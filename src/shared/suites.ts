@@ -13,17 +13,17 @@ export interface Suite {
   tags: string[]
 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+export const foldName = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 export function testsOfSuite<T extends Pick<TestCase, 'tags'>>({ tags }: Pick<Suite, 'tags'>, tests: T[]): T[] {
-  const wanted = new Set(tags.map(fold))
-  return tests.filter((test) => test.tags?.some((tag) => wanted.has(fold(tag))))
+  const wanted = new Set(tags.map(foldName))
+  return tests.filter((test) => test.tags?.some((tag) => wanted.has(foldName(tag))))
 }
 
 export function checkSuite(suite: Suite, others: Suite[]): Suite {
   const name = suite.name.replace(/\s+/g, ' ').trim().slice(0, 80)
   if (!name) throw new Error('Dê um nome à suíte.')
-  if (others.some((item) => item.id !== suite.id && fold(item.name) === fold(name))) throw new Error(`Já existe uma suíte chamada ${name}.`)
+  if (others.some((item) => item.id !== suite.id && foldName(item.name) === foldName(name))) throw new Error(`Já existe uma suíte chamada ${name}.`)
   const tags = parseTags(suite.tags.join(' '))
   if (!tags.length) throw new Error('Informe ao menos uma etiqueta para a suíte.')
   return { id: suite.id, name, goal: suite.goal, tags }

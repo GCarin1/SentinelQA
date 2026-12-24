@@ -47,5 +47,6 @@ it('resume o resultado', () => {
   expect(describeBatch({ passed: 0, failed: [] })).toBe('Nenhum teste para executar.')
   expect(describeBatch({ passed: 1, failed: [] })).toBe('O teste passou.')
   expect(describeBatch({ passed: 3, failed: [] })).toBe('Os 3 testes passaram.')
+  expect(describeBatch({ passed: 1, failed: ['a'] })).toBe('1 de 2 falhou: a.')
   expect(describeBatch({ passed: 1, failed: ['a', 'b', 'c', 'd'] })).toBe('4 de 5 falharam: a; b; c e mais 1.')
 })

@@ -38,7 +38,7 @@ import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
-import { previewTheme, setTheme } from './theme'
+import { pausePreview, setTheme } from './theme'
 import { canClose, canLeave, setPending, setUnsaved } from './unsaved'
 import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
@@ -225,6 +225,7 @@ export function App() {
     setOpenTest(null)
     setBuilding(null)
     setVisit(null)
+    setGroupResult(null)
     setPage((now) => (now === 'versoes' ? 'testes' : now))
     setTestsPlace({ tab: 'testes', screen: null, element: null })
   }, [projectId])
@@ -289,6 +290,8 @@ export function App() {
   const forget = () => setNotice((now) => (now?.kind === 'erro' && now === seenNotice.current ? null : now))
   useEffect(forget, [page])
   const runningGroup = batch !== null
+  // Uma execução nova, também a agendada, torna antigo o resultado anterior.
+  useEffect(() => void (runningGroup && setGroupResult(null)), [runningGroup])
   // O fim da execução traz o resultado dela: só o começo apaga o anterior.
   useEffect(() => void (runningGroup && forget()), [runningGroup])
   useEffect(() => void (seenNotice.current = notice), [notice])
@@ -321,7 +324,7 @@ export function App() {
     const reset = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.code !== 'Digit0') return
       event.preventDefault()
-      previewTheme(null)
+      pausePreview()
       void save({ theme: DEFAULT_THEME })
     }
     window.addEventListener('keydown', reset)

@@ -1,0 +1,20 @@
+{
+  "tasks": {},
+  "scope": [
+    {
+      "path": "test/e2e-tests-list.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:30:48.255Z"
+    },
+    {
+      "path": "test/e2e-examples.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:31:42.572Z"
+    },
+    {
+      "path": "test/e2e-tests.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:31:42.958Z"
+    }
+  ]
+}

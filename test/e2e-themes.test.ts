@@ -81,7 +81,7 @@ it('cria um tema pela cor e pelo CSS, com o resultado antes de salvar', async ()
 it('avisa sobre texto ilegível, e sair sem salvar devolve as cores', async () => {
   await button('Editar Do time').click()
   await ui.getByLabel('Texto', { exact: true }).fill('#203040')
-  await ui.getByText(/^O texto tem contraste de/).waitFor()
+  await ui.getByText(/^Texto sobre Fundo: contraste/).waitFor()
   await css().fill('isto não é css')
   await ui.getByText('Nenhuma regra de CSS foi reconhecida.').waitFor()
   await button('Bugs').click()
@@ -115,8 +115,33 @@ it('um CSS que esconde tudo tem saída pelo teclado', async () => {
   await vi.waitFor(async () => expect(await ui.locator('.sidebar').isVisible()).toBe(true))
   await vi.waitFor(async () => expect(await background()).toBe(GRAPHITE))
   expect((await api<{ themes: unknown[] }>('getSettings')).themes).toEqual(themes)
+  // O que foi escrito continua no editor, e a próxima mudança volta a aparecer.
+  await ui.getByText(/^A prévia parou/).waitFor()
+  await css().fill(':root { --bg: #010203 }')
+  await vi.waitFor(async () => expect(await background()).toBe('rgb(1, 2, 3)'))
   await button('Cancelar').click()
   await ui.locator('dialog[open]').getByRole('button', { name: 'Sair sem salvar' }).click()
+})
+
+it('se a gravação falha, o editor continua aberto com o motivo, e o foco volta a quem o abriu', async () => {
+  const focused = () => ui.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim())
+  await button('Editar Do time').click()
+  await vi.waitFor(async () => expect(await ui.getByLabel('Nome do tema').evaluate((field) => field === document.activeElement)).toBe(true))
+  await ui.getByLabel('Nome do tema').fill('Do time 2')
+  await sentinel.app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, unknown> })._invokeHandlers
+    const name = [...handlers.keys()].find((key) => /setSettings$/.test(key))!
+    const kept = handlers.get(name)
+    handlers.set(name, () => {
+      handlers.set(name, kept)
+      throw new Error('Disco cheio.')
+    })
+  })
+  await button('Salvar tema').click()
+  await ui.getByRole('alert').getByText(/Disco cheio/).waitFor()
+  await ui.getByLabel('Nome do tema').fill('Do time')
+  await button('Cancelar').click()
+  await vi.waitFor(async () => expect(await focused()).toBe('Editar Do time'))
 })
 
 it('excluir o tema em uso volta ao padrão de que ele partiu, e o site testado não muda com o tema', async () => {

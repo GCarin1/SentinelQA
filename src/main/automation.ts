@@ -141,6 +141,9 @@ export interface IdeAgent {
 
 const abortMessage = (signal: AbortSignal): string => (signal.reason as Error).message
 
+/** O teste não pode começar: falta um dado, um fluxo ou o ambiente. */
+class NotReady extends Error {}
+
 /** Coordena agentes e testes. Os navegadores externos rodam em paralelo; o embutido atende um por vez. */
 export class Automation {
   private sessions: Session[] = []
@@ -298,10 +301,19 @@ export class Automation {
     this.checkFree()
     const saved = this.store.test(id)
     const { testBrowser, testWindow, testLogin, testProfile, environments, environment, data } = this.store.settings()
-    // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
-    const open = expandSteps(saved.steps, this.store.methods())
-    const test = { ...saved, steps: inEnvironment(open.steps, environments, environment) }
-    const rounds = resolveSteps(test, environments, environment, data)
+    const prepare = () => {
+      // Os métodos abrem aqui: daqui em diante o motor só vê passos simples.
+      const open = expandSteps(saved.steps, this.store.methods())
+      const test = { ...saved, steps: inEnvironment(open.steps, environments, environment) }
+      return { open, test, rounds: resolveSteps(test, environments, environment, data) }
+    }
+    let ready: ReturnType<typeof prepare>
+    try {
+      ready = prepare()
+    } catch (error) {
+      throw new NotReady((error as Error).message)
+    }
+    const { open, test, rounds } = ready
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
@@ -334,7 +346,9 @@ export class Automation {
   /** Executa vários testes. Navegador ausente ou interrupção do usuário param o que resta da fila. */
   async runTests(tests: Pick<TestCase, 'id'>[]): Promise<BatchResult> {
     if (this.batch) throw new Error('Já existe uma execução em grupo. Espere terminar.')
-    const result: BatchResult = { passed: 0, failed: [] }
+    const failedIds: number[] = []
+    const result: BatchResult = { passed: 0, failed: [], failedIds }
+    const block = (name: string, reason: string) => (result.blocked ??= []).push({ name, reason })
     const kept = new Set(this.store.tests().map(({ id }) => id))
     const ids = tests.map(({ id }) => id)
     // O celular é um só e atende um teste por vez, ao lado dos navegadores.
@@ -352,7 +366,9 @@ export class Automation {
     const work = async (queue: number[]) => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
         // Pode ter sido excluído ou iniciado à parte enquanto a fila andava.
-        if (this.tests.has(id) || !this.store.tests().some((test) => test.id === id)) {
+        const saved = this.store.tests().find((test) => test.id === id)
+        if (this.tests.has(id) || !saved) {
+          if (saved) block(saved.name, 'Ele já estava em execução.')
           advance(1)
           continue
         }
@@ -360,9 +376,18 @@ export class Automation {
         try {
           const { name, lastRun } = await this.runTest(id)
           if (lastRun?.ok) result.passed++
-          else result.failed.push(name)
+          else {
+            result.failed.push(name)
+            failedIds.push(id)
+          }
           advance(1)
         } catch (error) {
+          // Só este teste não pode rodar: os outros seguem.
+          if (error instanceof NotReady) {
+            block(saved.name, error.message)
+            advance(1)
+            continue
+          }
           if (queue === onPhone && error instanceof PhoneUnavailable) {
             const count = queue.length + 1
             result.skipped = { count, reason: error.message }

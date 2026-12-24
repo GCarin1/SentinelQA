@@ -5,10 +5,11 @@ import { checkSuite, GOAL_LABEL, isSuiteGroup, SUITE_GOALS, suiteOf, testsOfSuit
 import { parseTags } from '../../shared/tags'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
-import { messageOf } from './bridge'
+import { messageOf, sentinel } from './bridge'
 import { Badge } from './ui/Badge'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState } from './ui/EmptyState'
+import { canLeave, useUnsaved } from './unsaved'
 
 interface Props {
   tests: TestCase[]
@@ -33,11 +34,15 @@ interface Form {
 export function SuitesPage({ tests, tags, settings, save, busy, views, run, openTest, notify }: Props) {
   const [form, setForm] = useState<Form | null>(null)
   const { suites, schedule } = settings
+  const before = suites.find(({ id }) => id === form?.id)
+  useUnsaved('a suíte', form !== null && (form.name !== (before?.name ?? '') || form.tags !== (before?.tags.join(', ') ?? '') || form.goal !== (before?.goal ?? 'regressao')))
   const start = () => setForm({ id: '', name: '', goal: 'regressao', tags: '' })
   const submit = async ({ id, name, goal, tags: text }: Form) => {
     try {
       const suite = checkSuite({ id: id || crypto.randomUUID(), name, goal, tags: [text] }, suites)
-      await save({ suites: id ? suites.map((item) => (item.id === id ? suite : item)) : [...suites, suite] })
+      // Grava direto para saber se deu certo: a pasta do projeto pode recusar.
+      await sentinel.setSettings({ suites: id ? suites.map((item) => (item.id === id ? suite : item)) : [...suites, suite] })
+      await save({})
       setForm(null)
     } catch (error) {
       notify({ kind: 'erro', text: messageOf(error) })

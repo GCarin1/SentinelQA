@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { dirname, isAbsolute, join } from 'node:path'
 import { compareContents, keyOf, needsOf, type ItemChange } from '../shared/changes'
 import type { ItemKind, ProjectContent } from '../shared/project'
-import type { TestCase } from '../shared/steps'
+import { secretValues } from '../shared/data'
+import type { Step, TestCase } from '../shared/steps'
 import {
   branchTree,
   githubOf,
@@ -72,6 +73,17 @@ interface Pending {
 }
 
 /** Versões do projeto aberto, com o Git da pessoa. Nada é enviado, apagado ou reescrito sem uma ação dela. */
+/** Um passo de um arquivo do projeto traz uma senha, e não o nome de um dado. */
+function hasTypedSecret(text: string): boolean {
+  try {
+    const { passos } = JSON.parse(text) as { passos: Step[] }
+    return passos.some((step) => secretValues(step).some((value) => value.replace(/<[^<>]+>/g, '').trim()))
+  } catch {
+    // Um arquivo danificado não tem passos que se possam ler.
+    return false
+  }
+}
+
 export class Versions {
   view: VersionsView | null = null
   private git: Git | null = null
@@ -609,7 +621,10 @@ export class Versions {
       const reason = existsSync(path) ? secretFile(file) : null
       if (reason) throw new Error(`${file} ${reason} e não pode entrar em uma versão.`)
       if (!existsSync(path) || !statSync(path).isFile()) continue
-      check(file, textOf(readFileSync(path)), hint)
+      const text = textOf(readFileSync(path))
+      check(file, text, hint)
+      if (/^\.sentinelqa\/(testes|fluxos)\/[^/]+\.json$/.test(file) && hasTypedSecret(text))
+        throw new Error(`${file} tem uma senha escrita em um passo. Salve qualquer teste pelo SentinelQA para o valor ir para o cofre.`)
     }
   }
 

@@ -431,6 +431,14 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
+      },
+      {
+        "id": "0078-correcoes-da-segunda-auditoria",
+        "title": "Correções da segunda auditoria",
+        "path": ".doctrina/changes/0078-correcoes-da-segunda-auditoria",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [

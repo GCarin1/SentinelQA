@@ -276,7 +276,11 @@ async function createWindow(): Promise<void> {
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, openBrowsers, android)
   automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
   const testsOf = (group: string) => {
-    if (!isSuiteGroup(group)) return store.tests().filter((test) => inGroup(test, group))
+    if (!isSuiteGroup(group)) {
+      const tests = store.tests().filter((test) => inGroup(test, group))
+      if (group && !tests.length) throw new Error('Nenhum teste tem mais a funcionalidade ou a etiqueta agendada. Escolha outra em Testes > Como executar.')
+      return tests
+    }
     const suite = suiteOf(group, store.settings().suites)
     if (!suite) throw new Error('A suíte agendada não existe mais. Escolha outra em Testes > Como executar.')
     return testsOfSuite(suite, store.tests())
@@ -288,7 +292,7 @@ async function createWindow(): Promise<void> {
     }
     try {
       const result = await automation.runTests(testsOf(feature))
-      report(result.failed.length === 0 && !result.skipped, describeBatch(result))
+      report(result.failed.length === 0 && !result.skipped && !result.blocked, describeBatch(result))
     } catch (error) {
       if (!window.isDestroyed()) report(false, `não terminou. ${(error as Error).message}`)
     }

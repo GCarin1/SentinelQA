@@ -56,7 +56,9 @@ export class Trackers {
       if ((error as Error).name === 'TimeoutError') throw new Error(`O ${name} demorou demais para responder. Confira se o item foi criado antes de repetir.`)
       throw new Error(`Não foi possível conectar a ${siteOrigin(site)}. Confira o endereço e a internet.`)
     }
-    const text = await response.text()
+    const text = await response.text().catch(() => {
+      throw new Error(`A conexão com o ${name} caiu no meio da resposta.${body ? ' Confira se o item foi criado antes de repetir.' : ''}`)
+    })
     let json: Json | null = null
     try {
       json = JSON.parse(text)
@@ -65,12 +67,19 @@ export class Trackers {
     }
     if (response.status === 401) throw new Error(`O ${name} recusou ${id === 'jira' ? 'o e-mail ou o token' : 'a chave'}. Confira em Configurações.`)
     if (!response.ok) {
-      const reasons = [...(json?.['errorMessages'] ?? []), ...Object.values(json?.['errors'] ?? {}), json?.['error']?.message].filter(Boolean)
+      const textsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [])
+      const reasons = [json?.['errorMessages'], json?.['errors'], json?.['error']?.message ?? json?.['error']].flatMap(textsIn)
       const reason = reasons.join(' ').slice(0, 400) || `status ${response.status}`
       throw new Error(`O ${name} não aceitou o pedido: ${reason}${response.status === 403 ? ' Confira as permissões da sua conta.' : ''}`)
     }
     if (json === null || typeof json !== 'object') throw new Error(`O ${name} não respondeu no formato esperado. Confira o endereço do site.`)
     return json
+  }
+
+  /** Uma lista da resposta. Um site que não é o esperado responde outra coisa. */
+  private list(id: TrackerId, value: unknown): Json[] {
+    if (!Array.isArray(value)) throw new Error(`O ${id === 'jira' ? 'Jira' : 'Businessmap'} não respondeu no formato esperado. Confira o endereço do site.`)
+    return value as Json[]
   }
 
   // ---- Jira ----
@@ -81,7 +90,7 @@ export class Trackers {
     const found: ModelOption[] = []
     for (;;) {
       const page = await this.call('jira', `/rest/api/3/project/search?action=create&orderBy=name&maxResults=50&startAt=${found.length}`)
-      const values = page['values'] as Json[]
+      const values = this.list('jira', page['values'])
       found.push(...values.map(({ key, name }) => ({ id: String(key), label: `${name} (${key})` })))
       if (page['isLast'] !== false || !values.length) return found
     }
@@ -89,7 +98,7 @@ export class Trackers {
 
   async jiraTypes(project: string): Promise<ModelOption[]> {
     const page = await this.call('jira', `/rest/api/3/issue/createmeta/${encodeURIComponent(project)}/issuetypes?maxResults=100`)
-    return (page['issueTypes'] as Json[]).filter(({ subtask }) => !subtask).map(({ id, name }) => ({ id: String(id), label: String(name) }))
+    return this.list('jira', page['issueTypes']).filter(({ subtask }) => !subtask).map(({ id, name }) => ({ id: String(id), label: String(name) }))
   }
 
   private async sendToJira(bug: Bug, mask: boolean): Promise<Sent> {
@@ -100,7 +109,8 @@ export class Trackers {
     const issue = await this.call('jira', '/rest/api/3/issue', {
       fields: { project: { key: project }, issuetype: { id: issueType }, summary: title.slice(0, 255), description: toAdf(blocks) },
     })
-    const key = String(issue['key'])
+    if (typeof issue['key'] !== 'string' || !issue['key']) throw new Error('O Jira não informou o número do item. Confira no projeto antes de repetir.')
+    const key = issue['key']
     const link = this.link('jira', key, `${siteOrigin(site)}/browse/${encodeURIComponent(key)}`)
     try {
       const form = new FormData()
@@ -120,7 +130,7 @@ export class Trackers {
 
   async boards(): Promise<ModelOption[]> {
     const { data } = await this.call('businessmap', '/api/v2/boards?is_archived=0')
-    return (data as Json[]).map(({ board_id, name }) => ({ id: String(board_id), label: String(name) }))
+    return this.list('businessmap', data).map(({ board_id, name }) => ({ id: String(board_id), label: String(name) }))
   }
 
   async boardPlaces(board: string): Promise<BoardPlaces> {

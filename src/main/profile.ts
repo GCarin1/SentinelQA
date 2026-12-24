@@ -1,4 +1,4 @@
-import { checkThemes, MAX_THEMES } from '../shared/themes'
+import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
@@ -8,7 +8,7 @@ import { checkSimulation, EFFECTS } from '../shared/simulate'
 import { withoutDocuments } from '../shared/documents'
 import { checkScreen, ELEMENT_STATUS, freeName, relink, type SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
-import { checkSuites, SUITE_GOALS } from '../shared/suites'
+import { checkSuites, foldName, SUITE_GOALS } from '../shared/suites'
 import { parseFolder, parseTags } from '../shared/tags'
 import type { Lesson } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
@@ -194,32 +194,42 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     else store.lessons.save({ file: null, title, content })
     summary.knowledge++
   }
-  // O arquivo não traz senhas: as que já estão neste computador continuam.
-  const saved = (environment: string, datum: string) =>
-    environments.find(({ name }) => name === environment)?.data?.find(({ name, secret }) => secret && name === datum)?.value ?? ''
   const { suites = [], data = [], themes = [], ...settings } = profile.settings
   // Um tema deste computador fica como está. O do arquivo com o mesmo nome entra com outro.
   const myThemes = store.settings().themes
   const allThemes = [...myThemes]
-  for (const item of themes) if (!myThemes.some(({ id }) => id === item.id)) allThemes.push({ ...item, name: freeName(item.name, allThemes.map(({ name }) => name)) })
-  if (allThemes.length > myThemes.length) store.saveSettings({ themes: allThemes.slice(0, MAX_THEMES) })
+  // O escolhido entra primeiro, para o limite não o deixar de fora.
+  const wanted = [...themes].sort((a, b) => Number(b.id === settings.theme) - Number(a.id === settings.theme))
+  for (const item of wanted) {
+    if (allThemes.length < MAX_THEMES && !myThemes.some(({ id }) => id === item.id))
+      allThemes.push({ ...item, name: freeName(item.name.trim(), [...THEMES, ...allThemes].map(({ name }) => name), 60) })
+  }
+  if (allThemes.length > myThemes.length) store.saveSettings({ themes: checkThemes(allThemes) })
+  // O tema escolhido no arquivo pode não ter cabido.
+  if (themes.some(({ id }) => id === settings.theme) && !allThemes.some(({ id }) => id === settings.theme)) delete settings.theme
   // Uma suíte deste computador vale mais que a do arquivo.
   const mine = store.settings().suites
-  const newSuites = suites.filter(({ id, name }) => !mine.some((suite) => suite.id === id || suite.name === name))
+  const newSuites = suites.filter(({ id, name }) => !mine.some((suite) => suite.id === id || foldName(suite.name) === foldName(name)))
   if (newSuites.length) store.saveSettings({ suites: [...mine, ...newSuites] })
   const newData = data.filter(({ name }) => !general.some((item) => item.name === name))
   if (newData.length) store.saveSettings({ data: [...general, ...newData] })
+  if (!settings.environments) return { summary, settings }
+  // Um ambiente deste computador fica como está e recebe só os dados que faltam nele.
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const incoming = settings.environments
+  const merged = environments.map((item) => {
+    const own = item.data ?? []
+    const more = incoming.find(({ name }) => same(name, item.name))?.data ?? []
+    return { ...item, data: [...own, ...more.filter(({ name }) => !own.some((datum) => datum.name === name))] }
+  })
+  const chosen = environments.find(({ name }) => same(name, settings.environment ?? ''))?.name
   return {
     summary,
-    settings: settings.environments
-      ? {
-          ...settings,
-          environments: settings.environments.map((item) => ({
-            ...item,
-            data: (item.data ?? []).map((datum) => (datum.secret && !datum.value ? { ...datum, value: saved(item.name, datum.name) } : datum)),
-          })),
-        }
-      : settings,
+    settings: {
+      ...settings,
+      ...(chosen && { environment: chosen }),
+      environments: [...merged, ...incoming.filter(({ name }) => !environments.some((item) => same(item.name, name)))],
+    },
   }
 }
 

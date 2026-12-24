@@ -687,3 +687,51 @@ it('um caminho que sai da pasta é recusado, e nada fora dela muda', () => {
   expect(readdirSync(parent).sort()).toEqual(['fora.spec.ts', 'projeto'])
   rmSync(parent, { recursive: true, force: true })
 })
+
+const typed = () => `Zq${randomUUID().slice(0, 8)}`
+/** Cada formato com o valor secreto, e o que precisa voltar igual ao rodar. */
+const SHAPES: [string, (value: string) => Partial<Extract<Step, { action: 'requisicao' }>>][] = [
+  ['texto com aspas, barra e quebra de linha', (value) => ({ body: JSON.stringify({ senha: `${value}"x\\y\nz` }) })],
+  ['escape desnecessário', (value) => ({ body: `{"senha": "${value}\\/a\\u00e7"}` })],
+  ['lista de textos e de números', () => ({ body: '{"senhas": ["Zq11aa22bb", "Zq33cc44dd"], "tokens": [918273, 645546]}' })],
+  ['objeto', (value) => ({ body: JSON.stringify({ senha: { tipo: 'fixa', valor: value } }) })],
+  ['JSON dentro de texto', (value) => ({ body: JSON.stringify({ dados: JSON.stringify({ senha: `${value}"x` }) }) })],
+  ['endereço dentro de um JSON', (value) => ({ body: JSON.stringify({ volta: `https://app.test/fim?token=${value}` }) })],
+  ['XML', (value) => ({ body: `<acesso><senha>${value}</senha></acesso>` })],
+  ['formulário com barra', (value) => ({ body: `usuario=ana&senha=${value}\\x` })],
+  ['campo conferido', (value) => ({ fields: [{ path: 'data.token', value }, { path: 'data.nome', value: 'Ana' }] })],
+  ['trecho conferido', (value) => ({ contains: `{"token":"${value}"}` })],
+]
+it.each(SHAPES)('senha em %s fica fora da pasta, e o passo roda igual', (_, shape) => {
+  const value = typed()
+  const step: Step = { action: 'requisicao', method: 'POST', url: `${SITE}/api/entrar`, status: 200, ...shape(value) }
+  const content = sample()
+  content.tests.push(test(randomUUID(), 'Senha no corpo', [{ action: 'abrir', url: `${SITE}/pedidos` }, step], 9))
+  const { dir, values, reopen } = make(content)
+  const all = Object.values(files(dir)).join('\n')
+  for (const part of [value, 'Zq11aa22bb', 'Zq33cc44dd', '918273', '645546']) expect(all).not.toContain(part)
+  const { tests, data } = reopen().read().content
+  const saved = tests.find(({ name }) => name === 'Senha no corpo')!
+  const known = data.map((item) => ({ ...item, value: values.get(secretKey('', item.name)) ?? item.value }))
+  const ran = resolveSteps({ steps: saved.steps as LeafStep[] }, [], '', known)[0]![1]! as typeof step
+  const same = (body = '') => (body.startsWith('{') ? JSON.parse(body) : body)
+  expect({ ...ran, body: same(ran.body) }).toEqual({ ...step, body: same(step.body) })
+  // Salvar de novo o que foi lido não muda nada.
+  const before = files(dir)
+  reopen().update((current) => current)
+  expect(changed(before, files(dir))).toEqual([])
+})
+
+it('com um arquivo de dados danificado, salvar um dado avisa em vez de perder a mudança', () => {
+  const { dir, reopen } = make(sample())
+  const file = join(dir, 'data/dados.json')
+  const before = readFileSync(file, 'utf8')
+  writeFileSync(file, `${before.trimEnd()},\n`)
+  const add = () => reopen().update((all) => ({ ...all, data: [...all.data, { name: 'NOVO', value: 'v', secret: false }] }))
+  expect(add).toThrow('data/dados.json está danificado')
+  // O que não depende dele continua sendo salvo.
+  reopen().update((all) => ({ ...all, tests: all.tests.map((item, index) => (index ? item : { ...item, name: 'Outro nome' })) }))
+  writeFileSync(file, before)
+  add()
+  expect(reopen().read().content.data.map(({ name }) => name)).toContain('NOVO')
+})

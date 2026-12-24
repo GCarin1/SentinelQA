@@ -40,7 +40,7 @@ it('executa só a funcionalidade escolhida e diz o que falhou', async () => {
   await button('Testes').click()
   await ui.getByLabel('Funcionalidade').selectOption('Acesso')
   await button('Executar 2 testes').click()
-  await ui.getByText('1 de 2 falharam: Mostra o botão.').waitFor({ timeout: 15_000 })
+  await ui.getByText('1 de 2 falhou: Mostra o botão.').waitFor({ timeout: 15_000 })
   await vi.waitFor(async () => expect([await dots('ok'), await dots('erro')]).toEqual([1, 1]))
   await ui.getByLabel('Funcionalidade').selectOption('')
   expect([await dots('ok'), await dots('erro')]).toEqual([1, 1])

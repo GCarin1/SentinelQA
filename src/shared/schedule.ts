@@ -36,12 +36,21 @@ export interface BatchResult {
   passed: number
   /** Nome dos testes que falharam. */
   failed: string[]
+  /** Os mesmos testes, para achá-los na lista. */
+  failedIds?: number[]
+  /** Testes que nem começaram, como os que usam um dado sem valor. */
+  blocked?: { name: string; reason: string }[]
   /** Testes de aplicativo que não rodaram por falta do celular. */
   skipped?: { count: number; reason: string }
 }
 
-export function describeBatch({ passed, failed, skipped }: BatchResult): string {
+export function describeBatch({ passed, failed, skipped, blocked = [] }: BatchResult): string {
   const total = passed + failed.length
+  const [first] = blocked
+  if (first) {
+    const left = `${blocked.length === 1 ? '1 não começou' : `${blocked.length} não começaram`}: ${first.name}. ${first.reason}`
+    return total || skipped ? `${describeBatch({ passed, failed, ...(skipped && { skipped }) })} ${left}` : left
+  }
   if (skipped) {
     const left = `${skipped.reason} ${skipped.count === 1 ? '1 teste de aplicativo não foi executado' : `${skipped.count} testes de aplicativo não foram executados`}.`
     return total ? `${describeBatch({ passed, failed })} ${left}` : left
@@ -49,5 +58,5 @@ export function describeBatch({ passed, failed, skipped }: BatchResult): string 
   if (total === 0) return 'Nenhum teste para executar.'
   if (failed.length === 0) return total === 1 ? 'O teste passou.' : `Os ${total} testes passaram.`
   const names = failed.slice(0, 3).join('; ') + (failed.length > 3 ? ` e mais ${failed.length - 3}` : '')
-  return `${failed.length} de ${total} falharam: ${names}.`
+  return `${failed.length} de ${total} ${failed.length === 1 ? 'falhou' : 'falharam'}: ${names}.`
 }

@@ -165,3 +165,12 @@ it('uma senha no endereço ou no corpo de um passo de API não sai com o teste',
   expect(withoutSecrets(test, ['chave']).steps).toEqual(named)
   expect(secretColumns({ steps: [{ ...named[0]!, body: '{"password":"<valor>"}' } as Step], examples: { columns: ['valor'], rows: [[second]] } })).toEqual(['valor'])
 })
+
+it('ao exportar, a senha sai também de listas, objetos, JSON em texto e XML', () => {
+  const body = (text: string) => withoutSecrets({ steps: [{ action: 'requisicao', method: 'POST', url: '/api', status: 200, body: text }], examples: null }, ['chave']).steps[0]
+  expect(body('{"senhas": ["um", 22], "item": 3}')).toMatchObject({ body: '{"senhas": ["", ""], "item": 3}' })
+  expect(body('{"senha": {"valor": "um"}, "ok": true}')).toMatchObject({ body: '{"senha": {"valor": ""}, "ok": true}' })
+  expect(body(JSON.stringify({ dados: '{"senha":"um"}' }))).toMatchObject({ body: JSON.stringify({ dados: '{"senha":""}' }) })
+  expect(body('<senha>um</senha><nome>Ana</nome>')).toMatchObject({ body: '<senha></senha><nome>Ana</nome>' })
+  expect(body('{"senha": "<chave>", "pin": <chave>}')).toMatchObject({ body: '{"senha": "<chave>", "pin": <chave>}' })
+})

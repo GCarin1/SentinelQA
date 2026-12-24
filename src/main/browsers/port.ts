@@ -31,7 +31,7 @@ export interface BrowserPort {
   /** Servidores que a página usa: o dela e os das APIs que ela chamou. */
   readonly hosts: Set<string>
   /** Abre o endereço ou lança o motivo da falha. */
-  open(url: string): Promise<void>
+  open(url: string, signal?: AbortSignal): Promise<void>
   evaluate<T>(expression: string): Promise<T>
   click(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>

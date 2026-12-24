@@ -487,7 +487,12 @@ export class ProjectFolder {
   private listOf(file: string): unknown[] {
     const text = this.text(file)
     if (text === null) return []
-    const list: unknown = JSON.parse(text)
+    let list: unknown
+    try {
+      list = JSON.parse(text)
+    } catch {
+      throw new Error('O arquivo não é um JSON válido.')
+    }
     if (!Array.isArray(list)) throw new Error('O conteúdo deveria ser uma lista.')
     return list
   }
@@ -522,7 +527,12 @@ export class ProjectFolder {
     const old = this.structured(state.content, { tests: places, screens: places, methods: places })
     const structured = this.structured(content, files)
     for (const [file, text] of structured) {
-      if (broken.has(file) || (broken.has(DIRS.suite) && file.startsWith(DIRS.suite))) continue
+      if (broken.has(file) || (broken.has(DIRS.suite) && file.startsWith(DIRS.suite))) {
+        if (old.get(file) === text) continue
+        // Continuar perderia a mudança sem aviso.
+        const reason = state.damaged.find((item) => item.file === file || item.file.startsWith(DIRS.suite))?.message
+        throw new Error(`Nada foi salvo: ${broken.has(file) ? file : DIRS.suite} está danificado. Corrija o arquivo e tente de novo.${reason ? ` Motivo: ${reason}` : ''}`)
+      }
       if (old.get(file) !== text || this.text(file) === null) wanted.set(file, text)
     }
 

@@ -110,7 +110,8 @@ export function testStatus({ lastRun }: TestCase, running: boolean): { label: st
   if (!lastRun) return { label: 'Não executado', tone: 'neutro' }
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
-const badBatch = ({ failed, skipped }: BatchResult) => failed.length > 0 || skipped !== undefined
+/** Um teste que não pôde rodar pede atenção, mas não é uma falha do sistema testado. */
+const batchTone = ({ failed, skipped, blocked }: BatchResult): Tone => (failed.length ? 'erro' : skipped || blocked ? 'aviso' : 'ok')
 const TONE: Record<Result, Tone> = { falhou: 'erro', instavel: 'aviso', 'nao-executado': 'neutro', passou: 'ok' }
 export function TestsPage({
   selected,
@@ -153,6 +154,8 @@ export function TestsPage({
   const [search, setSearch] = useState('')
   const [result, setResult] = useState<Result | ''>('')
   const [tag, setTag] = useState('')
+  /** Só estes testes, os que falharam na execução em grupo. */
+  const [only, setOnly] = useState<number[] | null>(null)
   /** O que a barra de seleção está pedindo. */
   const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
   const [newTags, setNewTags] = useState('')
@@ -179,6 +182,7 @@ export function TestsPage({
     setFeature('')
     setResult('')
     setTag('')
+    setOnly(null)
   }
   const all = tests ?? []
   const isApp = (item: TestCase) => isAppTest(item, methods)
@@ -197,7 +201,7 @@ export function TestsPage({
       ),
   )
   const listed = sortTests(
-    matching.filter((item) => !result || matchesResult(item, past(item.id), result)),
+    matching.filter((item) => (!only || only.includes(item.id)) && (!result || matchesResult(item, past(item.id), result))),
     history,
   )
   const folders = foldersOf(all)
@@ -245,7 +249,7 @@ export function TestsPage({
       .then((result) => {
         setGroupResult(result)
         // Com a lista à vista, o resumo dela basta.
-        if (!listShown.current) notify({ kind: badBatch(result) ? 'erro' : 'ok', text: describeBatch(result) })
+        if (!listShown.current) notify({ kind: batchTone(result) === 'ok' ? 'ok' : 'erro', text: describeBatch(result) })
       })
       .catch(fail)
   }
@@ -507,13 +511,13 @@ export function TestsPage({
         )}
         {!batch && groupResult && (
           <div className="row group-result" role="status" aria-label="Resultado da execução em grupo">
-            <StatusIcon tone={badBatch(groupResult) ? 'erro' : 'ok'} />
-            <span>{describeBatch(groupResult)}</span>
+            <StatusIcon tone={batchTone(groupResult)} />
+            <span title={describeBatch(groupResult)}>{describeBatch(groupResult)}</span>
             {groupResult.failed.length > 0 && (
               <button
                 onClick={() => {
                   showAll()
-                  setResult('falhou')
+                  setOnly(groupResult.failedIds ?? [])
                 }}
               >
                 Ver o que falhou
@@ -611,6 +615,11 @@ export function TestsPage({
           </div>
         ) : (
           <>
+            {only && (
+              <button className="run-filter" aria-label="Mostrar todos os testes" onClick={() => setOnly(null)}>
+                <span>Falhas da última execução em grupo</span> <X size={13} aria-hidden />
+              </button>
+            )}
             <Chips
               label="Resultado"
               options={[
@@ -618,7 +627,10 @@ export function TestsPage({
                 ...(Object.keys(RESULTS) as Result[]).map((id) => ({ id, label: RESULTS[id], count: countOf(id) })),
               ]}
               value={result}
-              change={setResult}
+              change={(next) => {
+                setOnly(null)
+                setResult(next)
+              }}
             />
             {broken.length > 0 && (
               <button disabled={busy} onClick={() => run(broken)}>

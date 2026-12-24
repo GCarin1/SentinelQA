@@ -2,11 +2,24 @@ import { Download, FolderOpen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { contrastRatio } from '../../shared/element-style'
 import { freeName } from '../../shared/screens'
-import { checkThemes, presetOf, resolveTheme, setColor, starterCss, SYSTEM_THEME, THEME_COLORS, THEMES, type OwnTheme, type Theme, type ThemeColor } from '../../shared/themes'
+import {
+  checkThemes,
+  colorsOf,
+  presetOf,
+  resolveTheme,
+  setColor,
+  starterCss,
+  SYSTEM_THEME,
+  THEME_COLORS,
+  THEMES,
+  type OwnTheme,
+  type Theme,
+  type ThemeColor,
+} from '../../shared/themes'
 import type { Settings } from '../../shared/types'
 import type { Notice } from './App'
-import { messageOf } from './bridge'
-import { previewTheme, ruleCount, shownColor } from './theme'
+import { messageOf, sentinel } from './bridge'
+import { previewTheme, ruleCount, shownColor, whenPaused } from './theme'
 import { confirmAction } from './ui/Dialog'
 import { canLeave, setUnsaved } from './unsaved'
 
@@ -18,13 +31,25 @@ interface Props {
 
 /** Pares que precisam ser lidos: o que se escreve, sobre o quê e o contraste mínimo. */
 const PAIRS: [string, ThemeColor, ThemeColor][] = [
-  ['O texto', 'text', 'bg'],
-  ['O texto secundário', 'muted', 'panel'],
-  ['O destaque', 'accent', 'bg'],
-  ['O texto sobre o destaque', 'accent-ink', 'accent'],
-  ['A cor de Falhou', 'error', 'panel'],
+  ['Texto sobre Fundo', 'text', 'bg'],
+  ['Texto sobre Painéis', 'text', 'panel'],
+  ['Texto sobre Botões', 'text', 'raised'],
+  ['Texto sobre Menus', 'text', 'float'],
+  ['Texto secundário sobre Fundo', 'muted', 'bg'],
+  ['Texto secundário sobre Painéis', 'muted', 'panel'],
+  ['Destaque sobre Fundo', 'accent', 'bg'],
+  ['Texto sobre o Destaque', 'accent-ink', 'accent'],
+  ['Passou sobre Painéis', 'ok', 'panel'],
+  ['Atenção sobre Painéis', 'warning', 'panel'],
+  ['Falhou sobre Painéis', 'error', 'panel'],
 ]
-const hex = (name: ThemeColor) => `#${shownColor(name).slice(0, 3).map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`
+/** Com um tema todo ilegível, os primeiros avisos bastam. */
+const MAX_WARNINGS = 4
+const hex = (name: ThemeColor) =>
+  `#${shownColor(name)
+    .slice(0, 3)
+    .map((part) => Math.round(part).toString(16).padStart(2, '0'))
+    .join('')}`
 const values = () => Object.fromEntries(THEME_COLORS.map(({ name }) => [name, hex(name)])) as Record<ThemeColor, string>
 
 /** Miniatura da janela nas cores do tema. */
@@ -60,27 +85,58 @@ export function ThemeSettings({ settings, save, notify }: Props) {
   const changed = editing !== null && (!saved || saved.name !== editing.name || saved.css !== editing.css)
   const file = useRef<HTMLInputElement>(null)
   const form = useRef<HTMLFormElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
+  /** Quem abriu o editor, para o foco voltar a ele. */
+  const opener = useRef<string | null>(null)
+  /** Ctrl+Alt+0 parou a prévia. A próxima mudança a mostra de novo. */
+  const [paused, setPaused] = useState(false)
+  const change = (patch: Partial<OwnTheme>) => {
+    setPaused(false)
+    setEditing((now) => now && { ...now, ...patch })
+  }
 
   useEffect(() => {
-    previewTheme(editing)
+    previewTheme(paused ? null : editing)
     if (!editing) return setShown(null)
+    if (paused) return
     setShown(values())
+    const weak = PAIRS.flatMap(([label, front, back]) => {
+      const ratio = contrastRatio(shownColor(front), shownColor(back))
+      return ratio < 4.5 ? [`${label}: contraste ${ratio.toFixed(1).replace('.', ',')}. O recomendado é 4,5.`] : []
+    })
     setWarnings([
       ...(editing.css.replace(/\/\*[\s\S]*?\*\//g, '').trim() && !ruleCount() ? ['Nenhuma regra de CSS foi reconhecida.'] : []),
-      ...PAIRS.flatMap(([label, front, back]) => {
-        const ratio = contrastRatio(shownColor(front), shownColor(back))
-        return ratio < 4.5 ? [`${label} tem contraste de ${ratio.toFixed(1).replace('.', ',')} para 1. O recomendado é 4,5.`] : []
-      }),
+      ...weak.slice(0, MAX_WARNINGS),
+      ...(weak.length > MAX_WARNINGS
+        ? [`Mais ${weak.length - MAX_WARNINGS} ${weak.length - MAX_WARNINGS === 1 ? 'par' : 'pares'} com pouco contraste.`]
+        : []),
     ])
-  }, [editing])
+  }, [editing, paused])
+  useEffect(() => {
+    whenPaused(() => setPaused(true))
+    return () => whenPaused(() => {})
+  }, [])
   useEffect(() => () => previewTheme(null), [])
   useEffect(() => setUnsaved(changed ? 'o tema' : null), [changed])
   useEffect(() => () => setUnsaved(null), [])
-  useEffect(() => void form.current?.scrollIntoView({ block: 'nearest' }), [editing?.id])
+  useEffect(() => {
+    if (editing) {
+      opener.current = saved ? editing.id : ''
+      void form.current?.scrollIntoView({ block: 'nearest' })
+      nameField.current?.focus({ preventScroll: true })
+    } else if (opener.current !== null) {
+      // Um tema novo, depois de salvo, já está na lista.
+      const button =
+        document.querySelector<HTMLElement>(`[data-edit="${opener.current}"]`) ?? document.querySelector<HTMLElement>('[data-edit=""]')
+      opener.current = null
+      button?.focus()
+    }
+  }, [editing?.id])
 
   const edit = async (next: OwnTheme | null) => {
     if (!(await canLeave())) return
     setProblem('')
+    setPaused(false)
     setEditing(next)
   }
   const choose = (id: string) =>
@@ -91,7 +147,15 @@ export function ThemeSettings({ settings, save, notify }: Props) {
     })
   const create = () => {
     const { preset, css } = resolveTheme(theme, themes, matchMedia('(prefers-color-scheme: dark)').matches)
-    void edit({ id: crypto.randomUUID(), name: freeName('Meu tema', themes.map(({ name }) => name)), base: preset.id, css: css || starterCss(preset) })
+    void edit({
+      id: crypto.randomUUID(),
+      name: freeName(
+        'Meu tema',
+        themes.map(({ name }) => name),
+      ),
+      base: preset.id,
+      css: css || starterCss(preset),
+    })
   }
   const store = async () => {
     if (!editing || saving) return
@@ -102,13 +166,28 @@ export function ThemeSettings({ settings, save, notify }: Props) {
       return setProblem(messageOf(error))
     }
     setSaving(true)
-    await save({ themes: next, theme: editing.id })
-    setSaving(false)
-    setEditing(null)
-    notify({ kind: 'ok', text: 'Tema salvo.' })
+    try {
+      // Grava direto para saber se deu certo antes de fechar o editor.
+      await sentinel.setSettings({ themes: next, theme: editing.id })
+      await save({})
+      setProblem('')
+      setEditing(null)
+      notify({ kind: 'ok', text: 'Tema salvo.' })
+    } catch (error) {
+      setProblem(messageOf(error))
+    } finally {
+      setSaving(false)
+    }
   }
   const remove = async (item: OwnTheme) => {
-    if (!(await confirmAction({ title: `Excluir o tema ${item.name}?`, text: 'O CSS dele será apagado deste computador.', action: 'Excluir' }))) return
+    if (
+      !(await confirmAction({
+        title: `Excluir o tema ${item.name}?`,
+        text: 'O CSS dele será apagado deste computador.',
+        action: 'Excluir',
+      }))
+    )
+      return
     if (editing?.id === item.id) setEditing(null)
     await save({ themes: themes.filter(({ id }) => id !== item.id), ...(theme === item.id && { theme: item.base }) })
   }
@@ -141,37 +220,48 @@ export function ThemeSettings({ settings, save, notify }: Props) {
     <section className="wide">
       <h2>Aparência</h2>
       <p className="hint">Muda as cores do SentinelQA. O site testado e as capturas continuam como são.</p>
-      <div className="themes" role="radiogroup" aria-label="Tema">
-        {option(SYSTEM_THEME, 'Como o computador', 'Grafite ou Claro', [presetOf('grafite').colors, presetOf('claro').colors])}
-        {THEMES.map(({ id, name, light, colors }) => option(id, name, light ? 'Claro' : 'Escuro', [colors]))}
+      <div className="theme-choice" role="radiogroup" aria-label="Tema">
+        <div className="themes">
+          {option(SYSTEM_THEME, 'Como o computador', 'Grafite ou Claro', [presetOf('grafite').colors, presetOf('claro').colors])}
+          {THEMES.map(({ id, name, light, colors }) =>
+            option(id, name, id === 'claro' ? 'Fundo branco' : light ? 'Claro' : 'Escuro', [colors]),
+          )}
+        </div>
+        <div className="row">
+          <h3>Seus temas</h3>
+          <button data-edit="" onClick={create} disabled={editing !== null && !saved}>
+            <Plus size={14} aria-hidden /> Criar tema
+          </button>
+        </div>
+        {themes.length === 0 && !editing && (
+          <p className="hint">
+            Crie um tema a partir do que está em uso. Mude as cores pela lista ou escreva CSS, e o resultado aparece na hora.
+          </p>
+        )}
+        {themes.length > 0 && (
+          <ul className="own-themes">
+            {themes.map((item) => (
+              <li
+                key={item.id}
+                className={theme === item.id ? 'chosen' : undefined}
+                aria-current={editing?.id === item.id ? 'true' : undefined}
+              >
+                <Sample colors={colorsOf(item)} />
+                <label className="check">
+                  <input type="radio" name="tema" checked={theme === item.id} onChange={() => choose(item.id)} />
+                  {item.name}
+                </label>
+                <button data-edit={item.id} onClick={() => void edit(item)} aria-label={`Editar ${item.name}`}>
+                  <Pencil size={14} aria-hidden /> Editar
+                </button>
+                <button className="icon" onClick={() => void remove(item)} aria-label={`Excluir ${item.name}`} title="Excluir">
+                  <Trash2 size={15} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <div className="row">
-        <h3>Seus temas</h3>
-        <button onClick={create} disabled={editing !== null && !saved}>
-          <Plus size={14} aria-hidden /> Criar tema
-        </button>
-      </div>
-      {themes.length === 0 && !editing && (
-        <p className="hint">Crie um tema a partir do que está em uso. Mude as cores pela lista ou escreva CSS, e o resultado aparece na hora.</p>
-      )}
-      {themes.length > 0 && (
-        <ul className="own-themes">
-          {themes.map((item) => (
-            <li key={item.id} className={theme === item.id ? 'chosen' : undefined}>
-              <label className="check">
-                <input type="radio" name="tema" checked={theme === item.id} onChange={() => choose(item.id)} />
-                {item.name}
-              </label>
-              <button onClick={() => void edit(item)} aria-label={`Editar ${item.name}`}>
-                <Pencil size={14} aria-hidden /> Editar
-              </button>
-              <button className="icon" onClick={() => void remove(item)} aria-label={`Excluir ${item.name}`} title="Excluir">
-                <Trash2 size={15} aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {editing && (
         <form
           ref={form}
@@ -182,10 +272,23 @@ export function ThemeSettings({ settings, save, notify }: Props) {
             void store()
           }}
         >
+          <h3>{saved ? `Editar ${saved.name}` : 'Novo tema'}</h3>
           <label>
             Nome do tema
-            <input value={editing.name} maxLength={60} onChange={({ target }) => setEditing({ ...editing, name: target.value })} />
+            <input ref={nameField} value={editing.name} maxLength={60} onChange={({ target }) => change({ name: target.value })} />
           </label>
+          <p className="hint">
+            {paused
+              ? 'A prévia parou. Mude o CSS ou uma cor para vê-la de novo.'
+              : 'Se a tela ficar ilegível, Ctrl+Alt+0 volta ao Grafite sem perder o que você escreveu.'}
+          </p>
+          {warnings.length > 0 && (
+            <ul className="warning-text" role="status">
+              {warnings.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          )}
           <div className="theme-body">
             <fieldset>
               <legend>Cores</legend>
@@ -194,7 +297,7 @@ export function ThemeSettings({ settings, save, notify }: Props) {
                   <input
                     type="color"
                     value={shown?.[name] ?? '#000000'}
-                    onChange={({ target }) => setEditing({ ...editing, css: setColor(editing.css, name, target.value) })}
+                    onChange={({ target }) => change({ css: setColor(editing.css, name, target.value) })}
                   />
                   {label}
                 </label>
@@ -202,16 +305,14 @@ export function ThemeSettings({ settings, save, notify }: Props) {
             </fieldset>
             <label className="theme-css">
               CSS
-              <textarea aria-label="CSS do tema" spellCheck={false} value={editing.css} onChange={({ target }) => setEditing({ ...editing, css: target.value })} />
+              <textarea
+                aria-label="CSS do tema"
+                spellCheck={false}
+                value={editing.css}
+                onChange={({ target }) => change({ css: target.value })}
+              />
             </label>
           </div>
-          {warnings.length > 0 && (
-            <ul className="warning-text" role="status">
-              {warnings.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          )}
           {problem && (
             <p className="error-text" role="alert">
               {problem}
@@ -242,13 +343,13 @@ export function ThemeSettings({ settings, save, notify }: Props) {
                 target.value = ''
                 if (!picked) return
                 if (picked.size > 400_000) return setProblem('O CSS do tema passa de 100 mil caracteres.')
-                void picked.text().then((css) => setEditing((now) => now && { ...now, css }))
+                void picked.text().then((css) => change({ css }))
               }}
             />
           </div>
         </form>
       )}
-      <p className="hint">Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite.</p>
+      {!editing && <p className="hint">Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite.</p>}
     </section>
   )
 }

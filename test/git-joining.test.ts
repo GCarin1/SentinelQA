@@ -251,3 +251,33 @@ for (const [label, change] of Object.entries(incomingRemovals))
     expect(testOf(ana, ID.total)!.tags).toEqual(['a'])
     expect(content(ana).content.tests).toEqual(content(bia).content.tests.map((item) => (item.uid === ID.total ? testOf(ana, ID.total) : item)))
   })
+
+it('suítes e ambientes que só diferem na escrita ficam os dois, e nenhum arquivo é danificado', async () => {
+  const suite = (name: string) => (who: Person) => edit(who, (now) => ({ ...now, suites: [...now.suites, { id: uid(), name, goal: 'fumaca', tags: ['x'] }] }))
+  const place = (name: string, site: string) => (who: Person) => edit(who, (now) => ({ ...now, environments: [...now.environments, { name, site, api: '', data: [] }] }))
+  const { ana, bia } = await team()
+  await diverge(
+    ana,
+    bia,
+    () => (suite('Fumaça  A')(ana), place('Homologação', 'http://a.test')(ana)),
+    () => (suite('Fumaca A')(bia), place('homologação', 'http://b.test')(bia)),
+  )
+  expect(await ana.versions.sync()).not.toBe('conflito')
+  const { damaged, content: { suites, environments } } = content(ana)
+  expect(damaged).toEqual([])
+  expect(suites.filter(({ name }) => /^Fuma/.test(name))).toHaveLength(2)
+  expect(environments.filter(({ name }) => /^homologação/i.test(name))).toHaveLength(2)
+})
+
+it('um teste novo continua na lista quando o fluxo que ele usa ganhou um parâmetro do outro lado', async () => {
+  const { ana, bia } = await team()
+  await diverge(
+    ana,
+    bia,
+    () => addTests(ana, test(uid(), 'Usa o fluxo', [open, { action: 'usar', method: 'Aplicar cupom', values: { codigo: 'Z' } }])),
+    () => edit(bia, (now) => ({ ...now, methods: now.methods.map((item) => ({ ...item, params: ['codigo', 'loja'], steps: [...item.steps, fill('<loja>')] })) })),
+  )
+  await ana.versions.sync()
+  const kept = content(ana).content.tests.find(({ name }) => name === 'Usa o fluxo')
+  expect(kept?.steps[1]).toMatchObject({ values: { codigo: 'Z', loja: '' } })
+})
