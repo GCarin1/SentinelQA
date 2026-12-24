@@ -205,12 +205,20 @@ export class Projects {
     if (!existsSync(path)) throw new Error('A pasta não existe mais.')
     if (!ProjectFolder.isProject(path))
       throw new Error('Esta pasta não é um projeto do SentinelQA. Escolha a pasta que tem .sentinelqa dentro.')
+    const plain = new ProjectFolder(path, { secrets: { get: () => '', set: () => {} }, copies: this.options.copies })
+    plain.recover()
     // A identidade está no arquivo, e os valores secretos são guardados por ela.
-    const id = new ProjectFolder(path, { secrets: { get: () => '', set: () => {} }, copies: this.options.copies }).read().content.id
+    const { id } = plain.read().content
     return new ProjectFolder(path, { secrets: this.options.secrets(id), copies: this.options.copies })
   }
 
   private attach(folder: ProjectFolder): OpenProject {
+    try {
+      // O código gerado por uma versão anterior passa a ser o desta. O que a pessoa alterou à mão continua como está.
+      folder.rebuild(new Set())
+    } catch {
+      // Uma pasta que só pode ser lida, ou com um arquivo danificado, abre assim mesmo.
+    }
     const project = this.store.openProject(folder)
     project.watch(() => this.refresh())
     return project

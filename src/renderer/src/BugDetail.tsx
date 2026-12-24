@@ -49,6 +49,8 @@ interface Props {
   openPage: (url: string, notice: string) => void
   openApp: (bugId: number) => void
   openTest: (id: number) => void
+  /** Abre os destinos dos bugs nas Configurações. */
+  configure: () => void
   createTest: (goal: string, app?: string) => void
   /** Mostra só os bugs da mesma execução. */
   showRun: () => void
@@ -74,6 +76,7 @@ export function BugDetail({
   openPage,
   openApp,
   openTest,
+  configure,
   createTest,
   showRun,
   change,
@@ -89,7 +92,10 @@ export function BugDetail({
   const { missing = [] } = bug
   const { evidence } = bug
   const { app } = evidence
-  const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
+  const fail = (error: unknown) => {
+    const text = messageOf(error)
+    notify({ kind: 'erro', text, ...(/ em Configurações\.$/.test(text) && { action: { label: 'Configurar', run: configure } }) })
+  }
   const send = async (target: TrackerId) => {
     const previous = bug.links.findLast((link) => link.target === target)
     if (previous) {

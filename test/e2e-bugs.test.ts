@@ -227,6 +227,16 @@ it('exclui juntos só os bugs selecionados, depois de uma confirmação com a qu
   expect([1, 2, 3, 4].map((id) => existsSync(join(data, 'evidencias', String(id))))).toEqual([true, true, false, false])
 })
 
+it('sem o Jira configurado, o aviso leva às Configurações', async () => {
+  await ui.getByLabel('Buscar bugs').fill('')
+  await ui.locator('.bug-list button[data-row]').first().click()
+  await sentinel.menu('Exportar', 'Enviar para o Jira')
+  await ui.locator('.toast').getByRole('button', { name: 'Configurar' }).click()
+  await ui.getByRole('group', { name: 'Jira' }).waitFor()
+  await ui.locator('.sidebar').getByRole('button', { name: 'Bugs' }).click()
+  await button('Fechar o detalhe').click()
+})
+
 it('muda o status e exporta de uma vez só os selecionados', async () => {
   await ui.getByLabel('Buscar bugs').fill('')
   await ui.getByLabel('Selecionar o bug 2').click()

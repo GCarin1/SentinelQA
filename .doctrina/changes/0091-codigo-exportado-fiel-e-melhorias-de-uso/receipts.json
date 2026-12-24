@@ -1,0 +1,51 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Código exportado com as conferências do aplicativo",
+      "kind": "run",
+      "command": "npx vitest run test/exported-code.test.ts test/methods.test.ts test/steps.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 5732,
+      "fingerprint": "367e4d6104b3d6768fc23166b1b9889da74692af62a3674ac92ae49972d5c732",
+      "at": "2026-12-24T18:07:34.490Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Gravação interrompida e atualização do código ao abrir",
+      "kind": "run",
+      "command": "npx vitest run test/project-files.test.ts test/project-store.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1490,
+      "fingerprint": "367e4d6104b3d6768fc23166b1b9889da74692af62a3674ac92ae49972d5c732",
+      "at": "2026-12-24T18:07:40.549Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Atalhos de uso nas telas",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1494,
+      "fingerprint": "367e4d6104b3d6768fc23166b1b9889da74692af62a3674ac92ae49972d5c732",
+      "at": "2026-12-24T18:07:42.408Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "src/renderer/src/BugsPage.tsx",
+      "reason": "ligam as telas e a opção vazia",
+      "at": "2026-12-24T18:07:44.265Z"
+    }
+  ]
+}

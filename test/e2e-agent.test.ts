@@ -48,7 +48,7 @@ it('o agente percorre o sistema, relata o defeito e salva o teste', async () => 
 })
 
 it('mostra o teste em Gherkin e o código só quando pedido', async () => {
-  await ui.getByRole('button', { name: 'Abrir o teste salvo' }).click()
+  await ui.getByLabel('Andamento do agente').getByRole('button', { name: 'Abrir o teste' }).click()
   const steps = await ui.locator('.steps').innerText()
   expect(steps).toContain('Funcionalidade: Acesso')
   expect(steps).toContain('Então vejo o texto "Bem-vinda, Gerente"')
@@ -91,8 +91,8 @@ it('falha com motivo quando o seletor muda, e só troca o teste após aprovaçã
 it('exporta .feature e .spec.ts sem a senha', async () => {
   await sentinel.more('Exportar')
   await ui.getByText('Exportado em').waitFor()
-  const files = readdirSync(sentinel.exports).sort()
-  expect(files.map((file) => file.replace(/^.*\d-gerente-entra/, ''))).toEqual(['.feature', '.spec.ts'])
+  const files = readdirSync(sentinel.exports).sort((a, b) => Number(a !== 'pagina.ts') - Number(b !== 'pagina.ts') || (a < b ? -1 : 1))
+  expect(files.map((file) => file.replace(/^.*\d-gerente-entra/, ''))).toEqual(['pagina.ts', '.feature', '.spec.ts'])
   for (const file of files) expect(readFileSync(join(sentinel.exports, file), 'utf8')).not.toContain('s3nh4')
 })
 

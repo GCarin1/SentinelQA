@@ -54,7 +54,6 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
     case 'nao-ver-texto':
     case 'ver-url':
     case 'ver-valor':
-    case 'selecionar':
       // Um texto vazio está em qualquer página: a verificação passaria sempre.
       if (!step.value.trim()) throw fail('informe o texto.')
       return step

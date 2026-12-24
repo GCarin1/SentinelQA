@@ -57,8 +57,8 @@ export function checkExamples({ columns, rows }: Examples, steps: Step[]): Examp
   return { columns: names, rows: rows.map((row) => names.map((_, index) => row[index] ?? '')) }
 }
 
-/** Conferências que passariam sempre com um texto vazio, e a lista em que não há o que escolher. */
-const NEEDS_TEXT = ['ver-texto', 'nao-ver-texto', 'ver-url', 'ver-valor', 'selecionar']
+/** Conferências que passariam sempre com um texto vazio. Em uma lista, o vazio é a opção sem texto. */
+const NEEDS_TEXT = ['ver-texto', 'nao-ver-texto', 'ver-url', 'ver-valor']
 
 /** Recusa uma linha que deixa uma conferência sem texto. */
 export function checkCells(examples: Examples, steps: Step[]): Examples {

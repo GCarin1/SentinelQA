@@ -31,7 +31,7 @@ import { messageOf, sentinel } from './bridge'
 import { dataNames } from '../../shared/data'
 import { useTip } from './shortcuts'
 import { describeBatch, type BatchProgress, type BatchResult } from '../../shared/schedule'
-import { plain } from '../../shared/network'
+import { hasWords } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
 import { isUnstable, passedOnRetry, type PastRun } from '../../shared/history'
 import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../shared/test-list'
@@ -214,9 +214,7 @@ export function TestsPage({
     (item) =>
       (!chosenFeature || item.feature === chosenFeature) &&
       (!chosenTag || item.tags?.includes(chosenTag)) &&
-      plain(`${item.name} ${item.feature} ${item.id} ${item.tags?.join(' ') ?? ''} ${isApp(item) ? 'aplicativo' : ''}`).includes(
-        plain(search.trim()),
-      ),
+      hasWords(`${item.name} ${item.feature} ${item.folder ?? ''} ${item.id} ${item.tags?.join(' ') ?? ''} ${isApp(item) ? 'aplicativo' : ''}`, search),
   )
   const listed = sortTests(
     matching.filter((item) => (!only || only.ids.includes(item.id)) && (!result || matchesResult(item, past(item.id), result))),

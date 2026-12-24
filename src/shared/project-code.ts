@@ -1,6 +1,7 @@
 import type { Environment } from './environments'
 import { openMethods } from './methods'
 import { locatorCode } from './locators'
+import { PAGE_CHECKS } from './page-code'
 import { pathParts } from './response'
 import type { ProjectContent, ProjectMethod, ProjectScreen, ProjectTest } from './project'
 import { startsClean } from './session'
@@ -101,7 +102,7 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
       case 'preencher':
         return [`await ${locator(step)}.fill(${js(step.value)})`]
       case 'selecionar':
-        return [`await ${locator(step)}.selectOption({ label: ${js(step.value)} })`]
+        return [`await ${locator(step)}.selectOption(${js(step.value)})`]
       case 'tecla':
         return browser(`tecla(${js(step.value)})`)
       case 'ver-texto':
@@ -350,12 +351,7 @@ export interface Simulacao {
   segundos?: number
 }
 
-export async function verValor(elemento: Locator, valor: string): Promise<void> {
-  await expect
-    .poll(() => elemento.evaluate((el) => ('value' in el && el.localName !== 'button' ? String(el.value) : (el.textContent ?? '')).replace(/\\s+/g, ' ')))
-    .toContain(valor)
-}
-
+${PAGE_CHECKS}
 /** O navegador ou o próprio sistema marcou o campo como inválido. */
 export async function verRecusado(elemento: Locator): Promise<void> {
   await expect.poll(() => elemento.evaluate((el) => el.matches(':user-invalid, [aria-invalid="true"]'))).toBe(true)
@@ -435,11 +431,11 @@ export class Navegador {
   }
 
   async verTexto(texto: string): Promise<void> {
-    await expect(this.page.locator('body')).toContainText(texto)
+    await base.verTexto(this.page, texto)
   }
 
   async naoVerTexto(texto: string): Promise<void> {
-    await expect(this.page.locator('body')).not.toContainText(texto)
+    await base.naoVerTexto(this.page, texto)
   }
 
   async verEndereco(trecho: string): Promise<void> {
@@ -622,7 +618,7 @@ export default defineConfig({
       null,
       2,
     )}\n`,
-    '.gitignore': 'node_modules/\n.env\n.auth/\ntest-results/\nplaywright-report/\nblob-report/\n',
+    '.gitignore': 'node_modules/\n.env\n.auth/\ntest-results/\nplaywright-report/\nblob-report/\n*.novo\n',
     '.gitattributes': '* text=auto eol=lf\n*.png binary\n',
     'README.md': `# ${oneLine(name)}
 

@@ -42,6 +42,21 @@ it('a busca acha pela palavra do dia a dia, abre a seção e leva ao controle', 
   await nav().getByRole('button', { name: 'Perfil' }).waitFor()
 })
 
+it('a busca também diz onde fica o que não está nas Configurações, e leva até lá', async () => {
+  await search().fill('proxy')
+  await ui.getByText('Proxy e certificados: seguem os deste computador').waitFor()
+  await search().fill('viewport')
+  await ui.getByText('Tamanho da tela do site').waitFor()
+  for (const word of ['headless', 'emulador', 'agendamento']) {
+    await search().fill(word)
+    await ui.getByText('1 resultado', { exact: true }).waitFor({ state: 'attached' })
+  }
+  await search().fill('paralelo')
+  await ui.getByRole('button', { name: /^Testes ao mesmo tempo/ }).click()
+  await ui.getByRole('tab', { name: 'Testes' }).or(ui.getByText('Nenhum teste', { exact: false })).first().waitFor()
+  await button('Configurações').click()
+})
+
 it('na menor janela, a lista de seções rola e a última continua ao alcance', async () => {
   await sentinel.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1024, 640))
   await nav().getByRole('button', { name: 'Sobre' }).click()

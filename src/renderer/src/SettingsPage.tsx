@@ -11,7 +11,9 @@ import {
 } from '../../shared/connectors'
 import type { ConnectorStatus, Settings, UpdateState } from '../../shared/types'
 import { isTestVersion, type UpdateChannel } from '../../shared/version'
-import type { Notice } from './App'
+import type { Notice, Page } from './App'
+import type { TestsTab } from './TestsPage'
+import { hasWords } from '../../shared/network'
 import { messageOf, sentinel } from './bridge'
 import { ContextSettings } from './ContextSettings'
 import { checkConnectors } from './AiSelect'
@@ -100,6 +102,17 @@ const GROUPS: { title: string; sections: { id: SettingsSection; label: string; I
     ],
   },
 ]
+/** O que se escolhe fora daqui. A busca diz onde fica e leva até lá. */
+const ELSEWHERE: { label: string; where: string; words: string; page?: Page; tab?: TestsTab }[] = [
+  { label: 'Testes ao mesmo tempo', where: 'Em Testes, botão Como executar', words: 'paralelo simultâneo execução', page: 'testes', tab: 'testes' },
+  { label: 'Navegador dos testes', where: 'Em Testes, botão Como executar', words: 'chrome edge firefox headless oculto mostrar janela perfil login', page: 'testes', tab: 'testes' },
+  { label: 'Vídeo da falha e rede lenta', where: 'Em Testes, botão Como executar', words: 'gravar 3g offline sem conexão internet', page: 'testes', tab: 'testes' },
+  { label: 'Agendar testes', where: 'Em Testes, acima da lista', words: 'agendamento horário diário automático rotina', page: 'testes', tab: 'testes' },
+  { label: 'Tamanho da tela do site', where: 'No Navegador, acima do site', words: 'viewport responsivo celular largura altura resolução', page: 'navegador' },
+  { label: 'Celular e emulador Android', where: 'Na página Aplicativo', words: 'apk adb dispositivo', page: 'aplicativo' },
+  { label: 'Proxy e certificados', where: 'Seguem os deste computador, sem nada a configurar', words: 'rede empresa vpn ssl https certificado' },
+]
+export const searchElsewhere = (text: string) => (text.trim() ? ELSEWHERE.filter(({ label, where, words }) => hasWords(`${label} ${where} ${words}`, text.trim())) : [])
 const SECTIONS = GROUPS.flatMap(({ sections }) => sections)
 
 /** Opções e seções que têm todas as palavras digitadas, em qualquer ordem. */
@@ -119,6 +132,8 @@ interface Props {
   /** Abre a parte Dados da página Testes. */
   openData: () => void
   openPhone: () => void
+  /** Vai a outra página do aplicativo. */
+  goTo: (page: Page, tab?: TestsTab) => void
   /** Há um teste ou um agente em execução. */
   busy: boolean
   settings: Settings
@@ -131,7 +146,7 @@ interface Props {
 
 export type { SettingsSection }
 
-export function SettingsPage({ start, openData, openPhone, busy, settings, save, reload, update, notify }: Props) {
+export function SettingsPage({ start, openData, openPhone, goTo, busy, settings, save, reload, update, notify }: Props) {
   const tip = useTip()
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
@@ -140,6 +155,8 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const found = searchSettings(query)
+  const elsewhere = searchElsewhere(query)
+  const total = found.length + elsewhere.length
   const results = useRef<HTMLDivElement>(null)
   /** Controle a mostrar depois que a seção abrir. */
   const target = useRef('')
@@ -266,7 +283,7 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
               event.stopPropagation()
               setQuery('')
             }
-            if (event.key === 'ArrowDown' && found.length) {
+            if (event.key === 'ArrowDown' && total) {
               event.preventDefault()
               results.current?.querySelector('button')?.focus()
             }
@@ -277,7 +294,7 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
           <input type="search" {...tip('Buscar', 'buscar')} aria-label="Buscar nas configurações" placeholder="Buscar" value={query} onChange={({ target: field }) => setQuery(field.value)} />
         </div>
         <span className="sr-only" role="status">
-          {query.trim() && (found.length === 1 ? '1 resultado' : `${found.length} resultados`)}
+          {query.trim() && (total === 1 ? '1 resultado' : `${total} resultados`)}
         </span>
         <div className="subnav-list" ref={results}>
           {query.trim() ? (
@@ -288,7 +305,19 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
                   {label !== place && <small>{place}</small>}
                 </button>
               ))}
-              {!found.length && <p className="hint">Nada com "{query.trim()}". Tente outra palavra, como tempo, som ou senha.</p>}
+              {elsewhere.map(({ label, where, page, tab }) =>
+                page ? (
+                  <button key={label} className="found" onClick={() => goTo(page, tab)}>
+                    <span>{label}</span>
+                    <small>{where}</small>
+                  </button>
+                ) : (
+                  <p key={label} className="hint">
+                    {label}: {where.toLowerCase()}.
+                  </p>
+                ),
+              )}
+              {!total && <p className="hint">Nada com "{query.trim()}". Tente outra palavra, como tempo, som ou senha.</p>}
             </>
           ) : (
             GROUPS.map(({ title, sections }) => (

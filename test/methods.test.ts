@@ -161,12 +161,12 @@ it('o código exportado roda e importa os métodos de um arquivo só', async () 
   // Um Playwright de mentira anota o que o código faria.
   const calls: string[] = []
   const locator = (selector: string) => ({ fill: async (text: string) => calls.push(`${selector}=${text}`), click: async () => calls.push(`${selector}!`) })
+  const shown = (not: string) => async (_page: unknown, text: string) => calls.push(`${not}${text}`)
   const page = { goto: async (url: string) => calls.push(url), locator }
-  const check = (not = '') => ({ toContainText: async (text: string) => calls.push(`${not}${text}`) })
-  Object.assign(globalThis, { fakePlaywright: { expect: () => ({ ...check(), not: check('sem ') }), test: (_: string, run: (all: object) => Promise<void>) => (pending = run({ page })) } })
+  Object.assign(globalThis, { fakePlaywright: { verTexto: shown(''), naoVerTexto: shown('sem '), test: (_: string, run: (all: object) => Promise<void>) => (pending = run({ page })) } })
   let pending: Promise<void> | undefined
-  writeFileSync(join(dir, 'falso.ts'), 'export const { expect, test } = (globalThis as any).fakePlaywright\nexport type Page = any\n')
-  for (const file of ['metodos.ts', 'teste-0002-login-6.spec.ts']) writeFileSync(join(dir, file), readFileSync(join(dir, file), 'utf8').replace('@playwright/test', './falso'))
+  writeFileSync(join(dir, 'falso.ts'), 'export const { verTexto, naoVerTexto, test } = (globalThis as any).fakePlaywright\nexport type Page = any\n')
+  for (const file of ['metodos.ts', 'teste-0002-login-6.spec.ts']) writeFileSync(join(dir, file), readFileSync(join(dir, file), 'utf8').replace('@playwright/test', './falso').replace('./pagina', './falso'))
   await import(/* @vite-ignore */ join(dir, 'teste-0002-login-6.spec.ts'))
   await pending
   expect(calls).toEqual(['https://app.test/login', '#usuario=beto', '#senha=', '#entrar!', 'Senha incorreta', 'sem Bem-vinda'])

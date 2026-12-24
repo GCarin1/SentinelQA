@@ -1,4 +1,4 @@
-import { ClipboardCheck, Link2, Search, X } from 'lucide-react'
+import { Bot, ClipboardCheck, Link2, Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { addCovers, coverageOf, suggestTests, withoutCover, type Cover, type RuleState } from '../../shared/coverage'
 import type { KnowledgeDoc } from '../../shared/knowledge'
@@ -23,9 +23,11 @@ interface Props {
   notify: (notice: Notice | null) => void
   openTest: (id: number) => void
   goToKnowledge: () => void
+  /** Leva um pedido pronto para o agente. */
+  askAgent: (goal: string) => void
 }
 
-export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
+export function CoveragePage({ notify, openTest, goToKnowledge, askAgent }: Props) {
   const tip = useTip()
   const [docs, setDocs] = useState<KnowledgeDoc[] | null>(null)
   const [tests, setTests] = useState<TestCase[]>([])
@@ -164,6 +166,11 @@ export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
                     </select>
                   )}
                 </div>
+                {linking !== text && current === 'sem-teste' && (
+                  <button onClick={() => askAgent(`Crie um teste que confira esta regra do documento "${doc.title}":\n${text}`)}>
+                    <Bot size={14} aria-hidden /> Pedir ao agente
+                  </button>
+                )}
                 {linking !== text && linked.length < tests.length && (
                   <button onClick={() => setLinking(text)}>
                     <Link2 size={14} aria-hidden /> Ligar teste

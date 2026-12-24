@@ -38,6 +38,12 @@ export const plain = (text: string): string =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
+/** Todas as palavras procuradas estão no texto, em qualquer ordem. */
+export function hasWords(text: string, search: string): boolean {
+  const all = plain(text)
+  return plain(search).split(/\s+/).every((word) => all.includes(word))
+}
+
 export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).host : '')
 
 export function matchesFilter(entry: NetworkEntry, filter: NetworkFilter, search = ''): boolean {

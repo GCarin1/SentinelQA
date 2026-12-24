@@ -125,6 +125,9 @@ it('mostra as regras sem teste e liga um teste a uma delas', async () => {
   await ui.getByRole('button', { name: /^Passou/ }).click()
   await button('Lista os pedidos do cliente').click()
   await ui.locator('.covers', { hasText: 'Regras conferidas' }).waitFor()
+  await button('Cobertura').click()
+  await ui.locator('.rules > li', { hasText: 'Sem teste' }).getByRole('button', { name: 'Pedir ao agente' }).click()
+  await expect.poll(() => ui.getByLabel('Pedido ao agente').inputValue()).toMatch(/^Crie um teste que confira esta regra do documento ".+":\n.+/)
   expect(sentinel.errors).toEqual([])
 })
 

@@ -89,6 +89,8 @@ const firstPage = ({ startPage, lastPage }: Pick<Settings, 'startPage' | 'lastPa
 export interface Notice {
   kind: 'ok' | 'erro'
   text: string
+  /** O que resolve o aviso, a um clique. */
+  action?: { label: string; run: () => void }
 }
 
 export function App() {
@@ -712,6 +714,7 @@ export function App() {
               setOpenTest(id)
               setPage('testes')
             }}
+            configure={() => openSettings('bugs')}
             openApp={(id) => {
               setPage('aplicativo')
               void sentinel.androidReopen(id).then(
@@ -748,6 +751,10 @@ export function App() {
               setOpenTest(id)
               setPage('testes')
             }}
+            askAgent={(text) => {
+              setAgentGoal({ text })
+              setPage('agente')
+            }}
             goToKnowledge={() => {
               setShowDoubts(false)
               setPage('conhecimento')
@@ -773,6 +780,10 @@ export function App() {
             openData={() => {
               setTestsPlace({ ...testsPlace, tab: 'dados' })
               setPage('testes')
+            }}
+            goTo={(next, tab) => {
+              if (tab) setTestsPlace({ ...testsPlace, tab })
+              go(next)
             }}
             openPhone={() => go('aplicativo')}
             busy={testing || debugging || running.length > 0}

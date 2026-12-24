@@ -17,6 +17,16 @@ export function Toast({ notice, close }: { notice: Notice | null; close: () => v
     <div ref={box} className={`toast ${last?.kind ?? ''}`} data-open={notice !== null} role="status">
       {last?.kind === 'erro' ? <CircleAlert size={16} aria-hidden /> : <CircleCheck size={16} aria-hidden />}
       <span>{last?.text}</span>
+      {last?.action && (
+        <button
+          onClick={() => {
+            last.action!.run()
+            close()
+          }}
+        >
+          {last.action.label}
+        </button>
+      )}
       <button className="icon" aria-label="Fechar aviso" onClick={close}>
         <X size={14} />
       </button>

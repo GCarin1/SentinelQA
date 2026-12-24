@@ -1,5 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -167,4 +167,21 @@ it('não troca de projeto com um teste em execução', () => {
   busy = 'Há testes em execução.'
   expect(() => create()).toThrow(busy)
   expect(store.project).toBeNull()
+})
+
+it('abrir um projeto de uma versão anterior atualiza o código gerado e mantém o que foi alterado à mão', () => {
+  add('Entrar')
+  const { dir } = create()
+  projects.close()
+  const common = join(dir, 'pages/navegador.ts')
+  const now = readFileSync(common, 'utf8')
+  // O mesmo arquivo como outra versão o geraria, com a assinatura dela em dia.
+  const [line, ...body] = now.replace('base.verTexto', 'base.textoDeAntes').split('\n')
+  const mark = createHash('sha256').update(body.join('\n')).digest('hex').slice(0, 16)
+  writeFileSync(common, [line!.replace(/[0-9a-f]{16}$/, mark), ...body].join('\n'))
+  const data = join(dir, 'data/dados.ts')
+  writeFileSync(data, `${readFileSync(data, 'utf8')}// meu\n`)
+  projects.open(dir)
+  expect(readFileSync(common, 'utf8')).toBe(now)
+  expect(readFileSync(data, 'utf8')).toMatch(/\/\/ meu\n$/)
 })

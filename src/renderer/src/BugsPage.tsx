@@ -76,6 +76,7 @@ interface Props {
   openPage: (url: string, notice: string) => void
   openApp: (bugId: number) => void
   openTest: (id: number) => void
+  configure: () => void
   createTest: (goal: string, app?: string) => void
   notify: (notice: Notice | null) => void
 }
@@ -95,6 +96,7 @@ export function BugsPage({
   openPage,
   openApp,
   openTest,
+  configure,
   createTest,
   notify,
 }: Props) {
@@ -482,6 +484,7 @@ export function BugsPage({
             openPage={openPage}
             openApp={openApp}
             openTest={(id) => void canLeave().then((yes) => yes && openTest(id))}
+            configure={() => void canLeave().then((yes) => yes && configure())}
             createTest={(goal, app) => void canLeave().then((yes) => yes && createTest(goal, app))}
             showRun={() => {
               setFilter(NO_FILTER)

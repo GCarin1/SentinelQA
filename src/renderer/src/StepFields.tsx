@@ -529,7 +529,7 @@ export function ElementFields({ step, screens, near, names, change }: ElementPro
               </select>
             </label>
           )}
-          {step.action === 'selecionar' && <small>Escreva a opção como ela aparece na lista.</small>}
+          {step.action === 'selecionar' && <small>Escreva a opção como ela aparece na lista. Em branco, escolhe a opção sem texto.</small>}
         </div>
       )}
     </>

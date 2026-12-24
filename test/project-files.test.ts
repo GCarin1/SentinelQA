@@ -735,3 +735,62 @@ it('com um arquivo de dados danificado, salvar um dado avisa em vez de perder a 
   add()
   expect(reopen().read().content.data.map(({ name }) => name)).toContain('NOVO')
 })
+
+/** Deixa a pasta como ficaria se o aplicativo fosse fechado à força no meio da gravação. */
+function interrupted(moment: 'preparando' | 'trocando') {
+  const { dir, folder, reopen } = make()
+  const before = files(dir)
+  folder.update((content) => ({
+    ...edit(content, uid.coupon, (item) => ({ ...item, name: 'Cupom vencido' })),
+    screens: content.screens.map((screen) => (screen.id === 'tela-loja' ? { ...screen, name: 'Vitrine' } : screen)),
+  }))
+  const after = files(dir)
+  const mark = '.0a1b2c3d.novo'
+  const put = (path: string, text: string) => (mkdirSync(dirname(join(dir, path)), { recursive: true }), writeFileSync(join(dir, path), text))
+  const all = changed(before, after)
+  const swap = all.filter((path) => after[path] !== undefined)
+  const gone = all.filter((path) => after[path] === undefined)
+  // A primeira troca já aconteceu; as outras estão prontas ao lado.
+  const done = moment === 'trocando' ? swap.slice(0, 1) : []
+  for (const path of all) {
+    if (done.includes(path)) continue
+    if (before[path] === undefined) rmSync(join(dir, path))
+    else put(path, before[path])
+    if (after[path] !== undefined) put(path + mark, after[path])
+  }
+  if (moment === 'trocando') put('.sentinelqa/gravacao.novo', JSON.stringify({ marca: mark, trocar: swap, apagar: gone }))
+  return { dir, before, after, swap, gone, folder: reopen() }
+}
+
+it('uma gravação interrompida durante a troca é terminada ao abrir o projeto', () => {
+  const { dir, after, swap, gone, folder } = interrupted('trocando')
+  expect(swap.length).toBeGreaterThan(3)
+  expect(gone.length).toBeGreaterThan(1)
+  folder.recover()
+  expect(files(dir)).toEqual(after)
+  expect(folder.read()).toMatchObject({ damaged: [], edited: [] })
+  folder.recover()
+  expect(files(dir)).toEqual(after)
+})
+
+it('uma gravação interrompida antes da troca é descartada, sem tocar no que não é do aplicativo', () => {
+  const { dir, before, folder } = interrupted('preparando')
+  writeFileSync(join(dir, 'capitulo.novo'), 'meu')
+  folder.recover()
+  expect(files(dir)).toEqual({ ...before, 'capitulo.novo': 'meu' })
+})
+
+it('uma gravação pendente que aponta para fora da pasta não mexe em nada', () => {
+  const { dir, folder } = make()
+  const outside = join(dirname(dir), `fora-${randomUUID()}.txt`)
+  writeFileSync(outside, 'fica')
+  writeFileSync(join(dir, '.sentinelqa/gravacao.novo'), JSON.stringify({ marca: '.0a1b2c3d.novo', trocar: [], apagar: [`../${outside.split('/').at(-1)}`] }))
+  expect(() => folder.recover()).toThrow('sai da pasta do projeto')
+  expect(readFileSync(outside, 'utf8')).toBe('fica')
+})
+
+it('gravar não deixa arquivo provisório para trás', () => {
+  const { dir, folder } = make()
+  folder.update((content) => edit(content, uid.coupon, (item) => ({ ...item, name: 'Outro nome' })))
+  expect(Object.keys(files(dir)).filter((path) => path.endsWith('.novo'))).toEqual([])
+})

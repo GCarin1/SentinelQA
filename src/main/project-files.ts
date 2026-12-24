@@ -53,6 +53,9 @@ import { slug } from './exporter'
 /** Versão do formato em `.sentinelqa`. */
 const FORMAT = 1
 const HOME = '.sentinelqa'
+/** O que a gravação em andamento ainda vai trocar ou apagar. Só fica na pasta quando o aplicativo é interrompido no meio. */
+const PENDING_FILE = `${HOME}/gravacao.novo`
+const STAGED = /\.[0-9a-f]{8}\.novo$/
 export const ROOT_FILE = `${HOME}/projeto.json`
 /** Escrita dos testes e metas. Só existe quando alguém escolhe algo, e uma versão anterior do aplicativo o ignora. */
 export const OPTIONS_FILE = `${HOME}/preferencias.json`
@@ -217,6 +220,25 @@ export class ProjectFolder {
 
   read(): ProjectState {
     return this.parse().state
+  }
+
+  /** Termina a gravação que foi interrompida, ou descarta a que nem chegou a começar a troca. */
+  recover(): void {
+    const leftovers = (dir: string): string[] =>
+      readdirSync(dir ? this.path(dir) : this.dir, { withFileTypes: true }).flatMap((item) => {
+        const file = dir ? `${dir}/${item.name}` : item.name
+        if (item.isDirectory()) return /^(\.git|node_modules)$/.test(item.name) ? [] : leftovers(file)
+        return item.isFile() && STAGED.test(item.name) ? [file] : []
+      })
+    const pending = this.path(PENDING_FILE)
+    if (existsSync(pending)) {
+      const { marca, trocar, apagar } = object({ marca: string, trocar: array(string), apagar: array(string) })(JSON.parse(readFileSync(pending, 'utf8')), 'gravação')
+      if (!STAGED.test(marca)) throw new Error(`O arquivo ${PENDING_FILE} está danificado.`)
+      for (const file of trocar) if (existsSync(this.path(file + marca))) renameSync(this.path(file + marca), this.path(file))
+      for (const file of apagar) rmSync(this.path(file), { force: true })
+      rmSync(pending)
+    }
+    for (const file of leftovers('')) rmSync(this.path(file), { force: true })
   }
 
   /** Aplica uma mudança ao que está na pasta agora e grava só os arquivos que ficam diferentes. */
@@ -868,6 +890,7 @@ export class ProjectFolder {
     const ready: { file: string; path: string; next: string | null; before: Buffer | null }[] = []
     const temporary = `.${randomUUID().slice(0, 8)}.novo`
     const undo: (() => void)[] = []
+    const pending = this.path(PENDING_FILE)
     try {
       for (const [file, text] of changes) {
         const path = this.path(file)
@@ -878,11 +901,17 @@ export class ProjectFolder {
         }
         ready.push({ file, path, next: text === null ? null : path + temporary, before })
       }
+      // A partir daqui, uma interrupção é completada na próxima vez que o projeto abrir.
+      mkdirSync(dirname(pending), { recursive: true })
+      const names = (gone: boolean) => ready.filter(({ next }) => (next === null) === gone).map(({ file }) => file)
+      writeFileSync(pending + temporary, json({ marca: temporary, trocar: names(false), apagar: names(true) }))
+      renameSync(pending + temporary, pending)
       for (const { path, next, before } of ready) {
         undo.push(() => (before === null ? rmSync(path, { force: true }) : writeFileSync(path, before)))
         if (next === null) rmSync(path, { force: true })
         else renameSync(next, path)
       }
+      rmSync(pending, { force: true })
     } catch (error) {
       for (const back of undo.reverse()) {
         try {
@@ -892,6 +921,7 @@ export class ProjectFolder {
         }
       }
       for (const { next } of ready) if (next) rmSync(next, { force: true })
+      for (const file of [pending, pending + temporary]) rmSync(file, { force: true })
       for (const file of changes.keys()) rmSync(this.path(file) + temporary, { force: true })
       throw new Error(`O projeto não pôde ser gravado, e nada mudou na pasta. ${error instanceof Error ? error.message : ''}`.trim())
     }

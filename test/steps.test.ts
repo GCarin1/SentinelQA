@@ -34,7 +34,7 @@ Funcionalidade: Loja
     expect(code).toContain(`page.locator("button").filter({ hasText: "D'água" }).first().click()`)
     expect(code).toContain('process.env.SENHA_DE_TESTE')
     expect(code).not.toContain('"abc"')
-    const body = code.replace(/^import.*$/m, '')
+    const body = code.replace(/^import.*$/gm, '')
     expect(() => new Function('test', 'expect', body)).not.toThrow()
   })
   it('retira só o valor da senha', () => {

@@ -6,6 +6,7 @@ import { withoutDocuments } from '../shared/documents'
 import { isAppTest, type Method } from '../shared/methods'
 import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
+import { PAGE_CODE, PAGE_FILE, PAGE_IMPORT } from '../shared/page-code'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { Store } from './store'
@@ -88,9 +89,12 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   writeFileSync(file, toGherkin(safe, testStyle.keywords))
   // Um teste de aplicativo não tem código Playwright.
   if (isAppTest(safe, methods)) return file
-  writeFileSync(join(targetDir, `${name}.spec.ts`), toPlaywright(safe, names, methods))
+  const code = toPlaywright(safe, names, methods)
+  writeFileSync(join(targetDir, `${name}.spec.ts`), code)
   const calls = safe.steps.some(({ action }) => action === 'usar')
-  if (calls) writeGenerated(targetDir, METHODS_FILE, methodsToPlaywright(methods, names))
+  const shared = calls ? methodsToPlaywright(methods, names) : ''
+  if (shared) writeGenerated(targetDir, METHODS_FILE, shared)
+  if ((code + shared).includes(PAGE_IMPORT)) writeGenerated(targetDir, PAGE_FILE, PAGE_CODE)
   // O arquivo dos métodos leva todos, e não só os que este teste chama.
   if (usesAccessibility(safe.steps, methods) || (calls && methods.some(({ steps }) => usesAccessibility(steps, []))))
     writeGenerated(targetDir, ACCESSIBILITY_FILE, ACCESSIBILITY_CODE)

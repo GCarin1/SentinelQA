@@ -21,6 +21,7 @@ import { bugToMarkdown } from '../shared/markdown'
 import { maskEvidence, maskText } from '../shared/mask'
 import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
+import { PAGE_CODE, PAGE_FILE } from '../shared/page-code'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, KEYS, METHODS, METHODS_FILE, methodsToPlaywright, STATES, toGherkin, toPlaywright, type LeafStep, type Step, type Target, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { array, boolean, type Check, damaged, date, map, matching, method, nullable, optional, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
@@ -57,6 +58,7 @@ export function exportProfile(store: Store): Uint8Array {
     const safe = settings.mask ? withoutDocuments({ steps: [] }, methods) : { methods, names: [] }
     files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(safe.methods, [...names, ...safe.names]))
   }
+  if (tests.some((test) => !isAppTest(test, methods))) files[`testes/${PAGE_FILE}`] = strToU8(PAGE_CODE)
   if (tests.some(({ steps }) => usesAccessibility(steps, methods)) || methods.some(({ steps }) => usesAccessibility(steps, [])))
     files[`testes/${ACCESSIBILITY_FILE}`] = strToU8(ACCESSIBILITY_CODE)
   if ([...tests, ...methods].some(({ steps }) => usesSecurity(steps, []))) files[`testes/${SECURITY_FILE}`] = strToU8(GENERATED + SECURITY_CODE)

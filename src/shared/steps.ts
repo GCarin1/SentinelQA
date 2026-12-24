@@ -1,3 +1,4 @@
+import { pageImport } from './page-code'
 import ACCEPTED from './accepted.ts?raw'
 import { IMPACT_OF, wcagTags, type WcagLevel } from './accessibility'
 import type { BrowserId } from './browsers'
@@ -205,7 +206,7 @@ export function describeStep(step: Step): string {
     case 'preencher':
       return `preencho ${quote(step.target.label)} com ${step.secret ? 'a senha de teste' : quote(step.value)}`
     case 'selecionar':
-      return `seleciono ${quote(step.value)} em ${quote(step.target.label)}`
+      return `seleciono ${step.value ? quote(step.value) : 'a opção vazia'} em ${quote(step.target.label)}`
     case 'tecla':
       return `pressiono a tecla ${quote(step.value)}`
     case 'ver-texto':
@@ -356,19 +357,17 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
     case 'preencher':
       return [`await ${locator(step.target, js)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
     case 'selecionar':
-      return [`await ${locator(step.target, js)}.selectOption({ label: ${js(step.value)} })`]
+      return [`await ${locator(step.target, js)}.selectOption(${js(step.value)})`]
     case 'tecla':
       return [`await page.keyboard.press(${js(step.value)})`]
     case 'ver-texto':
-      return [`await expect(page.locator('body')).toContainText(${js(step.value)})`]
+      return [`await verTexto(page, ${js(step.value)})`]
     case 'nao-ver-texto':
-      return [`await expect(page.locator('body')).not.toContainText(${js(step.value)})`]
+      return [`await naoVerTexto(page, ${js(step.value)})`]
     case 'ver-elemento':
       return [`await expect(${locator(step.target, js)}).toBeVisible()`]
-    case 'ver-valor': {
-      const place = locator(step.target, js)
-      return [`await expect.poll(() => ${place}.evaluate((el) => ('value' in el && el.localName !== 'button' ? String(el.value) : el.textContent ?? '').replace(/\\s+/g, ' '))).toContain(${js(step.value)})`]
-    }
+    case 'ver-valor':
+      return [`await verValor(${locator(step.target, js)}, ${js(step.value)})`]
     case 'ver-estado':
       if (step.state !== 'recusado') return [`await expect(${locator(step.target, js)}).${step.state === 'habilitado' ? 'toBeEnabled' : 'toBeDisabled'}()`]
       return [`await expect.poll(() => ${locator(step.target, js)}.evaluate((el) => el.matches(${JSON.stringify(REFUSED)}))).toBe(true)`]
@@ -522,7 +521,7 @@ export async function verAcessibilidade(page: Page, { etiquetas, gravidades, ele
 export const REFUSED = ':user-invalid, [aria-invalid="true"]'
 
 const RESERVED =
-  /^(?:page|expect|test|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+  /^(?:page|expect|test|verTexto|naoVerTexto|verValor|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
 export function identifiers(texts: string[]): Map<string, string> {
@@ -562,11 +561,12 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
       '}',
     ].join('\n')
   })
-  const checks = functions.some((code) => code.includes('expect'))
+  const checks = functions.some((code) => /\bexpect[.(]/.test(code))
   const audits = functions.some((code) => code.includes('await verAcessibilidade('))
   return [
     '// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.',
     `import { ${checks ? 'expect, ' : ''}type Page } from '@playwright/test'`,
+    ...pageImport(functions.join('\n')),
     ...(audits ? [ACCESSIBILITY_IMPORT] : []),
     ...(functions.some((code) => code.includes('await verSeguranca(')) ? [`import { verSeguranca } ${SECURITY_IMPORT}`] : []),
     ...(functions.some((code) => code.includes('await verEvento(')) ? [`import { verEvento } ${TAGS_IMPORT}`] : []),
@@ -584,11 +584,13 @@ export function toPlaywright(test: Scenario, data: string[] = [], methods: Metho
   const checked = test.steps.some(({ action }) => action === 'ver-seguranca')
   const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
   const names = functionNames(methods)
+  const checks = lines.some((line) => /\bexpect[.(]/.test(line))
   const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]
   const tag = test.tags?.length ? `{ tag: ${JSON.stringify(test.tags.map((item) => `@${item}`))} }, ` : ''
   const body = (title: string) => [`test(${title}, ${tag}async ({ page }) => {`, ...(watched ? ['  vigiarSeguranca(page)'] : []), ...(tagged ? ['  vigiarEventos(page)'] : []), ...lines.map((line) => `  ${line}`), '})']
   return [
-    "import { expect, test } from '@playwright/test'",
+    `import { ${checks ? 'expect, ' : ''}test } from '@playwright/test'`,
+    ...pageImport(lines.join('\n')),
     ...(used.length ? [`import { ${used.join(', ')} } from './${METHODS_FILE.replace('.ts', '')}'`] : []),
     ...(test.steps.some(({ action }) => action === 'ver-acessibilidade') ? [ACCESSIBILITY_IMPORT] : []),
     ...(watched ? [`import { ${checked ? 'verSeguranca, ' : ''}vigiarSeguranca } ${SECURITY_IMPORT}`] : []),

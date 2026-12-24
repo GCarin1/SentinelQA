@@ -41,6 +41,7 @@ import { ProfileOption } from './ProfileOption'
 import { SpendPause, SpendProgress, SpendWarnings, StartMoney, useStartMoney } from './AgentSpending'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { PRESETS } from './viewports'
+import { Menu, MenuItem } from './ui/Menu'
 
 const MODES: { id: AgentMode; label: string; hint: string }[] = [
   { id: 'teste', label: 'Criar teste', hint: 'Percorre cada cenário do pedido e salva um teste automatizado para cada um.' },
@@ -625,7 +626,7 @@ function Conversation({
 
   return (
     <>
-      <Progress agent={agent} openBugs={openBugs} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
+      <Progress agent={agent} openBugs={openBugs} openTest={openTest} conclude={() => sentinel.concludeAgent(agent.id).catch(fail)} />
       {agent.paused && <SpendPause key={agent.paused} agent={agent} reload={reload} />}
       {!agent.paused && <SpendWarnings agent={agent} openSettings={openSettings} />}
       {agent.waiting && !agent.paused && (
@@ -737,14 +738,27 @@ function LimitActions({ agent, entry, limit: { times, released }, openLimits, fa
 }
 
 /** Onde o agente está e quanto falta. */
-function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: Props['openBugs']; conclude: () => void }) {
+function Progress({ agent, openBugs, openTest, conclude }: { agent: AgentState; openBugs: Props['openBugs']; openTest: Props['openTest']; conclude: () => void }) {
   const { running, turn, turns, planned, testIds, bugs, concluding } = agent
   const see = !running && bugs > 0 && (
     <button onClick={() => openBugs({ id: agent.run, name: agent.title })}>
       <BugIcon size={13} aria-hidden /> Ver os bugs
     </button>
   )
-  if (turns === null) return see ? <section className="agent-progress">{see}</section> : null
+  const open = running ? null : testIds.length === 1 ? (
+    <button onClick={() => openTest(testIds[0]!)}>
+      <ListChecks size={13} aria-hidden /> Abrir o teste
+    </button>
+  ) : testIds.length > 1 ? (
+    <Menu label="Abrir um teste" icon={<ListChecks size={13} aria-hidden />}>
+      {testIds.map((id) => (
+        <MenuItem key={id} onClick={() => openTest(id)}>
+          Teste {id}
+        </MenuItem>
+      ))}
+    </Menu>
+  ) : null
+  if (turns === null) return see || open ? <section className="agent-progress"><div className="row wrap">{open}{see}</div></section> : null
   const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`
   return (
     <section className="agent-progress" aria-label="Andamento do agente">
@@ -769,6 +783,7 @@ function Progress({ agent, openBugs, conclude }: { agent: AgentState; openBugs: 
             <Flag size={13} aria-hidden /> {concluding ? 'Concluindo' : 'Concluir agora'}
           </button>
         )}
+        {open}
         {see}
       </div>
     </section>
