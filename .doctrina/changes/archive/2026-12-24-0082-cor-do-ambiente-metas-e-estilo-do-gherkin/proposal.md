@@ -1,10 +1,11 @@
-# Change 0080-armazenamento-notificacoes-abertura-e — Armazenamento, notificações, abertura e diagnóstico
+# Change 0082-cor-do-ambiente-metas-e-estilo-do-gherkin — Cor do ambiente, metas e estilo do Gherkin
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
-- **Lane:** chore (signals: limpar)
-- **Affects specs:** perfil
+- **Lane:** product
+- **Affects specs:** testes
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,15 +24,15 @@ reason is the declaration.
 
 ## Why
 
-Ver e limpar o armazenamento, escolher as notificações, o que acontece ao abrir o aplicativo e gerar um diagnóstico sem dados pessoais
+Escolher uma cor por ambiente, as metas de qualidade e o estilo do Gherkin
 
 ## What
 
-- Mostra e limpa o espaço usado, escolhe os avisos do sistema e o que abrir ao iniciar, e gera um diagnóstico sem dados da pessoa.
+- Mostra o ambiente por cor, compara a qualidade com metas e padroniza o idioma, as etiquetas e o nome dos testes.
 
 ## Scope boundaries
 
-- A limpeza só tira vídeos, telas de falha e histórico. Testes, bugs, documentos e o gasto do mês ficam. O diagnóstico é salvo em arquivo e nunca é enviado.
+- As opções ficam no projeto e acompanham a pasta. O idioma só muda as palavras-chave do Gherkin. A cor vem sempre com o nome do ambiente.
 
 ## Verification
 
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=a86708f6,d5fb3b97,97efeb9f,1247f46d,66f45345,324b8b2c,d91e9026,009bcec5,5db83d80,30c1ca2c,94bd7803,d90b5a5b -->

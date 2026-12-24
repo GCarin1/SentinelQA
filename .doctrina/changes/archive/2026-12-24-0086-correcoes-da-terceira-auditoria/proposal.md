@@ -1,10 +1,11 @@
-# Change 0082-cor-do-ambiente-metas-e-estilo-do-gherkin — Cor do ambiente, metas e estilo do Gherkin
+# Change 0086-correcoes-da-terceira-auditoria — Correções da terceira auditoria
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** testes
+- **Affects specs:** modo-agente, testes, base-de-conhecimento
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,15 +24,15 @@ reason is the declaration.
 
 ## Why
 
-Escolher uma cor por ambiente, as metas de qualidade e o estilo do Gherkin
+Corrigir os defeitos encontrados na terceira auditoria
 
 ## What
 
-- Mostra o ambiente por cor, compara a qualidade com metas e padroniza o idioma, as etiquetas e o nome dos testes.
+- Corrige os defeitos que a terceira auditoria provou no agente, na gravação, nos exemplos, na cobertura, na importação de documentos, na depuração, na observabilidade e na atualização.
 
 ## Scope boundaries
 
-- As opções ficam no projeto e acompanham a pasta. O idioma só muda as palavras-chave do Gherkin. A cor vem sempre com o nome do ambiente.
+- O mascaramento de cartão sem espaços e de celular fica na mudança 0084, que depende de aprovação. Arrastar e passar o mouse continuam sem ser gravados: agora há aviso.
 
 ## Verification
 
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/base-de-conhecimento/delta.md=316a3a77,f1e14800,e7c38c12 specs/modo-agente/delta.md=c173dbad,abaa5dd4,7631f3e6,2f01c61f,b132b184,7e4f158d,e7c38c12 specs/testes/delta.md=6fad03b5,64ccf408,49575a9b,71ba5a11,e7c38c12 -->

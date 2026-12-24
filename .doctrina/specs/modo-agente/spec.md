@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.16.0
+**Version:** 0.17.1
 
 ## Purpose
 
@@ -17,6 +17,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 ### Ubiquitous
 
 - O sistema deve oferecer uma aba dedicada ao modo agente.
+- O sistema deve permitir que o usuário defina palavras que o agente não pode acionar e os sites em que ele pode entrar.
 
 ### Event-driven
 
@@ -55,6 +56,13 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - Quando o agente entra no sistema e segue para outro cenário, o sistema deve repetir o login por conta própria e entregar a tela já dentro do sistema.
 - Quando a pessoa pede mais de um agente ou mais de um tamanho de tela, o agente deve abrir os outros, cada um com a sua parte do pedido.
 - Quando um clique é impedido por algo na frente, o sistema deve dizer o que está na frente.
+- Quando o agente ou a IDE tenta acionar um elemento cujo nome tem uma palavra proibida, o sistema deve recusar a ação, conferindo o nome lido na página e o rótulo informado pela IA.
+- Quando o agente chega a um site que não está na lista, o sistema deve voltar, registrar a recusa e não enviar o conteúdo dele à IA.
+- Quando o usuário libera uma ação recusada, o sistema deve permitir só aquela ação, uma vez.
+- Quando o pedido ao agente cita uma palavra proibida, o sistema deve avisar antes de começar.
+- Quando o usuário orienta ou pede para concluir na última rodada, o sistema deve dar mais uma rodada ao agente.
+- Quando o agente já está concluindo, o sistema deve recusar uma nova orientação e informar o motivo.
+- Quando a IDE pede para encerrar com uma orientação ainda não lida, o sistema deve devolver a orientação e manter o navegador aberto.
 
 ### State-driven
 
@@ -82,6 +90,9 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O agente não deve repetir uma ação que já falhou duas vezes com a tela igual, nem seguir sem fim quando não avança; deve parar e dizer o que atrapalhou.
 - O sistema não deve abrir outro agente por algo escrito na página testada ou pela IA sem que a pessoa tenha pedido.
 - O sistema não deve abrir um segundo agente por causa de um clique repetido em Iniciar agente.
+- O sistema não deve liberar uma ação recusada por um texto da página, uma resposta da IA, uma orientação escrita ou um pedido da IDE.
+- O sistema não deve aplicar os limites do agente a um teste salvo executado pelo usuário.
+- O sistema não deve tratar como servidor do pedido um endereço de e-mail, uma frase sem espaço depois do ponto ou o nome de um arquivo.
 
 ## Acceptance criteria
 
@@ -124,6 +135,12 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 37. [verified] O agente preso diz o que está na frente do elemento e para com o motivo — verified by `test/e2e-agent-focus.test.ts`
 38. [verified] O lembrete cabe no teto do pedido, e a página não consegue imitá-lo — verified by `test/focus.test.ts`
 39. [verified] Dois cliques seguidos iniciam um agente só — verified by `test/e2e-audit.test.ts`
+40. [verified] Botão só com ícone, rótulo diferente, Enter, fluxo salvo, link, redirecionamento, nova aba e requisição são barrados — verified by `test/e2e-agent-limits.test.ts`
+41. [verified] Só o botão de liberar libera, e por uma vez — verified by `test/e2e-agent-limits.test.ts`
+42. [verified] Os limites valem no aplicativo Android — verified by `test/e2e-android-limits.test.ts`
+43. [verified] A palavra vale inteira, sem diferenciar maiúsculas e acentos, e o site vale com a porta — verified by `test/agent-limits.test.ts`
+44. [verified] Um endereço sem http ou com barras duplas não leva o agente a outro servidor, e um e-mail no pedido não troca o site em teste — verified by `test/e2e-agent-orders.test.ts`
+45. [verified] Orientação e conclusão na última rodada são atendidas, e um agente interrompido durante a abertura termina — verified by `test/e2e-agent-orders.test.ts`
 
 ## Maturity
 

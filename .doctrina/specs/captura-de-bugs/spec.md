@@ -6,7 +6,7 @@
 **Realizes:** SC1
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.9.0
+**Version:** 0.10.0
 **Risk:** high
 
 ## Purpose
@@ -21,6 +21,8 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema deve permitir que o usuário ative ou desative o mascaramento de dados sensíveis.
 - O sistema deve mostrar o status de cada bug: aberto, corrigido ou validado.
 - O sistema deve mostrar os bugs em uma lista com miniatura da captura ou método e status da API e permitir agrupá-los por execução, página, severidade ou data.
+- O sistema deve permitir que o usuário defina um modelo de relato com a severidade inicial, as seções obrigatórias e o começo do título.
+- O sistema deve permitir que o usuário informe outros nomes de campo a mascarar e mostrar o efeito em um texto de teste antes de salvar.
 
 ### Event-driven
 
@@ -51,11 +53,17 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - Quando o usuário relata um bug a partir de um elemento inspecionado, o sistema deve usar a imagem parada da inspeção e incluir a imagem do elemento, o localizador, a posição e o tamanho.
 - Quando o aplicativo em teste fechou por um erro, o sistema deve incluir no relato o registro desse fechamento.
 - Quando o agente relata um defeito em um aplicativo, o sistema deve criar o bug com a tela, os dados do aparelho e os passos do cenário até ali.
+- Quando um relato novo é aberto, o sistema deve preencher a severidade e o começo do título pelo modelo, sem repetir o que o título já tem.
+- Quando o usuário salva um relato novo sem uma seção obrigatória, o sistema deve recusar, dizer o que falta e manter o que foi escrito.
+- Quando a IA cria um bug sem uma seção obrigatória a pedido do usuário, o sistema deve manter o texto no formulário para ser completado, sem salvar.
+- Quando o agente ou a IDE relata um bug sem uma seção obrigatória, o sistema deve salvar o bug e indicar o que falta.
 
 ### State-driven
 
 - Enquanto o mascaramento está ativo, o sistema deve ocultar senhas, tokens e dados pessoais reconhecidos no texto enviado à IA e no texto exportado.
 - Enquanto o texto do bug é igual ao salvo, o sistema deve manter desativado o botão de salvar alterações.
+- Enquanto o mascaramento está ativo, o sistema deve ocultar também o valor dos campos informados pelo usuário, sem diferenciar maiúsculas, acentos, traços e espaços.
+- Enquanto o mascaramento está ativo, o sistema deve ocultar números de cartão de 13 a 19 dígitos com dígito verificador válido, também sem espaços, e celulares brasileiros com DDD.
 
 ### Unwanted-behavior (must-not)
 
@@ -70,6 +78,8 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 - O sistema não deve guardar no bug a tela, os elementos ou o registro de outro aplicativo do celular.
 - O sistema não deve incluir nos passos nem nos dados técnicos do relato o que foi digitado em um campo de senha do aplicativo.
 - O sistema não deve enviar à IA a captura da tela do celular.
+- O sistema não deve trocar os campos mascarados deste computador ao importar um perfil, só acrescentar os que faltam.
+- O sistema não deve alterar bugs já salvos quando o modelo muda.
 
 ## Acceptance criteria
 
@@ -115,6 +125,11 @@ Transforma o que o QA vê no navegador em um relato de bug completo, para interf
 40. [verified] A área coberta na captura do celular sai opaca no arquivo salvo e na exportação — verified by `test/e2e-app-bug.test.ts`
 41. [verified] O reteste abre o aplicativo sem limpar os dados e avisa quando a versão mudou — verified by `test/e2e-app-bug.test.ts`
 42. [verified] Bugs de navegador continuam com o mesmo texto na exportação e no pedido à IA — verified by `test/app-bug.test.ts`
+43. [verified] O modelo preenche severidade e título, e o relato incompleto é recusado sem perder o texto — verified by `test/e2e-bug-template.test.ts`
+44. [verified] Criar com IA incompleto não salva, e o bug do agente e da IDE é salvo com a indicação do que falta — verified by `test/e2e-bug-template.test.ts`
+45. [verified] Os campos informados são cobertos em JSON, formulário, XML, endereço, cabeçalho e texto livre, no pedido à IA, na exportação e na ponte da IDE — verified by `test/mask-fields.test.ts`
+46. [verified] Cartão sem espaços e celular com DDD são cobertos, e um número de pedido com o mesmo tamanho continua legível — verified by `test/mask-fields.test.ts`
+47. [verified] O texto de teste usa a mesma função do envio, e importar um perfil só acrescenta campos — verified by `test/mask-fields.test.ts`
 
 ## Maturity
 

@@ -1,10 +1,11 @@
-# Change 0079-espera-repeticao-e-rede-nos-testes — Espera, repetição e rede nos testes
+# Change 0083-limites-do-que-o-agente-pode-fazer — Limites do que o agente pode fazer
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
-- **Lane:** product
-- **Affects specs:** testes
+- **Lane:** product (confident; signals: definir, opens with "definir")
+- **Affects specs:** modo-agente
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,15 +24,15 @@ reason is the declaration.
 
 ## Why
 
-Configurar o tempo de espera dos testes no geral e por ambiente, repetir um teste antes de dá-lo como falho e simular condições de rede
+Definir o que o agente não pode fazer e em que sites ele pode entrar
 
 ## What
 
-- Permite escolher o tempo de espera, repetir um teste antes de dar falha e simular uma rede lenta ou sem conexão, e mostra essas escolhas no resultado.
+- Permite definir palavras que o agente não pode acionar e os sites em que ele pode entrar, com liberação de uma ação por vez pela pessoa.
 
 ## Scope boundaries
 
-- Valem para testes, grupos e agendamentos. A repetição guarda uma execução só, com a primeira falha. A rede não é aplicada em testes de aplicativo.
+- Vale para o agente e para a IDE, no navegador e no aplicativo Android. Testes salvos executados pela pessoa não são limitados. Fora: caixas de marcar e de opção, texto em canvas, componentes fechados e sites dentro de aplicativos.
 
 ## Verification
 
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/modo-agente/delta.md=9cd816bd,eee3bc6d,942872be,a6cfcb7f,03cdcb0f,e61889c1,02f87886,a63e6feb,463939c0,537b32d5,a2addfab,d90b5a5b -->

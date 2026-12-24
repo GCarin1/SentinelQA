@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.7.0
+**Version:** 0.9.0
 
 ## Purpose
 
@@ -18,6 +18,12 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 
 - O sistema deve salvar o perfil do usuário localmente, sem exigir conta.
 - O arquivo de perfil deve levar também as especificações e os bugs com as capturas.
+- O sistema deve mostrar o espaço usado por vídeos, telas de falha e histórico e permitir que o usuário apague cada um.
+- O sistema deve permitir que o usuário escolha quais avisos do sistema recebe, com ou sem som.
+- O sistema deve permitir que o usuário escolha a página inicial, se o último projeto reabre e se o aplicativo abre com o computador.
+- O sistema deve mostrar o texto exato do diagnóstico antes de salvá-lo em um arquivo.
+- O sistema deve permitir que o usuário escolha o tamanho do texto e a densidade das listas.
+- O sistema deve permitir que o usuário veja e troque as teclas de atalho e volte às de fábrica.
 
 ### Event-driven
 
@@ -30,6 +36,10 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando o usuário edita um tema próprio, o sistema deve mostrar o resultado antes de salvar e avisar sobre texto com pouco contraste.
 - Quando o usuário usa Ctrl+Alt+0, o sistema deve voltar ao tema Grafite, mesmo com a tela escondida por um CSS.
 - Quando um perfil é importado, o sistema deve manter os ambientes deste computador e acrescentar só os que faltam.
+- Quando o usuário liga a limpeza automática, o sistema deve dizer o que será apagado e pedir confirmação.
+- Quando o usuário clica em um aviso, o sistema deve abrir o que ele cita sem descartar o que não foi salvo.
+- Quando a janela não comporta o tamanho de texto escolhido, o sistema deve usar o maior que cabe.
+- Quando o usuário escolhe uma tecla que já está em uso, o sistema deve dizer por quem e pedir confirmação antes de trocar.
 
 ### State-driven
 
@@ -41,6 +51,11 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - O sistema não deve gravar nada de um arquivo danificado ou fora do formato.
 - O sistema não deve trocar o servidor de IA a partir de um arquivo de perfil.
 - O sistema não deve buscar na internet nada que o CSS de um tema peça, nem mudar as cores do site testado.
+- O sistema não deve apagar arquivos fora da pasta de falhas dele, também quando ela foi trocada por um atalho.
+- O sistema não deve incluir no diagnóstico nomes, endereços, textos ou caminhos da pessoa, nem enviá-lo a um servidor.
+- O sistema não deve mostrar em um aviso o que a IA escreveu nem um dado sensível.
+- O sistema não deve aceitar como atalho uma tecla reservada ao sistema ou à escrita.
+- O sistema não deve mudar o tamanho do site testado nem gravar um atalho do aplicativo como passo.
 
 ## Acceptance criteria
 
@@ -58,6 +73,14 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 12. [verified] Um CSS que esconde tudo tem saída pelo teclado — verified by `test/e2e-themes.test.ts`
 13. [verified] Os temas próprios vão no arquivo de perfil e somam aos do destino — verified by `test/profile.test.ts`
 14. [verified] Os ambientes daqui ficam e recebem só os dados que faltam — verified by `test/profile.test.ts`
+15. [verified] A limpeza só tira o que promete, respeita o prazo e mantém o gasto do mês — verified by `test/storage.test.ts`
+16. [verified] O teste limpo diz o que houve, e cancelar o prazo não apaga nada — verified by `test/e2e-aplicativo.test.ts`
+17. [verified] Cada opção desliga o seu aviso, e nenhum mostra dado sensível — verified by `test/notices.test.ts`
+18. [verified] O aplicativo abre na página escolhida, e o projeto só reabre quando está marcado — verified by `test/e2e-aplicativo.test.ts`
+19. [verified] Nada do que a pessoa escreveu chega ao diagnóstico, e a tela mostra o texto que é salvo — verified by `test/diagnostic.test.ts`
+20. [verified] O site fica no lugar e no tamanho dele em cada tamanho de texto, e o clique acerta — verified by `test/e2e-comfort.test.ts`
+21. [verified] Trocar uma tecla recusa a reservada, avisa do conflito, vale na hora e volta ao padrão — verified by `test/e2e-comfort.test.ts`
+22. [verified] Uma tecla inválida, repetida ou de uma ação que não existe é ignorada — verified by `test/shortcuts.test.ts`
 
 ## Maturity
 

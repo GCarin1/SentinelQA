@@ -1,0 +1,116 @@
+{
+  "change": "0079-espera-repeticao-e-rede-nos-testes",
+  "title": "Espera, repetição e rede nos testes",
+  "lane": "product",
+  "why": "Configurar o tempo de espera dos testes no geral e por ambiente, repetir um teste antes de dá-lo como falho e simular condições de rede",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "O sistema deve permitir que o usuário defina o tempo de espera dos passos, com um valor próprio por ambiente que vale mais que o geral."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema deve permitir que o usuário escolha a rede do navegador entre normal, lenta e sem conexão, no teste e no navegador embutido."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste falha e a repetição está ligada, o sistema deve executá-lo de novo até o limite escolhido, guardar uma execução só e manter a primeira falha."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando um teste passa só na repetição, o sistema deve contá-lo como aprovado e indicar que ele é instável."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve repetir um teste quando falta algo que só a pessoa resolve, nem depois que a pessoa interrompe."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve deixar a rede escolhida para um teste valendo no navegador depois que ele termina ou é interrompido."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "A espera do ambiente vale mais que a geral, e a página que não abre diz o prazo",
+      "proof": "test/e2e-execution.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "A repetição guarda uma execução e a primeira falha, e não repete o que só a pessoa resolve",
+      "proof": "test/execution.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "A rede muda de verdade, aparece na tela e volta ao normal no fim",
+      "proof": "test/e2e-execution.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Espera, repetição e rede na execução, na tela e nos relatórios",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/execution.test.ts test/e2e-execution.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "README.md",
+      "src/main/android/driver.ts",
+      "src/main/automation.ts",
+      "src/main/browsers/embedded.ts",
+      "src/main/browsers/external.ts",
+      "src/main/browsers/port.ts",
+      "src/main/driver.ts",
+      "src/main/ide/tools.ts",
+      "src/main/index.ts",
+      "src/main/profile.ts",
+      "src/main/store.ts",
+      "src/preload/index.ts",
+      "src/renderer/src/BrowserPage.tsx",
+      "src/renderer/src/BugDetail.tsx",
+      "src/renderer/src/BugForm.tsx",
+      "src/renderer/src/DataPage.tsx",
+      "src/renderer/src/LogsPanel.tsx",
+      "src/renderer/src/ObservabilityPage.tsx",
+      "src/renderer/src/RunOptions.tsx",
+      "src/renderer/src/SuitesPage.tsx",
+      "src/renderer/src/TestDetail.tsx",
+      "src/renderer/src/TestHistory.tsx",
+      "src/renderer/src/TestsPage.tsx",
+      "src/renderer/src/WatchBar.tsx",
+      "src/renderer/src/settings/RunBlock.tsx",
+      "src/renderer/src/styles/telas.css",
+      "src/renderer/src/ui/Zoom.tsx",
+      "src/shared/condition.ts",
+      "src/shared/environments.ts",
+      "src/shared/history.ts",
+      "src/shared/markdown.ts",
+      "src/shared/methods.ts",
+      "src/shared/report.ts",
+      "src/shared/schedule.ts",
+      "src/shared/steps.ts",
+      "src/shared/test-bug.ts",
+      "src/shared/test-list.ts",
+      "src/shared/types.ts",
+      "test/e2e-execution.test.ts",
+      "test/execution.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

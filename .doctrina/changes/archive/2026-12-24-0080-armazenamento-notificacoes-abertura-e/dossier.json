@@ -1,0 +1,132 @@
+{
+  "change": "0080-armazenamento-notificacoes-abertura-e",
+  "title": "Armazenamento, notificações, abertura e diagnóstico",
+  "lane": "chore",
+  "why": "Ver e limpar o armazenamento, escolher as notificações, o que acontece ao abrir o aplicativo e gerar um diagnóstico sem dados pessoais",
+  "requirements": [
+    {
+      "capability": "perfil",
+      "requirement": "O sistema deve mostrar o espaço usado por vídeos, telas de falha e histórico e permitir que o usuário apague cada um."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema deve permitir que o usuário escolha quais avisos do sistema recebe, com ou sem som."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema deve permitir que o usuário escolha a página inicial, se o último projeto reabre e se o aplicativo abre com o computador."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema deve mostrar o texto exato do diagnóstico antes de salvá-lo em um arquivo."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário liga a limpeza automática, o sistema deve dizer o que será apagado e pedir confirmação."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário clica em um aviso, o sistema deve abrir o que ele cita sem descartar o que não foi salvo."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema não deve apagar arquivos fora da pasta de falhas dele, também quando ela foi trocada por um atalho."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema não deve incluir no diagnóstico nomes, endereços, textos ou caminhos da pessoa, nem enviá-lo a um servidor."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema não deve mostrar em um aviso o que a IA escreveu nem um dado sensível."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "perfil",
+      "criterion": "A limpeza só tira o que promete, respeita o prazo e mantém o gasto do mês",
+      "proof": "test/storage.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "O teste limpo diz o que houve, e cancelar o prazo não apaga nada",
+      "proof": "test/e2e-aplicativo.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Cada opção desliga o seu aviso, e nenhum mostra dado sensível",
+      "proof": "test/notices.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "O aplicativo abre na página escolhida, e o projeto só reabre quando está marcado",
+      "proof": "test/e2e-aplicativo.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Nada do que a pessoa escreveu chega ao diagnóstico, e a tela mostra o texto que é salvo",
+      "proof": "test/diagnostic.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Armazenamento, avisos, abertura e diagnóstico",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/storage.test.ts test/notices.test.ts test/diagnostic.test.ts test/e2e-aplicativo.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "README.md",
+      "src/main/automation.ts",
+      "src/main/autostart.ts",
+      "src/main/diagnostic.ts",
+      "src/main/index.ts",
+      "src/main/notices.ts",
+      "src/main/projects.ts",
+      "src/main/storage.ts",
+      "src/main/store.ts",
+      "src/main/vault.ts",
+      "src/preload/index.ts",
+      "src/renderer/src/AgentPanel.tsx",
+      "src/renderer/src/AgentSpending.tsx",
+      "src/renderer/src/App.tsx",
+      "src/renderer/src/EnvironmentBand.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/TestDetail.tsx",
+      "src/renderer/src/TestsPage.tsx",
+      "src/renderer/src/main.tsx",
+      "src/renderer/src/settings/DiagnosticBlock.tsx",
+      "src/renderer/src/settings/NoticesBlock.tsx",
+      "src/renderer/src/settings/StartBlock.tsx",
+      "src/renderer/src/settings/StorageBlock.tsx",
+      "src/renderer/src/settings/common.tsx",
+      "src/renderer/src/styles/telas.css",
+      "src/shared/diagnostic.ts",
+      "src/shared/notices.ts",
+      "src/shared/storage.ts",
+      "src/shared/types.ts",
+      "test/diagnostic.test.ts",
+      "test/e2e-aplicativo.test.ts",
+      "test/e2e-spending.test.ts",
+      "test/notices.test.ts",
+      "test/storage.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

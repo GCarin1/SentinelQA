@@ -5,7 +5,7 @@
 **Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.9.0
+**Version:** 0.9.1
 
 ## Purpose
 
@@ -32,6 +32,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 - Quando há um ambiente escolhido, o sistema deve oferecer ao agente os dados dele pelo nome, para preencher e criar registros sem pedir ao usuário.
 - Quando o usuário importa um texto em UTF-16 ou na codificação antiga do Windows, o sistema deve guardar os acentos corretos.
 - Quando o usuário sai de uma especificação com alterações não salvas, o sistema deve pedir confirmação.
+- Quando o usuário importa um documento com o nome de outro e conteúdo diferente, o sistema deve perguntar se troca o antigo ou mantém os dois.
 
 ### Unwanted-behavior (must-not)
 
@@ -58,6 +59,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 15. [verified] O agente seguinte lê o que a pessoa corrigiu, acrescentou e pôs na pasta — verified by `test/e2e-lessons.test.ts`
 16. [verified] Um texto em UTF-8, UTF-16 ou Windows-1252 mantém os acentos — verified by `test/text.test.ts`
 17. [verified] Uma especificação em edição só se perde depois da confirmação, e dois cliques em Salvar criam uma só — verified by `test/e2e-audit.test.ts`
+18. [verified] Reimportar o mesmo texto não duplica, a versão nova pergunta antes de trocar e um arquivo vazio é recusado — verified by `test/e2e-ui.test.ts`
 
 ## Maturity
 

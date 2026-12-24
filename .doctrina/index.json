@@ -47,7 +47,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -58,7 +58,7 @@
         "id": "captura-de-bugs",
         "path": ".doctrina/specs/captura-de-bugs/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.10.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -72,7 +72,7 @@
         "id": "conectores-de-agente",
         "path": ".doctrina/specs/conectores-de-agente/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — assinatura, API e modelo local; falta teste do Cursor, das APIs e dos modelos locais reais",
         "realizes": [
@@ -108,7 +108,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.16.0",
+        "version": "0.17.1",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -153,7 +153,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.7.0",
+        "version": "0.9.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.28.0",
+        "version": "0.30.1",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -414,70 +414,6 @@
         "path": ".doctrina/changes/0001-release-e-atualizacao",
         "status": "proposed",
         "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0079-espera-repeticao-e-rede-nos-testes",
-        "title": "Espera, repetição e rede nos testes",
-        "path": ".doctrina/changes/0079-espera-repeticao-e-rede-nos-testes",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0080-armazenamento-notificacoes-abertura-e",
-        "title": "Armazenamento, notificações, abertura e diagnóstico",
-        "path": ".doctrina/changes/0080-armazenamento-notificacoes-abertura-e",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "chore (signals: limpar)"
-      },
-      {
-        "id": "0081-texto-densidade-e-atalhos",
-        "title": "Texto, densidade e atalhos",
-        "path": ".doctrina/changes/0081-texto-densidade-e-atalhos",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
-        "title": "Cor do ambiente, metas e estilo do Gherkin",
-        "path": ".doctrina/changes/0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0083-limites-do-que-o-agente-pode-fazer",
-        "title": "Limites do que o agente pode fazer",
-        "path": ".doctrina/changes/0083-limites-do-que-o-agente-pode-fazer",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product (confident; signals: definir, opens with \"definir\")"
-      },
-      {
-        "id": "0084-modelo-do-relato-e-regras-de-mascaramento",
-        "title": "Modelo do relato e regras de mascaramento",
-        "path": ".doctrina/changes/0084-modelo-do-relato-e-regras-de-mascaramento",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product (confident; signals: definir, opens with \"definir\")"
-      },
-      {
-        "id": "0085-um-modelo-de-ia-por-tarefa",
-        "title": "Um modelo de IA por tarefa",
-        "path": ".doctrina/changes/0085-um-modelo-de-ia-por-tarefa",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0086-correcoes-da-terceira-auditoria",
-        "title": "Correções da terceira auditoria",
-        "path": ".doctrina/changes/0086-correcoes-da-terceira-auditoria",
-        "status": "proposed",
-        "opened": "2026-12-24",
         "lane": "product"
       }
     ],
@@ -1699,6 +1635,126 @@
           },
           {
             "capability": "projeto-de-testes",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0079-espera-repeticao-e-rede-nos-testes",
+        "title": "Espera, repetição e rede nos testes",
+        "path": ".doctrina/changes/archive/2026-12-24-0079-espera-repeticao-e-rede-nos-testes",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0080-armazenamento-notificacoes-abertura-e",
+        "title": "Armazenamento, notificações, abertura e diagnóstico",
+        "path": ".doctrina/changes/archive/2026-12-24-0080-armazenamento-notificacoes-abertura-e",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "chore (signals: limpar)"
+      },
+      {
+        "id": "0081-texto-densidade-e-atalhos",
+        "title": "Texto, densidade e atalhos",
+        "path": ".doctrina/changes/archive/2026-12-24-0081-texto-densidade-e-atalhos",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
+        "title": "Cor do ambiente, metas e estilo do Gherkin",
+        "path": ".doctrina/changes/archive/2026-12-24-0082-cor-do-ambiente-metas-e-estilo-do-gherkin",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0083-limites-do-que-o-agente-pode-fazer",
+        "title": "Limites do que o agente pode fazer",
+        "path": ".doctrina/changes/archive/2026-12-24-0083-limites-do-que-o-agente-pode-fazer",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (confident; signals: definir, opens with \"definir\")"
+      },
+      {
+        "id": "0084-modelo-do-relato-e-regras-de-mascaramento",
+        "title": "Modelo do relato e regras de mascaramento",
+        "path": ".doctrina/changes/archive/2026-12-24-0084-modelo-do-relato-e-regras-de-mascaramento",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "captura-de-bugs",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (confident; signals: definir, opens with \"definir\")"
+      },
+      {
+        "id": "0085-um-modelo-de-ia-por-tarefa",
+        "title": "Um modelo de IA por tarefa",
+        "path": ".doctrina/changes/archive/2026-12-24-0085-um-modelo-de-ia-por-tarefa",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "conectores-de-agente",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0086-correcoes-da-terceira-auditoria",
+        "title": "Correções da terceira auditoria",
+        "path": ".doctrina/changes/archive/2026-12-24-0086-correcoes-da-terceira-auditoria",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
             "operation": "MODIFIED"
           },
           {

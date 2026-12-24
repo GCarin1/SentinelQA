@@ -1,10 +1,11 @@
-# Change 0083-limites-do-que-o-agente-pode-fazer — Limites do que o agente pode fazer
+# Change 0085-um-modelo-de-ia-por-tarefa — Um modelo de IA por tarefa
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
-- **Lane:** product (confident; signals: definir, opens with "definir")
-- **Affects specs:** modo-agente
+- **Lane:** product
+- **Affects specs:** conectores-de-agente
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,15 +24,16 @@ reason is the declaration.
 
 ## Why
 
-Definir o que o agente não pode fazer e em que sites ele pode entrar
+Escolher um modelo de IA para cada tarefa
 
 ## What
 
-- Permite definir palavras que o agente não pode acionar e os sites em que ele pode entrar, com liberação de uma ação por vez pela pessoa.
+- Cinco listas em Configurações, Modelos e gastos, uma por tarefa. Todas começam em 'A IA de sempre', então nada muda para quem não mexer.
+- Corrigir um teste com IA deixa de trocar a IA geral: a escolha passa a valer só para aquele pedido.
 
 ## Scope boundaries
 
-- Vale para o agente e para a IDE, no navegador e no aplicativo Android. Testes salvos executados pela pessoa não são limitados. Fora: caixas de marcar e de opção, texto em canvas, componentes fechados e sites dentro de aplicativos.
+- Fora: escolher modelo sozinho por custo ou falha, novas conexões, chaves e login. Nada muda em como cada conexão envia o pedido.
 
 ## Verification
 
@@ -49,3 +51,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/conectores-de-agente/delta.md=0a7f568c,9b16906c,8b8c58b5,ae9a7814,95a2dd70,a4db8830,f38cab43,ccda7cc1,0c579211,e8fab929,d90b5a5b -->

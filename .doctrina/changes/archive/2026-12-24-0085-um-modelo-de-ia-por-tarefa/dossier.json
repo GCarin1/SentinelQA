@@ -1,0 +1,111 @@
+{
+  "change": "0085-um-modelo-de-ia-por-tarefa",
+  "title": "Um modelo de IA por tarefa",
+  "lane": "product",
+  "why": "Escolher um modelo de IA para cada tarefa",
+  "requirements": [
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "O sistema deve permitir que o usuário escolha uma conexão e um modelo para cada tarefa: relatar bug, corrigir teste, criar teste, explorar e só executar."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando uma tarefa não tem escolha própria, o sistema deve usar a conexão e o modelo de sempre."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando o usuário troca a IA na hora de usar, o sistema deve aplicar a troca só àquele pedido."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "Quando a conexão escolhida para uma tarefa não está pronta, o sistema deve informar o motivo e não enviar o pedido."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "O sistema não deve trocar sozinho a conexão ou o modelo escolhido para uma tarefa."
+    },
+    {
+      "capability": "conectores-de-agente",
+      "requirement": "O sistema não deve trocar a escolha por tarefa ao importar um perfil."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Cada tarefa usa a sua escolha, e a sem escolha usa a de sempre",
+      "proof": "test/e2e-task-models.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Trocar a IA em um pedido não muda a preferência",
+      "proof": "test/e2e-task-models.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "Conexão indisponível e uso só da IDE recusam com o motivo, sem enviar a outra IA",
+      "proof": "test/task-models.test.ts"
+    },
+    {
+      "capability": "conectores-de-agente",
+      "criterion": "O perfil não leva nem troca a escolha por tarefa",
+      "proof": "test/task-models.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Escolha por tarefa, com conferência no processo principal",
+      "kind": "run",
+      "command": "npx vitest run test/task-models.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Listas nas configurações e uso nas telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-task-models.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/preferences.ts",
+      "src/shared/types.ts",
+      "src/shared/task-models.ts",
+      "src/main/index.ts",
+      "src/main/automation.ts",
+      "src/main/profile.ts",
+      "test/task-models.test.ts",
+      "src/renderer/src/settings/TaskModelsBlock.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/AiSelect.tsx",
+      "src/renderer/src/AgentPanel.tsx",
+      "src/renderer/src/BugForm.tsx",
+      "src/renderer/src/ReportPanel.tsx",
+      "src/renderer/src/TestDetail.tsx",
+      "src/renderer/src/styles/telas.css",
+      "README.md",
+      "test/e2e-task-models.test.ts"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-24T12:00:36.024Z"
+  },
+  "risk": {
+    "high": [
+      "conectores-de-agente"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

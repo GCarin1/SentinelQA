@@ -1,0 +1,142 @@
+{
+  "change": "0084-modelo-do-relato-e-regras-de-mascaramento",
+  "title": "Modelo do relato e regras de mascaramento",
+  "lane": "product",
+  "why": "Definir o modelo do relato de bug, com campos obrigatórios, severidade padrão e formato do título, e regras próprias de mascaramento",
+  "requirements": [
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema deve permitir que o usuário defina um modelo de relato com a severidade inicial, as seções obrigatórias e o começo do título."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema deve permitir que o usuário informe outros nomes de campo a mascarar e mostrar o efeito em um texto de teste antes de salvar."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando um relato novo é aberto, o sistema deve preencher a severidade e o começo do título pelo modelo, sem repetir o que o título já tem."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o usuário salva um relato novo sem uma seção obrigatória, o sistema deve recusar, dizer o que falta e manter o que foi escrito."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando a IA cria um bug sem uma seção obrigatória a pedido do usuário, o sistema deve manter o texto no formulário para ser completado, sem salvar."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Quando o agente ou a IDE relata um bug sem uma seção obrigatória, o sistema deve salvar o bug e indicar o que falta."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Enquanto o mascaramento está ativo, o sistema deve ocultar também o valor dos campos informados pelo usuário, sem diferenciar maiúsculas, acentos, traços e espaços."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "Enquanto o mascaramento está ativo, o sistema deve ocultar números de cartão de 13 a 19 dígitos com dígito verificador válido, também sem espaços, e celulares brasileiros com DDD."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve trocar os campos mascarados deste computador ao importar um perfil, só acrescentar os que faltam."
+    },
+    {
+      "capability": "captura-de-bugs",
+      "requirement": "O sistema não deve alterar bugs já salvos quando o modelo muda."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O modelo preenche severidade e título, e o relato incompleto é recusado sem perder o texto",
+      "proof": "test/e2e-bug-template.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Criar com IA incompleto não salva, e o bug do agente e da IDE é salvo com a indicação do que falta",
+      "proof": "test/e2e-bug-template.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Os campos informados são cobertos em JSON, formulário, XML, endereço, cabeçalho e texto livre, no pedido à IA, na exportação e na ponte da IDE",
+      "proof": "test/mask-fields.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "Cartão sem espaços e celular com DDD são cobertos, e um número de pedido com o mesmo tamanho continua legível",
+      "proof": "test/mask-fields.test.ts"
+    },
+    {
+      "capability": "captura-de-bugs",
+      "criterion": "O texto de teste usa a mesma função do envio, e importar um perfil só acrescenta campos",
+      "proof": "test/mask-fields.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Modelo do relato no formulário, na IA, no agente e na IDE",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/bug-template.test.ts test/e2e-bug-template.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Campos próprios, cartão sem espaços e celular no mascaramento, nos dois processos",
+      "kind": "run",
+      "command": "npx vitest run test/mask-fields.test.ts test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/bug-template.ts",
+      "src/shared/preferences.ts",
+      "src/shared/types.ts",
+      "src/shared/test-bug.ts",
+      "src/main/index.ts",
+      "src/main/store.ts",
+      "src/main/automation.ts",
+      "src/main/agents/organize.ts",
+      "src/main/ide/tools.ts",
+      "src/renderer/src/BugForm.tsx",
+      "src/renderer/src/BugDetail.tsx",
+      "src/renderer/src/ReportPanel.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/unsaved.ts",
+      "src/renderer/src/settings/BugTemplateBlock.tsx",
+      "src/renderer/src/styles/telas.css",
+      "README.md",
+      "test/e2e-bug-template.test.ts",
+      "test/bug-template.test.ts",
+      "src/shared/mask.ts",
+      "src/shared/markdown.ts",
+      "src/shared/report.ts",
+      "src/shared/network.ts",
+      "src/main/profile.ts",
+      "src/renderer/src/App.tsx",
+      "src/renderer/src/settings/MaskBlock.tsx",
+      "test/mask-fields.test.ts"
+    ],
+    "added": []
+  },
+  "approval": {
+    "at": "2026-12-24T12:00:31.440Z"
+  },
+  "risk": {
+    "high": [
+      "captura-de-bugs"
+    ],
+    "approved": true,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

@@ -5,7 +5,7 @@
 **Implementation:** partial — assinatura, API e modelo local; falta teste do Cursor, das APIs e dos modelos locais reais
 **Realizes:** SC2
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Risk:** high
 
 ## Purpose
@@ -18,6 +18,7 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 
 - O sistema deve oferecer conexão com IA por assinatura, API e modelo local.
 - O sistema deve guardar chaves de API no cofre de credenciais do sistema operacional.
+- O sistema deve permitir que o usuário escolha uma conexão e um modelo para cada tarefa: relatar bug, corrigir teste, criar teste, explorar e só executar.
 
 ### Event-driven
 
@@ -32,6 +33,9 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 - Quando uma conexão não está pronta, o sistema deve exibi-la desabilitada no seletor com o motivo.
 - Quando uma conexão informa o consumo, o sistema deve registrar os tokens de entrada, de saída e reaproveitados do cache informados por ela.
 - Quando o agente conversa com a API da Anthropic, o sistema deve marcar o começo fixo do pedido para reaproveitamento entre rodadas.
+- Quando uma tarefa não tem escolha própria, o sistema deve usar a conexão e o modelo de sempre.
+- Quando o usuário troca a IA na hora de usar, o sistema deve aplicar a troca só àquele pedido.
+- Quando a conexão escolhida para uma tarefa não está pronta, o sistema deve informar o motivo e não enviar o pedido.
 
 ### State-driven
 
@@ -44,6 +48,8 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 - O sistema não deve enviar uma chave por conexão sem criptografia para outro computador.
 - O sistema não deve enviar um pedido no chat da IDE sem a confirmação do usuário.
 - O sistema não deve guardar no registro de consumo o texto do pedido, a resposta ou a chave.
+- O sistema não deve trocar sozinho a conexão ou o modelo escolhido para uma tarefa.
+- O sistema não deve trocar a escolha por tarefa ao importar um perfil.
 
 ## Acceptance criteria
 
@@ -62,6 +68,10 @@ Liga o SentinelQA à IA que o usuário já tem. Todos os conectores oferecem a m
 13. [verified] Com a opção de usar só a IDE, nenhum CLI de assinatura é iniciado — verified by `test/e2e-ide.test.ts`
 14. [verified] Cada conexão registra o consumo que informou, e a ausência dele não vira zero — verified by `test/api-connectors.test.ts`, `test/connectors.test.ts`
 15. [verified] O pedido à Anthropic leva a marca de cache no fim da parte fixa, e só no agente — verified by `test/api-connectors.test.ts`
+16. [verified] Cada tarefa usa a sua escolha, e a sem escolha usa a de sempre — verified by `test/e2e-task-models.test.ts`
+17. [verified] Trocar a IA em um pedido não muda a preferência — verified by `test/e2e-task-models.test.ts`
+18. [verified] Conexão indisponível e uso só da IDE recusam com o motivo, sem enviar a outra IA — verified by `test/task-models.test.ts`
+19. [verified] O perfil não leva nem troca a escolha por tarefa — verified by `test/task-models.test.ts`
 
 ## Maturity
 

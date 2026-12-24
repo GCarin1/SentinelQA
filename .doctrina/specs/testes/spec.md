@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.28.0
+**Version:** 0.30.1
 
 ## Purpose
 
@@ -23,6 +23,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema deve gravar, localizar, conferir e executar os elementos de componentes com shadow DOM aberto do mesmo jeito que os do resto da página, com localizadores que o Playwright também entende.
 - O sistema deve guardar as telas do sistema testado com elementos nomeados, e os passos dos testes devem apontar para eles.
 - O sistema deve localizar um elemento por papel e nome, rótulo, texto ou identificador de teste, nessa ordem, e usar CSS só quando nenhum deles o identifica sozinho.
+- O sistema deve permitir que o usuário defina o tempo de espera dos passos, com um valor próprio por ambiente que vale mais que o geral.
+- O sistema deve permitir que o usuário escolha a rede do navegador entre normal, lenta e sem conexão, no teste e no navegador embutido.
+- O sistema deve permitir que o usuário dê uma cor a cada ambiente e mostrá-la, com o nome dele, no Navegador, em Testes e no agente.
+- O sistema deve permitir que o usuário defina metas de aprovação e de testes instáveis e compará-las com o resultado na Observabilidade.
+- O sistema deve permitir que o usuário escolha o idioma das palavras-chave do Gherkin, as etiquetas de um teste novo e a regra do nome.
 
 ### Event-driven
 
@@ -88,12 +93,17 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando a pessoa interrompe um teste, o sistema deve parar na hora, mesmo com uma página que não responde.
 - Quando um teste de um grupo não pode começar, como por falta de um dado, o sistema deve executar os outros e dizer qual não começou e por quê.
 - Quando a pessoa sai de um formulário de dado, ambiente ou suíte com mudanças, o sistema deve perguntar antes de perdê-las.
+- Quando um teste falha e a repetição está ligada, o sistema deve executá-lo de novo até o limite escolhido, guardar uma execução só e manter a primeira falha.
+- Quando um teste passa só na repetição, o sistema deve contá-lo como aprovado e indicar que ele é instável.
+- Quando o usuário troca o idioma com um projeto aberto, o sistema deve pedir confirmação antes de regravar os arquivos.
+- Quando o usuário arrasta com o mouse, dá um duplo clique ou aciona um item que só aparece com o mouse em cima durante a gravação, o sistema deve avisar que a ação não é gravada.
 
 ### State-driven
 
 - Enquanto a depuração está parada, o sistema deve deixar incluir, editar, mover e tirar passos, e usar a versão da tela no próximo avanço.
 - Enquanto a pessoa arrasta um passo, o sistema deve mostrar a caixa junto do ponteiro e abrir o espaço em que ela vai entrar.
 - Enquanto a janela está no menor tamanho, a lista de testes deve mostrar o nome de cada teste em até duas linhas e manter a ação principal à vista.
+- Enquanto um teste está em execução, o sistema deve mostrar o ambiente com que ele começou.
 
 ### Unwanted-behavior (must-not)
 
@@ -117,6 +127,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve apresentar uma verificação automática sem problemas como prova de que a página é acessível.
 - A depuração não deve mudar o último resultado, o histórico nem as imagens aprovadas do teste.
 - O sistema não deve incluir em uma exportação a senha ou o token escrito no endereço ou no corpo de um passo de API.
+- O sistema não deve repetir um teste quando falta algo que só a pessoa resolve, nem depois que a pessoa interrompe.
+- O sistema não deve deixar a rede escolhida para um teste valendo no navegador depois que ele termina ou é interrompido.
+- O sistema não deve arredondar um resultado para cima ao compará-lo com a meta.
+- O sistema não deve criar arquivos em um projeto que não usa essas opções.
+- O sistema não deve salvar nem executar uma linha de exemplo que deixa uma conferência sem texto.
 
 ### Optional
 
@@ -208,6 +223,15 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 82. [verified] Interromper encerra a execução com uma página parada — verified by `test/e2e-forms.test.ts`
 83. [verified] Um teste sem o dado preenchido não para o grupo — verified by `test/batch.test.ts`
 84. [verified] Os formulários perguntam antes de sair, e deixar de ser senha pede o valor de novo — verified by `test/e2e-forms.test.ts`
+85. [verified] A espera do ambiente vale mais que a geral, e a página que não abre diz o prazo — verified by `test/e2e-execution.test.ts`
+86. [verified] A repetição guarda uma execução e a primeira falha, e não repete o que só a pessoa resolve — verified by `test/execution.test.ts`
+87. [verified] A rede muda de verdade, aparece na tela e volta ao normal no fim — verified by `test/e2e-execution.test.ts`
+88. [verified] A cor aparece com o nome do ambiente no Navegador, em Testes e no agente — verified by `test/e2e-project-style.test.ts`
+89. [verified] A meta compara o valor real e leva aos testes instáveis — verified by `test/e2e-project-style.test.ts`
+90. [verified] Trocar o idioma pergunta antes, muda só as palavras-chave e pode ser desfeito — verified by `test/project-style.test.ts`
+91. [verified] As opções vão com a pasta e sobrevivem à junção de versões — verified by `test/project-style.test.ts`
+92. [verified] A linha de exemplo vazia é recusada ao salvar e ao executar, dizendo a linha e a coluna — verified by `test/data.test.ts`
+93. [verified] O controle deslizante repete o valor gravado, e as ações que não são gravadas avisam — verified by `test/e2e-record-gaps.test.ts`
 
 ## Maturity
 

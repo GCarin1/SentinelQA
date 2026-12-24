@@ -3,15 +3,15 @@
   "tasks": {
     "1": {
       "task": 1,
-      "text": "Cor do ambiente, metas e estilo do Gherkin",
+      "text": "Tamanho do texto, densidade e atalhos",
       "kind": "run",
-      "command": "npm run build && xvfb-run -a npx vitest run test/project-style.test.ts test/e2e-project-style.test.ts",
+      "command": "npm run build && xvfb-run -a npx vitest run test/shortcuts.test.ts test/e2e-comfort.test.ts",
       "ok": true,
       "exit": 0,
       "timedOut": false,
-      "durationMs": 15336,
-      "fingerprint": "b498df5d9e3c2807e3efe6cbaefbd3308bb73017af2e35c045288dd7e1f777fd",
-      "at": "2026-12-24T11:57:27.180Z",
+      "durationMs": 13534,
+      "fingerprint": "45612aa830c715efd40d58a6abc9836d082ec7385232a2b60990a64dbbf3561b",
+      "at": "2026-12-24T14:47:57.949Z",
       "runs": 1
     }
   }

@@ -1,6 +1,7 @@
 # Change 0084-modelo-do-relato-e-regras-de-mascaramento — Modelo do relato e regras de mascaramento
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product (confident; signals: definir, opens with "definir")
@@ -44,9 +45,11 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/captura-de-bugs/delta.md=a354267b,86f63592,6b67ab32,6c1ab1b0,8f995f94,8bea2148,c23b72bf,c296f2eb,b5255d9f,0711bffb,d146c6ab,f3382324,dd0a3822,4677bc73,96133368,d90b5a5b -->
