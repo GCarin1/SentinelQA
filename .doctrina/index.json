@@ -415,6 +415,30 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0089-varios-bugs-em-lista-e-juncao",
+        "title": "Vários bugs em lista e junção",
+        "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0090-exportar-automacao-em-outras-linguagens",
+        "title": "Exportar automação em outras linguagens",
+        "path": ".doctrina/changes/0090-exportar-automacao-em-outras-linguagens",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0091-codigo-exportado-fiel-e-melhorias-de-uso",
+        "title": "Código exportado fiel e melhorias de uso",
+        "path": ".doctrina/changes/0091-codigo-exportado-fiel-e-melhorias-de-uso",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [
