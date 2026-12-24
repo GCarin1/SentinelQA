@@ -98,7 +98,10 @@ const PICK_PROBLEM: Record<PickProblem, string> = {
 export class SiteBrowser implements BrowserPort {
   view: WebContentsView
   private cleanCount = 0
+  /** Onde o site fica, em pontos da janela, e o mesmo lugar em pixels da interface. */
   private area: Rect | null = null
+  private place: Rect | null = null
+  private zoom = 1
   private custom: Viewport | null
   private inspecting = false
   private loadError: string | null = null
@@ -134,6 +137,8 @@ export class SiteBrowser implements BrowserPort {
   private auditedFrame: number | null = null
   /** Abre o menu de ações do elemento. */
   onElementMenu: (target: TargetElement) => void = () => {}
+  /** F1 com o foco dentro do site. */
+  onHelp: () => void = () => {}
   /** Quem espera um clique no site. Recebe null quando a espera termina sem ele, e o motivo quando o elemento não serve. */
   private onPick: ((picked: Picked | PickProblem | null) => void) | null = null
 
@@ -174,6 +179,12 @@ export class SiteBrowser implements BrowserPort {
     })
     wc.on('will-navigate', (event) => {
       if (!/^(https?:|about:blank)/i.test(event.url)) event.preventDefault()
+    })
+    // As outras teclas são do site. F1 não chega a ele, então também não vira passo de uma gravação.
+    wc.on('before-input-event', (event, { type, key, control, alt, shift, meta }) => {
+      if (key !== 'F1' || control || alt || shift || meta || !current()) return
+      event.preventDefault()
+      if (type === 'keyDown') this.onHelp()
     })
     wc.on('context-menu', (_event, { x, y }) => {
       if (!current() || !this.canOpenMenu) return
@@ -252,9 +263,26 @@ export class SiteBrowser implements BrowserPort {
 
   // ---- Viewport ----
 
-  setBounds(area: Rect | null): void {
-    this.area = area
+  setBounds(place: Rect | null): void {
+    this.place = place
+    this.fit()
+  }
+
+  /** O texto da interface aumenta pelo zoom da janela. O do site continua em 1. */
+  setZoom(zoom: number): void {
+    if (zoom === this.zoom) return
+    this.zoom = zoom
+    this.fit()
+  }
+
+  private fit(): void {
+    const { place, zoom } = this
+    this.area = place && { x: place.x * zoom, y: place.y * zoom, width: place.width * zoom, height: place.height * zoom }
     this.layout()
+  }
+
+  takeKeyboard(): void {
+    this.view.webContents.focus()
   }
 
   setViewport(viewport: Viewport | null): void {

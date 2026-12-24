@@ -16,6 +16,7 @@ import { messageOf, sentinel } from './bridge'
 import { ContextSettings } from './ContextSettings'
 import { checkConnectors } from './AiSelect'
 import { IdeSettings } from './IdeSettings'
+import { useTip } from './shortcuts'
 import { ReleaseNotes } from './ReleaseNotes'
 import { UpdateButton } from './UpdateBar'
 import { PriceForm, SpendSettings } from './SpendSettings'
@@ -127,6 +128,7 @@ interface Props {
 export type { SettingsSection }
 
 export function SettingsPage({ start, openData, openPhone, busy, settings, save, reload, update, notify }: Props) {
+  const tip = useTip()
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
@@ -268,7 +270,7 @@ export function SettingsPage({ start, openData, openPhone, busy, settings, save,
           }}
         >
           <Search size={14} aria-hidden />
-          <input type="search" aria-label="Buscar nas configurações" placeholder="Buscar" value={query} onChange={({ target: field }) => setQuery(field.value)} />
+          <input type="search" {...tip('Buscar', 'buscar')} aria-label="Buscar nas configurações" placeholder="Buscar" value={query} onChange={({ target: field }) => setQuery(field.value)} />
         </div>
         <span className="sr-only" role="status">
           {query.trim() && (found.length === 1 ? '1 resultado' : `${found.length} resultados`)}

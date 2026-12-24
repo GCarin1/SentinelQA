@@ -70,6 +70,7 @@ import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
 import { secretValues } from '../shared/data'
 import { checkPreferences, NETWORKS } from '../shared/preferences'
+import { zoomFor } from '../shared/text-size'
 import { checkThemes, resolveTheme, THEMES } from '../shared/themes'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
@@ -183,6 +184,7 @@ async function createWindow(): Promise<void> {
     const after = secretOwners(saved)
     for (const id of SECRET_IDS) if (after[id] !== before[id] && vault.has(id)) vault.set(id, '')
     scheduler.set(saved.schedule)
+    if (patch.textSize) fitText()
     return saved
   }
 
@@ -207,6 +209,19 @@ async function createWindow(): Promise<void> {
 
   store.onUnseen = (count) => emit('unseenBugs', count)
   const browser = new SiteBrowser(window, emit, store.settings().viewport)
+  /** O site é uma camada à parte: precisa saber o zoom para continuar no lugar dele. */
+  const fitText = () => {
+    const [width, height] = window.getContentSize() as [number, number]
+    const zoom = zoomFor(store.settings().textSize, width, height)
+    window.webContents.setZoomFactor(zoom)
+    browser.setZoom(zoom)
+  }
+  window.on('resize', fitText)
+  window.webContents.on('dom-ready', fitText)
+  browser.onHelp = () => {
+    window.webContents.focus()
+    emit('help', true)
+  }
   /** Há um relato aberto na interface. */
   let reporting = false
   browser.onElementMenu = (target) => {
@@ -662,6 +677,7 @@ async function createWindow(): Promise<void> {
     goForward: async () => browser.goForward(),
     reload: async () => browser.reload(),
     setBounds: async (rect) => browser.setBounds(rect),
+    focusSite: async () => browser.takeKeyboard(),
     async setViewport(viewport) {
       browser.setViewport(viewport)
       store.saveSettings({ viewport })

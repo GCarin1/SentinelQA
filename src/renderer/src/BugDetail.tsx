@@ -19,6 +19,7 @@ import {
 } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useTip } from './shortcuts'
 import { BugForm, EvidenceFacts } from './BugForm'
 import type { Retest } from './BugsPage'
 import { ImageEditor } from './ImageEditor'
@@ -80,6 +81,7 @@ export function BugDetail({
   reload,
   notify,
 }: Props) {
+  const tip = useTip()
   const [editing, setEditing] = useState(false)
   const { evidence } = bug
   const { app } = evidence
@@ -122,7 +124,7 @@ export function BugDetail({
         <div className="row title">
           <h2>{bug.title}</h2>
           <div className="spacer" />
-          <button className="icon" aria-label="Fechar o detalhe" title="Fechar (Esc)" onClick={close}>
+          <button className="icon" aria-label="Fechar o detalhe" {...tip('Fechar', 'fechar')} onClick={close}>
             <X size={16} />
           </button>
         </div>

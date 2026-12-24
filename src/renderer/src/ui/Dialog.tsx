@@ -19,6 +19,9 @@ let ask: ((question: Question) => Promise<boolean>) | null = null
  */
 export const confirmAction = (question: Question): Promise<boolean> => ask?.(question) ?? Promise.resolve(false)
 
+/** Há uma pergunta esperando resposta. */
+export const isAsking = (): boolean => document.querySelector('dialog.question[open]') !== null
+
 export function ConfirmHost() {
   const [question, setQuestion] = useState<Question | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -37,7 +40,7 @@ export function ConfirmHost() {
   return (
     <dialog
       ref={dialog}
-      className="dialog"
+      className="dialog question"
       aria-labelledby="pergunta"
       onClose={({ currentTarget }) => {
         answer.current?.(currentTarget.returnValue === 'sim')

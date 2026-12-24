@@ -291,6 +291,7 @@ As páginas **Bugs** e **Testes** têm a mesma estrutura: filtros com a quantida
 
 - Marque as caixas para agir em vários itens. Com **Shift**, marca do último até o atual; **Ctrl+A** marca todos os listados.
 - **Esc** fecha o detalhe, e **Alt** com as setas passa para o item anterior ou o próximo.
+- **Ctrl+Enter** executa os testes marcados ou, sem nenhum marcado, o teste aberto.
 - Um bug novo deixa de ser novo quando você o abre. O número na barra lateral é o que falta ver.
 - No fim de um agente, **Ver os bugs** abre a lista só com os daquela execução.
 - Em cada pasta de testes, os que falharam vêm primeiro.
@@ -430,6 +431,12 @@ Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite sem apagar o
 Em **Configurações > Abertura e avisos**, escolha a página inicial, que pode ser a última que você usou, e se o último projeto reabre. Os avisos do computador aparecem quando o SentinelQA não está à frente: fim de um grupo de testes, agente parado e gasto em 80% do limite. O clique leva ao assunto do aviso.
 
 Para pedir ajuda, **Configurações > Sobre > Gerar diagnóstico** monta um arquivo de texto com a versão, o sistema e os últimos erros. Você lê o texto inteiro antes de salvar ou copiar, e ele não leva endereços, nomes, senhas nem o que foi enviado à IA.
+
+## Ajustar o texto, as listas e os atalhos
+
+Em **Configurações > Aparência**, escolha o tamanho do texto (Normal, Grande ou Maior) e se as listas ficam confortáveis ou compactas. O site testado e as capturas não mudam de tamanho. Em uma janela pequena, o texto cresce só até caber.
+
+**F1** mostra os atalhos de teclado, também com o foco dentro do site testado. Para trocar uma tecla, vá em **Configurações > Atalhos de teclado**: o aplicativo avisa quando ela já tem outro uso, e cada uma pode voltar ao padrão.
 
 ## Levar o perfil para outro computador
 

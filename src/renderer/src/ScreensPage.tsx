@@ -19,6 +19,7 @@ import {
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import type { ProjectView } from '../../shared/types'
 import { Badge, type Tone } from './ui/Badge'
@@ -70,6 +71,7 @@ export function ScreensPage({
   show,
   notify,
 }: Props) {
+  const tip = useTip()
   const [search, setSearch] = useState('')
   /** Escolha aberta: o que os testes já usam ou o que há na página aberta. */
   const [choosing, setChoosing] = useState<{ from: 'testes' | 'pagina'; title: string; proposals: ScreenProposal[] } | null>(null)
@@ -198,6 +200,7 @@ export function ScreensPage({
               <Search size={14} aria-hidden />
               <input
                 type="search"
+                {...tip('Buscar', 'buscar')}
                 aria-label="Buscar tela ou elemento"
                 placeholder="Buscar tela ou elemento"
                 value={search}

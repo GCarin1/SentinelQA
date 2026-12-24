@@ -612,6 +612,8 @@ export interface Api {
   goForward(): Promise<void>
   reload(): Promise<void>
   setBounds(rect: Rect | null): Promise<void>
+  /** Devolve o teclado ao site, depois de um painel aberto a partir dele. */
+  focusSite(): Promise<void>
   setViewport(viewport: Viewport | null): Promise<void>
   setInspecting(on: boolean): Promise<void>
   clearLogs(): Promise<void>
@@ -1015,6 +1017,8 @@ export interface DebugResult {
 }
 
 export interface Events {
+  /** A pessoa pediu os atalhos com o foco dentro do site. */
+  help: true
   project: ProjectView | null
   versions: VersionsView | null
   android: AndroidState

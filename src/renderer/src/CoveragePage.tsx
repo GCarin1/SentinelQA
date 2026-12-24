@@ -6,6 +6,7 @@ import { plain } from '../../shared/network'
 import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useTip } from './shortcuts'
 import { StatusIcon, type Tone } from './ui/Badge'
 import { Chips } from './ui/Chips'
 import { EmptyState, Skeleton } from './ui/EmptyState'
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
+  const tip = useTip()
   const [docs, setDocs] = useState<KnowledgeDoc[] | null>(null)
   const [tests, setTests] = useState<TestCase[]>([])
   const [chosen, setChosen] = useState('')
@@ -105,6 +107,7 @@ export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
               <Search size={14} aria-hidden />
               <input
                 type="search"
+                {...tip('Buscar', 'buscar')}
                 aria-label="Buscar regras"
                 placeholder="Buscar regras"
                 value={search}

@@ -1,5 +1,6 @@
 import { Crosshair, FastForward, LoaderCircle, Pause, RotateCcw, SkipForward, Square, StepForward } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { keysOf } from '../../shared/shortcuts'
 import type { AndroidState } from '../../shared/android'
 import type { PageState } from '../../shared/types'
 import type { Notice } from './App'
@@ -7,6 +8,7 @@ import { AgentPhone } from './AgentPhone'
 import { sentinel } from './bridge'
 import type { Building } from './building'
 import type { Debugging } from './debugging'
+import { useKeydown, useShortcuts, useTip } from './shortcuts'
 
 interface Props {
   debug: Debugging
@@ -38,10 +40,13 @@ function SiteStage({ hint, url }: { hint: string; url: string }) {
     observer.observe(stage.current!)
     window.addEventListener('resize', sync)
     document.addEventListener('toggle', sync, true)
+    // Uma janela que sai da tela ao fechar não chega a avisar pelo toggle.
+    document.addEventListener('close', sync, true)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', sync)
       document.removeEventListener('toggle', sync, true)
+      document.removeEventListener('close', sync, true)
       void sentinel.setBounds(null)
     }
   }, [])
@@ -65,19 +70,14 @@ export function DebugPanel({ debug, building, phone, site, pick, notify }: Props
   const at = next ? items.indexOf(next) + 1 : 0
   const failed = next !== undefined && debug.markOf(next.key, next.step) === 'falhou'
   const shown = items.findIndex(({ key }) => key === running) + 1
-  const advance = useRef(() => {})
-  advance.current = () => {
+  const { avancar } = useShortcuts()
+  const tip = useTip()
+  useKeydown((event) => {
+    const pressed = keysOf(event)
+    if (!pressed || pressed !== avancar || event.defaultPrevented || document.querySelector('dialog[open]')) return
+    event.preventDefault()
     if (phase === 'pronto' && !busy && next) debug.advance()
-  }
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'F10' || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return
-      event.preventDefault()
-      advance.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  })
   const status =
     phase === 'abrindo'
       ? 'Preparando'
@@ -107,7 +107,7 @@ export function DebugPanel({ debug, building, phone, site, pick, notify }: Props
           </button>
         </div>
         <div className="row wrap">
-          <button type="button" className="primary" title="F10" disabled={phase !== 'pronto' || busy || !next} onClick={debug.advance}>
+          <button type="button" className="primary" {...tip('Rodar o próximo passo', 'avancar')} disabled={phase !== 'pronto' || busy || !next} onClick={debug.advance}>
             <StepForward size={14} aria-hidden /> {failed ? 'Tentar de novo' : 'Avançar'}
           </button>
           {failed && !busy && (

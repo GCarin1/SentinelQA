@@ -1,3 +1,4 @@
+import { cleanShortcuts } from './shortcuts'
 import { parseTags } from './tags'
 
 /** Opções de Configurações que não pertencem a uma tela só. Número é sempre uma escolha pronta, e não um campo. */
@@ -127,8 +128,9 @@ export const PREFERENCE_CHECKS: { [K in keyof Preferences]: (value: Preferences[
   textSize: (value) => (within(TEXT_SIZES, 'Tamanho do texto')(value), value),
   density: (value) => (within(DENSITIES, 'Listas')(value), value),
   shortcuts(value) {
-    if (typeof value !== 'object' || value === null || Object.values(value).some((key) => typeof key !== 'string')) throw invalid('Atalhos')
-    return value
+    if (typeof value !== 'object' || value === null) throw invalid('Atalhos')
+    // Uma tecla que não serve, de um perfil antigo ou editado à mão, só é ignorada.
+    return cleanShortcuts(value) as Record<string, string>
   },
   startPage: (value) => (within(START_PAGES, 'Página inicial')(value), value),
   lastPage: (value) => String(value),

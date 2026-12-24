@@ -31,7 +31,9 @@ import { NETWORK_PHRASE } from '../../shared/condition'
 import { attemptsText, seconds, type PastRun } from '../../shared/history'
 import { findsProblems, describeStep, GHERKIN, gherkinLines, midSentence, scenarioKeyword, type Step, type TestCase, type TestRun, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
+import { keysOf } from '../../shared/shortcuts'
 import { messageOf, sentinel } from './bridge'
+import { useKeydown, useShortcuts, useTip } from './shortcuts'
 import { codeState, ProjectCode } from './ProjectCode'
 import { Problems } from './Problems'
 import { ScreenChanges } from './ScreenChanges'
@@ -70,6 +72,8 @@ interface Props extends Pick<PageProps, 'project' | 'versions' | 'openVersions' 
   screenRevision: number
   /** Mostra o navegador embutido durante a execução. */
   watch: () => void
+  /** A tecla de executar vale para este teste, e não para os marcados na lista. */
+  keys: boolean
   close: () => void
   reload: () => Promise<void>
   replace: (test: TestCase) => void
@@ -91,6 +95,7 @@ export function TestDetail({
   folders,
   screenRevision,
   watch,
+  keys,
   close,
   project,
   versions,
@@ -139,6 +144,14 @@ export function TestDetail({
     if (embedded && settings.testWatch && !onApp) watch()
     replace(await sentinel.runTest(test.id))
   }
+  const { executar } = useShortcuts()
+  const tip = useTip()
+  useKeydown((event) => {
+    const pressed = keysOf(event)
+    if (!keys || !pressed || pressed !== executar || event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return
+    event.preventDefault()
+    if (!busy && !event.repeat) void run().catch(fail)
+  })
   const remove = async () => {
     const yes = await confirmAction({
       title: 'Excluir este teste?',
@@ -468,7 +481,7 @@ export function TestDetail({
                 </Badge>
               )}
               <div className="spacer" />
-              <button className="icon" aria-label="Fechar o detalhe" title="Fechar (Esc)" onClick={close}>
+              <button className="icon" aria-label="Fechar o detalhe" {...tip('Fechar', 'fechar')} onClick={close}>
                 <X size={16} />
               </button>
             </div>
@@ -543,7 +556,7 @@ export function TestDetail({
               )}
             </>
           ) : (
-            <button className="primary" disabled={busy} onClick={() => void run().catch(fail)}>
+            <button className="primary" {...tip('Executar', 'executar')} disabled={busy} onClick={() => void run().catch(fail)}>
               <Play size={14} aria-hidden /> {code ? 'Executar os passos' : 'Executar'}
             </button>
           )}

@@ -47,6 +47,8 @@ interface Props {
   visible: boolean
   /** O navegador está sob controle do agente ou de um teste. */
   automated: boolean
+  /** Há um painel aberto por cima da página, e o site o cobriria. */
+  hidden: boolean
   recording: Recording | null
   onRecorded: (test: TestCase) => void
   onTaken: (steps: Step[]) => void
@@ -69,6 +71,7 @@ interface Props {
 export function BrowserPage({
   visible,
   automated,
+  hidden,
   recording,
   onRecorded,
   onTaken,
@@ -117,10 +120,12 @@ export function BrowserPage({
     if (page?.url) setAddress(page.url)
   }, [page?.url])
 
+  // Fora da tela, nada aqui pode mexer no site: na depuração, quem o posiciona é o painel dela.
+  const shown = visible && !cover && !marking && !hidden
   // O site é uma camada nativa sobre a janela: o processo principal precisa saber onde ela cabe.
   useLayoutEffect(() => {
     const element = stage.current
-    if (!visible || cover || marking || !element) {
+    if (!shown || !element) {
       void sentinel.setBounds(null)
       return
     }
@@ -137,7 +142,7 @@ export function BrowserPage({
       observer.disconnect()
       window.removeEventListener('resize', sync)
     }
-  }, [visible, Boolean(cover), marking])
+  }, [shown])
 
   const place = environmentOf(page?.url ?? '', settings.environments, settings.environment)
   const applyViewport = (size: Viewport | null) => {

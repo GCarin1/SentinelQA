@@ -29,6 +29,7 @@ import type { Bug, Draft, PageState, ProjectView, Settings, TestProgress } from 
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { dataNames } from '../../shared/data'
+import { useTip } from './shortcuts'
 import { describeBatch, type BatchProgress, type BatchResult } from '../../shared/schedule'
 import { plain } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
@@ -151,6 +152,7 @@ export function TestsPage({
   pick,
   show,
 }: Props) {
+  const tip = useTip()
   const [tests, setTests] = useState<TestCase[] | null>(null)
   const [methods, setMethods] = useState<Method[]>([])
   const [screens, setScreens] = useState<SiteScreen[]>([])
@@ -244,6 +246,8 @@ export function TestsPage({
     listShown.current = !elsewhere
     return () => void (listShown.current = false)
   }, [elsewhere])
+  const testing = progress.length > 0 || batch !== null
+  const marked = listed.filter(({ id }) => chosen.includes(id))
   const closeDetail = useListKeys({
     ids,
     opened: elsewhere ? null : (test?.id ?? null),
@@ -254,10 +258,10 @@ export function TestsPage({
       return true
     },
     selectAll: elsewhere ? () => {} : markAll,
+    run: elsewhere || !marked.length ? null : () => void (!testing && run(marked)),
   })
   if (!tests) return <Skeleton />
   const repeating = progress.filter(({ attempt }) => attempt > 1).length
-  const testing = progress.length > 0 || batch !== null
   lastRun.current = progress[0] ?? (testing ? lastRun.current : null)
   const runsAt = lastRun.current ?? settings
   const run = (items: TestCase[]) => {
@@ -564,6 +568,7 @@ export function TestsPage({
             <Search size={14} aria-hidden />
             <input
               type="search"
+              {...tip('Buscar', 'buscar')}
               aria-label="Buscar testes"
               placeholder="Buscar nome, número ou etiqueta"
               value={search}
@@ -611,7 +616,7 @@ export function TestsPage({
                 <button className="link" onClick={clear}>
                   Limpar
                 </button>
-                <button disabled={busy} onClick={() => void run(listed.filter(({ id }) => chosen.includes(id)))}>
+                <button {...tip('Executar os marcados', 'executar')} disabled={busy} onClick={() => void run(marked)}>
                   <Play size={14} aria-hidden /> Executar
                 </button>
                 <button onClick={() => setAsking('pasta')}>
@@ -827,6 +832,7 @@ export function TestsPage({
             folders={folders}
             screenRevision={screenRevision}
             watch={watch}
+            keys={!marked.length}
             close={() => void closeDetail()}
             notify={notify}
             reload={load}

@@ -12,13 +12,14 @@ import {
   Smartphone,
   ShieldCheck,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import type { ElementMeasures } from '../../shared/element-style'
 import type { BatchResult } from '../../shared/schedule'
 import type { NoticeTarget } from '../../shared/notices'
 import { START_PAGES } from '../../shared/preferences'
 import { DEFAULT_THEME } from '../../shared/themes'
+import { FIXED_KEYS, keysOf, shortcutKeys, type Place } from '../../shared/shortcuts'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
 import { withElements, type PickedElement } from '../../shared/screens'
@@ -38,6 +39,8 @@ import { ObservabilityPage } from './ObservabilityPage'
 import { OpenBrowserBar } from './OpenBrowser'
 import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
+import { Shortcuts, tipOf, useKeydown } from './shortcuts'
+import { ShortcutsPanel } from './ShortcutsPanel'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
 import { pausePreview, setTheme } from './theme'
@@ -45,7 +48,7 @@ import { canClose, canLeave, setPending, setUnsaved } from './unsaved'
 import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
 import { WatchBar } from './WatchBar'
-import { ConfirmHost } from './ui/Dialog'
+import { ConfirmHost, isAsking } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
 export type Page =
@@ -179,10 +182,10 @@ export function App() {
       if (recording?.insert) void sentinel.discardRecording().catch(fail)
       return true
     })
-  const go = (next: Page) => {
+  const go = (next: Page, section?: SettingsSection) => {
     // Montar um teste inclui ir ao site e voltar: isso não é sair dele.
     if (building && (next === 'testes' || next === 'navegador')) return setPage(next)
-    void leave().then((yes) => yes && setPage(next))
+    void leave().then((yes) => yes && (section ? openSettings(section) : setPage(next)))
   }
   const recordHere = () => {
     setPage('navegador')
@@ -341,19 +344,49 @@ export function App() {
   useEffect(() => void (runningGroup && forget()), [runningGroup])
   useEffect(() => void (seenNotice.current = notice), [notice])
 
-  // Ctrl+F vai para a busca da página, quando ela tem uma.
-  useEffect(() => {
-    const find = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
-      const field = [...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')].find((item) => item.checkVisibility())
-      if (!field || document.querySelector('dialog[open]')) return
+  const keys = useMemo(() => shortcutKeys(settings.shortcuts), [settings.shortcuts])
+  /** Painel de atalhos aberto. `site` devolve o teclado ao site, que estava com ele. */
+  const [help, setHelp] = useState<{ site: boolean } | null>(null)
+  const askHelp = (site: boolean) => {
+    if (ready && !help && !isAsking()) setHelp({ site })
+  }
+  const latestHelp = useRef(askHelp)
+  latestHelp.current = askHelp
+  useEffect(() => sentinel.on('help', () => latestHelp.current(true)), [])
+  /** Leva o foco à busca da página, quando ela tem uma. */
+  const find = () => {
+    const field = [...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')].find((item) => item.checkVisibility())
+    field?.focus()
+    field?.select()
+    return Boolean(field)
+  }
+  const visitPage = (next: Page) => {
+    if (next !== page) go(next)
+    return true
+  }
+  useKeydown((event) => {
+    const pressed = keysOf(event)
+    if (event.defaultPrevented || !ready || !pressed) return
+    // O "?" digitado em um campo ou na tela do celular é texto.
+    const writing = (event.target as Element).matches?.('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable], [role=application]')
+    if (pressed === FIXED_KEYS.ajuda || (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey && !writing)) {
       event.preventDefault()
-      field.focus()
-      field.select()
+      return askHelp(false)
     }
-    window.addEventListener('keydown', find)
-    return () => window.removeEventListener('keydown', find)
-  }, [])
+    if (event.repeat || document.querySelector('dialog[open]')) return
+    const done =
+      pressed === keys.buscar ? find()
+      : pressed === keys.configuracoes ? visitPage('configuracoes')
+      : pressed === keys.barra ? (void save({ compactSidebar: !settings.compactSidebar }), true)
+      : pressed === keys.navegador ? visitPage('navegador')
+      : pressed === keys.aplicativo ? visitPage('aplicativo')
+      : pressed === keys.agente ? visitPage('agente')
+      : pressed === keys.testes ? visitPage('testes')
+      : pressed === keys.bugs ? visitPage('bugs')
+      : false
+    if (done) event.preventDefault()
+  })
+  const helpPlace: Place = page === 'testes' ? (building ? 'montar' : 'lista') : page === 'bugs' ? 'lista' : page === 'agente' ? 'agente' : 'geral'
 
   const save = (patch: Partial<Settings>) =>
     sentinel
@@ -364,6 +397,9 @@ export function App() {
   useLayoutEffect(() => {
     if (ready) setTheme(settings)
   }, [ready, settings.theme, settings.themes])
+  useLayoutEffect(() => {
+    document.documentElement.dataset['density'] = settings.density
+  }, [settings.density])
   // Saída para um CSS que esconda a própria tela de temas.
   useEffect(() => {
     const reset = (event: KeyboardEvent) => {
@@ -405,6 +441,7 @@ export function App() {
   if (!ready) return null
   const compact = settings.compactSidebar
   return (
+    <Shortcuts value={keys}>
     <div className={compact ? 'app compact' : 'app'}>
       <nav className="sidebar" ref={nav}>
         <div className="brand">
@@ -448,7 +485,7 @@ export function App() {
               <button
                 key={id}
                 className="nav"
-                title={compact ? label : undefined}
+                {...(id in keys ? tipOf(keys, label, id as keyof typeof keys) : { title: compact ? label : undefined })}
                 aria-current={page === id ? 'page' : undefined}
                 aria-describedby={id === 'bugs' ? 'bugs-novos' : undefined}
                 onClick={() => go(id)}
@@ -481,7 +518,7 @@ export function App() {
         <button
           className="nav fold"
           aria-label={compact ? 'Expandir a barra lateral' : 'Recolher a barra lateral'}
-          title={compact ? 'Expandir' : undefined}
+          {...tipOf(keys, compact ? 'Expandir' : 'Recolher', 'barra')}
           onClick={() => void save({ compactSidebar: !compact })}
         >
           {compact ? <PanelLeftOpen size={17} strokeWidth={1.75} /> : <PanelLeftClose size={17} strokeWidth={1.75} />} <span>Recolher</span>
@@ -516,6 +553,7 @@ export function App() {
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
+          hidden={help !== null}
           recording={siteRecording}
           onRecorded={openRecorded}
           onTaken={(steps) => {
@@ -738,6 +776,20 @@ export function App() {
         <Toast notice={notice} close={() => setNotice(null)} />
       </main>
       <ConfirmHost />
+      {help && (
+        <ShortcutsPanel
+          first={helpPlace}
+          close={() => {
+            setHelp(null)
+            if (help.site) void sentinel.focusSite().catch(fail)
+          }}
+          change={() => {
+            setHelp(null)
+            go('configuracoes', 'atalhos')
+          }}
+        />
+      )}
     </div>
+    </Shortcuts>
   )
 }

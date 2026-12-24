@@ -37,12 +37,14 @@ import { callMethod, expandSteps, findMethod, isAppTest, type Method } from '../
 import { plain } from '../../shared/network'
 import { usualAction, type ScreenElement, type SiteScreen } from '../../shared/screens'
 import { gherkinLines, isAppStep, isCheck, type Keywords, type Step, type TestCase } from '../../shared/steps'
+import { keysOf, showKeys } from '../../shared/shortcuts'
 import type { Suite } from '../../shared/suites'
 import { testsOfSuite } from '../../shared/suites'
 import { parseTags } from '../../shared/tags'
 import type { PageState, Settings } from '../../shared/types'
 import type { Notice } from './App'
-import { messageOf, sentinel } from './bridge'
+import { isMac, messageOf, sentinel } from './bridge'
+import { useShortcuts, useTip } from './shortcuts'
 import { editTest, formOf, insert, insertElement, isDirty, placeOf, resaved, stepsOf, type Building } from './building'
 import { codeOf } from './code'
 import { DebugPanel } from './DebugPanel'
@@ -548,15 +550,19 @@ function StepCards({ debug, list, building, change, methods, screens, names, mas
     flushSync(() => change({ ...building, items: items.toSpliced(index, 1), open: open === key ? null : open }))
     say(`Passo ${index + 1} tirado.`)
   }
+  const { 'descer-passo': down, 'subir-passo': up } = useShortcuts()
   const onKey = (event: KeyboardEvent, index: number, key: number) => {
+    const pressed = keysOf(event.nativeEvent)
     if (event.key === 'Escape' && open === key) {
       event.preventDefault()
       toggle(key)
-    } else if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    } else if (pressed && (pressed === up || pressed === down)) {
       event.preventDefault()
-      move(index, index + (event.key === 'ArrowUp' ? -1 : 1))
+      move(index, index + (pressed === up ? -1 : 1))
     }
   }
+  const order = [up, down].filter(Boolean)
+  const orderTip = order.length ? `${order.map((keys) => showKeys(keys, isMac)).join(' e ')} ${order.length > 1 ? 'mudam' : 'muda'} a ordem` : undefined
   return (
     <>
       <p className="sr-only" aria-live="assertive">
@@ -595,7 +601,7 @@ function StepCards({ debug, list, building, change, methods, screens, names, mas
                   className="say"
                   data-step={key}
                   aria-expanded={isOpen}
-                  title="Alt e as setas mudam a ordem"
+                  title={orderTip}
                   onKeyDown={(event) => onKey(event, index, key)}
                   onClick={() => toggle(key)}
                 >
@@ -694,6 +700,7 @@ interface CatalogProps {
 
 /** Telas e elementos guardados. Um clique vira passo, com a ação que se costuma fazer nele. */
 function Catalog({ screens, used, next, busy, choose, pick }: CatalogProps) {
+  const tip = useTip()
   const [search, setSearch] = useState('')
   const [unfolded, setUnfolded] = useState<string[]>(screens[0] ? [screens[0].id] : [])
   const wanted = plain(search.trim())
@@ -715,6 +722,7 @@ function Catalog({ screens, used, next, busy, choose, pick }: CatalogProps) {
           <Search size={14} aria-hidden />
           <input
             type="search"
+            {...tip('Buscar', 'buscar')}
             aria-label="Buscar elemento"
             placeholder={screens.length === 1 ? 'Buscar em 1 tela' : `Buscar em ${screens.length} telas`}
             value={search}

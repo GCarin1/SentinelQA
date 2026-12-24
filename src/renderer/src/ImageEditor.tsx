@@ -1,6 +1,7 @@
 import { EyeOff, MoveUpRight, Square, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { isDrawn, MARK_LABEL, paint, type Mark, type MarkKind, type Point } from '../../shared/marks'
+import { FIXED_KEYS, keysOf } from '../../shared/shortcuts'
 import { messageOf } from './bridge'
 import { confirmAction } from './ui/Dialog'
 
@@ -94,7 +95,7 @@ export function ImageEditor({ src, label, notes = [], save, close }: Props) {
           if (!busy) void leave()
           return
         }
-        if (event.key !== 'z' || !(event.ctrlKey || event.metaKey) || busy) return
+        if (keysOf(event.nativeEvent) !== FIXED_KEYS.desfazer || busy) return
         event.preventDefault()
         undo()
       }}

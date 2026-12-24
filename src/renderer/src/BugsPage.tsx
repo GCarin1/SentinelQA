@@ -27,6 +27,7 @@ import {
 import type { TrackerId } from '../../shared/trackers'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
+import { useTip } from './shortcuts'
 import { BugDetail } from './BugDetail'
 import { Chips } from './ui/Chips'
 import { confirmAction } from './ui/Dialog'
@@ -97,6 +98,7 @@ export function BugsPage({
   createTest,
   notify,
 }: Props) {
+  const tip = useTip()
   const [bugs, setBugs] = useState<Bug[] | null>(null)
   const [revision, setRevision] = useState(0)
   const [filter, setFilter] = useState<BugFilter>({ ...NO_FILTER, status: run ? '' : PENDING })
@@ -223,6 +225,7 @@ export function BugsPage({
             <Search size={14} aria-hidden />
             <input
               type="search"
+              {...tip('Buscar', 'buscar')}
               aria-label="Buscar bugs"
               placeholder="Buscar título, número, página ou API"
               value={filter.search}

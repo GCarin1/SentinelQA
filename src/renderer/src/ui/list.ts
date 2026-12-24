@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { rangeOf } from '../../../shared/bug-list'
+import { FIXED_KEYS, keysOf } from '../../../shared/shortcuts'
+import { useKeydown, useShortcuts } from '../shortcuts'
 
 /** Marcação de itens. O que sai da lista sai da seleção: nada que a pessoa não vê é alterado. */
 export function useSelection(ids: number[]) {
@@ -32,9 +34,11 @@ interface Keys {
   /** Devolve false se a pessoa decidiu continuar no detalhe. */
   close: () => Promise<boolean>
   selectAll: () => void
+  /** Executa os marcados. Null deixa a tecla para o detalhe aberto. */
+  run?: (() => void) | null
 }
 
-/** Esc fecha o detalhe, Alt com as setas troca de item e Ctrl+A (Cmd+A no Mac) marca todos. Devolve o que o botão Fechar faz. */
+/** Fecha o detalhe, troca de item, marca todos e executa pelo teclado. Devolve o que o botão Fechar faz. */
 export function useListKeys(keys: Keys): () => Promise<void> {
   const latest = useRef(keys)
   latest.current = keys
@@ -43,27 +47,29 @@ export function useListKeys(keys: Keys): () => Promise<void> {
     if (opened === null || !(await latest.current.close())) return
     requestAnimationFrame(() => row(opened)?.focus())
   }
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      const { ids, opened, open, selectAll } = latest.current
-      const target = event.target as HTMLElement
-      const writing = target.matches?.('input:not([type=checkbox]), textarea, select, [contenteditable]')
-      if (event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return
-      if (event.key === 'Escape' && !writing) void close()
-      else if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && ids.length) {
-        event.preventDefault()
-        // Sem detalhe aberto, parte da linha com o foco.
-        const at = ids.indexOf(opened ?? Number(target.dataset?.['row'] ?? -1))
-        const next = ids[event.key === 'ArrowDown' ? at + 1 : Math.max(at, 1) - 1]
-        if (next !== undefined && next !== opened) void Promise.resolve(open(next)).then(() => requestAnimationFrame(() => row(next)?.focus()))
-      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a' && !writing) {
-        event.preventDefault()
-        selectAll()
-      }
+  const map = useShortcuts()
+  useKeydown((event) => {
+    const { ids, opened, open, selectAll, run } = latest.current
+    const target = event.target as HTMLElement
+    const writing = target.matches?.('input:not([type=checkbox]), textarea, select, [contenteditable]')
+    if (event.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return
+    const pressed = keysOf(event)
+    const forward = pressed === map.proximo
+    if (event.key === 'Escape' && !writing) void close()
+    else if (pressed && (forward || pressed === map.anterior) && ids.length) {
+      event.preventDefault()
+      // Sem detalhe aberto, parte da linha com o foco.
+      const at = ids.indexOf(opened ?? Number(target.dataset?.['row'] ?? -1))
+      const next = ids[forward ? at + 1 : Math.max(at, 1) - 1]
+      if (next !== undefined && next !== opened) void Promise.resolve(open(next)).then(() => requestAnimationFrame(() => row(next)?.focus()))
+    } else if (pressed === FIXED_KEYS.marcar && !writing) {
+      event.preventDefault()
+      selectAll()
+    } else if (pressed && pressed === map.executar && run) {
+      event.preventDefault()
+      if (!event.repeat) run()
     }
-    window.addEventListener('keydown', press)
-    return () => window.removeEventListener('keydown', press)
-  }, [])
+  })
   // A lista estreita ao abrir o detalhe, e a linha escolhida continua à vista.
   useEffect(() => {
     if (keys.opened !== null) row(keys.opened)?.scrollIntoView({ block: 'nearest' })
