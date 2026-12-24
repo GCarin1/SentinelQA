@@ -45,7 +45,7 @@ describe.each(AUTOMATION_TARGETS)('exportação para %s', (target) => {
     for (const name of ['README.md', '.env.example', '.gitignore', 'dados/ambientes.json']) expect(files.has(name), name).toBe(true)
     expect(files.get('.env.example')).toContain('QA_SENHA=')
     for (const secret of [PASSWORD, JSON.stringify(PASSWORD).slice(1, -1), 'nao-usada-91', 'SENHA_ANTIGA']) expect(all).not.toContain(secret)
-    expect(results.get(target)).toMatchObject({ exported: 9, left: ['Abre o aplicativo'] })
+    expect(results.get(target)).toMatchObject({ exported: 10, left: ['Abre o aplicativo'] })
   })
 
   it('marca para pular o que a ferramenta não faz, com o motivo', () => {

@@ -147,7 +147,8 @@ const title = (name: string) => KEYWORDS[name] ?? name.split('_').map((word) => 
 const robot: Dialect = {
   quote: robotText,
   join: (parts) => parts.join(''),
-  read: ({ from, name }) => (from === 'dado' ? `<${name}>` : `\${${robotName(name)}}`),
+  // Em um corpo JSON, a palavra-chave troca o nome pelo valor já escapado.
+  read: ({ from, name }, json) => (from === 'dado' ? `<${name}>` : json ? `<${robotName(name)}>` : `\${${robotName(name)}}`),
   map: () => '',
   call: ({ name, args }) => [title(name), ...args.map((arg) => arg || '${EMPTY}')].join('    '),
   names: (texts) => {
@@ -267,6 +268,10 @@ class Writer {
       const pairs = [
         ...headers.map(([name, value]) => [`cabecalho:${robotText(name)}`, text(value)]),
         ...(step.body ? [['corpo', text(step.body, true)]] : []),
+        ...[...new Set([...(step.body ?? '').matchAll(/<([^<>]+)>/g)].map(([, name]) => name!))].flatMap((name) => {
+          const source = local(name)
+          return source ? [[`valor:${robotName(source.name)}`, this.d.read(source, false)]] : []
+        }),
         ...(step.contains ? [['contem', text(step.contains)]] : []),
         ...fields.map(({ path, value }) => [`campo:${robotText(path)}`, text(value)]),
       ]

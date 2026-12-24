@@ -34,6 +34,11 @@ export const startShop = (): Promise<Server> =>
       const send = (status: number, body: string, headers = {}) => void response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers }).end(body)
       let text = ''
       request.on('data', (part) => (text += part)).on('end', () => {
+        try {
+          if (text) JSON.parse(text)
+        } catch {
+          return send(400, '{}')
+        }
         if (request.url === '/api/entrar') {
           const { usuario, senha } = JSON.parse(text)
           if (senha !== PASSWORD) return send(401, '{}')
@@ -116,6 +121,14 @@ export function fillShop(store: Store): void {
     { action: 'tecla', value: 'Enter' },
     { action: 'ver-texto', value: 'Busca por <produto>' },
   ], { examples: { columns: ['produto', 'nota extra'], rows: [['Camiseta "azul"', ''], ["Copo d'água <cliente>", '# 2']] } })
+  add('Pede o que está na tabela', [
+    open,
+    { action: 'preencher', target: at('rotulo=Usuário'), value: 'Ana' },
+    { action: 'preencher', target: at('rotulo=Senha'), value: PASSWORD, secret: true },
+    { action: 'clicar', target: at('papel=button|Entrar') },
+    { action: 'ver-texto', value: 'Olá, Ana' },
+    { action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"<item>"}', status: 201, fields: [{ path: 'itens[0].nome', value: '<item>' }] },
+  ], { examples: { columns: ['item'], rows: [['Copo de "vidro" \\ 200 ml'], ['Prato <cliente>']] } })
   add('Mostra a falta de conexão', [
     open,
     { action: 'simular', method: 'GET', url: '/api/total', effect: 'resposta', status: 200, body: '{"total":99}' },
