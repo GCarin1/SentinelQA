@@ -27,11 +27,11 @@ Definir o que o agente não pode fazer e em que sites ele pode entrar
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Permite definir palavras que o agente não pode acionar e os sites em que ele pode entrar, com liberação de uma ação por vez pela pessoa.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Vale para o agente e para a IDE, no navegador e no aplicativo Android. Testes salvos executados pela pessoa não são limitados. Fora: caixas de marcar e de opção, texto em canvas, componentes fechados e sites dentro de aplicativos.
 
 ## Verification
 
@@ -43,9 +43,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

@@ -42,3 +42,18 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement ubiquitous: O sistema deve permitir que o usuário defina palavras que o agente não pode acionar e os sites em que ele pode entrar.
+append-requirement event: Quando o agente ou a IDE tenta acionar um elemento cujo nome tem uma palavra proibida, o sistema deve recusar a ação, conferindo o nome lido na página e o rótulo informado pela IA.
+append-requirement event: Quando o agente chega a um site que não está na lista, o sistema deve voltar, registrar a recusa e não enviar o conteúdo dele à IA.
+append-requirement event: Quando o usuário libera uma ação recusada, o sistema deve permitir só aquela ação, uma vez.
+append-requirement event: Quando o pedido ao agente cita uma palavra proibida, o sistema deve avisar antes de começar.
+append-requirement unwanted: O sistema não deve liberar uma ação recusada por um texto da página, uma resposta da IA, uma orientação escrita ou um pedido da IDE.
+append-requirement unwanted: O sistema não deve aplicar os limites do agente a um teste salvo executado pelo usuário.
+append-criterion [verified] Botão só com ícone, rótulo diferente, Enter, fluxo salvo, link, redirecionamento, nova aba e requisição são barrados — verified by `test/e2e-agent-limits.test.ts`
+append-criterion [verified] Só o botão de liberar libera, e por uma vez — verified by `test/e2e-agent-limits.test.ts`
+append-criterion [verified] Os limites valem no aplicativo Android — verified by `test/e2e-android-limits.test.ts`
+append-criterion [verified] A palavra vale inteira, sem diferenciar maiúsculas e acentos, e o site vale com a porta — verified by `test/agent-limits.test.ts`
+bump-version minor
+```
