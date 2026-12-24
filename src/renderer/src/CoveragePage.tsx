@@ -7,6 +7,7 @@ import type { TestCase } from '../../shared/steps'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { StatusIcon, type Tone } from './ui/Badge'
+import { Chips } from './ui/Chips'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 
 const STATES: Record<RuleState, { label: string; tone: Tone }> = {
@@ -91,14 +92,15 @@ export function CoveragePage({ notify, openTest, goToKnowledge }: Props) {
             ))}
           </div>
           <div className="row wrap" role="group" aria-label="Filtrar por situação">
-            <button aria-pressed={state === ''} onClick={() => setState('')}>
-              Todas <span className="count">{doc.rules.length}</span>
-            </button>
-            {ORDER.map((item) => (
-              <button key={item} aria-pressed={state === item} onClick={() => setState(state === item ? '' : item)}>
-                <StatusIcon tone={STATES[item].tone} /> {STATES[item].label} <span className="count">{count(doc.rules, item)}</span>
-              </button>
-            ))}
+            <Chips
+              label="Situação"
+              options={[
+                { id: '' as RuleState | '', label: 'Todas', count: doc.rules.length },
+                ...ORDER.map((id) => ({ id, label: STATES[id].label, count: count(doc.rules, id), tone: STATES[id].tone })),
+              ]}
+              value={state}
+              change={setState}
+            />
             <label className="search">
               <Search size={14} aria-hidden />
               <input

@@ -30,7 +30,7 @@ In scope:
 
 Out of scope (deferred or rejected):
 
-- Builds de Linux e macOS (adiado).
+- Build de Linux (adiado).
 - Teste de aplicativos iOS (adiado: exige um Mac para assinar o componente de automação da Apple).
 - Execução de testes no GitHub Actions: o Actions é reservado à release (adiado).
 

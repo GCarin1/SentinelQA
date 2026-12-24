@@ -2,7 +2,7 @@
   "$schema_version": "0.1.0",
   "project": "SentinelQA",
   "framework_version": "0.29.4",
-  "last_updated": "2026-12-23",
+  "last_updated": "2026-12-24",
   "artifacts": {
     "product": {
       "path": ".doctrina/product.md",
@@ -31,7 +31,7 @@
         "id": "aplicativo-android",
         "path": ".doctrina/specs/aplicativo-android/spec.md",
         "status": "active",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows",
         "realizes": [
@@ -47,7 +47,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.8.0",
+        "version": "0.9.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -108,7 +108,7 @@
         "id": "modo-agente",
         "path": ".doctrina/specs/modo-agente/spec.md",
         "status": "active",
-        "version": "0.15.0",
+        "version": "0.16.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -126,7 +126,7 @@
         "id": "navegador",
         "path": ".doctrina/specs/navegador/spec.md",
         "status": "active",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.24.0",
+        "version": "0.26.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -1545,6 +1545,50 @@
           }
         ],
         "lane": "chore (confident; signals: mover)"
+      },
+      {
+        "id": "0074-correcoes-da-auditoria",
+        "title": "Correções da auditoria",
+        "path": ".doctrina/changes/archive/2026-12-24-0074-correcoes-da-auditoria",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "aplicativo-android",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "modo-agente",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0075-refinamento-de-design-da-auditoria",
+        "title": "Refinamento de design da auditoria",
+        "path": ".doctrina/changes/archive/2026-12-24-0075-refinamento-de-design-da-auditoria",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "navegador",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       }
     ],
     "skills": [],

@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e com celular simulado e uso em emulador Android 9; faltam celulares reais e Windows
 **Realizes:** SC7
 **Last updated:** 2026-12-22
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Source:** src/main/android/**, src/shared/android.ts, src/renderer/src/AppPage.tsx
 
 <!--
@@ -177,6 +177,8 @@ once it is signed off (`doctrina verify --signoff "<check>=<note>"`). Never cite
 27. [verified] Um problema da tela é destacado no celular e vira bug com o que corrigir — verified by `test/e2e-app-accessibility.test.ts`
 28. [verified] Nome, rótulo, área de toque na densidade do aparelho, nome repetido e contraste são conferidos sem acusar item cortado, desligado ou de outro aplicativo — verified by `test/app-accessibility.test.ts`
 29. [verified] Uma tela protegida mostra o aviso e as outras regras continuam valendo — verified by `test/e2e-app-accessibility.test.ts`
+30. [verified] Uma linha baixa de lista é acusada, a cortada pela borda não, e o rótulo dentro do campo vale como nome dele — verified by `test/app-accessibility.test.ts`
+31. [verified] O registro detalhado do Firebase também desliga ao fim de um teste de aplicativo — verified by `test/e2e-tags.test.ts`
 
 ## Maturity
 

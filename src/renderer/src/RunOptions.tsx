@@ -37,7 +37,7 @@ export function RunOptions({ settings, save, features, tags, apps, notify }: Pro
     .join(', ')
   return (
     <>
-      <button className="run-summary" popoverTarget={id}>
+      <button className="run-summary" title={`Como executar: ${summary}`} popoverTarget={id}>
         <SlidersHorizontal size={14} aria-hidden /> <span>Como executar</span> <small>{summary}</small>
       </button>
       <div id={id} popover="auto" className="menu run-options scroll" role="dialog" aria-label="Como executar">

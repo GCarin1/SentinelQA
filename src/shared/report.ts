@@ -1,11 +1,11 @@
 import { placeOf } from './browsers'
+import { seconds } from './history'
 import { maskText } from './mask'
 import { withoutSecrets } from './data'
 import { withoutDocuments } from './documents'
 import { gherkinLines, type TestCase } from './steps'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
 
 /** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. `image` dá a captura da falha, um JPEG em base64. */
 export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date()): string {

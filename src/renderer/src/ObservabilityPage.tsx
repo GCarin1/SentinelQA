@@ -369,7 +369,7 @@ function HealthTable({ health, openTest }: { health: TestHealth[]; openTest: (id
           : unstable === 1
             ? '1 teste instável no período.'
             : `${unstable} testes instáveis no período.`}{' '}
-        Entram os testes ainda salvos, com execuções feitas a partir do beta 7.
+        Entram só os testes que ainda estão salvos.
       </p>
       <table>
         <thead>

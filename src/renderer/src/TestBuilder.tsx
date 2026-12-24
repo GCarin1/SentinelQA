@@ -228,9 +228,6 @@ export function TestBuilder({
                 <Bug size={14} aria-hidden /> Depurar
               </button>
             )}
-            <button type="button" disabled={busy || debug.busy || saving || changed !== null || gone} onClick={() => void save(true)}>
-              <Play size={14} aria-hidden /> Salvar e executar
-            </button>
           </div>
           <div className="org">
             <label className="wide">
@@ -447,6 +444,9 @@ export function TestBuilder({
             <footer className="foot">
               <button className="primary" disabled={saving || changed !== null || gone || (building.id !== null && !dirty)}>
                 Salvar teste
+              </button>
+              <button type="button" disabled={busy || debug.busy || saving || changed !== null || gone} onClick={() => void save(true)}>
+                <Play size={14} aria-hidden /> Salvar e executar
               </button>
               <button type="button" onClick={() => void canLeave().then((yes) => yes && close())}>
                 Cancelar

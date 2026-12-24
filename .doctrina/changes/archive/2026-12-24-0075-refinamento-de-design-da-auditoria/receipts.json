@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Lista de testes, painel de registros, agente e erro de página",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-audit.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12272,
+      "fingerprint": "0b3a9ffce6c5545405785482c50ff3b979a457edb8abd5dab4983a990a857e4e",
+      "at": "2026-12-24T00:12:26.670Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Avisos, atalho de busca, fluxos, versões, configurações e cobertura",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-qa.test.ts test/e2e-audit.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 68937,
+      "fingerprint": "0b3a9ffce6c5545405785482c50ff3b979a457edb8abd5dab4983a990a857e4e",
+      "at": "2026-12-24T00:12:39.410Z",
+      "runs": 1
+    }
+  }
+}

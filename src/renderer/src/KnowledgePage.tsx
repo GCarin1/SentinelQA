@@ -1,5 +1,5 @@
 import { BookOpen, FileUp, PenLine, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { Doubt } from '../../shared/doubts'
 import type { KnowledgeDoc } from '../../shared/knowledge'
 import type { Notice } from './App'
@@ -9,6 +9,7 @@ import { LessonsPage } from './LessonsPage'
 import { confirmAction } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { Views } from './ui/Views'
+import { canLeave, setUnsaved } from './unsaved'
 
 const EMPTY = { id: null as number | null, title: '', content: '' }
 
@@ -41,6 +42,12 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
     void act(sentinel.listKnowledge())
     void sentinel.listDoubts().then(setDoubts, (error) => notify({ kind: 'erro', text: messageOf(error) }))
   }, [])
+  const original = docs?.find(({ id }) => id === draft?.id) ?? EMPTY
+  const changed = draft !== null && (draft.title !== original.title || draft.content !== original.content)
+  useEffect(() => setUnsaved(changed ? 'a especificação' : null), [changed])
+  useEffect(() => () => setUnsaved(null), [])
+  const saving = useRef(false)
+  const leave = (then: () => void) => void canLeave().then((yes) => yes && then())
   if (!docs) return <Skeleton />
 
   const open = doubts.filter(({ answer }) => answer === null).length
@@ -49,19 +56,21 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
       label="Conhecimento"
       options={['Especificações', open ? `Dúvidas (${open})` : 'Dúvidas', 'Aprendido']}
       active={showDoubts ? 1 : lessons ? 2 : 0}
-      change={(index) => {
-        setShowDoubts(index === 1)
-        setLessons(index === 2)
-      }}
+      change={(index) =>
+        leave(() => {
+          setDraft((now) => (changed ? null : now))
+          setShowDoubts(index === 1)
+          setLessons(index === 2)
+        })
+      }
     />
   )
   if (showDoubts) return <DoubtsPage doubts={doubts} setDoubts={setDoubts} views={views} notify={notify} />
   if (lessons) return <LessonsPage views={views} notify={notify} />
 
   const showNew = (next: KnowledgeDoc[]) => setDraft(next.find(({ id }) => !docs.some((old) => old.id === id)) ?? draft)
-  const saved = docs.find(({ id }) => id === draft?.id) ?? EMPTY
   // Importar não descarta um texto em edição.
-  const imported = draft && (draft.title !== saved.title || draft.content !== saved.content) ? undefined : showNew
+  const imported = changed ? undefined : showNew
   const drop = {
     onDragOver: (event: DragEvent) => {
       event.preventDefault()
@@ -121,7 +130,7 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
           {views}
           <div className="row">
             {importButton}
-            <button className="grow" onClick={() => setDraft(EMPTY)}>
+            <button className="grow" onClick={() => leave(() => setDraft(EMPTY))}>
               <Plus size={14} aria-hidden /> Nova
             </button>
           </div>
@@ -129,7 +138,7 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
         <ul className="bug-list scroll">
           {docs.map((item) => (
             <li key={item.id}>
-              <button aria-current={item.id === doc.id ? 'true' : undefined} onClick={() => setDraft(item)}>
+              <button aria-current={item.id === doc.id ? 'true' : undefined} onClick={() => item.id !== doc.id && leave(() => setDraft(item))}>
                 <div>
                   <span>{item.title}</span>
                   <small>{item.content.length.toLocaleString('pt-BR')} caracteres</small>
@@ -144,10 +153,12 @@ export function KnowledgePage({ showDoubts, setShowDoubts, notify }: Props) {
         className="bug-detail scroll knowledge"
         onSubmit={(event) => {
           event.preventDefault()
+          if (saving.current) return
+          saving.current = true
           void act(sentinel.saveKnowledge(doc), (next) => {
             notify({ kind: 'ok', text: 'Especificação salva.' })
             if (doc.id === null) showNew(next)
-          })
+          }).finally(() => (saving.current = false))
         }}
       >
         <header className="detail-head">

@@ -13,6 +13,9 @@ export class AppTags {
   private seen = new Set<string>()
   private since = 0
   private next = 1
+  /** O registro detalhado está ligado no celular. */
+  private loud = false
+  private quieting = Promise.resolve()
 
   constructor(
     private shell: (command: string) => Promise<string>,
@@ -26,6 +29,8 @@ export class AppTags {
 
   /** Prepara o celular, antes de o aplicativo abrir. Devolve a hora dele, em segundos. */
   async prepare(): Promise<number> {
+    await this.quieting
+    this.loud = true
     return parseFloat((await this.shell(`${TURN_ON}; date +%s.%N`)).trim()) || 0
   }
 
@@ -68,7 +73,14 @@ export class AppTags {
   async stop(): Promise<void> {
     if (!this.state.on) return
     this.update({ on: false })
+    await this.quiet()
+  }
+
+  /** Devolve o registro do celular ao normal, se ninguém o estiver lendo. */
+  quiet(): Promise<void> {
+    if (!this.loud || this.state.on) return this.quieting
+    this.loud = false
     // Sem o celular, não há o que desfazer: as chaves somem quando ele reinicia.
-    await this.shell(TURN_OFF).catch(() => {})
+    return (this.quieting = this.shell(TURN_OFF).then(() => {}, () => {}))
   }
 }

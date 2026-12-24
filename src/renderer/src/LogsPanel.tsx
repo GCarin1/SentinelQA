@@ -115,21 +115,23 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
         />
       )}
       <header>
-        <button className="tab" aria-pressed={open && tab === 'rede'} onClick={() => show('rede')}>
-          Rede <span className={failures > 0 ? 'count bad' : 'count'}>{failures > 0 ? `${failures} com falha` : network.length}</span>
-        </button>
-        <button className="tab" aria-pressed={open && tab === 'console'} onClick={() => show('console')}>
-          Console <span className={errors > 0 ? 'count bad' : 'count'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
-        </button>
-        <button className="tab" aria-pressed={open && tab === 'tags'} onClick={() => show('tags')}>
-          Tags <span className="count">{tags.length}</span>
-        </button>
-        <button className="tab" aria-pressed={open && tab === 'acessibilidade'} onClick={() => show('acessibilidade')}>
-          Acessibilidade {checked && <span className={checked.issues.length ? 'count bad' : 'count'}>{checked.issues.length}</span>}
-        </button>
-        <button className="tab" aria-pressed={open && tab === 'seguranca'} onClick={() => show('seguranca')}>
-          Segurança {security && <span className={security.findings.length ? 'count bad' : 'count'}>{security.findings.length}</span>}
-        </button>
+        <div className="tabs">
+          <button className="tab" aria-pressed={open && tab === 'rede'} onClick={() => show('rede')}>
+            Rede <span className={failures > 0 ? 'count bad' : 'count'}>{failures > 0 ? `${failures} com falha` : network.length}</span>
+          </button>
+          <button className="tab" aria-pressed={open && tab === 'console'} onClick={() => show('console')}>
+            Console <span className={errors > 0 ? 'count bad' : 'count'}>{errors > 0 ? `${errors} com erro` : logs.length}</span>
+          </button>
+          <button className="tab" aria-pressed={open && tab === 'tags'} onClick={() => show('tags')}>
+            Tags <span className="count">{tags.length}</span>
+          </button>
+          <button className="tab" aria-pressed={open && tab === 'acessibilidade'} onClick={() => show('acessibilidade')}>
+            Acessibilidade {checked && <span className={checked.issues.length ? 'count bad' : 'count'}>{checked.issues.length}</span>}
+          </button>
+          <button className="tab" aria-pressed={open && tab === 'seguranca'} onClick={() => show('seguranca')}>
+            Segurança {security && <span className={security.findings.length ? 'count bad' : 'count'}>{security.findings.length}</span>}
+          </button>
+        </div>
         <div className="spacer" />
         {open && tab === 'rede' && (
           <button

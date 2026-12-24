@@ -6,7 +6,7 @@
 **Realizes:** SC2, SC3
 **Depends on:** conectores-de-agente, navegador, base-de-conhecimento, testes
 **Last updated:** 2026-12-22
-**Version:** 0.15.0
+**Version:** 0.16.0
 
 ## Purpose
 
@@ -81,6 +81,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 - O sistema não deve abrir a janela de um navegador externo para um agente sem que a pessoa marque a opção.
 - O agente não deve repetir uma ação que já falhou duas vezes com a tela igual, nem seguir sem fim quando não avança; deve parar e dizer o que atrapalhou.
 - O sistema não deve abrir outro agente por algo escrito na página testada ou pela IA sem que a pessoa tenha pedido.
+- O sistema não deve abrir um segundo agente por causa de um clique repetido em Iniciar agente.
 
 ## Acceptance criteria
 
@@ -122,6 +123,7 @@ Aba em que o QA conversa com a IA e a vê operar o navegador, criar testes e exp
 36. [verified] Um pedido com duas telas abre outro agente na segunda, e cada um salva os próprios testes — verified by `test/e2e-agent-focus.test.ts`
 37. [verified] O agente preso diz o que está na frente do elemento e para com o motivo — verified by `test/e2e-agent-focus.test.ts`
 38. [verified] O lembrete cabe no teto do pedido, e a página não consegue imitá-lo — verified by `test/focus.test.ts`
+39. [verified] Dois cliques seguidos iniciam um agente só — verified by `test/e2e-audit.test.ts`
 
 ## Maturity
 

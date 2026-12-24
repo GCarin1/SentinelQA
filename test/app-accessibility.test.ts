@@ -73,3 +73,19 @@ it('não mede sobre foto, nem quando não há letra à vista ou o elemento sai d
   expect(colorsIn(paint(50, 50, () => 0x112233), box)).toBeNull()
   expect(colorsIn(paint(50, 50, () => 0x112233), { ...box, x: 60 })).toBeNull()
 })
+
+it('acusa linhas baixas de uma lista, menos as cortadas pela borda dela', () => {
+  const row = (y: number) => node(group, [0, y, 360, 30], { ...tap, 'content-desc': `Pedido ${y}` })
+  const list = (rows: string, kind = 'androidx.recyclerview.widget.RecyclerView') => check(node(kind, [0, 100, 360, 400], { scrollable: 'true' }, rows))
+  expect(list(row(150) + row(200) + row(250))['toque-pequeno']!.elements).toHaveLength(3)
+  expect(list(row(100) + row(200) + row(470))['toque-pequeno']!.elements).toHaveLength(1)
+  // Uma lista que rola de lado corta nas laterais.
+  const chip = (x: number) => node(button, [x, 110, 60, 30], { ...tap, 'content-desc': `Filtro ${x}` })
+  expect(list(chip(0) + chip(100) + chip(300))['toque-pequeno']!.elements).toHaveLength(1)
+})
+
+it('aceita o rótulo que vem dentro do campo, como no Compose', () => {
+  const inside = (text: string) => check(node(field, [16, 100, 328, 56], tap, node(label, [20, 104, 100, 20], { text })))
+  expect(inside('E-mail')['campo-sem-rotulo']).toBeUndefined()
+  expect(inside('')['campo-sem-rotulo']!.elements).toHaveLength(1)
+})

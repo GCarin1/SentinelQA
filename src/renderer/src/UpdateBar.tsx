@@ -1,6 +1,7 @@
 import { Download, RotateCw, ScrollText, X } from 'lucide-react'
 import type { UpdateState } from '../../shared/types'
 import type { Notice } from './App'
+import { canClose } from './unsaved'
 import { messageOf, sentinel } from './bridge'
 
 interface ButtonProps {
@@ -29,7 +30,7 @@ export function UpdateButton({ update: { status, percent }, notify }: ButtonProp
     <button
       className="primary"
       disabled={status === 'instalando'}
-      onClick={() => void sentinel.update().catch((error) => notify({ kind: 'erro', text: messageOf(error) }))}
+      onClick={() => void canClose().then((yes) => (yes ? sentinel.update() : undefined)).catch((error) => notify({ kind: 'erro', text: messageOf(error) }))}
     >
       {status === 'pronta' ? <RotateCw size={14} aria-hidden /> : <Download size={14} aria-hidden />}{' '}
       {status === 'pronta' ? 'Reiniciar para aplicar' : status === 'instalando' ? 'Reiniciando' : 'Atualizar'}

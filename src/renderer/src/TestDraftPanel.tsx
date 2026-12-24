@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { dataIn } from '../../shared/data'
 import type { Method } from '../../shared/methods'
 import { isCheck, type TestCase } from '../../shared/steps'
@@ -17,6 +17,7 @@ interface Props {
 
 /** Teste começado a partir de um elemento. Só é salvo quando a pessoa confirma. */
 export function TestDraftPanel({ draft: { element, steps }, settings, close, onSaved, notify }: Props) {
+  const saving = useRef(false)
   const [feature, setFeature] = useState('')
   const [name, setName] = useState('')
   const [methods, setMethods] = useState<Method[]>([])
@@ -69,9 +70,12 @@ export function TestDraftPanel({ draft: { element, steps }, settings, close, onS
         fresh={Boolean(feature.trim() && name.trim())}
         onDraft={(next) => setCurrent(next?.steps ?? steps)}
         cancel={() => setLeaving(true)}
-        save={(next, examples) =>
-          void sentinel.saveTest({ id: null, feature, name, folder: '', tags: [], covers: [], steps: next, examples }).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) }))
-        }
+        save={(next, examples) => {
+          // Um segundo clique salvaria o mesmo teste outra vez.
+          if (saving.current) return
+          saving.current = true
+          void sentinel.saveTest({ id: null, feature, name, folder: '', tags: [], covers: [], steps: next, examples }).then(onSaved, (error) => notify({ kind: 'erro', text: messageOf(error) })).finally(() => (saving.current = false))
+        }}
       />
     </aside>
   )

@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.24.0
+**Version:** 0.26.0
 
 ## Purpose
 
@@ -81,11 +81,15 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando a pessoa pausa a depuração, o sistema deve interromper o passo em andamento sem marcá-lo como falho.
 - Quando a pessoa cancela o arrasto com Esc, o sistema deve devolver o passo ao lugar de antes.
 - Quando um teste tem o passo de evento do Google Analytics, o sistema deve esperar o evento com os valores informados, na web e no aplicativo, e dizer o parâmetro que veio diferente.
+- Quando a pessoa fecha ou reinicia o aplicativo com algo por salvar, o sistema deve pedir confirmação antes.
+- Quando a pessoa sai da depuração enquanto o navegador ou o celular ainda abre, o sistema deve encerrá-la e liberar o que ela usava.
+- Quando a pessoa usa Ctrl+F, o sistema deve levar o foco à busca da página.
 
 ### State-driven
 
 - Enquanto a depuração está parada, o sistema deve deixar incluir, editar, mover e tirar passos, e usar a versão da tela no próximo avanço.
 - Enquanto a pessoa arrasta um passo, o sistema deve mostrar a caixa junto do ponteiro e abrir o espaço em que ela vai entrar.
+- Enquanto a janela está no menor tamanho, a lista de testes deve mostrar o nome de cada teste em até duas linhas e manter a ação principal à vista.
 
 ### Unwanted-behavior (must-not)
 
@@ -108,6 +112,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve alterar um teste salvo ao organizar telas sem a confirmação do usuário.
 - O sistema não deve apresentar uma verificação automática sem problemas como prova de que a página é acessível.
 - A depuração não deve mudar o último resultado, o histórico nem as imagens aprovadas do teste.
+- O sistema não deve incluir em uma exportação a senha ou o token escrito no endereço ou no corpo de um passo de API.
 
 ### Optional
 
@@ -190,6 +195,11 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 73. [verified] Um passo muda de lugar só pelo teclado — verified by `test/e2e-step-drag.test.ts`
 74. [verified] O passo espera um evento que sai depois da ação e aponta o valor errado, no navegador embutido, no Chrome e no aplicativo — verified by `test/e2e-tags.test.ts`
 75. [verified] O código Playwright exportado confere o mesmo evento — verified by `test/e2e-tags.test.ts`
+76. [verified] Fechar o aplicativo com um teste em edição pergunta antes, e cancelar mantém a edição — verified by `test/e2e-audit.test.ts`
+77. [verified] Sair da tela com o celular ainda conectando libera o celular — verified by `test/e2e-android-tests.test.ts`
+78. [verified] Senha e token no endereço, no formulário ou no JSON de um passo não saem com o teste — verified by `test/data.test.ts`
+79. [verified] Na janela de 1024 x 640, nada passa da largura, e o nome do teste e a ação principal estão à vista — verified by `test/e2e-audit.test.ts`
+80. [verified] Ctrl+F foca a busca, e excluir um teste confirma e leva o foco ao vizinho — verified by `test/e2e-audit.test.ts`
 
 ## Maturity
 

@@ -54,6 +54,13 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
   const [leaving, setLeaving] = useState(false)
   const end = useRef<HTMLLIElement>(null)
   const act = (work: Promise<unknown>) => void work.catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+  /** Um segundo clique salvaria o mesmo teste outra vez. */
+  const saving = useRef(false)
+  const once = (work: () => Promise<unknown>) => {
+    if (saving.current) return
+    saving.current = true
+    act(work().finally(() => (saving.current = false)))
+  }
 
   useEffect(() => {
     void end.current?.scrollIntoView({ block: 'nearest' })
@@ -113,7 +120,7 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
       {insert ? (
         <div className="ask">
           <p className="hint">Os passos entram no teste que você está montando, depois do passo aberto.</p>
-          <button className="primary" disabled={count < 1} onClick={() => act(sentinel.takeRecording().then(onTaken))}>
+          <button className="primary" disabled={count < 1} onClick={() => once(() => sentinel.takeRecording().then(onTaken))}>
             Usar no teste
           </button>
         </div>
@@ -122,7 +129,7 @@ export function RecordPanel({ recording: { lines, hasCheck, count, insert, warni
           className="ask"
           onSubmit={(event) => {
             event.preventDefault()
-            act(sentinel.finishRecording(feature, name).then(onSaved))
+            once(() => sentinel.finishRecording(feature, name).then(onSaved))
           }}
         >
           <label>

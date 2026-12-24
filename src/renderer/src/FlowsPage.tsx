@@ -1,4 +1,4 @@
-import { Blocks, Code, Copy, ListOrdered, Pencil, Undo2 } from 'lucide-react'
+import { Blocks, Code, Copy, ListOrdered, Pencil, Trash2, Ungroup } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { dataNames } from '../../shared/data'
 import type { Method } from '../../shared/methods'
@@ -113,11 +113,11 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
       .catch(fail)
   const undo = async () => {
     const yes = await confirmAction({
-      title: 'Desfazer este fluxo?',
+      title: users.length ? 'Separar este fluxo em passos?' : 'Excluir este fluxo?',
       text: users.length
-        ? `Os passos voltam para cada teste que usa "${method.name}" (${users.length}). Nenhum teste deixa de funcionar.`
-        : `Nenhum teste usa "${method.name}".`,
-      action: 'Desfazer fluxo',
+        ? `Os passos voltam para cada teste que usa "${method.name}" (${users.length}), e o fluxo deixa de existir. Nenhum teste deixa de funcionar.`
+        : `Nenhum teste usa "${method.name}". Os passos dele serão apagados.`,
+      action: users.length ? 'Separar em passos' : 'Excluir fluxo',
     })
     if (yes)
       await sentinel
@@ -177,7 +177,7 @@ function MethodDetail({ method, users, settings, project, busy, notify, openTest
             </button>
           )}
           <button disabled={locked || editing} onClick={() => void undo()}>
-            <Undo2 size={14} aria-hidden /> Desfazer
+            {users.length ? <Ungroup size={14} aria-hidden /> : <Trash2 size={14} aria-hidden />} {users.length ? 'Separar em passos' : 'Excluir'}
           </button>
         </div>
       </header>

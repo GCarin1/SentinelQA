@@ -58,6 +58,7 @@ export interface Retest {
 }
 
 interface Props {
+  goToBrowser: () => void
   selected: number | null
   select: (id: number | null) => void
   /** Execução de agente que a pessoa pediu para ver. */
@@ -79,7 +80,7 @@ interface Props {
 }
 
 export function BugsPage({
-  selected,
+  goToBrowser, selected,
   select,
   run,
   showRun,
@@ -163,7 +164,11 @@ export function BugsPage({
         Icon={BugIcon}
         title="Nenhum bug salvo"
         text='No Navegador, clique com o botão direito em um elemento, use "Relatar elemento" ou escolha uma requisição no painel Rede.'
-      />
+      >
+        <button className="primary" onClick={goToBrowser}>
+          Abrir o Navegador
+        </button>
+      </EmptyState>
     )
   }
   const patch = (next: Partial<BugFilter>) => {

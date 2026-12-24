@@ -61,6 +61,8 @@ export function useDebug({ id, items, examples }: Pick<Building, 'id' | 'items' 
   }, [items])
 
   const wanted = useRef(false)
+  /** Cada início vale até o próximo, ou até a pessoa parar ou sair da tela. */
+  const turn = useRef(0)
   useEffect(() => {
     // Terminou sem a pessoa pedir, como quando o celular é desconectado.
     const off = sentinel.on('debug', (on) => {
@@ -71,18 +73,22 @@ export function useDebug({ id, items, examples }: Pick<Building, 'id' | 'items' 
     })
     return () => {
       off()
-      if (wanted.current) void sentinel.stopDebug()
+      // O navegador pode ainda estar abrindo.
+      if (turn.current) void sentinel.stopDebug()
       wanted.current = false
+      turn.current++
     }
   }, [])
 
   const stop = async () => {
     wanted.current = false
+    turn.current++
     follow(false)
     setPhase('parado')
     await sentinel.stopDebug().catch(fail)
   }
   const start = async () => {
+    const mine = ++turn.current
     wanted.current = false
     follow(false)
     setPhase('abrindo')
@@ -90,9 +96,11 @@ export function useDebug({ id, items, examples }: Pick<Building, 'id' | 'items' 
     place(null)
     try {
       await sentinel.startDebug({ id, steps: live.current.items.map(({ step }) => step) })
+      if (mine !== turn.current) return
       wanted.current = true
       setPhase('pronto')
     } catch (error) {
+      if (mine !== turn.current) return
       setPhase('parado')
       fail(error)
     }

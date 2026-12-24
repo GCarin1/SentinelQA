@@ -1,4 +1,4 @@
-import { secretValues, isSecretName, mapTexts, secretColumns, type Datum } from './data'
+import { fieldSecrets, isSecretName, mapTexts, secretColumns, type Datum } from './data'
 import { documentsIn, documentsOf, isCnpj, isCpf } from './documents'
 import type { Environment } from './environments'
 import { findMethod, isAppTest, type Method } from './methods'
@@ -159,7 +159,7 @@ export function protect(content: ProjectContent): ProjectContent {
   }
   const learn = (steps: Step[]) => {
     for (const step of steps) {
-      secretValues(step).forEach((value) => learnSecret(value, step.action === 'requisicao' ? 'TOKEN_DE_TESTE' : undefined))
+      fieldSecrets(step).forEach((value) => learnSecret(value, step.action === 'requisicao' ? 'TOKEN_DE_TESTE' : undefined))
       const texts =
         step.action === 'abrir' ? [step.url] : step.action === 'requisicao' || step.action === 'simular' ? [step.url, step.body ?? ''] : []
       texts.flatMap(hiddenIn).forEach((value) => learnSecret(value))
@@ -221,7 +221,7 @@ export function protect(content: ProjectContent): ProjectContent {
     if (next.action !== 'requisicao' || step.action !== 'requisicao' || !step.headers) return next as S
     const headers = Object.fromEntries(
       Object.entries(step.headers).map(([name, value]) => {
-        const [secret] = secretValues({ ...step, headers: { [name]: value } })
+        const [secret] = fieldSecrets({ ...step, headers: { [name]: value } })
         return [name, secret ? value.slice(0, value.length - secret.length) + whole(secret) : swap(value)]
       }),
     )

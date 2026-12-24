@@ -214,7 +214,9 @@ Em **Testes > Criar teste > Montar passos**:
 - Quando um passo falha, o motivo aparece nele. Corrija e escolha **Tentar de novo**, ou **Pular**. No menu do passo você roda só ele, avança até ele ou continua a partir dele.
 - **Salvar teste** guarda as mudanças sem encerrar. O último resultado só vem da execução normal.
 
-A depuração usa o navegador embutido, ou o celular conectado em um teste de aplicativo.
+A depuração usa o navegador embutido, ou o celular conectado em um teste de aplicativo. Sair da tela a encerra, mesmo que ele ainda esteja abrindo.
+
+Fechar ou atualizar o SentinelQA com um teste, um bug ou uma especificação por salvar pede confirmação antes.
 
 **Telas** guarda os elementos do sistema com nome. Quando um botão muda no site, corrija em **Testes > Telas** e todos os testes que o usam acompanham. **Conferir no site** mostra quais elementos estão estáveis, frágeis ou não são mais achados. Para aproveitar os testes que você já tem, use **Organizar em telas**: o aplicativo propõe, você escolhe, e o que cada teste faz não muda.
 
@@ -357,7 +359,7 @@ Não é preciso saber automação. Abra o sistema na aba **Navegador**, vá em *
 - **Limite de cada pedido:** o agente reenvia o contexto a cada rodada, então cada pedido tem um teto, de 15 mil tokens na nuvem e na IDE e de 10 mil em modelo local. Mude em **Configurações > Inteligência artificial**. Quando não cabe tudo, saem os trechos de especificações, fluxos, testes e aprendizados com menos a ver com o pedido, e o agente avisa o que ficou de fora. O que você escreveu no pedido e os elementos da tela nunca são cortados. Em **Observabilidade**, abra uma execução para ver o tamanho de cada parte e, quando a conexão informa, os tokens reais e quanto veio do cache. Na API da Anthropic, o começo do pedido, que se repete a cada rodada, é marcado para reaproveitamento.
 - **Limite de gasto:** em **Configurações > Inteligência artificial**, defina quanto cada execução e o mês podem gastar, em dólares. Em 80%, o agente avisa. Em 100%, ele para antes do próximo pedido e você escolhe: aumentar o limite, continuar só aquela execução ou parar com o que já foi salvo. O mês recomeça no dia 1º. Em uma chave de API que não informa o custo, digite o preço do modelo para o gasto entrar na conta; sem ele, a tela avisa que o custo é desconhecido. O valor é uma estimativa, e na assinatura mostra quanto o uso custaria na API. Um modelo local não é cobrado, e o que a IDE faz por conta própria não é medido. Limites e preços ficam neste computador e não vão no perfil exportado.
 - **Dúvidas:** quando o documento diz uma coisa e a tela mostra outra, o agente registra os dois lados em **Conhecimento > Dúvidas**, em vez de decidir por você. A resposta vale para os próximos pedidos.
-- **Fluxos:** entrar no sistema ou conferir uma mensagem vira um fluxo com parâmetros, em **Testes > Fluxos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do fluxo corrige todos esses testes, e **Desfazer** devolve os passos a cada um. Na exportação, os fluxos ficam em `metodos.ts`, e as senhas nunca ficam neles.
+- **Fluxos:** entrar no sistema ou conferir uma mensagem vira um fluxo com parâmetros, em **Testes > Fluxos**. Os testes salvos que repetiam os mesmos passos passam a usá-lo. Corrigir um elemento do fluxo corrige todos esses testes, e **Separar em passos** devolve os passos a cada um. Na exportação, os fluxos ficam em `metodos.ts`, e as senhas nunca ficam neles.
 - Um cenário igual a um teste já salvo não cria outro.
 
 - O navegador embutido aproveita o login que você já fez nele e atende um agente por vez. Os demais abrem com sessão limpa, a menos que você marque **Usar o login do navegador embutido**. Nesse caso, entre no sistema pela aba **Navegador** e deixe a página dele aberta: vão os cookies e o armazenamento local dessa página. Sistemas que guardam o login só na aba (`sessionStorage`) ainda pedem que o agente entre.

@@ -167,8 +167,37 @@ export function secretHeader(name: string, value: string): { scheme: string; sec
   return { scheme, secret: value.slice(scheme.length) }
 }
 
-/** Senhas escritas no passo. */
-export const secretValues = (step: Step): string[] => {
+const inUrl = /((?:^|[?&#])[^=&?#\s"{}:/]+=)([^&#"\s]*)/g
+const inJsonText = /("(?:[^"\\]|\\.)*"\s*:\s*")((?:[^"\\]|\\.)*)(?=")/g
+const inJsonNumber = /("(?:[^"\\]|\\.)*"\s*:\s*)(-?\d[\d.eE+-]*)/g
+const keyOf = (part: string) => part.replace(/^[?&#"]|["=:\s]+$/g, '')
+
+/** Troca o valor de cada campo com nome de senha em um endereço, formulário ou JSON. */
+export function swapSecrets(text: string, swap: (value: string) => string): string {
+  const change = (all: string, key: string, value: string) => (value && isSecretName(keyOf(key)) ? key + swap(value) : all)
+  return text
+    .replace(inUrl, change)
+    .replace(inJsonText, change)
+    .replace(inJsonNumber, (all, key: string, value: string) => {
+      if (!isSecretName(keyOf(key))) return all
+      const next = swap(value)
+      return key + (next === value ? value : `"${next}"`)
+    })
+}
+
+/** Valores de senha dentro do endereço e do corpo do passo. */
+export function innerSecrets(step: Step): string[] {
+  const texts = step.action === 'abrir' ? [step.url] : step.action === 'requisicao' || step.action === 'simular' ? [step.url, step.body ?? ''] : []
+  const found: string[] = []
+  for (const text of texts) swapSecrets(text, (value) => (found.push(value), value))
+  return found
+}
+
+/** Senhas escritas no passo, em qualquer lugar dele. */
+export const secretValues = (step: Step): string[] => [...fieldSecrets(step), ...innerSecrets(step)]
+
+/** Senhas em um campo só delas: o valor digitado, um cabeçalho ou um parâmetro de fluxo. */
+export const fieldSecrets = (step: Step): string[] => {
   if (step.action === 'preencher') return step.secret ? [step.value] : []
   if (step.action === 'requisicao') return Object.entries(step.headers ?? {}).flatMap(([name, value]) => secretHeader(name, value)?.secret ?? [])
   return step.action === 'usar' ? (step.secret ?? []).map((name) => step.values[name] ?? '') : []
@@ -188,6 +217,11 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
     // O nome do dado pode sair; o valor, não.
     steps: test.steps.map((step) => {
       if (step.action === 'preencher') return step.secret && !names.includes(step.value) ? { ...step, value: '' } : step
+      if (step.action === 'abrir' || step.action === 'simular' || step.action === 'requisicao') {
+        // Fica só o nome de um dado.
+        const inner = (text: string) => swapSecrets(text, (value) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? '')
+        step = { ...step, url: inner(step.url), ...('body' in step && step.body !== undefined ? { body: inner(step.body) } : {}) } as Step
+      }
       if (step.action === 'requisicao' && step.headers) {
         const clean = (value: string, name: string) => {
           const found = secretHeader(name, value)

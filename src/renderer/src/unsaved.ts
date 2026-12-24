@@ -1,9 +1,12 @@
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o teste' | 'o bug'
+type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação'
 let dirty: Editing | null = null
 export const setUnsaved = (what: Editing | null): void => void (dirty = what)
+/** Relato ou teste aberto no painel lateral: sobrevive à troca de página, mas não ao fechamento do aplicativo. */
+let pending: Editing | null = null
+export const setPending = (what: Editing | null): void => void (pending = what)
 export const hasUnsaved = (): boolean => dirty !== null
 
 /** Pergunta antes de perder uma edição. Devolve true quando se pode sair. */
@@ -17,3 +20,20 @@ export async function canLeave(): Promise<boolean> {
   if (yes) dirty = null
   return yes
 }
+
+let closing = false
+/** Pergunta antes de fechar ou reiniciar o aplicativo. */
+export async function canClose(): Promise<boolean> {
+  const what = dirty ?? pending
+  if (!what || closing) return true
+  closing = await confirmAction({
+    title: `Fechar sem salvar ${what}?`,
+    text: 'O que não foi salvo será perdido.',
+    action: 'Fechar sem salvar',
+  })
+  return closing
+}
+// O processo principal recebe o aviso de que a janela não fechou e pede a confirmação.
+window.addEventListener('beforeunload', (event) => {
+  if (!closing && (dirty ?? pending)) event.preventDefault()
+})

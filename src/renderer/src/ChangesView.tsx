@@ -154,7 +154,7 @@ export function ChangesView({ view, changes, outgoing, incoming, discarded, save
               event.preventDefault()
               void save(
                 chosen.map(({ key }) => key),
-                message,
+                message.trim() || suggestMessage(chosen),
               ).then((done) => done && setMessage(''))
             }}
           >
@@ -163,13 +163,14 @@ export function ChangesView({ view, changes, outgoing, incoming, discarded, save
               <textarea rows={2} value={message} placeholder={suggestMessage(chosen)} onChange={({ target }) => setMessage(target.value)} />
             </label>
             <div className="row">
-              <button className="primary" disabled={working || !chosen.length || !message.trim()}>
+              <button className="primary" disabled={working || !chosen.length}>
                 <Archive size={14} aria-hidden /> Salvar versão
               </button>
               <button type="button" className="link" disabled={!chosen.length} onClick={() => setMessage(suggestMessage(chosen))}>
                 <Sparkles size={13} aria-hidden /> Sugerir texto
               </button>
             </div>
+            {!message.trim() && chosen.length > 0 && <small>Sem um texto seu, a versão leva o sugerido acima.</small>}
             <small>Salvar não envia nada: a versão (commit) fica neste computador.</small>
           </form>
         )}

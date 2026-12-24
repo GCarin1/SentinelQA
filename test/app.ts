@@ -66,7 +66,8 @@ else {
     this.ui.setDefaultTimeout(8_000)
     this.ui.on('pageerror', (error) => this.errors.push(error.message))
     await this.ui.getByText('SentinelQA', { exact: true }).waitFor()
-    await this.app.evaluate(({ dialog, shell }, target) => {
+    await this.app.evaluate(({ dialog, shell, webContents }, target) => {
+      for (const wc of webContents.getAllWebContents()) wc.on('will-prevent-unload', (event) => (globalThis as any).asksToClose || event.preventDefault())
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] })
       shell.showItemInFolder = () => {}
       const opened: string[] = ((globalThis as any).opened = [])

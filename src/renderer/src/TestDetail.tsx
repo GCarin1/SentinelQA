@@ -26,7 +26,7 @@ import { withoutDocuments } from '../../shared/documents'
 import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
 import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
-import type { PastRun } from '../../shared/history'
+import { seconds, type PastRun } from '../../shared/history'
 import { findsProblems, describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
@@ -140,7 +140,19 @@ export function TestDetail({
       text: `"${test.name}" e a captura e o vídeo da falha dele serão apagados deste computador.`,
       action: 'Excluir teste',
     })
-    if (yes) await sentinel.deleteTest(test.id).then(reload).catch(fail)
+    if (!yes) return
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-row]')]
+    const at = rows.findIndex(({ dataset }) => dataset.row === String(test.id))
+    const near = (rows[at + 1] ?? rows[at - 1])?.dataset.row
+    try {
+      await sentinel.deleteTest(test.id)
+      await reload()
+      notify({ kind: 'ok', text: 'Teste excluído.' })
+      // Quem usa o teclado continua de onde estava.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(near ? `[data-row="${near}"]` : 'main input[type="search"]')?.focus())
+    } catch (error) {
+      fail(error)
+    }
   }
 
   const body = (
@@ -454,7 +466,7 @@ export function TestDetail({
               {shown.feature}
               {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
               {lastRun &&
-                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${(lastRun.durationMs / 1000).toFixed(1)} s)`}
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR')} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${seconds(lastRun.durationMs)})`}
             </p>
             {moving && (
               <FolderForm

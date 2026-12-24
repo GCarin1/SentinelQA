@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Fechamento com edição aberta, clique repetido e codificação dos textos",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-audit.test.ts test/text.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12592,
+      "fingerprint": "0b3a9ffce6c5545405785482c50ff3b979a457edb8abd5dab4983a990a857e4e",
+      "at": "2026-12-24T00:10:44.096Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Depuração que ainda abre e registro do celular",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-tests.test.ts test/e2e-tags.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 86886,
+      "fingerprint": "0b3a9ffce6c5545405785482c50ff3b979a457edb8abd5dab4983a990a857e4e",
+      "at": "2026-12-24T00:10:57.090Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Senhas em passo de API, acessibilidade do aplicativo e motivos da captura",
+      "kind": "run",
+      "command": "npx vitest run test/data.test.ts test/app-accessibility.test.ts test/app-proxy.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2002,
+      "fingerprint": "0b3a9ffce6c5545405785482c50ff3b979a457edb8abd5dab4983a990a857e4e",
+      "at": "2026-12-24T00:12:24.333Z",
+      "runs": 1
+    }
+  }
+}

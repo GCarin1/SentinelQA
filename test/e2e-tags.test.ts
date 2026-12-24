@@ -159,6 +159,8 @@ it('o teste de aplicativo confere o evento, sem valer o de uma execução anteri
   const sending = setInterval(() => phone.verbose && phone.tag('add_to_cart', 'value=89.9'), 700)
   expect((await api<TestCase>('runTest', app.id)).lastRun!.message).toBeNull()
   clearInterval(sending)
+  // O registro detalhado do celular só fica ligado durante o teste.
+  await until(() => expect(phone.verbose).toBe(false))
   await new Promise((done) => setTimeout(done, 100))
   expect((await api<TestCase>('runTest', app.id)).lastRun!.message).toContain('O evento "add_to_cart" não foi enviado.')
 }, 60_000)

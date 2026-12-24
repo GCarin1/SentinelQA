@@ -8,13 +8,15 @@ import { mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect, createServer, type TLSSocket } from 'node:tls'
 import { gzipSync } from 'node:zlib'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { androidFileName, certificateFor, createAuthority, expired, type Pair } from '../src/main/android/certificate'
 import { AppNetwork, Authority } from '../src/main/android/network'
 import type { Adb } from '../src/main/android/adb'
 import { AppProxy, type ProxyOptions } from '../src/main/android/proxy'
 
 const DAY = 24 * 60 * 60 * 1000
+
+const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 20 })
 
 describe('certificado próprio', () => {
   const authority = createAuthority()
@@ -317,6 +319,48 @@ describe('proxy do celular', () => {
     await expect(status(closed, `${own}:${port}`)).rejects.toThrow()
     await expect(status(closed, '169.254.169.254')).rejects.toThrow()
     expect(await status((await start({ alias, chosen: (host) => host === own })).proxy, `${own}:${port}`)).toBe(201)
+  })
+
+  it('a chamada que o aplicativo abandona enquanto a conexão ainda abre não fica pendente', async () => {
+    const { proxy } = await start({ route: () => new Promise((done) => setTimeout(() => done(null), 400)) })
+    const { port } = await listen(echo, null)
+    const socket = dial(proxy.port, '127.0.0.1')
+    socket.write(`GET http://api.teste:${port}/pedidos HTTP/1.1\r\nHost: api.teste\r\n\r\n`)
+    await until(() => expect(proxy.list()).toHaveLength(1))
+    socket.destroy()
+    await until(() => expect(proxy.list()[0]).toMatchObject({ error: 'O aplicativo desistiu da chamada.', status: null, durationMs: expect.any(Number) }))
+  })
+
+  it('explica em português a resposta que se perde e guarda o que chegou, na codificação do servidor', async () => {
+    const api = createListener((socket) => {
+      socket.on('error', () => {})
+      socket.once('data', (asked) => {
+        const path = asked.toString().split(' ')[1]
+        if (path === '/derruba') socket.destroy()
+        if (path === '/cortada') {
+          socket.write('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"total":')
+          setTimeout(() => socket.destroy(), 50)
+        }
+        if (path === '/antiga') socket.end(Buffer.from('HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=iso-8859-1\r\nConnection: close\r\n\r\npromoção', 'latin1'))
+      })
+    }).listen(0, '127.0.0.1')
+    await once(api, 'listening')
+    closing.push(() => api.close())
+    const { proxy } = await start()
+    const ask = async (path: string) => {
+      const socket = dial(proxy.port, '127.0.0.1').on('error', () => {}).resume()
+      socket.write(`GET http://api.teste:${(api.address() as AddressInfo).port}${path} HTTP/1.1\r\nHost: api.teste\r\nConnection: close\r\n\r\n`)
+      const seen = () => proxy.list().find(({ url }) => url.endsWith(path))
+      await until(() => expect(seen()).toBeDefined())
+      return () => proxy.detail(seen()!.id)!
+    }
+    const lost = 'O servidor fechou a conexão antes de terminar a resposta.'
+    const [dropped, cut, old, waiting] = [await ask('/derruba'), await ask('/cortada'), await ask('/antiga'), await ask('/lenta')]
+    await until(() => expect(dropped().error).toBe(lost))
+    await until(() => expect(cut()).toMatchObject({ status: 200, error: lost, responseBody: '{"total":', responseCut: true }))
+    await until(() => expect(old()).toMatchObject({ error: null, responseBody: 'promoção' }))
+    proxy.close()
+    await until(() => expect(waiting().error).toBe('A captura terminou antes da resposta.'))
   })
 
   it('o trecho guardado de uma resposta grande não segura o resto na memória', async () => {

@@ -275,8 +275,13 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
       })
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
 
+  /** Um segundo clique abriria outro agente, com outro gasto. */
+  const [starting, setStarting] = useState(false)
+  const sending = useRef(false)
   const start = () => {
-    if (!ready || money.blocked) return
+    if (!ready || money.blocked || sending.current) return
+    sending.current = true
+    setStarting(true)
     sentinel
       .startAgent({
         app: onApp ? { package: app, clear: clearApp } : null,
@@ -298,6 +303,10 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
         started(id)
       })
       .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
+      .finally(() => {
+        sending.current = false
+        setStarting(false)
+      })
   }
 
   return (
@@ -529,8 +538,8 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
         O pedido e o contexto vão à IA ({aiName(ai)}) como você escreveu, sem mascaramento.
       </p>
       <StartMoney money={money} openSettings={openSettings} />
-      <div className="row wrap">
-        <button className="primary" disabled={!ready || money.blocked}>
+      <div className="row wrap go">
+        <button className="primary" disabled={!ready || money.blocked || starting}>
           Iniciar agente
         </button>
         {cancel && (

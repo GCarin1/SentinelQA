@@ -5,7 +5,7 @@
 **Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.8.0
+**Version:** 0.9.0
 
 ## Purpose
 
@@ -30,6 +30,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 - Quando o agente comprova algo que poupa trabalho nos próximos pedidos, o sistema deve guardar a anotação como arquivo em uma pasta e fornecê-la aos agentes seguintes.
 - Quando o usuário altera, apaga ou acrescenta uma anotação, no aplicativo ou na pasta, o sistema deve usar a versão dele e identificá-la como dele.
 - Quando há um ambiente escolhido, o sistema deve oferecer ao agente os dados dele pelo nome, para preencher e criar registros sem pedir ao usuário.
+- Quando o usuário importa um texto em UTF-16 ou na codificação antiga do Windows, o sistema deve guardar os acentos corretos.
+- Quando o usuário sai de uma especificação com alterações não salvas, o sistema deve pedir confirmação.
 
 ### Unwanted-behavior (must-not)
 
@@ -54,6 +56,8 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 13. [verified] Uma anotação alterada por fora passa a ser da pessoa, e o agente não a sobrescreve — verified by `test/lessons.test.ts`
 14. [verified] O agente preenche com os dados do ambiente, guarda o que aprendeu, e o valor secreto não chega à IA — verified by `test/e2e-lessons.test.ts`
 15. [verified] O agente seguinte lê o que a pessoa corrigiu, acrescentou e pôs na pasta — verified by `test/e2e-lessons.test.ts`
+16. [verified] Um texto em UTF-8, UTF-16 ou Windows-1252 mantém os acentos — verified by `test/text.test.ts`
+17. [verified] Uma especificação em edição só se perde depois da confirmação, e dois cliques em Salvar criam uma só — verified by `test/e2e-audit.test.ts`
 
 ## Maturity
 

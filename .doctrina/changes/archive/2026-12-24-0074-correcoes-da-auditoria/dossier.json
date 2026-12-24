@@ -1,0 +1,139 @@
+{
+  "change": "0074-correcoes-da-auditoria",
+  "title": "Correções da auditoria",
+  "lane": "product",
+  "why": "Correções da auditoria: depuração, registro do celular e defeitos achados pelo testador",
+  "requirements": [
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário importa um texto em UTF-16 ou na codificação antiga do Windows, o sistema deve guardar os acentos corretos."
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "requirement": "Quando o usuário sai de uma especificação com alterações não salvas, o sistema deve pedir confirmação."
+    },
+    {
+      "capability": "modo-agente",
+      "requirement": "O sistema não deve abrir um segundo agente por causa de um clique repetido em Iniciar agente."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa fecha ou reinicia o aplicativo com algo por salvar, o sistema deve pedir confirmação antes."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa sai da depuração enquanto o navegador ou o celular ainda abre, o sistema deve encerrá-la e liberar o que ela usava."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve incluir em uma exportação a senha ou o token escrito no endereço ou no corpo de um passo de API."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "aplicativo-android",
+      "criterion": "Uma linha baixa de lista é acusada, a cortada pela borda não, e o rótulo dentro do campo vale como nome dele",
+      "proof": "test/app-accessibility.test.ts"
+    },
+    {
+      "capability": "aplicativo-android",
+      "criterion": "O registro detalhado do Firebase também desliga ao fim de um teste de aplicativo",
+      "proof": "test/e2e-tags.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Um texto em UTF-8, UTF-16 ou Windows-1252 mantém os acentos",
+      "proof": "test/text.test.ts"
+    },
+    {
+      "capability": "base-de-conhecimento",
+      "criterion": "Uma especificação em edição só se perde depois da confirmação, e dois cliques em Salvar criam uma só",
+      "proof": "test/e2e-audit.test.ts"
+    },
+    {
+      "capability": "modo-agente",
+      "criterion": "Dois cliques seguidos iniciam um agente só",
+      "proof": "test/e2e-audit.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Fechar o aplicativo com um teste em edição pergunta antes, e cancelar mantém a edição",
+      "proof": "test/e2e-audit.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Sair da tela com o celular ainda conectando libera o celular",
+      "proof": "test/e2e-android-tests.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Senha e token no endereço, no formulário ou no JSON de um passo não saem com o teste",
+      "proof": "test/data.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Fechamento com edição aberta, clique repetido e codificação dos textos",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-audit.test.ts test/text.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Depuração que ainda abre e registro do celular",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-android-tests.test.ts test/e2e-tags.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Senhas em passo de API, acessibilidade do aplicativo e motivos da captura",
+      "kind": "run",
+      "command": "npx vitest run test/data.test.ts test/app-accessibility.test.ts test/app-proxy.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/renderer/src/unsaved.ts",
+      "src/preload/index.ts",
+      "src/shared/types.ts",
+      "src/main/index.ts",
+      "src/main/text.ts",
+      "src/renderer/src/KnowledgePage.tsx",
+      "test/e2e-audit.test.ts",
+      "test/text.test.ts",
+      "src/main/automation.ts",
+      "src/renderer/src/debugging.ts",
+      "src/main/android/tags.ts",
+      "src/main/android/index.ts",
+      "test/e2e-android-tests.test.ts",
+      "test/e2e-tags.test.ts",
+      "src/shared/data.ts",
+      "src/shared/app-accessibility.ts",
+      "src/main/android/proxy.ts",
+      "test/data.test.ts",
+      "test/app-accessibility.test.ts",
+      "test/app-proxy.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

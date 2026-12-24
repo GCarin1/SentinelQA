@@ -85,6 +85,13 @@ export function checkApp({ elements }: AppScreen, app: string, density: number, 
     for (let next = element.parent; next !== null; next = elements[next]!.parent) list.push(elements[next]!)
     return list
   }
+  const sideways = (list: AppElement): boolean => {
+    if (/Horizontal|Pager/.test(list.className)) return true
+    const inside = elements.filter(({ parent }) => parent === list.id)
+    return inside.length > 1 && inside.every(({ box }) => box.y === inside[0]!.box.y) && inside.some(({ box }) => box.x !== inside[0]!.box.x)
+  }
+  /** O Compose põe o rótulo dentro do próprio campo. */
+  const named = (field: AppElement) => elements.some((item) => (item.text || item.description) && above(item).includes(field))
   const found = new Map<RuleId, { element: AppElement; summary: string }[]>()
   const add = (rule: RuleId, element: AppElement, summary: string) => found.set(rule, [...(found.get(rule) ?? []), { element, summary }])
   const names = new Map<string, AppElement[]>()
@@ -96,12 +103,17 @@ export function checkApp({ elements }: AppScreen, app: string, density: number, 
     // Uma página web dentro do aplicativo tem as suas próprias regras.
     if ([element, ...around].some(({ className }) => className.endsWith('WebView'))) continue
     if (description && FILE.test(description)) add('nome-de-arquivo', element, `Troque a descrição "${description}" por uma frase que diga o que a imagem mostra, ou a deixe vazia se ela só enfeita.`)
-    if (active && kind === 'Campo' && !description && !hint) add('campo-sem-rotulo', element, 'Ligue o rótulo ao campo com labelFor, ou defina uma dica (hint).')
+    if (active && kind === 'Campo' && !description && !hint && !named(element)) add('campo-sem-rotulo', element, 'Defina uma dica (hint) no campo. Se um rótulo já aponta para ele com labelFor, está certo: a leitura da tela não mostra essa ligação.')
     else if (active && kind !== 'Campo' && !label) add('sem-nome', element, 'Defina contentDescription com o que acontece ao tocar.')
     if (active && enabled) {
       const [wide, high] = [dp(box.width), dp(box.height)]
       // Um item cortado pela borda de uma lista é maior do que parece, e o toque em volta pode ser do elemento de fora.
-      const cut = around.some((item) => item.scrollable && (box.y <= item.box.y || box.y + box.height >= item.box.y + item.box.height || box.x <= item.box.x || box.x + box.width >= item.box.x + item.box.width))
+      // Só conta a borda no sentido em que a lista rola: toda linha encosta nas laterais de uma lista vertical.
+      const cut = around.some((item) => {
+        if (!item.scrollable) return false
+        const [at, size] = sideways(item) ? (['x', 'width'] as const) : (['y', 'height'] as const)
+        return box[at] <= item.box[at] || box[at] + box[size] >= item.box[at] + item.box[size]
+      })
       const covered = around.some((item) => item.active && dp(item.box.width) >= 48 && dp(item.box.height) >= 48)
       const small = Math.min(wide, high)
       if (small < 48 && !covered && !cut) add(small < 24 ? 'toque-minimo' : 'toque-pequeno', element, `Tem ${wide} por ${high} dp. Aumente o elemento ou o espaço interno (padding) até 48 por 48 dp.`)

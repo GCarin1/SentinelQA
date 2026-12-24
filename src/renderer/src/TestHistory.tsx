@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { placeOf } from '../../shared/browsers'
-import { isUnstable, resultChanges, type PastRun } from '../../shared/history'
+import { isUnstable, resultChanges, seconds, type PastRun } from '../../shared/history'
 import { StatusIcon } from './ui/Badge'
 
 /** Últimas execuções, da mais nova para a mais antiga. */
@@ -29,7 +29,7 @@ export function TestHistory({ runs }: { runs: PastRun[] }) {
             </span>
             <span className="hint">
               {new Date(run.startedAt).toLocaleString('pt-BR')}, {placeOf(run)}
-              {run.environment && `, ${run.environment}`}, {(run.durationMs / 1000).toFixed(1).replace('.', ',')} s
+              {run.environment && `, ${run.environment}`}, {seconds(run.durationMs)}
             </span>
             {run.message && <span className="error-text">{run.message}</span>}
           </li>

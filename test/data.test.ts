@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { checkExamples, pasteCells, redact, resolveSteps, secretColumns, withExamples, withoutSecrets, type Datum } from '../src/shared/data'
 import { checkEnvironments, inEnvironment } from '../src/shared/environments'
@@ -144,4 +145,23 @@ it('transforma o caminho percorrido pela IA em esquema', () => {
     [['perfil'], [[''], ['a']], 'vazio'],
   ]
   for (const [columns, rows, reason] of cases) expect(() => withExamples(walked, { columns, rows })).toThrow(reason)
+})
+
+it('uma senha no endereço ou no corpo de um passo de API não sai com o teste', () => {
+  const [first, second, third] = [1, 2, 3].map(() => randomUUID().slice(0, 12)) as [string, string, string]
+  const url = `https://loja.teste/api?pagina=2&token=${first}`
+  const steps: Step[] = [
+    { action: 'abrir', url: `https://loja.teste/entrar?access_token=${first}#topo` },
+    { action: 'requisicao', method: 'POST', url, body: JSON.stringify({ email: 'joana', password: second, pin: 4821 }), status: 200 },
+    { action: 'requisicao', method: 'POST', url: 'https://loja.teste/api', body: `senha=${third}&item=7`, status: 200 },
+  ]
+  const safe = JSON.stringify(withoutSecrets({ steps, examples: null }).steps)
+  for (const secret of [first, second, third, '4821']) expect(safe).not.toContain(secret)
+  for (const kept of ['pagina=2', '#topo', 'joana', 'item=7']) expect(safe).toContain(kept)
+  expect(redact(`Falhou em ${url} com ${second}`, { steps, examples: null }, [])).toBe('Falhou em https://loja.teste/api?pagina=2&token=a senha de teste com a senha de teste')
+  // O nome de um dado continua.
+  const named: Step[] = [{ action: 'requisicao', method: 'POST', url: 'https://loja.teste/api?token=<chave>', body: '{"password":"<senha>"}', status: 200 }]
+  const test = { steps: named, examples: { columns: ['senha'], rows: [[second]] } }
+  expect(withoutSecrets(test, ['chave']).steps).toEqual(named)
+  expect(secretColumns({ steps: [{ ...named[0]!, body: '{"password":"<valor>"}' } as Step], examples: { columns: ['valor'], rows: [[second]] } })).toEqual(['valor'])
 })

@@ -416,11 +416,13 @@ export class Automation {
 
   // ---- Depuração ----
 
-  private debug: { runner: StepRunner; controller: AbortController; turn: AbortController | null; ended: Promise<void> } | null = null
+  /** `runner` fica null enquanto o navegador ou o celular abre: parar vale desde o pedido. */
+  private debug: { runner: StepRunner | null; controller: AbortController; turn: AbortController | null; ended: Promise<void> } | null = null
 
   /** Segura o navegador ou o celular aberto até a pessoa encerrar. Quem guarda a ordem e o que já rodou é a tela. */
   async startDebug({ id, steps }: Pick<TestForm, 'id' | 'steps'>): Promise<void> {
-    await this.stopDebug()
+    // Outro pedido pode ter entrado na vez deste enquanto o anterior terminava.
+    while (this.debug) await this.stopDebug()
     this.checkFree()
     const all = expandSteps(steps, this.store.methods()).steps
     const saved = id === null ? null : this.store.test(id)
@@ -428,10 +430,11 @@ export class Automation {
     const { signal } = controller
     await new Promise<void>((ready, fail) => {
       const hold = async (runner: StepRunner) => {
-        this.debug = { runner, controller, turn: null, ended }
+        signal.throwIfAborted()
+        debug.runner = runner
         this.emit('debug', true)
         ready()
-        if (!signal.aborted) await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
       }
       const work = all.some(isAppStep)
         ? this.withPhone('teste', controller, ({ phone }) => hold(new AppDriver(phone, this.store.settings().appClear)))
@@ -447,12 +450,14 @@ export class Automation {
         this.debug = null
         this.emit('debug', false)
       })
+      const debug: NonNullable<Automation['debug']> = (this.debug = { runner: null, controller, turn: null, ended })
     })
   }
 
   async debugStep(step: Step, examples: Examples | null, row: number): Promise<DebugResult> {
     const { debug } = this
-    if (!debug) throw new Error('A depuração terminou. Comece de novo.')
+    const runner = debug?.runner
+    if (!debug || !runner) throw new Error('A depuração terminou. Comece de novo.')
     if (debug.turn) throw new Error('Espere o passo em andamento terminar.')
     const turn = (debug.turn = new AbortController())
     const settings = this.store.settings()
@@ -469,7 +474,7 @@ export class Automation {
       const called = step.action === 'usar' ? callMethod(methods, step.method, step.values) : checkLeaf(step, 0)
       const open = inEnvironment(expandSteps(this.screens.relink([called]), methods).steps, environments, environment)
       const rounds = resolveSteps({ steps: open, examples }, environments, environment, data)
-      const { failedStep, message } = await debug.runner.runAll(rounds[row] ?? rounds[0]!, AbortSignal.any([turn.signal, debug.controller.signal]))
+      const { failedStep, message } = await runner.runAll(rounds[row] ?? rounds[0]!, AbortSignal.any([turn.signal, debug.controller.signal]))
       if (failedStep === null) return result(true, step.action === 'ver-tela' ? 'A imagem só é comparada quando o teste é executado.' : null)
       return result(false, step.action === 'usar' ? `No passo ${failedStep + 1} do fluxo, ${describeStep(open[failedStep]!)}: ${message}` : message)
     } catch (error) {
@@ -485,7 +490,7 @@ export class Automation {
 
   async stopDebug(): Promise<void> {
     const { debug } = this
-    debug?.controller.abort()
+    debug?.controller.abort(new Error('A depuração foi encerrada.'))
     await debug?.ended
   }
 

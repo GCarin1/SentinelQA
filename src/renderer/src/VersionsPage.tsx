@@ -280,6 +280,8 @@ export function VersionsPage({ view, notify, openTest }: Props) {
                 <small>
                   {!view.remote
                     ? 'As versões ficam só aqui'
+                    : view.ahead && view.behind && view.changes
+                      ? 'Salve uma versão do que mudou antes de juntar os dois lados'
                     : view.behind && incoming[0]
                       ? `De ${authorOf(incoming[0])}, ${ago(incoming[0].at)}`
                       : view.problem
@@ -299,6 +301,7 @@ export function VersionsPage({ view, notify, openTest }: Props) {
               </span>
             ) : (
               <button
+                disabled={Boolean(view.remote && view.ahead && view.behind && view.changes)}
                 className={view.remote && !view.changes && (view.ahead || view.behind) ? 'primary' : undefined}
                 onClick={() =>
                   !view.remote

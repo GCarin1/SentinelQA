@@ -200,6 +200,7 @@ export class Android {
     return () => {
       this.onLost = () => {}
       this.update({ busy: null, attending: false })
+      void this.tags.quiet()
       if (!this.watching) this.leave()
     }
   }

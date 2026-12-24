@@ -193,8 +193,6 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
                 <RefreshCw size={14} className={connectors ? undefined : 'spin'} aria-hidden /> Verificar de novo
               </button>
             </div>
-            <SpendSettings settings={settings} reload={reload} notify={notify} round={round} />
-            <IdeSettings settings={settings} save={save} reload={reload} round={round} changed={check} notify={notify} />
             {(settings.ideOnly ? [] : CONNECTOR_GROUPS).map(({ title, hint, ids }) => (
               <div key={title} className="connector-group">
                 <h3>{title}</h3>
@@ -202,6 +200,8 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
                 <div className="cards">{ids.map(card)}</div>
               </div>
             ))}
+            <IdeSettings settings={settings} save={save} reload={reload} round={round} changed={check} notify={notify} />
+            <SpendSettings settings={settings} reload={reload} notify={notify} round={round} />
             <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>
         )}

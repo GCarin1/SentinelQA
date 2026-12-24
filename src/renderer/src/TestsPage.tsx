@@ -441,16 +441,6 @@ export function TestsPage({
         <div className="row">
           <h2>Testes</h2>
           {views}
-          <label className="search">
-            <Search size={14} aria-hidden />
-            <input
-              type="search"
-              aria-label="Buscar testes"
-              placeholder="Buscar nome, número ou etiqueta"
-              value={search}
-              onChange={({ target }) => setSearch(target.value)}
-            />
-          </label>
           <div className="spacer" />
           <Menu label="Criar teste" icon={<Plus size={14} aria-hidden />}>
             <MenuItem icon={<ListPlus size={14} aria-hidden />} onClick={build}>
@@ -463,7 +453,6 @@ export function TestsPage({
               Pedir ao agente
             </MenuItem>
           </Menu>
-          <RunOptions settings={settings} save={save} features={features} tags={tags} apps={all.some(isApp)} notify={notify} />
           <button
             className="icon"
             aria-label="Relatório"
@@ -477,11 +466,7 @@ export function TestsPage({
           >
             <FileText size={16} />
           </button>
-          {broken.length > 0 && (
-            <button disabled={busy} onClick={() => run(broken)}>
-              <RotateCcw size={14} aria-hidden /> Repetir {broken.length === 1 ? 'a falha' : `as ${broken.length} falhas`}
-            </button>
-          )}
+          <RunOptions settings={settings} save={save} features={features} tags={tags} apps={all.some(isApp)} notify={notify} />
           <button
             className={test ? undefined : 'primary'}
             title="Executa os testes listados"
@@ -504,8 +489,19 @@ export function TestsPage({
             </button>
           </div>
         )}
+        <div className="row refine">
+          <label className="search">
+            <Search size={14} aria-hidden />
+            <input
+              type="search"
+              aria-label="Buscar testes"
+              placeholder="Buscar nome, número ou etiqueta"
+              value={search}
+              onChange={({ target }) => setSearch(target.value)}
+            />
+          </label>
         {chosen.length > 0 ? (
-          <div className="row wrap" role="group" aria-label="Testes selecionados">
+          <div className="row wrap marked" role="group" aria-label="Testes selecionados">
             <strong>{chosen.length === 1 ? '1 selecionado' : `${chosen.length} selecionados`}</strong>
             {asking === 'pasta' ? (
               <FolderForm
@@ -579,7 +575,7 @@ export function TestsPage({
             )}
           </div>
         ) : (
-          <div className="row wrap">
+          <>
             <Chips
               label="Resultado"
               options={[
@@ -589,6 +585,11 @@ export function TestsPage({
               value={result}
               change={setResult}
             />
+            {broken.length > 0 && (
+              <button disabled={busy} onClick={() => run(broken)}>
+                <RotateCcw size={14} aria-hidden /> Repetir {broken.length === 1 ? 'a falha' : `as ${broken.length} falhas`}
+              </button>
+            )}
             <div className="row selects">
               {features.length > 1 && (
                 <select aria-label="Funcionalidade" value={chosenFeature} onChange={({ target }) => setFeature(target.value)}>
@@ -618,8 +619,9 @@ export function TestsPage({
                 <option value="funcionalidade">Por funcionalidade</option>
               </select>
             </div>
-          </div>
+          </>
         )}
+        </div>
         <DamagedFiles project={project} notify={notify} />
       </header>
       <div className={`register-body${test ? ' open' : ''}${draft ? ' reporting' : ''}`}>
@@ -628,10 +630,10 @@ export function TestsPage({
             <div className="columns test-row" aria-hidden>
               <span />
               <span>Teste</span>
-              <span>Funcionalidade</span>
+              <span className="extra">Funcionalidade</span>
               <span>Resultado</span>
               <span>Histórico</span>
-              <span>Bugs</span>
+              <span className="extra">Bugs</span>
               <span>Quando</span>
             </div>
           )}
@@ -692,7 +694,7 @@ export function TestsPage({
                         onClick={() => void open(item.id)}
                       >
                         <div className="what">
-                          <strong className="title">{item.name}</strong>
+                          <strong className="title" title={item.name}>{item.name}</strong>
                           <small>
                             {coded(item.id)}nº {item.id}
                             {isApp(item) && (
@@ -701,11 +703,11 @@ export function TestsPage({
                               </span>
                             )}
                             {item.lastRun && <span className="narrow">, {ago(item.lastRun.startedAt)}</span>}
-                            {found > 0 && <b className="narrow new">, {foundText}</b>}
+                            {found > 0 && <b className="narrow few new">, {foundText}</b>}
                             {(item.tags?.length ?? 0) > 0 && <span className="wide">, {item.tags!.join(', ')}</span>}
                           </small>
                         </div>
-                        <small className="wide">{item.feature}</small>
+                        <small className="wide extra">{item.feature}</small>
                         <Badge tone={running ? 'andamento' : TONE[state]}>
                           {running
                             ? 'Executando'
@@ -714,7 +716,7 @@ export function TestsPage({
                               : RESULTS[state]}
                         </Badge>
                         <Spark past={past(item.id)} />
-                        <small className="wide">{found > 0 && <b className="new">{foundText}</b>}</small>
+                        <small className="wide extra">{found > 0 && <b className="new">{foundText}</b>}</small>
                         <small className="wide">{item.lastRun ? ago(item.lastRun.startedAt) : ''}</small>
                       </button>
                     </li>

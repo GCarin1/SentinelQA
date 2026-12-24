@@ -36,7 +36,7 @@ import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
-import { canLeave, setUnsaved } from './unsaved'
+import { canClose, canLeave, setPending, setUnsaved } from './unsaved'
 import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
 import { WatchBar } from './WatchBar'
@@ -261,6 +261,7 @@ export function App() {
         setPage('agente')
       }),
       sentinel.on('notice', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
+      sentinel.on('closing', () => void canClose().then((yes) => (yes ? sentinel.closeWindow() : undefined))),
       sentinel.on('scheduled', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
       sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
     ]
@@ -270,12 +271,36 @@ export function App() {
   // Com um relato ou um teste aberto no painel, o menu do elemento não o troca por outro.
   const editing = draft !== null || testDraft !== null
   useEffect(() => void sentinel.setReporting(editing), [editing])
+  useEffect(() => setPending(draft || appDraft ? 'o bug' : testDraft ? 'o teste' : null), [draft, appDraft, testDraft])
 
   useEffect(() => {
     if (notice?.kind !== 'ok') return
     const timer = setTimeout(() => setNotice(null), 5000)
     return () => clearTimeout(timer)
   }, [notice])
+
+  // Um erro já visto não acompanha a pessoa a outra página nem a uma nova execução. O que chegou junto com a troca fica.
+  const seenNotice = useRef<Notice | null>(null)
+  const forget = () => setNotice((now) => (now?.kind === 'erro' && now === seenNotice.current ? null : now))
+  useEffect(forget, [page])
+  const runningGroup = batch !== null
+  // O fim da execução traz o resultado dela: só o começo apaga o anterior.
+  useEffect(() => void (runningGroup && forget()), [runningGroup])
+  useEffect(() => void (seenNotice.current = notice), [notice])
+
+  // Ctrl+F vai para a busca da página, quando ela tem uma.
+  useEffect(() => {
+    const find = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return
+      const field = [...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')].find((item) => item.checkVisibility())
+      if (!field || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      field.focus()
+      field.select()
+    }
+    window.addEventListener('keydown', find)
+    return () => window.removeEventListener('keydown', find)
+  }, [])
 
   const save = (patch: Partial<Settings>) =>
     sentinel
@@ -541,6 +566,7 @@ export function App() {
         {page === 'conhecimento' && <KnowledgePage showDoubts={showDoubts} setShowDoubts={setShowDoubts} notify={setNotice} />}
         {page === 'bugs' && (
           <BugsPage
+            goToBrowser={() => setPage('navegador')}
             retest={retest}
             runRetest={(bugId, testId) => void runRetest(bugId, testId)}
             endRetest={() => setRetest(null)}

@@ -268,7 +268,7 @@ export class SiteBrowser implements BrowserPort {
   }
 
   private layout(): void {
-    const shown = !this.blank && this.area !== null && this.area.width > 0 && this.area.height > 0
+    const shown = !this.blank && !this.loadError && this.area !== null && this.area.width > 0 && this.area.height > 0
     this.view.setVisible(shown || this.automations > 0)
     if (!shown || !this.area) {
       // Fora da tela, mas ainda desenhada: a automação segue enquanto o usuário olha outra página.

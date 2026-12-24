@@ -860,6 +860,8 @@ export interface Api {
   /** Abre de novo o chat da IDE para um pedido em espera. */
   reopenIde(id: number): Promise<void>
   copyText(text: string): Promise<void>
+  /** Fecha sem perguntar de novo. */
+  closeWindow(): Promise<void>
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   version(): Promise<string>
@@ -1003,6 +1005,8 @@ export interface Events {
   notice: { ok: boolean; text: string }
   /** Pedido para o agente, a partir de um elemento. */
   agentGoal: string
+  /** A pessoa quer fechar o aplicativo com algo por salvar. */
+  closing: true
   update: UpdateState
 }
 

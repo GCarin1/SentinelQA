@@ -102,9 +102,18 @@ class Held {
     }
     const type = String(headers['content-type'] ?? '')
     if (/^(image|audio|video|font)\/|octet-stream|protobuf|zip|pdf/i.test(type) || body.subarray(0, 1024).includes(0)) return { text: `[conteúdo binário: ${type || 'sem tipo'}]`, cut: false }
-    const text = body.toString('utf8')
+    const text = decoded(body, type)
     // Um pedaço de um texto segura o texto inteiro na memória: guarda uma cópia.
     return { text: text.length > MAX_BODY ? Buffer.from(text.slice(0, MAX_BODY)).toString() : text, cut: this.over || text.length > MAX_BODY }
+  }
+}
+
+function decoded(body: Buffer, type: string): string {
+  const [, charset = 'utf-8'] = /charset=["']?([\w-]+)/i.exec(type) ?? []
+  try {
+    return new TextDecoder(charset, { ignoreBOM: true }).decode(body)
+  } catch {
+    return body.toString('utf8')
   }
 }
 
@@ -120,9 +129,12 @@ export function serverProblem(error: NodeJS.ErrnoException): string {
   if (/CERT|SELF_SIGNED|UNABLE_TO|ISSUER/.test(code)) return `O certificado do servidor não é válido neste computador (${code}).`
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'O endereço não foi encontrado a partir deste computador.'
   if (code === 'ECONNREFUSED') return 'O servidor recusou a conexão.'
+  if (code === 'ECONNRESET' || code === 'EPIPE') return 'O servidor fechou a conexão antes de terminar a resposta.'
   if (code === 'ETIMEDOUT') return 'O servidor não respondeu a tempo.'
   return error.message || code
 }
+
+const ENDED = 'A captura terminou antes da resposta.'
 
 /**
  * Proxy do celular, dentro do SentinelQA e só para este computador. Abre os endereços escolhidos com o certificado
@@ -133,6 +145,7 @@ export class AppProxy {
   private next = 1
   private listener = createListener((socket) => this.accept(socket))
   private http: Server
+  private closed = false
   private sockets = new Set<Duplex>()
   /** Conexões do celular, por endereço pedido. */
   private opened = new Map<Duplex, string>()
@@ -162,6 +175,7 @@ export class AppProxy {
   }
 
   close(): void {
+    this.closed = true
     this.listener.close()
     for (const socket of this.sockets) this.cut(socket)
     this.http.close()
@@ -384,19 +398,23 @@ export class AppProxy {
       this.options.onChange()
     }
     const fail = (error: Error) => {
-      finish({ error: serverProblem(error) })
+      // O pedaço que já chegou ajuda a entender o corte.
+      const body = call && received.read(call.responseHeaders)
+      finish({ error: this.closed ? ENDED : serverProblem(error), ...(body?.text && { responseBody: body.text, responseCut: true }) })
       // O aplicativo vê uma falha de rede, como veria sem o SentinelQA no meio.
       request.socket.destroy()
     }
+    let outgoing: ReturnType<typeof httpRequest> | null = null
+    // Antes de procurar o servidor: o aplicativo pode desistir enquanto a conexão ainda abre.
+    response.on('close', () => {
+      if (response.writableFinished) return
+      finish({ error: this.closed ? ENDED : 'O aplicativo desistiu da chamada.' })
+      outgoing?.destroy()
+    })
     try {
-      const outgoing = await this.ask(request, to.target, to.path)
+      outgoing = await this.ask(request, to.target, to.path)
       outgoing.on('error', fail)
-      response.on('close', () => {
-        if (!response.writableFinished) {
-          finish({ error: 'O aplicativo desistiu da chamada.' })
-          outgoing.destroy()
-        }
-      })
+      if (response.destroyed) return void outgoing.destroy()
       outgoing.on('response', (incoming) => {
         if (call) {
           Object.assign(call, { status: incoming.statusCode, statusText: incoming.statusMessage, responseHeaders: flat(incoming.headers), type: kindOf(String(incoming.headers['content-type'] ?? '')) })

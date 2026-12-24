@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Globe, MousePointerClick, RotateCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Globe, MousePointerClick, RotateCw, Unplug, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
@@ -15,6 +15,21 @@ import { ReportPanel } from './ReportPanel'
 import { TestDraftPanel } from './TestDraftPanel'
 import { EmptyState } from './ui/EmptyState'
 import { PRESETS } from './viewports'
+
+/** O motivo em português. O código do navegador continua na barra de baixo. */
+function loadProblem(error: string): string {
+  const known: [RegExp, string][] = [
+    [/NAME_NOT_RESOLVED/, 'O endereço não foi encontrado. Confira se está certo e se a VPN ou a rede do sistema está ligada.'],
+    [/CONNECTION_REFUSED/, 'O servidor recusou a conexão. O sistema pode estar fora do ar ou em outra porta.'],
+    [/TIMED_OUT/, 'O servidor não respondeu a tempo. O sistema pode estar fora do ar ou precisar de VPN.'],
+    [/INTERNET_DISCONNECTED|NETWORK_CHANGED|ADDRESS_UNREACHABLE/, 'Este computador está sem acesso à rede do sistema.'],
+    [/PROXY|TUNNEL/, 'O proxy da rede não deixou a página passar.'],
+    [/CERT|SSL/, 'O certificado do site não é aceito neste computador.'],
+    [/UNSAFE_PORT/, 'O navegador não abre páginas nesta porta. Confira o número dela no endereço.'],
+    [/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE/, 'O servidor fechou a conexão antes de responder.'],
+  ]
+  return known.find(([code]) => code.test(error))?.[1] ?? 'Confira o endereço e a rede e tente de novo.'
+}
 
 interface Props {
   visible: boolean
@@ -251,8 +266,16 @@ export function BrowserPage({
             )}
           </div>
         )}
+        {page?.loading && <div className="loading-line" aria-hidden />}
         <div className="stage" ref={stage}>
-          {!page?.url &&
+          {page?.error && (
+            <EmptyState Icon={Unplug} title="A página não abriu" text={loadProblem(page.error)}>
+              <button className="primary" onClick={() => act(sentinel.navigate(address || page.url))}>
+                <RotateCw size={14} aria-hidden /> Tentar de novo
+              </button>
+            </EmptyState>
+          )}
+          {!page?.url && !page?.error &&
             (side ? (
               <EmptyState
                 Icon={Globe}

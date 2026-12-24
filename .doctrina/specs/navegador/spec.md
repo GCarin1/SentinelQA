@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.10.0
+**Version:** 0.11.0
 
 ## Purpose
 
@@ -41,6 +41,7 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando a pessoa desliga a ligação ou fecha o SentinelQA, o sistema deve fechar as abas que abriu e manter o navegador e as outras abas como estavam.
 - Quando a página envia um evento ao Google Analytics 4, o sistema deve mostrar o nome, os parâmetros, os itens, o consentimento e o ID de medição, sem alterar o envio.
 - Quando o usuário busca um evento que não foi enviado, o sistema deve permitir relatar a falta dele como bug.
+- Quando a página não abre, o sistema deve mostrar o motivo em português no lugar do site, com a opção de tentar de novo.
 
 ### State-driven
 
@@ -88,6 +89,7 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 24. [verified] Desligar fecha só as abas do SentinelQA, e o navegador continua aberto — verified by `test/open-browser.test.ts`
 25. [verified] A aba Tags mostra os eventos enviados por sendBeacon e fetch, agrupados ou por um servidor próprio, com o consentimento — verified by `test/e2e-tags.test.ts`
 26. [verified] Um evento que falta vira relato com os eventos que saíram — verified by `test/e2e-tags.test.ts`
+27. [verified] Uma página que não abre mostra o motivo e volta ao site quando ele responde — verified by `test/e2e-audit.test.ts`
 
 ## Maturity
 

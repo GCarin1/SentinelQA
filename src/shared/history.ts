@@ -1,5 +1,8 @@
 import type { BrowserId } from './browsers'
 
+/** Duração para ler, com vírgula. */
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+
 /** Quantas execuções de cada teste aparecem no histórico. */
 export const HISTORY_SIZE = 10
 

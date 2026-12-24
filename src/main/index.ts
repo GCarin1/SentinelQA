@@ -51,6 +51,7 @@ import { checkData, checkEnvironments } from '../shared/environments'
 import { isAppTest, openMethods, reuseMethods } from '../shared/methods'
 import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
+import { readText } from './text'
 import { requestToTest, toCurl, toHar } from '../shared/network'
 import { cleanApp } from '../shared/app-bug'
 import { maskRequest } from '../shared/mask'
@@ -1166,7 +1167,7 @@ async function createWindow(): Promise<void> {
           }
           continue
         }
-        const content = readFileSync(file, 'utf8')
+        const content = readText(readFileSync(file))
         const api = summarizeOpenApi(content)
         if (!api && size > 2 * 1024 * 1024) throw new Error(`${basename(file)} passa de 2 MB. Divida o arquivo.`)
         store.saveKnowledge({ id: null, ...(api ?? { title: basename(file), content }) })
@@ -1235,6 +1236,7 @@ async function createWindow(): Promise<void> {
       if (request) haltIde(request.client)
     },
     reopenIde: async (id) => desk.reopen(id),
+    closeWindow: async () => window.destroy(),
     copyText: async (text) => clipboard.writeText(text),
     getSettings: async () => store.settings(),
     async setSettings(patch) {
@@ -1295,6 +1297,7 @@ async function createWindow(): Promise<void> {
     emit('ide', desk.state)
     emit('android', android.state)
   })
+  window.webContents.on('will-prevent-unload', () => emit('closing', true))
   window.once('ready-to-show', () => window.show())
   // Sem isto, o Electron sairia antes de fechar as abas abertas no navegador da pessoa.
   let stopping = false

@@ -143,6 +143,31 @@ it('o aplicativo que fecha sozinho aparece como motivo da falha', async () => {
   phone.broken = false
 })
 
+it('sair da tela enquanto o celular ainda conecta não deixa a depuração presa', async () => {
+  await button('Testes').click()
+  await sentinel.openItem('Aplica o cupom')
+  const seen = await ui.evaluate(async () => {
+    const seen: boolean[] = []
+    ;(window as any).sentinel.on('debug', (on: boolean) => seen.push(on))
+    const press = (name: string) => [...document.querySelectorAll<HTMLElement>('button')].find((item) => item.textContent!.trim() === name)!.click()
+    press('Depurar')
+    await new Promise((done) => setTimeout(done, 0))
+    press('Bugs')
+    await new Promise((done) => setTimeout(done, 3000))
+    return seen
+  })
+  expect(seen.filter(Boolean).length).toBe(seen.filter((on) => !on).length)
+  await ui.evaluate(async () => {
+    const { startDebug, stopDebug, listTests } = (window as any).sentinel
+    const [{ steps }] = await listTests()
+    const starts = [1, 2, 3].map(() => startDebug({ id: null, steps }).catch(() => {}))
+    await stopDebug()
+    await Promise.all(starts)
+  })
+  await expect(ui.evaluate(() => (window as any).sentinel.debugStep({ action: 'ver-texto', value: 'x' }, null, 0))).rejects.toThrow('A depuração terminou')
+  await button('Testes').click()
+}, 40_000)
+
 it('sem celular, o grupo informa o que não rodou e o resultado anterior fica', async () => {
   phone.unplug()
   await button(/^Executar todos/).click()

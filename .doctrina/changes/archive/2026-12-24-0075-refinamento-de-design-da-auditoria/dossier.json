@@ -1,0 +1,91 @@
+{
+  "change": "0075-refinamento-de-design-da-auditoria",
+  "title": "Refinamento de design da auditoria",
+  "lane": "product",
+  "why": "Refinar o design a partir da auditoria",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Quando a página não abre, o sistema deve mostrar o motivo em português no lugar do site, com a opção de tentar de novo."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Enquanto a janela está no menor tamanho, a lista de testes deve mostrar o nome de cada teste em até duas linhas e manter a ação principal à vista."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa usa Ctrl+F, o sistema deve levar o foco à busca da página."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "Uma página que não abre mostra o motivo e volta ao site quando ele responde",
+      "proof": "test/e2e-audit.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Na janela de 1024 x 640, nada passa da largura, e o nome do teste e a ação principal estão à vista",
+      "proof": "test/e2e-audit.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Ctrl+F foca a busca, e excluir um teste confirma e leva o foco ao vizinho",
+      "proof": "test/e2e-audit.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Lista de testes, painel de registros, agente e erro de página",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-audit.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Avisos, atalho de busca, fluxos, versões, configurações e cobertura",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-qa.test.ts test/e2e-audit.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/renderer/src/TestsPage.tsx",
+      "src/renderer/src/LogsPanel.tsx",
+      "src/renderer/src/AgentPanel.tsx",
+      "src/renderer/src/BrowserPage.tsx",
+      "src/main/browsers/embedded.ts",
+      "src/renderer/src/styles/telas.css",
+      "test/e2e-audit.test.ts",
+      "src/renderer/src/App.tsx",
+      "src/renderer/src/TestDetail.tsx",
+      "src/renderer/src/FlowsPage.tsx",
+      "src/renderer/src/ChangesView.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/CoveragePage.tsx",
+      "src/renderer/src/BugsPage.tsx",
+      "src/renderer/src/ObservabilityPage.tsx",
+      "src/renderer/src/VersionsPage.tsx",
+      "src/renderer/src/TestBuilder.tsx",
+      "test/e2e-qa.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
