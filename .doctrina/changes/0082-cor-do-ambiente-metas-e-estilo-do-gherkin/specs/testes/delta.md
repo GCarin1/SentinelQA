@@ -42,3 +42,18 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement ubiquitous: O sistema deve permitir que o usuário dê uma cor a cada ambiente e mostrá-la, com o nome dele, no Navegador, em Testes e no agente.
+append-requirement ubiquitous: O sistema deve permitir que o usuário defina metas de aprovação e de testes instáveis e compará-las com o resultado na Observabilidade.
+append-requirement ubiquitous: O sistema deve permitir que o usuário escolha o idioma das palavras-chave do Gherkin, as etiquetas de um teste novo e a regra do nome.
+append-requirement state: Enquanto um teste está em execução, o sistema deve mostrar o ambiente com que ele começou.
+append-requirement event: Quando o usuário troca o idioma com um projeto aberto, o sistema deve pedir confirmação antes de regravar os arquivos.
+append-requirement unwanted: O sistema não deve arredondar um resultado para cima ao compará-lo com a meta.
+append-requirement unwanted: O sistema não deve criar arquivos em um projeto que não usa essas opções.
+append-criterion [verified] A cor aparece com o nome do ambiente no Navegador, em Testes e no agente — verified by `test/e2e-project-style.test.ts`
+append-criterion [verified] A meta compara o valor real e leva aos testes instáveis — verified by `test/e2e-project-style.test.ts`
+append-criterion [verified] Trocar o idioma pergunta antes, muda só as palavras-chave e pode ser desfeito — verified by `test/project-style.test.ts`
+append-criterion [verified] As opções vão com a pasta e sobrevivem à junção de versões — verified by `test/project-style.test.ts`
+bump-version minor
+```

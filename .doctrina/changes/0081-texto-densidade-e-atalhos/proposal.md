@@ -27,11 +27,11 @@ Escolher o tamanho do texto e a densidade das listas, e ver e trocar os atalhos 
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Permite aumentar o texto, compactar as listas e trocar as teclas de atalho, com a lista delas a uma tecla.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- O tamanho vale para o aplicativo e não muda o site testado. As teclas do sistema e as de escrita continuam reservadas.
 
 ## Verification
 
@@ -43,9 +43,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

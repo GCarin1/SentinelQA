@@ -42,3 +42,16 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement ubiquitous: O sistema deve permitir que o usuário escolha o tamanho do texto e a densidade das listas.
+append-requirement ubiquitous: O sistema deve permitir que o usuário veja e troque as teclas de atalho e volte às de fábrica.
+append-requirement event: Quando a janela não comporta o tamanho de texto escolhido, o sistema deve usar o maior que cabe.
+append-requirement event: Quando o usuário escolhe uma tecla que já está em uso, o sistema deve dizer por quem e pedir confirmação antes de trocar.
+append-requirement unwanted: O sistema não deve aceitar como atalho uma tecla reservada ao sistema ou à escrita.
+append-requirement unwanted: O sistema não deve mudar o tamanho do site testado nem gravar um atalho do aplicativo como passo.
+append-criterion [verified] O site fica no lugar e no tamanho dele em cada tamanho de texto, e o clique acerta — verified by `test/e2e-comfort.test.ts`
+append-criterion [verified] Trocar uma tecla recusa a reservada, avisa do conflito, vale na hora e volta ao padrão — verified by `test/e2e-comfort.test.ts`
+append-criterion [verified] Uma tecla inválida, repetida ou de uma ação que não existe é ignorada — verified by `test/shortcuts.test.ts`
+bump-version minor
+```

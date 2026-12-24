@@ -27,11 +27,11 @@ Ver e limpar o armazenamento, escolher as notificações, o que acontece ao abri
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Mostra e limpa o espaço usado, escolhe os avisos do sistema e o que abrir ao iniciar, e gera um diagnóstico sem dados da pessoa.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- A limpeza só tira vídeos, telas de falha e histórico. Testes, bugs, documentos e o gasto do mês ficam. O diagnóstico é salvo em arquivo e nunca é enviado.
 
 ## Verification
 
@@ -43,9 +43,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

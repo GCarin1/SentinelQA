@@ -42,3 +42,21 @@ deleted and the capability is recorded in the change archive only.
 ---
 
 <!-- delta body below -->
+
+```ops
+append-requirement ubiquitous: O sistema deve mostrar o espaço usado por vídeos, telas de falha e histórico e permitir que o usuário apague cada um.
+append-requirement ubiquitous: O sistema deve permitir que o usuário escolha quais avisos do sistema recebe, com ou sem som.
+append-requirement ubiquitous: O sistema deve permitir que o usuário escolha a página inicial, se o último projeto reabre e se o aplicativo abre com o computador.
+append-requirement ubiquitous: O sistema deve mostrar o texto exato do diagnóstico antes de salvá-lo em um arquivo.
+append-requirement event: Quando o usuário liga a limpeza automática, o sistema deve dizer o que será apagado e pedir confirmação.
+append-requirement event: Quando o usuário clica em um aviso, o sistema deve abrir o que ele cita sem descartar o que não foi salvo.
+append-requirement unwanted: O sistema não deve apagar arquivos fora da pasta de falhas dele, também quando ela foi trocada por um atalho.
+append-requirement unwanted: O sistema não deve incluir no diagnóstico nomes, endereços, textos ou caminhos da pessoa, nem enviá-lo a um servidor.
+append-requirement unwanted: O sistema não deve mostrar em um aviso o que a IA escreveu nem um dado sensível.
+append-criterion [verified] A limpeza só tira o que promete, respeita o prazo e mantém o gasto do mês — verified by `test/storage.test.ts`
+append-criterion [verified] O teste limpo diz o que houve, e cancelar o prazo não apaga nada — verified by `test/e2e-aplicativo.test.ts`
+append-criterion [verified] Cada opção desliga o seu aviso, e nenhum mostra dado sensível — verified by `test/notices.test.ts`
+append-criterion [verified] O aplicativo abre na página escolhida, e o projeto só reabre quando está marcado — verified by `test/e2e-aplicativo.test.ts`
+append-criterion [verified] Nada do que a pessoa escreveu chega ao diagnóstico, e a tela mostra o texto que é salvo — verified by `test/diagnostic.test.ts`
+bump-version minor
+```

@@ -27,11 +27,11 @@ Escolher uma cor por ambiente, as metas de qualidade e o estilo do Gherkin
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Mostra o ambiente por cor, compara a qualidade com metas e padroniza o idioma, as etiquetas e o nome dos testes.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- As opções ficam no projeto e acompanham a pasta. O idioma só muda as palavras-chave do Gherkin. A cor vem sempre com o nome do ambiente.
 
 ## Verification
 
@@ -43,9 +43,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.

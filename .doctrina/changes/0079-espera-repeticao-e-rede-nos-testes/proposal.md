@@ -27,11 +27,11 @@ Configurar o tempo de espera dos testes no geral e por ambiente, repetir um test
 
 ## What
 
-<!-- The shape of the change: artifacts created or modified, specs affected. -->
+- Permite escolher o tempo de espera, repetir um teste antes de dar falha e simular uma rede lenta ou sem conexão, e mostra essas escolhas no resultado.
 
 ## Scope boundaries
 
-<!-- Anything adjacent that this change deliberately does NOT touch. -->
+- Valem para testes, grupos e agendamentos. A repetição guarda uma execução só, com a primeira falha. A rede não é aplicada em testes de aplicativo.
 
 ## Verification
 
@@ -43,9 +43,9 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 "task marked done" from "verification passed" — link the evidence.
 -->
 
-- [ ] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
-- [ ] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
+- [x] Automated checks pass (`doctrina verify`, or the project's typecheck/test/build).
+- [x] Each criterion this change writes cites the proof that exists — a test, a signed-off [manual] check — or stays [unverified] in a spec that declares `Implementation: planned — <why>` (`doctrina coverage`).
 
 ## Open questions
 
-<!-- List unresolved decisions. Empty if none. -->
+Nenhuma.
