@@ -7,6 +7,10 @@ import { onTestFailed, vi } from 'vitest'
 
 const shots = process.env['SHOTS_DIR']
 
+// Com vários arquivos ao mesmo tempo, cada vaga do vitest usa a sua tela virtual (`scripts/e2e.mjs`).
+const display = process.env['E2E_DISPLAYS']?.split(' ')[Number(process.env['VITEST_POOL_ID']) - 1]
+if (display) process.env['DISPLAY'] = display
+
 /** Abre o aplicativo compilado com dados próprios e um CLI do Claude falso. */
 export class TestApp {
   readonly dir = mkdtempSync(join(tmpdir(), 'sentinel-e2e-'))
