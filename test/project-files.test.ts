@@ -19,7 +19,8 @@ import { expect, it } from 'vitest'
 import { EditedByHand, ProjectFolder, secretKey, type SecretValues } from '../src/main/project-files'
 import type { ProjectContent, ProjectTest } from '../src/shared/project'
 import type { ScreenElement } from '../src/shared/screens'
-import type { Step } from '../src/shared/steps'
+import { resolveSteps } from '../src/shared/data'
+import type { LeafStep, Step } from '../src/shared/steps'
 
 const temp = (label = 'projeto') => mkdtempSync(join(tmpdir(), `sentinel-${label}-`))
 const vault = () => {
@@ -407,6 +408,31 @@ it('uma senha, um token, um CPF e um CNPJ escritos não aparecem em nenhum arqui
   const before = files(dir)
   reopen().update((current) => current)
   expect(changed(before, files(dir))).toEqual([])
+})
+
+it('senha em número de JSON e no primeiro campo de um formulário fica fora da pasta, e o corpo continua valendo', () => {
+  const content = sample()
+  content.tests.push(
+    test(
+      randomUUID(),
+      'Senhas no corpo',
+      [
+        { action: 'abrir', url: `${SITE}/pedidos` },
+        { action: 'requisicao', method: 'POST', url: `${SITE}/api/entrar`, body: '{"pin": 48291, "itens": 3}', status: 200 },
+        { action: 'requisicao', method: 'POST', url: `${SITE}/api/entrar`, body: 'senha=primeiro-campo-8842&usuario=ana', status: 200 },
+      ],
+      9,
+    ),
+  )
+  const { dir, values, reopen } = make(content)
+  const all = Object.values(files(dir)).join('\n')
+  expect(all).not.toContain('48291')
+  expect(all).not.toContain('primeiro-campo-8842')
+  const { tests, data } = reopen().read().content
+  const steps = tests.find(({ name }) => name === 'Senhas no corpo')!.steps
+  const filled = resolveSteps({ steps: steps as LeafStep[], examples: null }, [], '', data.map((item) => ({ ...item, value: values.get(secretKey('', item.name)) ?? item.value })))[0]!
+  expect(filled[1]).toMatchObject({ body: '{"pin": 48291, "itens": 3}' })
+  expect(filled[2]).toMatchObject({ body: 'senha=primeiro-campo-8842&usuario=ana' })
 })
 
 it('um passo sem tela ganha tela e elemento na gravação', () => {

@@ -17,8 +17,9 @@ import {
   Square,
   Tag,
   Trash2,
+  X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isAppTest, type Method } from '../../shared/methods'
 import type { VersionsView } from '../../shared/versions'
 import type { PickedElement, SiteScreen } from '../../shared/screens'
@@ -28,7 +29,7 @@ import type { Bug, Draft, PageState, ProjectView, Settings, TestProgress } from 
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { dataNames } from '../../shared/data'
-import { describeBatch, type BatchProgress } from '../../shared/schedule'
+import { describeBatch, type BatchProgress, type BatchResult } from '../../shared/schedule'
 import { plain } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
 import { isUnstable, type PastRun } from '../../shared/history'
@@ -45,7 +46,7 @@ import { ReportPanel } from './ReportPanel'
 import { TestDetail } from './TestDetail'
 import { canLeave } from './unsaved'
 import { confirmAction } from './ui/Dialog'
-import { Badge, type Tone } from './ui/Badge'
+import { Badge, StatusIcon, type Tone } from './ui/Badge'
 import { Chips } from './ui/Chips'
 import { useListKeys, useSelection } from './ui/list'
 import { Menu, MenuItem } from './ui/Menu'
@@ -78,6 +79,8 @@ export interface Props {
   select: (id: number | null) => void
   progress: TestProgress[]
   batch: BatchProgress | null
+  groupResult: BatchResult | null
+  setGroupResult: (result: BatchResult | null) => void
   /** Projeto aberto. Chega um novo objeto a cada mudança na pasta. */
   project: ProjectView | null
   versions: VersionsView | null
@@ -107,12 +110,15 @@ export function testStatus({ lastRun }: TestCase, running: boolean): { label: st
   if (!lastRun) return { label: 'Não executado', tone: 'neutro' }
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
+const badBatch = ({ failed, skipped }: BatchResult) => failed.length > 0 || skipped !== undefined
 const TONE: Record<Result, Tone> = { falhou: 'erro', instavel: 'aviso', 'nao-executado': 'neutro', passou: 'ok' }
 export function TestsPage({
   selected,
   select,
   progress,
   batch,
+  groupResult,
+  setGroupResult,
   project,
   versions,
   openVersions,
@@ -213,6 +219,11 @@ export function TestsPage({
   }
   /** Construtor ou outra parte da página: as teclas da lista não valem. */
   const elsewhere = building !== null || place.tab !== 'testes'
+  const listShown = useRef(false)
+  useEffect(() => {
+    listShown.current = !elsewhere
+    return () => void (listShown.current = false)
+  }, [elsewhere])
   const closeDetail = useListKeys({
     ids,
     opened: elsewhere ? null : (test?.id ?? null),
@@ -228,9 +239,14 @@ export function TestsPage({
   const testing = progress.length > 0 || batch !== null
   const run = (items: TestCase[]) => {
     if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
+    setGroupResult(null)
     return sentinel
       .runTests(items.map(({ id }) => id))
-      .then((result) => notify({ kind: result.failed.length || result.skipped ? 'erro' : 'ok', text: describeBatch(result) }))
+      .then((result) => {
+        setGroupResult(result)
+        // Com a lista à vista, o resumo dela basta.
+        if (!listShown.current) notify({ kind: badBatch(result) ? 'erro' : 'ok', text: describeBatch(result) })
+      })
       .catch(fail)
   }
   if (building) {
@@ -486,6 +502,25 @@ export function TestsPage({
             <progress aria-label="Andamento da execução em grupo" max={batch.total} value={batch.done} />
             <button onClick={() => void sentinel.stopTests()}>
               <Square size={13} aria-hidden /> Interromper todos
+            </button>
+          </div>
+        )}
+        {!batch && groupResult && (
+          <div className="row group-result" role="status" aria-label="Resultado da execução em grupo">
+            <StatusIcon tone={badBatch(groupResult) ? 'erro' : 'ok'} />
+            <span>{describeBatch(groupResult)}</span>
+            {groupResult.failed.length > 0 && (
+              <button
+                onClick={() => {
+                  showAll()
+                  setResult('falhou')
+                }}
+              >
+                Ver o que falhou
+              </button>
+            )}
+            <button className="icon" aria-label="Fechar o resultado" title="Fechar" onClick={() => setGroupResult(null)}>
+              <X size={15} />
             </button>
           </div>
         )}

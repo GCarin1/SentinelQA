@@ -15,6 +15,8 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import type { ElementMeasures } from '../../shared/element-style'
+import type { BatchResult } from '../../shared/schedule'
+import { DEFAULT_THEME } from '../../shared/themes'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
 import { withElements, type PickedElement } from '../../shared/screens'
@@ -36,6 +38,7 @@ import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
 import { SiteBar } from './SiteBar'
 import { TestsPage, type TestsPlace } from './TestsPage'
+import { previewTheme, setTheme } from './theme'
 import { canClose, canLeave, setPending, setUnsaved } from './unsaved'
 import { VersionsPage } from './VersionsPage'
 import { UpdateBar } from './UpdateBar'
@@ -116,6 +119,8 @@ export function App() {
   const agents = useEvent('agents', [])
   const testProgress = useEvent('testProgress', [])
   const batch = useEvent('batch', null)
+  /** Resultado da última execução em grupo pedida aqui, até a pessoa fechar ou rodar outra. */
+  const [groupResult, setGroupResult] = useState<BatchResult | null>(null)
   const recording = useEvent('recording', null)
   const android = useEvent('android', NO_ANDROID)
   const site = useEvent('page')
@@ -307,6 +312,21 @@ export function App() {
       .setSettings(patch)
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
+
+  useLayoutEffect(() => {
+    if (ready) setTheme(settings)
+  }, [ready, settings.theme, settings.themes])
+  // Saída para um CSS que esconda a própria tela de temas.
+  useEffect(() => {
+    const reset = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.code !== 'Digit0') return
+      event.preventDefault()
+      previewTheme(null)
+      void save({ theme: DEFAULT_THEME })
+    }
+    window.addEventListener('keydown', reset)
+    return () => window.removeEventListener('keydown', reset)
+  }, [])
 
   /** Fica aqui, e não na página: a pessoa pode sair dela enquanto o teste roda. */
   const runRetest = async (bugId: number, testId: number) => {
@@ -544,6 +564,8 @@ export function App() {
             select={setOpenTest}
             progress={testProgress}
             batch={batch}
+            groupResult={groupResult}
+            setGroupResult={setGroupResult}
             project={project}
             versions={versions}
             openVersions={() => go('versoes')}

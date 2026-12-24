@@ -1,3 +1,4 @@
+import { DEFAULT_THEME, type OwnTheme } from './themes'
 import type { AppCheck } from './app-accessibility'
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
 import type { AppTagsState, TagEvent } from './analytics'
@@ -279,6 +280,9 @@ export interface Settings {
   businessmap: BusinessmapSettings
   /** Pasta do cofre do Obsidian. */
   vault: string
+  /** Tema escolhido: um padrão, `sistema` ou um dos próprios. */
+  theme: string
+  themes: OwnTheme[]
   /** Barra lateral só com os ícones. */
   compactSidebar: boolean
   /** Que versões o aplicativo oferece. */
@@ -323,6 +327,8 @@ export const DEFAULT_SETTINGS: Settings = {
   jira: { site: '', email: '', project: '', issueType: '' },
   businessmap: { site: '', board: '', column: '', lane: '' },
   vault: '',
+  theme: DEFAULT_THEME,
+  themes: [],
   compactSidebar: false,
   updateChannel: '',
   logsOpen: true,

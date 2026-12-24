@@ -242,3 +242,13 @@ it('as suítes vão no perfil e não substituem as que já existem no destino', 
   expect(target.settings().suites).toEqual([mine, smoke])
   target.close()
 })
+
+it('os temas próprios vão no perfil, somam aos daqui e não ocupam o nome de outro', () => {
+  source.saveSettings({ theme: 'b', themes: [{ id: 'b', name: 'Do time', base: 'claro', css: ':root{--bg:#fff}' }] })
+  fresh.saveSettings({ themes: [{ id: 'a', name: 'Do time', base: 'grafite', css: '' }] })
+  for (let round = 0; round < 2; round++) fresh.saveSettings(importProfile(fresh, exportProfile(source)).settings)
+  const { theme, themes } = fresh.settings()
+  expect(theme).toBe('b')
+  expect(themes.map(({ id, name }) => [id, name])).toEqual([['a', 'Do time'], ['b', 'Do time 2']])
+  expect(themes[1]!.css).toBe(':root{--bg:#fff}')
+})

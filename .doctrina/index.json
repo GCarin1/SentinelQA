@@ -415,6 +415,22 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
+      },
+      {
+        "id": "0076-temas-de-cores-e-tema-proprio-por-css",
+        "title": "Temas de cores e tema próprio por CSS",
+        "path": ".doctrina/changes/0076-temas-de-cores-e-tema-proprio-por-css",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
+        "title": "Senhas na pasta do projeto e resumo do grupo",
+        "path": ".doctrina/changes/0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [

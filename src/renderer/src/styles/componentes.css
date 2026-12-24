@@ -12,7 +12,7 @@
 /* ---- Menu, diálogo e aviso ---- */
 .menu { position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block; margin: 6px 0; inset: auto; min-width: 190px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 10px; color: var(--text); background: var(--float); box-shadow: var(--shadow); }
 .menu button { display: flex; justify-content: flex-start; width: 100%; background: none; border-color: transparent; }
-.menu button:is(:hover, :focus-visible):not(:disabled) { background: rgb(255 255 255 / 7%); border-color: transparent; }
+.menu button:is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); border-color: transparent; }
 .menu button:focus-visible { outline-offset: -2px; }
 .menu .danger { margin-top: 4px; }
 .menu, .dialog, .lightbox, .toast { opacity: 0; transform: translateY(-4px); transition: opacity var(--base) var(--ease), transform var(--base) var(--ease), overlay var(--base) allow-discrete, display var(--base) allow-discrete; }

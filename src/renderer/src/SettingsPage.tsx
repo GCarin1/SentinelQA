@@ -1,4 +1,4 @@
-import { Info, Layers, RefreshCw, ScrollText, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { Info, Palette, Layers, RefreshCw, ScrollText, Send, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   CONNECTOR_GROUPS,
@@ -19,9 +19,11 @@ import { IdeSettings } from './IdeSettings'
 import { ReleaseNotes } from './ReleaseNotes'
 import { UpdateButton } from './UpdateBar'
 import { PriceForm, SpendSettings } from './SpendSettings'
+import { ThemeSettings } from './ThemeSettings'
 import { TextSetting } from './TextSetting'
 import { TrackerSettings } from './TrackerSettings'
 import { Badge, type Tone } from './ui/Badge'
+import { canLeave } from './unsaved'
 
 const STATE_LABEL: Record<ConnectorStatus['state'], string> = {
   pronto: 'Conectado',
@@ -43,6 +45,7 @@ const STATE_TONE: Record<ConnectorStatus['state'], Tone> = {
 
 const SECTIONS = [
   { id: 'ia', label: 'Inteligência artificial', Icon: Sparkles },
+  { id: 'aparencia', label: 'Aparência', Icon: Palette },
   { id: 'ambientes', label: 'Ambientes de teste', Icon: Layers },
   { id: 'destinos', label: 'Exportação de bugs', Icon: Send },
   { id: 'privacidade', label: 'Privacidade', Icon: ShieldCheck },
@@ -173,7 +176,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
       <nav className="subnav" aria-label="Seções das configurações">
         <h2>Configurações</h2>
         {SECTIONS.map(({ id, label, Icon }) => (
-          <button key={id} aria-current={id === section ? 'true' : undefined} onClick={() => setSection(id)}>
+          <button key={id} aria-current={id === section ? 'true' : undefined} onClick={() => void canLeave().then((yes) => yes && setSection(id))}>
             <Icon size={15} strokeWidth={1.75} aria-hidden /> {label}
           </button>
         ))}
@@ -205,6 +208,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
             <ContextSettings limits={settings.contextLimits} reload={reload} notify={notify} />
           </section>
         )}
+        {section === 'aparencia' && <ThemeSettings settings={settings} save={save} notify={notify} />}
         {section === 'ambientes' && (
           <section>
             <h2>Ambientes de teste</h2>

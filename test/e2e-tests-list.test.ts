@@ -41,7 +41,17 @@ afterAll(async () => {
 
 it('em cada pasta, o que falhou vem primeiro, com as últimas execuções e os bugs ligados', async () => {
   await button('Executar a pasta Login').click()
-  await ui.getByText('1 de 2 falharam: Botão de entrada.').waitFor({ timeout: 20_000 })
+  const summary = ui.getByRole('status', { name: 'Resultado da execução em grupo' })
+  await summary.getByText('1 de 2 falharam: Botão de entrada.').waitFor({ timeout: 20_000 })
+  // Com a lista à vista, o resumo não se repete no aviso, e continua ao voltar de outra página.
+  expect(await ui.locator('.toast[data-open=true]').count()).toBe(0)
+  await button('Bugs').click()
+  await button('Testes').click()
+  await summary.getByRole('button', { name: 'Ver o que falhou' }).click()
+  await expect.poll(titles).toEqual(['Botão de entrada'])
+  await ui.getByRole('group', { name: 'Resultado' }).getByRole('button', { name: 'Todos 3' }).click()
+  await summary.getByRole('button', { name: 'Fechar o resultado' }).click()
+  await summary.waitFor({ state: 'detached' })
   await expect.poll(titles).toEqual(['Botão de entrada', 'Campo de e-mail', 'Ainda sem execução'])
   await expect.poll(() => row('Botão de entrada').locator('.spark .erro').count()).toBe(1)
   expect(await row('Botão de entrada').innerText()).toContain('1 bug')

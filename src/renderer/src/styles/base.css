@@ -1,25 +1,15 @@
 :root {
-  color-scheme: dark;
-  /* Superfícies, da mais funda para a que flutua. */
-  --bg: #17181a;
-  --panel: #1e2022;
-  --raised: #282b2e;
-  --float: #2e3235;
-  --line: #2d3033;
-  --line-strong: #43484d;
-  --text: #eceae6;
-  --muted: #a6a8aa;
-  --accent: #93afca;
-  --accent-hover: #abc2d8;
-  --accent-ink: #14191f;
-  --accent-soft: rgb(147 175 202 / 13%);
-  --ok: #92bc9b;
-  --ok-soft: rgb(146 188 155 / 13%);
-  --warning: #d6b27a;
-  --warning-soft: rgb(214 178 122 / 13%);
-  --error: #e39a92;
-  --error-soft: rgb(227 154 146 / 12%);
-  --shadow: 0 12px 32px rgb(0 0 0 / 38%), 0 2px 6px rgb(0 0 0 / 28%);
+  /* As cores vêm do tema escolhido (src/shared/themes.ts). Superfícies, da mais funda para a que flutua: bg, panel, raised e float. */
+  --accent-hover: color-mix(in srgb, var(--accent) 75%, var(--text));
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --ok-soft: color-mix(in srgb, var(--ok) 13%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 13%, transparent);
+  --error-soft: color-mix(in srgb, var(--error) 12%, transparent);
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  /* Textos e traços apagados, na mistura do texto com o fundo. */
+  --faint: color-mix(in srgb, var(--text) 52%, var(--bg));
+  --value: color-mix(in srgb, var(--warning) 60%, var(--text));
+  --shadow: 0 12px 32px light-dark(rgb(30 35 40 / 18%), rgb(0 0 0 / 38%)), 0 2px 6px light-dark(rgb(30 35 40 / 12%), rgb(0 0 0 / 28%));
   --mono: 'Cascadia Mono', Consolas, ui-monospace, Menlo, monospace;
   --display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   /* Movimento: botões, telas e menus, painéis. */
@@ -51,19 +41,19 @@ button {
   background: var(--raised); cursor: pointer; white-space: nowrap;
   transition: background var(--quick), border-color var(--quick), color var(--quick), transform var(--quick);
 }
-button:hover:not(:disabled) { background: var(--float); border-color: #596067; }
+button:hover:not(:disabled) { background: var(--float); border-color: var(--field); }
 button:active:not(:disabled) { transform: scale(0.98); }
-button:disabled { color: #85888b; border-color: var(--line); background: var(--panel); cursor: default; }
+button:disabled { color: var(--faint); border-color: var(--line); background: var(--panel); cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-button.primary:disabled { background: var(--raised); border-color: var(--line); color: #92969a; }
+button.primary:disabled { background: var(--raised); border-color: var(--line); color: var(--faint); }
 button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
 button.danger { color: var(--error); }
-button.danger.solid { background: var(--error); border-color: var(--error); color: #241312; font-weight: 600; }
-button.danger.solid:hover { background: #edb0a9; border-color: #edb0a9; }
+button.danger.solid { background: var(--error); border-color: var(--error); color: var(--accent-ink); font-weight: 600; }
+button.danger.solid:hover { background: color-mix(in srgb, var(--error) 75%, var(--text)); border-color: transparent; }
 button.icon { width: 32px; padding: 0; background: none; border-color: transparent; flex: none; color: var(--muted); }
 button.icon:hover:not(:disabled) { background: var(--raised); border-color: transparent; color: var(--text); }
-button.icon:disabled { background: none; border-color: transparent; color: #5d6164; }
+button.icon:disabled { background: none; border-color: transparent; color: color-mix(in srgb, var(--text) 33%, var(--bg)); }
 button.link { background: none; border: 0; min-height: 26px; padding: 0 4px; color: var(--accent); }
 button.link:hover:not(:disabled) { background: none; color: var(--accent-hover); text-decoration: underline; }
 button.grow { flex: 1; }
@@ -71,15 +61,15 @@ button.grow { flex: 1; }
 
 input:not([type='checkbox'], [type='radio']), select, textarea {
   width: 100%; min-height: 32px; padding: 5px 10px; background: var(--bg);
-  border: 1px solid #62686e; border-radius: 7px; transition: border-color var(--quick), box-shadow var(--quick);
+  border: 1px solid var(--field); border-radius: 7px; transition: border-color var(--quick), box-shadow var(--quick);
 }
 select {
   appearance: none; padding-right: 28px; text-overflow: ellipsis;
-  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a6a8aa' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 9px center;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238a8d90' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 9px center;
 }
-:is(input:not([type='checkbox'], [type='radio']), select, textarea):hover:not(:disabled) { border-color: #7b8289; }
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):hover:not(:disabled) { border-color: var(--faint); }
 :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-::placeholder { color: #85888b; opacity: 1; }
+::placeholder { color: var(--faint); opacity: 1; }
 textarea { resize: vertical; line-height: 1.55; }
 input[type='checkbox'], input[type='radio'] { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; flex: none; }
 label { display: grid; gap: 5px; color: var(--muted); }

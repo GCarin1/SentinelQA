@@ -172,8 +172,8 @@ const inJsonText = /("(?:[^"\\]|\\.)*"\s*:\s*")((?:[^"\\]|\\.)*)(?=")/g
 const inJsonNumber = /("(?:[^"\\]|\\.)*"\s*:\s*)(-?\d[\d.eE+-]*)/g
 const keyOf = (part: string) => part.replace(/^[?&#"]|["=:\s]+$/g, '')
 
-/** Troca o valor de cada campo com nome de senha em um endereço, formulário ou JSON. */
-export function swapSecrets(text: string, swap: (value: string) => string): string {
+/** Troca o valor de cada campo com nome de senha em um endereço, formulário ou JSON. `number` escreve o que entra no lugar de um número. */
+export function swapSecrets(text: string, swap: (value: string) => string, number = (next: string) => `"${next}"`): string {
   const change = (all: string, key: string, value: string) => (value && isSecretName(keyOf(key)) ? key + swap(value) : all)
   return text
     .replace(inUrl, change)
@@ -181,7 +181,7 @@ export function swapSecrets(text: string, swap: (value: string) => string): stri
     .replace(inJsonNumber, (all, key: string, value: string) => {
       if (!isSecretName(keyOf(key))) return all
       const next = swap(value)
-      return key + (next === value ? value : `"${next}"`)
+      return key + (next === value ? value : number(next))
     })
 }
 

@@ -1,4 +1,4 @@
-import { fieldSecrets, isSecretName, mapTexts, secretColumns, type Datum } from './data'
+import { fieldSecrets, innerSecrets, isSecretName, mapTexts, secretColumns, swapSecrets, type Datum } from './data'
 import { documentsIn, documentsOf, isCnpj, isCpf } from './documents'
 import type { Environment } from './environments'
 import { findMethod, isAppTest, type Method } from './methods'
@@ -105,14 +105,6 @@ export function linkToScreens(content: ProjectContent, newId: () => string): Pro
 /** Uma senha curta e comum, como admin, só é trocada onde é senha. */
 const distinctive = (value: string) => value.length >= 6 || (value.length >= 4 && /[^\p{L}]/u.test(value))
 const literals = (value: string) => value.split(/<[^<>]+>/).filter((part) => part.trim())
-const inUrl = /([?&#][^=&#]*=)([^&#]*)/g
-const inJson = /("(?:[^"\\]|\\.)*"\s*:\s*")((?:[^"\\]|\\.)*)(?=")/g
-const keyOf = (part: string) => part.replace(/^[?&#"]|["=:\s]+$/g, '')
-
-/** Valores com nome de credencial dentro de um endereço ou de um corpo JSON. */
-const hiddenIn = (text: string): string[] =>
-  [...text.matchAll(inUrl), ...text.matchAll(inJson)].flatMap(([, key, value]) => (isSecretName(keyOf(key!)) ? literals(value!) : []))
-
 /**
  * Troca senhas, tokens, CPF e CNPJ pelo nome de um dado. O valor fica em `data`, marcado como secreto, e não vai para a pasta.
  * Um valor já conhecido continua com o mesmo nome.
@@ -160,9 +152,7 @@ export function protect(content: ProjectContent): ProjectContent {
   const learn = (steps: Step[]) => {
     for (const step of steps) {
       fieldSecrets(step).forEach((value) => learnSecret(value, step.action === 'requisicao' ? 'TOKEN_DE_TESTE' : undefined))
-      const texts =
-        step.action === 'abrir' ? [step.url] : step.action === 'requisicao' || step.action === 'simular' ? [step.url, step.body ?? ''] : []
-      texts.flatMap(hiddenIn).forEach((value) => learnSecret(value))
+      innerSecrets(step).forEach((value) => learnSecret(value))
     }
   }
   for (const { steps } of content.methods) {
@@ -203,10 +193,8 @@ export function protect(content: ProjectContent): ProjectContent {
       .split(/(<[^<>]+>)/)
       .map((part, index) => (index % 2 || !part.trim() ? part : `<${names.get(part) ?? part}>`))
       .join('')
-  const inside = (text: string): string => {
-    const hide = (all: string, key: string, value: string) => (isSecretName(keyOf(key)) ? key + whole(value) : all)
-    return swap(text.replace(inUrl, hide).replace(inJson, hide))
-  }
+  // O nome do dado entra sem aspas no lugar de um número, para o corpo continuar com um número ao rodar.
+  const inside = (text: string): string => swap(swapSecrets(text, whole, String))
   const cover = <S extends Step>(step: S): S => {
     if (step.action === 'usar') {
       return {

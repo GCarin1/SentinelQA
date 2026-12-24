@@ -1,7 +1,7 @@
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação'
+type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema'
 let dirty: Editing | null = null
 export const setUnsaved = (what: Editing | null): void => void (dirty = what)
 /** Relato ou teste aberto no painel lateral: sobrevive à troca de página, mas não ao fechamento do aplicativo. */

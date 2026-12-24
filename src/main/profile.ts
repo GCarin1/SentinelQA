@@ -1,3 +1,4 @@
+import { checkThemes, MAX_THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
 import { CONNECTOR_NAME } from '../shared/connectors'
@@ -196,7 +197,12 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   // O arquivo não traz senhas: as que já estão neste computador continuam.
   const saved = (environment: string, datum: string) =>
     environments.find(({ name }) => name === environment)?.data?.find(({ name, secret }) => secret && name === datum)?.value ?? ''
-  const { suites = [], data = [], ...settings } = profile.settings
+  const { suites = [], data = [], themes = [], ...settings } = profile.settings
+  // Um tema deste computador fica como está. O do arquivo com o mesmo nome entra com outro.
+  const myThemes = store.settings().themes
+  const allThemes = [...myThemes]
+  for (const item of themes) if (!myThemes.some(({ id }) => id === item.id)) allThemes.push({ ...item, name: freeName(item.name, allThemes.map(({ name }) => name)) })
+  if (allThemes.length > myThemes.length) store.saveSettings({ themes: allThemes.slice(0, MAX_THEMES) })
   // Uma suíte deste computador vale mais que a do arquivo.
   const mine = store.settings().suites
   const newSuites = suites.filter(({ id, name }) => !mine.some((suite) => suite.id === id || suite.name === name))
@@ -336,6 +342,8 @@ function readSettings(value: unknown): Partial<Settings> {
     testLogin: boolean,
     testProfile: boolean,
     appClear: boolean,
+    theme: string,
+    themes: (item, where) => checkThemes(array(object({ id: string, name: string, base: string, css: string }))(item, where)),
     environments: (item, where) => checkEnvironments(array(object({ name: string, site: string, api: string, data: (list, at) => (list === undefined ? [] : array(object({ name: string, value: string, secret: boolean }))(list, at)) }))(item, where)),
     data: (item, where) => checkData(array(object({ name: string, value: string, secret: boolean }))(item, where), ''),
     environment: string,

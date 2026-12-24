@@ -13,7 +13,7 @@ import type { LeafStep } from '../shared/steps'
 import { tagBugText } from '../shared/analytics'
 import { checkLeaf } from '../shared/editing'
 import { hasSecretPath, safeUrl } from '../shared/security-rules'
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, safeStorage, screen, session, shell, Notification } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, nativeTheme, safeStorage, screen, session, shell, Notification } from 'electron'
 import { checkLimits } from '../shared/budget'
 import { checkPrices, checkSpendLimits } from '../shared/spending'
 import { type AiChoice, usualAi, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
@@ -68,6 +68,7 @@ import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
+import { checkThemes, resolveTheme } from '../shared/themes'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
 import { completePath, macMenu } from './mac'
@@ -150,7 +151,7 @@ async function createWindow(): Promise<void> {
   const savedKeys = () => SECRET_IDS.filter((id) => vault.has(id))
   const applySettings = (patch: Partial<Settings>): Settings => {
     const before = secretOwners(store.settings())
-    const saved = store.saveSettings(patch)
+    const saved = store.saveSettings(patch.themes ? { ...patch, themes: checkThemes(patch.themes) } : patch)
     const after = secretOwners(saved)
     for (const id of SECRET_IDS) if (after[id] !== before[id] && vault.has(id)) vault.set(id, '')
     scheduler.set(saved.schedule)
@@ -164,7 +165,7 @@ async function createWindow(): Promise<void> {
     minHeight: 640,
     show: false,
     title: 'SentinelQA',
-    backgroundColor: '#17181a',
+    backgroundColor: resolveTheme(store.settings().theme, store.settings().themes, nativeTheme.shouldUseDarkColors).preset.colors.bg,
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true },
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
