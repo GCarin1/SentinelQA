@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Senhas no corpo de um passo de API",
+      "kind": "run",
+      "command": "npx vitest run test/project-files.test.ts test/data.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1308,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:31:57.086Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Resultado do grupo na página Testes",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-tests-list.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 12657,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:31:58.759Z",
+      "runs": 1
+    }
+  }
+}

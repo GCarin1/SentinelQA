@@ -77,3 +77,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-23 — 0069-acessibilidade-no-aplicativo-android — Acessibilidade no aplicativo Android (specs: aplicativo-android MODIFIED)
 - 2026-12-24 — 0074-correcoes-da-auditoria — Correções da auditoria (specs: aplicativo-android MODIFIED, base-de-conhecimento MODIFIED, modo-agente MODIFIED, testes MODIFIED)
 - 2026-12-24 — 0075-refinamento-de-design-da-auditoria — Refinamento de design da auditoria (specs: navegador MODIFIED, testes MODIFIED)
+- 2026-12-24 — 0076-temas-de-cores-e-tema-proprio-por-css — Temas de cores e tema próprio por CSS (specs: perfil MODIFIED)
+- 2026-12-24 — 0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo — Senhas na pasta do projeto e resumo do grupo (specs: projeto-de-testes MODIFIED, testes MODIFIED)
+- 2026-12-24 — 0078-correcoes-da-segunda-auditoria — Correções da segunda auditoria (specs: perfil MODIFIED, projeto-de-testes MODIFIED, testes MODIFIED)

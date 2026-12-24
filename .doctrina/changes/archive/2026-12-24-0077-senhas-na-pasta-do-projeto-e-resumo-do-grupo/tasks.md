@@ -7,9 +7,9 @@ of work). The change is done when every box is checked and
 archives the change and updates the index, so those are not boxes here.
 -->
 
-- [ ] Senhas no corpo de um passo de API
+- [x] Senhas no corpo de um passo de API
   Files: src/shared/data.ts, src/shared/project.ts, test/project-files.test.ts
   Verify: npx vitest run test/project-files.test.ts test/data.test.ts
-- [ ] Resultado do grupo na página Testes
+- [x] Resultado do grupo na página Testes
   Files: src/renderer/src/TestsPage.tsx, src/renderer/src/App.tsx, test/e2e-tests-list.test.ts
   Verify: npm run build && xvfb-run -a npx vitest run test/e2e-tests-list.test.ts

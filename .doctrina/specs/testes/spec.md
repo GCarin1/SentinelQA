@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.26.0
+**Version:** 0.28.0
 
 ## Purpose
 
@@ -84,6 +84,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando a pessoa fecha ou reinicia o aplicativo com algo por salvar, o sistema deve pedir confirmação antes.
 - Quando a pessoa sai da depuração enquanto o navegador ou o celular ainda abre, o sistema deve encerrá-la e liberar o que ela usava.
 - Quando a pessoa usa Ctrl+F, o sistema deve levar o foco à busca da página.
+- Quando uma execução em grupo termina, o sistema deve manter o resultado na página Testes até a pessoa fechar, com um atalho para o que falhou.
+- Quando a pessoa interrompe um teste, o sistema deve parar na hora, mesmo com uma página que não responde.
+- Quando um teste de um grupo não pode começar, como por falta de um dado, o sistema deve executar os outros e dizer qual não começou e por quê.
+- Quando a pessoa sai de um formulário de dado, ambiente ou suíte com mudanças, o sistema deve perguntar antes de perdê-las.
 
 ### State-driven
 
@@ -200,6 +204,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 78. [verified] Senha e token no endereço, no formulário ou no JSON de um passo não saem com o teste — verified by `test/data.test.ts`
 79. [verified] Na janela de 1024 x 640, nada passa da largura, e o nome do teste e a ação principal estão à vista — verified by `test/e2e-audit.test.ts`
 80. [verified] Ctrl+F foca a busca, e excluir um teste confirma e leva o foco ao vizinho — verified by `test/e2e-audit.test.ts`
+81. [verified] O resultado do grupo continua ao trocar de página, filtra o que falhou e pode ser fechado — verified by `test/e2e-tests-list.test.ts`
+82. [verified] Interromper encerra a execução com uma página parada — verified by `test/e2e-forms.test.ts`
+83. [verified] Um teste sem o dado preenchido não para o grupo — verified by `test/batch.test.ts`
+84. [verified] Os formulários perguntam antes de sair, e deixar de ser senha pede o valor de novo — verified by `test/e2e-forms.test.ts`
 
 ## Maturity
 

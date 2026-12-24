@@ -1,10 +1,11 @@
-# Change 0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo — Senhas na pasta do projeto e resumo do grupo
+# Change 0076-temas-de-cores-e-tema-proprio-por-css — Temas de cores e tema próprio por CSS
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** projeto-de-testes, testes
+- **Affects specs:** perfil
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,16 +24,17 @@ reason is the declaration.
 
 ## Why
 
-Senha numérica em JSON e no primeiro campo de um formulário não vai para a pasta do projeto, e o resumo da execução em grupo fica na página Testes
+Temas de cores: padrões prontos, seguir o sistema e tema próprio por CSS
 
 ## What
 
-- Senhas em número de JSON e no primeiro campo de um formulário dão lugar ao nome de um dado na pasta do projeto.
-- O resultado de uma execução em grupo fica na página Testes.
+- Nove temas prontos em Configurações > Aparência, mais a opção de seguir o computador.
+- Temas próprios, com lista de cores, CSS livre, resultado na hora, aviso de contraste e arquivo .css.
+- Todas as cores da interface saem de variáveis do tema.
 
 ## Scope boundaries
 
-- A execução agendada continua avisando no canto da tela.
+- O site testado, as capturas, o relatório em HTML e a barra de título do sistema não mudam com o tema.
 
 ## Verification
 
@@ -50,3 +52,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/perfil/delta.md=8b3a49a1,8e2f2bde,56654eba,fdf0f555,e9e39d68,775d0500,624c5a4a,a1c1353d,d6278d3a,09920d08,d90b5a5b -->

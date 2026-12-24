@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Temas prontos e cores em variáveis",
+      "kind": "run",
+      "command": "npx vitest run test/themes.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 885,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:31:45.730Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Página Aparência, tema próprio e perfil",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-themes.test.ts test/profile.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 9634,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:31:47.038Z",
+      "runs": 1
+    }
+  }
+}

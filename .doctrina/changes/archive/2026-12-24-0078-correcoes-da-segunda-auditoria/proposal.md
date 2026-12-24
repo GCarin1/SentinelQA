@@ -1,10 +1,11 @@
-# Change 0076-temas-de-cores-e-tema-proprio-por-css — Temas de cores e tema próprio por CSS
+# Change 0078-correcoes-da-segunda-auditoria — Correções da segunda auditoria
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** perfil
+- **Affects specs:** testes, projeto-de-testes, perfil
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,17 +24,16 @@ reason is the declaration.
 
 ## Why
 
-Temas de cores: padrões prontos, seguir o sistema e tema próprio por CSS
+Corrigir o que a segunda auditoria encontrou: interromper com página parada, senhas em JSON na pasta do projeto, junção que perde itens, perfil que apaga ambientes e pontos de design
 
 ## What
 
-- Nove temas prontos em Configurações > Aparência, mais a opção de seguir o computador.
-- Temas próprios, com lista de cores, CSS livre, resultado na hora, aviso de contraste e arquivo .css.
-- Todas as cores da interface saem de variáveis do tema.
+- Correções dos defeitos e dos pontos de design da segunda auditoria.
+- A junção de versões não perde mais suítes, ambientes nem testes, como a especificação já pedia.
 
 ## Scope boundaries
 
-- O site testado, as capturas, o relatório em HTML e a barra de título do sistema não mudam com o tema.
+- Fora: reaproveitar no cofre a chave de nomes com barra, e desfazer uma exclusão em lote que falhe no meio.
 
 ## Verification
 
@@ -51,3 +51,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/perfil/delta.md=b89aa5f9,e1734660,d90b5a5b specs/projeto-de-testes/delta.md=649f65ed,2fdcdbf5,ec3993dd,51fa7bbc,d90b5a5b specs/testes/delta.md=a459874f,f89e2987,ed720738,b4e1da47,944d9340,803a5270,d90b5a5b -->

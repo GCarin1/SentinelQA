@@ -1,0 +1,108 @@
+{
+  "change": "0076-temas-de-cores-e-tema-proprio-por-css",
+  "title": "Temas de cores e tema próprio por CSS",
+  "lane": "product",
+  "why": "Temas de cores: padrões prontos, seguir o sistema e tema próprio por CSS",
+  "requirements": [
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário escolhe um tema, o sistema deve mudar as cores do aplicativo na hora e abrir com elas na próxima vez."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário edita um tema próprio, o sistema deve mostrar o resultado antes de salvar e avisar sobre texto com pouco contraste."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Quando o usuário usa Ctrl+Alt+0, o sistema deve voltar ao tema Grafite, mesmo com a tela escondida por um CSS."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "Enquanto o tema acompanha o computador, o sistema deve trocar entre claro e escuro junto com ele."
+    },
+    {
+      "capability": "perfil",
+      "requirement": "O sistema não deve buscar na internet nada que o CSS de um tema peça, nem mudar as cores do site testado."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "perfil",
+      "criterion": "Todo tema pronto tem texto com contraste mínimo de 4,5 para 1 em todas as superfícies",
+      "proof": "test/themes.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "O tema muda na hora, vale na próxima abertura e acompanha o modo do computador",
+      "proof": "test/e2e-themes.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Um tema próprio nasce pelas cores ou por CSS, avisa sobre texto ilegível e só é guardado ao salvar",
+      "proof": "test/e2e-themes.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Um CSS que esconde tudo tem saída pelo teclado",
+      "proof": "test/e2e-themes.test.ts"
+    },
+    {
+      "capability": "perfil",
+      "criterion": "Os temas próprios vão no arquivo de perfil e somam aos do destino",
+      "proof": "test/profile.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Temas prontos e cores em variáveis",
+      "kind": "run",
+      "command": "npx vitest run test/themes.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Página Aparência, tema próprio e perfil",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-themes.test.ts test/profile.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/themes.ts",
+      "src/shared/types.ts",
+      "src/renderer/src/theme.ts",
+      "src/renderer/src/main.tsx",
+      "src/renderer/src/App.tsx",
+      "src/renderer/src/styles/base.css",
+      "src/renderer/src/styles/componentes.css",
+      "src/renderer/src/styles/telas.css",
+      "src/main/index.ts",
+      "test/themes.test.ts",
+      "src/renderer/src/ThemeSettings.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/unsaved.ts",
+      "src/main/profile.ts",
+      "README.md",
+      "test/e2e-themes.test.ts",
+      "test/profile.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

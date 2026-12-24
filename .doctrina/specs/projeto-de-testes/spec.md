@@ -8,7 +8,7 @@
 **Realizes:** SC3, SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.1.0
+**Version:** 0.3.0
 
 ## Purpose
 
@@ -41,6 +41,9 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 - O sistema não deve deixar um item pela metade quando a gravação falha.
 - O sistema não deve incluir execuções nem bugs na pasta do projeto.
 - O sistema não deve ler nem gravar fora da pasta do projeto a partir do conteúdo de um arquivo dele.
+- O sistema não deve gravar na pasta do projeto uma senha escrita como número em um JSON ou no primeiro campo de um formulário.
+- O sistema não deve gravar na pasta do projeto uma senha que esteja em lista, objeto, JSON em texto, XML ou conferência de um passo de API.
+- O sistema não deve dar como salva uma mudança que um arquivo danificado do projeto impede de gravar.
 
 ## Acceptance criteria
 
@@ -53,6 +56,9 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 7. [verified] Um código alterado à mão é marcado e só muda depois da escolha do usuário — verified by `test/e2e-project.test.ts`
 8. [verified] Uma mudança feita na pasta aparece na lista sem reabrir o aplicativo — verified by `test/e2e-project.test.ts`
 9. [verified] Criar um projeto a partir dos testes atuais mantém os originais — verified by `test/e2e-project.test.ts`
+10. [verified] Essas senhas ficam fora da pasta, e o corpo roda igual ao original — verified by `test/project-files.test.ts`
+11. [verified] As senhas saem de todos esses formatos, e o passo roda igual — verified by `test/project-files.test.ts`
+12. [verified] Com o arquivo de dados danificado, salvar um dado avisa — verified by `test/project-files.test.ts`
 
 ## Maturity
 

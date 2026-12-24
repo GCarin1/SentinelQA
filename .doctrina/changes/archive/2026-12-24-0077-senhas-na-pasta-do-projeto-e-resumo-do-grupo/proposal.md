@@ -1,10 +1,11 @@
-# Change 0078-correcoes-da-segunda-auditoria — Correções da segunda auditoria
+# Change 0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo — Senhas na pasta do projeto e resumo do grupo
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
-- **Affects specs:** testes, projeto-de-testes, perfil
+- **Affects specs:** projeto-de-testes, testes
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,16 +24,16 @@ reason is the declaration.
 
 ## Why
 
-Corrigir o que a segunda auditoria encontrou: interromper com página parada, senhas em JSON na pasta do projeto, junção que perde itens, perfil que apaga ambientes e pontos de design
+Senha numérica em JSON e no primeiro campo de um formulário não vai para a pasta do projeto, e o resumo da execução em grupo fica na página Testes
 
 ## What
 
-- Correções dos defeitos e dos pontos de design da segunda auditoria.
-- A junção de versões não perde mais suítes, ambientes nem testes, como a especificação já pedia.
+- Senhas em número de JSON e no primeiro campo de um formulário dão lugar ao nome de um dado na pasta do projeto.
+- O resultado de uma execução em grupo fica na página Testes.
 
 ## Scope boundaries
 
-- Fora: reaproveitar no cofre a chave de nomes com barra, e desfazer uma exclusão em lote que falhe no meio.
+- A execução agendada continua avisando no canto da tela.
 
 ## Verification
 
@@ -50,3 +51,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 Nenhuma.
+
+<!-- doctrina:applied-deltas specs/projeto-de-testes/delta.md=04747186,8efeeea8,d90b5a5b specs/testes/delta.md=e69dd941,7f5dd29d,d90b5a5b -->

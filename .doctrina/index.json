@@ -153,7 +153,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.7.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -183,7 +183,7 @@
         "id": "projeto-de-testes",
         "path": ".doctrina/specs/projeto-de-testes/spec.md",
         "status": "active",
-        "version": "0.1.0",
+        "version": "0.3.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.26.0",
+        "version": "0.28.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -414,30 +414,6 @@
         "path": ".doctrina/changes/0001-release-e-atualizacao",
         "status": "proposed",
         "opened": "2026-12-22",
-        "lane": "product"
-      },
-      {
-        "id": "0076-temas-de-cores-e-tema-proprio-por-css",
-        "title": "Temas de cores e tema próprio por CSS",
-        "path": ".doctrina/changes/0076-temas-de-cores-e-tema-proprio-por-css",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
-        "title": "Senhas na pasta do projeto e resumo do grupo",
-        "path": ".doctrina/changes/0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0078-correcoes-da-segunda-auditoria",
-        "title": "Correções da segunda auditoria",
-        "path": ".doctrina/changes/0078-correcoes-da-segunda-auditoria",
-        "status": "proposed",
-        "opened": "2026-12-24",
         "lane": "product"
       }
     ],
@@ -1605,6 +1581,60 @@
         "specs_affected": [
           {
             "capability": "navegador",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0076-temas-de-cores-e-tema-proprio-por-css",
+        "title": "Temas de cores e tema próprio por CSS",
+        "path": ".doctrina/changes/archive/2026-12-24-0076-temas-de-cores-e-tema-proprio-por-css",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
+        "title": "Senhas na pasta do projeto e resumo do grupo",
+        "path": ".doctrina/changes/archive/2026-12-24-0077-senhas-na-pasta-do-projeto-e-resumo-do-grupo",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "projeto-de-testes",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0078-correcoes-da-segunda-auditoria",
+        "title": "Correções da segunda auditoria",
+        "path": ".doctrina/changes/archive/2026-12-24-0078-correcoes-da-segunda-auditoria",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "projeto-de-testes",
             "operation": "MODIFIED"
           },
           {

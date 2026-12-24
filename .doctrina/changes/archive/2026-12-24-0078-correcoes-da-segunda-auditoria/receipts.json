@@ -1,0 +1,61 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Senhas, projeto e junção",
+      "kind": "run",
+      "command": "npx vitest run test/data.test.ts test/project-files.test.ts test/git-joining.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 61028,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:32:12.050Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Execução, perfil e exportação",
+      "kind": "run",
+      "command": "npx vitest run test/batch.test.ts test/profile.test.ts test/trackers.test.ts test/schedule.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1506,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:33:13.459Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas e temas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-forms.test.ts test/e2e-themes.test.ts test/themes.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 19760,
+      "fingerprint": "cb294a82b0e8fae4c3055fc77f0c48be2a4453a28e8622424190213ceba487a4",
+      "at": "2026-12-24T02:33:15.348Z",
+      "runs": 1
+    }
+  },
+  "scope": [
+    {
+      "path": "test/e2e-tests-list.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:30:48.255Z"
+    },
+    {
+      "path": "test/e2e-examples.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:31:42.572Z"
+    },
+    {
+      "path": "test/e2e-tests.test.ts",
+      "reason": "o texto do resumo do grupo mudou para o singular",
+      "at": "2026-12-24T02:31:42.958Z"
+    }
+  ]
+}
