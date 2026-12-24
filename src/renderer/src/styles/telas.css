@@ -428,6 +428,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .plot li > i:first-child { border-radius: 4px 4px 0 0; }
 .plot li:is(:hover, :focus) > i { filter: brightness(1.2); }
 .plot li > small { position: absolute; top: calc(100% + 5px); white-space: nowrap; }
+/* O último rótulo não tem espaço à direita. */
+.plot li:last-child > small { right: 0; }
 .tip { position: absolute; top: 0; left: calc(var(--at) * 100% + 14px); display: grid; gap: 2px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--float); box-shadow: var(--shadow); white-space: nowrap; pointer-events: none; }
 .tip.left { left: auto; right: calc((1 - var(--at)) * 100% + 14px); }
 .tip span { color: var(--muted); } .tip strong { color: var(--text); }
@@ -598,6 +600,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: inline
 .register-body.open.reporting { grid-template-columns: 320px minmax(0, 1fr) 380px; }
 .register-body.reporting:not(.open) { grid-template-columns: minmax(0, 1fr) 380px; }
 .register-body .bug-detail { border-left: 1px solid var(--line); animation: from-side var(--slow) var(--ease); }
+/* Com três colunas, o nome do teste vale mais que o histórico em barras. */
+.register-body.open.reporting .spark { display: none; }
 .register-body.reporting .failure { grid-template-columns: minmax(0, 1fr); }
 .register-list { position: relative; min-width: 0; }
 .register-list .empty { min-height: 60%; }

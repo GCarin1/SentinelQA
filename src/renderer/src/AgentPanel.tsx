@@ -497,7 +497,7 @@ function NewAgent({ request, taken, android, aim, settings, reload, openSettings
           </div>
         </details>
       ) : (
-        <details className="agent-options browser">
+        <details className="agent-options agent-browser">
           <summary>
             <ChevronRight size={14} aria-hidden /> <span>Navegador e tela</span>{' '}
             <small>

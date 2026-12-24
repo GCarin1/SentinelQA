@@ -423,6 +423,14 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "chore (confident; signals: renomear)"
+      },
+      {
+        "id": "0088-corrigir-defeitos-provados-regressao",
+        "title": "Corrigir os defeitos provados na regressão do beta 13: senha no relatório HTML, perfil que não importa, ligação de regras ao renomear documento, passos gravados que o editor recusa, repetição e ordem ao importar perfil, e a dobra Navegador e tela do agente",
+        "path": ".doctrina/changes/0088-corrigir-defeitos-provados-regressao",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "chore (confident; signals: renomear)"
       }
     ],
     "changes_archive": [

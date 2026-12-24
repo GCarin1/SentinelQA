@@ -72,7 +72,7 @@ async function start(goal: string, browser: string, mode = 'Explorar'): Promise<
   if (await again.isVisible()) await again.click()
   await ui.getByLabel('Pedido ao agente').fill(goal)
   await ui.getByRole('button', { name: mode, exact: true }).click()
-  await sentinel.unfold('.agent-options.browser')
+  await sentinel.unfold('.agent-options.agent-browser')
   await ui.getByLabel('Navegador do agente').selectOption({ label: browser })
   await ui.getByRole('button', { name: 'Iniciar agente' }).click()
 }

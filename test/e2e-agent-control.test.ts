@@ -70,7 +70,7 @@ it('cada agente usa a conexão e o modelo escolhidos ao iniciar', async () => {
     await ui.getByLabel('Pedido ao agente').fill(`Só abra a página ${origin}`)
     await go('Só executar')
     await ui.getByLabel('IA do agente').selectOption({ label: ai })
-    await sentinel.unfold('.agent-options.browser')
+    await sentinel.unfold('.agent-options.agent-browser')
     await ui.getByLabel('Navegador do agente').selectOption({ label: browser })
     await go('Iniciar agente')
     await ui.getByRole('log').waitFor()

@@ -703,7 +703,32 @@ export class Store {
 
   saveKnowledge(doc: { id: number | null; title: string; content: string }): void {
     if (doc.id === null) this.db.prepare('INSERT INTO knowledge (title, content) VALUES (?, ?)').run(doc.title, doc.content)
-    else this.db.prepare('UPDATE knowledge SET title = ?, content = ? WHERE id = ?').run(doc.title, doc.content, doc.id)
+    else {
+      const { id, title, content } = doc
+      this.transaction(() => {
+        const before = this.knowledge()
+        const old = before.find((item) => item.id === id)?.title
+        this.db.prepare('UPDATE knowledge SET title = ?, content = ? WHERE id = ?').run(title, content, id)
+        // A ligação dos testes é pelo título. Outro documento com o título antigo continua dono dela.
+        if (old === undefined || old === title || before.some((item) => item.id !== id && item.title === old)) return
+        this.renameCovers(old, title)
+        if (this.project) this.local(() => this.renameCovers(old, title))
+      })
+    }
+  }
+
+  private renameCovers(from: string, to: string): void {
+    const renamed = new Map(
+      this.tests().flatMap(({ id, covers = [] }) => (covers.some(({ doc }) => doc === from) ? [[id, covers.map((cover) => (cover.doc === from ? { ...cover, doc: to } : cover))] as const] : [])),
+    )
+    if (!renamed.size) return
+    const { project } = this
+    if (!project) {
+      for (const [id, covers] of renamed) this.updateTest(id, { covers })
+      return
+    }
+    const byUid = new Map([...renamed].map(([id, covers]) => [project.uidOf(id), covers]))
+    project.change((content) => ({ ...content, tests: content.tests.map((test) => (byUid.has(test.uid) ? { ...test, covers: byUid.get(test.uid)! } : test)) }))
   }
 
   deleteKnowledge(id: number): void {

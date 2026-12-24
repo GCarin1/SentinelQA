@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowUp,
   Blocks,
-  Bug,
   Check,
   CheckCheck,
   ChevronDown,
@@ -228,7 +227,7 @@ export function TestBuilder({
                   void debug.start()
                 }}
               >
-                <Bug size={14} aria-hidden /> Depurar
+                <StepForward size={14} aria-hidden /> Depurar
               </button>
             )}
           </div>

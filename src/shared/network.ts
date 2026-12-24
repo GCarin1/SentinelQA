@@ -158,7 +158,7 @@ export function requestToTest(request: NetworkDetail, maxBody: number): Pick<Tes
     .join('&')
   const url = `${target.origin}${target.pathname}${query && `?${query}`}`
 
-  const headers = Object.fromEntries(Object.entries(request.requestHeaders).filter(([name, value]) => !AUTOMATIC.test(name) && !(/^content-type$/i.test(name) && /^application\/json\b/i.test(value))))
+  const headers = Object.fromEntries(Object.entries(request.requestHeaders).filter(([name, value]) => value.trim() && !AUTOMATIC.test(name) && !(/^content-type$/i.test(name) && /^application\/json\b/i.test(value))))
   const body = requestBody ? hideInBody(requestBody, hide) : undefined
   const step: LeafStep = { action: 'requisicao', method, url, status, ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body } : {}) }
   const examples: Examples | null = columns.length ? { columns, rows: [row] } : null

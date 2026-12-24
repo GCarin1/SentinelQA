@@ -118,7 +118,7 @@ it('uma especificação em edição pergunta antes de se perder, e dois cliques 
 it('dois cliques iniciam um agente só', async () => {
   await button('Agente').click()
   await ui.getByLabel('Pedido ao agente').fill(`Em ${origin} confira o título`)
-  await sentinel.unfold('.agent-options.browser')
+  await sentinel.unfold('.agent-options.agent-browser')
   await ui.getByLabel('Navegador do agente').selectOption({ label: 'Chrome' })
   await button('Iniciar agente').dblclick()
   await vi.waitFor(async () => expect(await ui.locator('.agent-list li').count()).toBeGreaterThan(0), 10_000)

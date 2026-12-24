@@ -151,7 +151,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
   const testKey = (test: Pick<TestCase, 'feature' | 'name' | 'steps' | 'viewport' | 'examples'>) => {
     const { steps, examples } = withoutSecrets(test, dataNames(environments, general))
     const table = examples ? [examples.columns, examples.rows] : null
-    return JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], steps.map((step) => Object.entries(step).sort()), table])
+    return JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], sorted(steps), table])
   }
   const added: number[] = []
   try {
@@ -161,7 +161,8 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       const screens = store.siteScreens()
       const renamed = importMethods(store, profile.methods.map((method) => ({ ...method, steps: relink(method.steps, screens) })))
       const tests = new Set(store.tests().map(testKey))
-      for (const original of profile.tests) {
+      // O perfil traz do mais novo ao mais antigo, e a lista mostra primeiro o último a entrar.
+      for (const original of profile.tests.toReversed()) {
         const test = { ...original, steps: relink(original.steps, screens).map((step) => (step.action === 'usar' ? { ...step, method: renamed.get(step.method)! } : step)) }
         if (tests.has(testKey(test))) continue
         store.addTest(test, null, test.createdAt)
@@ -270,11 +271,18 @@ function importScreens(store: Store, screens: SiteScreen[]): void {
   }
 }
 
+/** O mesmo valor com as chaves em ordem: a ordem em que foram escritas não diferencia dois passos. */
+const sorted = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sorted)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => [key, sorted(item)]))
+}
+
 function importMethods(store: Store, methods: Method[]): Map<string, string> {
   return new Map(
     methods.map((method) => {
       const saved = store.methods()
-      const known = saved.find((item) => JSON.stringify([item.params, item.steps]) === JSON.stringify([method.params, method.steps]))
+      const known = saved.find((item) => JSON.stringify(sorted([item.params, item.steps])) === JSON.stringify(sorted([method.params, method.steps])))
       if (known) return [method.name, known.name] as const
       let name = method.name
       for (let n = 2; findMethod(saved, name); n++) name = `${method.name} ${n}`

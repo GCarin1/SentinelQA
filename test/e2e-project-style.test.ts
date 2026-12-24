@@ -204,8 +204,8 @@ it('a Observabilidade compara com as metas e leva aos instáveis', async () => {
 it('o agente segue a regra, mostra o ambiente e salva com as etiquetas', async () => {
   await button('Agente').click()
   await field('Pedido ao agente').fill(`Confira a loja em ${origin}`)
-  await sentinel.unfold('.agent-options.browser')
-  await ui.locator('.agent-options.browser select').first().selectOption('chrome')
+  await sentinel.unfold('.agent-options.agent-browser')
+  await ui.locator('.agent-options.agent-browser select').first().selectOption('chrome')
   await button('Iniciar agente').click()
   await vi.waitFor(async () => expect((await api<TestCase[]>('listTests')).find(({ name }) => name === 'Mostra a loja')?.tags).toEqual(['regressão', 'web']), 25_000)
   expect(readFileSync(join(sentinel.dir, 'pedidos.txt'), 'utf8')).toContain(`segue esta regra: ${RULE}`)

@@ -10,8 +10,12 @@ import { gherkinLines, midSentence, type Keywords, type TestCase } from './steps
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** Página única, sem script nem recurso externo, com o resultado mais recente de cada teste. `image` dá a captura da falha, um JPEG em base64. */
-export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date(), language: Keywords = 'pt'): string {
-  const visible = (test: TestCase) => (mask ? withoutDocuments(test).test : test)
+export function testReport(tests: TestCase[], mask: boolean, image: (id: number) => string | null = () => null, now = new Date(), language: Keywords = 'pt', data: string[] = []): string {
+  // Senhas nunca entram, nem com o mascaramento desligado. `data` são os nomes de dados, que podem aparecer.
+  const visible = (test: TestCase) => {
+    const safe = withoutSecrets(test, data)
+    return mask ? withoutDocuments(safe).test : safe
+  }
   const text = (value: string) => escape(mask ? maskText(value) : value)
   const when = (date: string | Date) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   const passed = tests.filter(({ lastRun }) => lastRun?.ok).length
@@ -19,7 +23,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
   const features = [...new Set(tests.map(({ feature }) => feature))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
   const table = (test: TestCase): string => {
-    const { examples } = visible(withoutSecrets(test))
+    const { examples } = visible(test)
     if (!examples) return ''
     const failed = test.lastRun?.failedExamples ?? []
     const own = examples.columns.map((column) => mask && isOwnField(column))

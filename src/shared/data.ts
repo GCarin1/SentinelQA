@@ -353,22 +353,23 @@ export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(t
   const { examples } = test
   const names = [...(examples?.columns ?? []), ...data].map((name) => `<${name}>`)
   const hidden = secretColumns(test)
+  // Fica só o nome de um dado.
+  const keep = (value: string) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? ''
   return {
     ...test,
     // O nome do dado pode sair; o valor, não.
     steps: test.steps.map((step) => {
-      if (step.action === 'preencher') return step.secret && !names.includes(step.value) ? { ...step, value: '' } : step
-      // Fica só o nome de um dado.
-      step = swapInner(step, (value) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? '')
+      if (step.action === 'preencher') return step.secret ? { ...step, value: keep(step.value) } : step
+      step = swapInner(step, keep)
       if (step.action === 'requisicao' && step.headers) {
         const clean = (value: string, name: string) => {
           const found = secretHeader(name, value)
-          return found && !names.includes(found.secret) ? found.scheme : value
+          return found ? found.scheme + keep(found.secret) : value
         }
         return { ...step, headers: mapValues(step.headers, clean) }
       }
       if (step.action !== 'usar' || !step.secret?.length) return step
-      const values = Object.entries(step.values).map(([name, value]) => [name, step.secret!.includes(name) && !names.includes(value) ? '' : value])
+      const values = Object.entries(step.values).map(([name, value]) => [name, step.secret!.includes(name) ? keep(value) : value])
       return { ...step, values: Object.fromEntries(values) }
     }),
     ...(examples && hidden.length

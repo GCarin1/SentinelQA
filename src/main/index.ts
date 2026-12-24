@@ -71,7 +71,7 @@ import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
-import { secretValues } from '../shared/data'
+import { dataNames, secretValues } from '../shared/data'
 import { checkPreferences, NETWORKS } from '../shared/preferences'
 import { zoomFor } from '../shared/text-size'
 import { checkThemes, resolveTheme, THEMES } from '../shared/themes'
@@ -1212,7 +1212,7 @@ async function createWindow(): Promise<void> {
         filters: [{ name: 'Página HTML', extensions: ['html'] }],
       })
       if (canceled || !filePath) return null
-      writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null, new Date(), store.settings().testStyle.keywords))
+      writeFileSync(filePath, testReport(store.tests().filter(({ id }) => ids.includes(id)), store.settings().mask, (id) => store.failureImage(id)?.toString('base64') ?? null, new Date(), store.settings().testStyle.keywords, dataNames(store.settings().environments, store.settings().data)))
       shell.showItemInFolder(filePath)
       return filePath
     },
