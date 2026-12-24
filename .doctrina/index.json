@@ -471,6 +471,14 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
+      },
+      {
+        "id": "0086-correcoes-da-terceira-auditoria",
+        "title": "Correções da terceira auditoria",
+        "path": ".doctrina/changes/0086-correcoes-da-terceira-auditoria",
+        "status": "proposed",
+        "opened": "2026-12-24",
+        "lane": "product"
       }
     ],
     "changes_archive": [

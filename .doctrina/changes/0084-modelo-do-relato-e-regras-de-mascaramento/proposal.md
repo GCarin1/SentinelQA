@@ -28,7 +28,7 @@ Definir o modelo do relato de bug, com campos obrigatórios, severidade padrão 
 ## What
 
 - Modelo do relato em Configurações, Bugs: severidade inicial, seções obrigatórias e começo do título com {ambiente}, {página} e {projeto}. Vem tudo desligado: sem configurar, nada muda.
-- Outros campos para mascarar em Configurações, Privacidade: só nomes de campo, um por linha, com um lugar para experimentar. O que já é mascarado hoje continua.
+- Outros campos para mascarar em Configurações, Privacidade: só nomes de campo, um por linha, com um lugar para experimentar. O que já é mascarado hoje continua, e passam a ser cobertos também o cartão escrito sem espaços e o celular com DDD, achados pela terceira auditoria.
 
 ## Scope boundaries
 

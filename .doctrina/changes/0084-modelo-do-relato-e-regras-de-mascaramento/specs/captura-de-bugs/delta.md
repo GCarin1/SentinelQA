@@ -51,11 +51,13 @@ append-requirement event: Quando o usuário salva um relato novo sem uma seção
 append-requirement event: Quando a IA cria um bug sem uma seção obrigatória a pedido do usuário, o sistema deve manter o texto no formulário para ser completado, sem salvar.
 append-requirement event: Quando o agente ou a IDE relata um bug sem uma seção obrigatória, o sistema deve salvar o bug e indicar o que falta.
 append-requirement state: Enquanto o mascaramento está ativo, o sistema deve ocultar também o valor dos campos informados pelo usuário, sem diferenciar maiúsculas, acentos, traços e espaços.
+append-requirement state: Enquanto o mascaramento está ativo, o sistema deve ocultar números de cartão de 13 a 19 dígitos com dígito verificador válido, também sem espaços, e celulares brasileiros com DDD.
 append-requirement unwanted: O sistema não deve trocar os campos mascarados deste computador ao importar um perfil, só acrescentar os que faltam.
 append-requirement unwanted: O sistema não deve alterar bugs já salvos quando o modelo muda.
 append-criterion [verified] O modelo preenche severidade e título, e o relato incompleto é recusado sem perder o texto — verified by `test/e2e-bug-template.test.ts`
 append-criterion [verified] Criar com IA incompleto não salva, e o bug do agente e da IDE é salvo com a indicação do que falta — verified by `test/e2e-bug-template.test.ts`
 append-criterion [verified] Os campos informados são cobertos em JSON, formulário, XML, endereço, cabeçalho e texto livre, no pedido à IA, na exportação e na ponte da IDE — verified by `test/mask-fields.test.ts`
+append-criterion [verified] Cartão sem espaços e celular com DDD são cobertos, e um número de pedido com o mesmo tamanho continua legível — verified by `test/mask-fields.test.ts`
 append-criterion [verified] O texto de teste usa a mesma função do envio, e importar um perfil só acrescenta campos — verified by `test/mask-fields.test.ts`
 bump-version minor
 ```
