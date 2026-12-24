@@ -69,7 +69,9 @@ beforeAll(async () => {
   store.close()
   await sentinel.launch()
   ui = sentinel.ui
-  await sentinel.app.evaluate(({ Notification }) => {
+  await sentinel.app.evaluate(({ BrowserWindow, Notification }) => {
+    // Os avisos só saem com o aplicativo fora da frente.
+    BrowserWindow.getAllWindows()[0]!.isFocused = () => false
     const list: string[] = ((globalThis as any).avisos = [])
     Notification.isSupported = () => true
     Notification.prototype.show = function () {

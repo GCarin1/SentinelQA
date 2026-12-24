@@ -75,17 +75,31 @@ export class ProjectSecrets {
         const known = this.load()
         const { [full(key)]: _old, ...others } = known ?? {}
         const next = value ? { ...others, [full(key)]: value } : others
-        if (!this.cipher.isEncryptionAvailable()) {
-          if (!value && known && !(full(key) in known)) return
-          throw new Error('O sistema não oferece um cofre de credenciais, e a senha não será guardada sem criptografia.')
-        }
-        const text = this.cipher.encryptString(JSON.stringify(next))
-        // O que não pôde ser lido pode ser de outra pessoa ou computador: fica ao lado, em vez de ser apagado.
-        if (!known) renameSync(this.file, `${this.file}-${Date.now()}`)
-        writeFileSync(this.file, text, { mode: 0o600 })
-        this.values = next
+        if (!value && known && !(full(key) in known) && !this.cipher.isEncryptionAvailable()) return
+        this.save(next, known !== null)
       },
     }
+  }
+
+  /** Onde está cada senha, sem o valor. Null quando o cofre não pôde ser lido. */
+  keys(): string[] | null {
+    const known = this.load()
+    return known && Object.keys(known)
+  }
+
+  remove(keys: string[]): void {
+    const known = this.load()
+    if (!known) throw new Error('O cofre deste computador não pôde ser lido. Nada foi apagado.')
+    this.save(Object.fromEntries(Object.entries(known).filter(([key]) => !keys.includes(key))), true)
+  }
+
+  private save(next: Record<string, string>, readable: boolean): void {
+    if (!this.cipher.isEncryptionAvailable()) throw new Error('O sistema não oferece um cofre de credenciais, e a senha não será guardada sem criptografia.')
+    const text = this.cipher.encryptString(JSON.stringify(next))
+    // O que não pôde ser lido pode ser de outra pessoa ou computador: fica ao lado, em vez de ser apagado.
+    if (!readable) renameSync(this.file, `${this.file}-${Date.now()}`)
+    writeFileSync(this.file, text, { mode: 0o600 })
+    this.values = next
   }
 
   private load(): Record<string, string> | null {

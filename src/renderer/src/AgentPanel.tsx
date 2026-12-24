@@ -60,6 +60,9 @@ interface Props {
   /** Com `app`, o pedido é para um aplicativo do celular. */
   goal: { text: string; app?: string } | null
   goalTaken: () => void
+  /** A pessoa clicou em um aviso: mostra a conversa, com o foco no que o agente espera. */
+  called: boolean
+  answered: () => void
   android: AndroidState
   /** Avisa o que o agente em preparo vai testar, para a tela ao lado acompanhar. */
   aim: (target: 'site' | 'aplicativo' | null) => void
@@ -83,6 +86,8 @@ interface Props {
 export function AgentPanel({
   goal,
   goalTaken,
+  called,
+  answered,
   android,
   aim,
   agents,
@@ -102,6 +107,12 @@ export function AgentPanel({
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const showForm = creating || !agent
   useEffect(() => void (goal && setCreating(true)), [goal])
+  useEffect(() => {
+    if (!called) return
+    setCreating(false)
+    answered()
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.agent-waiting')?.focus())
+  }, [called])
 
   return (
     <aside className={agent?.paused && !showForm ? 'report agent paused' : 'report agent'}>
@@ -590,7 +601,7 @@ function Conversation({
       {agent.paused && <SpendPause key={agent.paused} agent={agent} reload={reload} />}
       {!agent.paused && <SpendWarnings agent={agent} openSettings={openSettings} />}
       {agent.waiting && !agent.paused && (
-        <section className="agent-waiting" role="alert" aria-label="O agente espera você">
+        <section className="agent-waiting" tabIndex={-1} role="alert" aria-label="O agente espera você">
           <strong>{agent.waiting}</strong>
           <p className="hint">
             Faça isso{' '}

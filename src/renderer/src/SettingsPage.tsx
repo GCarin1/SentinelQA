@@ -113,6 +113,9 @@ interface Props {
   start: SettingsSection
   /** Abre a parte Dados da página Testes. */
   openData: () => void
+  openPhone: () => void
+  /** Há um teste ou um agente em execução. */
+  busy: boolean
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   /** Relê o que mudou fora desta tela, como um perfil importado. */
@@ -123,7 +126,7 @@ interface Props {
 
 export type { SettingsSection }
 
-export function SettingsPage({ start, openData, settings, save, reload, update, notify }: Props) {
+export function SettingsPage({ start, openData, openPhone, busy, settings, save, reload, update, notify }: Props) {
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
   const [version, setVersion] = useState('')
@@ -245,7 +248,7 @@ export function SettingsPage({ start, openData, settings, save, reload, update, 
     )
   }
 
-  const block: BlockProps = { settings, save, reload, notify, open, openData }
+  const block: BlockProps = { settings, save, reload, notify, open, openData, openPhone, busy }
   return (
     <div className="split">
       <nav className="subnav" aria-label="Seções das configurações">

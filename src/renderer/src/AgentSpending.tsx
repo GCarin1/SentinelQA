@@ -111,7 +111,7 @@ export function SpendPause({ agent, reload }: { agent: AgentState; reload: () =>
     </label>
   )
   return (
-    <section className="agent-waiting" role="alert" aria-label="O agente espera você">
+    <section className="agent-waiting" tabIndex={-1} role="alert" aria-label="O agente espera você">
       <strong>{agent.waiting}</strong>
       <p className="hint">
         O custo é estimado.

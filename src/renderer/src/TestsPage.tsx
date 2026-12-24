@@ -37,6 +37,7 @@ import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../
 import { FolderForm } from './FolderForm'
 import { editTest, newTest, type Building } from './building'
 import { DataPage } from './DataPage'
+import { networkIn } from '../../shared/condition'
 import { RunBand } from './EnvironmentBand'
 import { FlowsPage } from './FlowsPage'
 import { ScreensPage, type ScreenPlace } from './ScreensPage'
@@ -82,6 +83,9 @@ export interface Props {
   batch: BatchProgress | null
   groupResult: BatchResult | null
   setGroupResult: (result: BatchResult | null) => void
+  /** Testes que um aviso do computador pediu para mostrar. */
+  showOnly: number[] | null
+  shownOnly: () => void
   /** Projeto aberto. Chega um novo objeto a cada mudança na pasta. */
   project: ProjectView | null
   versions: VersionsView | null
@@ -122,6 +126,8 @@ export function TestsPage({
   batch,
   groupResult,
   setGroupResult,
+  showOnly,
+  shownOnly,
   project,
   versions,
   openVersions,
@@ -188,6 +194,12 @@ export function TestsPage({
     setTag('')
     setOnly(null)
   }
+  useEffect(() => {
+    if (!showOnly) return
+    showAll()
+    if (showOnly.length) setOnly({ ids: showOnly, label: 'Falhas da última execução em grupo' })
+    shownOnly()
+  }, [showOnly])
   const all = tests ?? []
   const isApp = (item: TestCase) => isAppTest(item, methods)
   const past = (id: number) => history[id] ?? []
@@ -504,7 +516,7 @@ export function TestsPage({
             {listed.length === tests.length ? 'todos' : listed.length === 1 ? '1 teste' : `${listed.length} testes`}
           </button>
         </div>
-        <RunBand environments={settings.environments} environment={runsAt.environment} network={runsAt.network} running={lastRun.current !== null} />
+        <RunBand environments={settings.environments} environment={runsAt.environment} network={networkIn(settings.testBrowser, runsAt.network)} running={lastRun.current !== null} />
         {batch && (
           <div className="row batch">
             <span>

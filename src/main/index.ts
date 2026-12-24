@@ -68,13 +68,22 @@ import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
+import { secretValues } from '../shared/data'
 import { checkPreferences, NETWORKS } from '../shared/preferences'
-import { checkThemes, resolveTheme } from '../shared/themes'
+import { checkThemes, resolveTheme, THEMES } from '../shared/themes'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
 import { completePath, macMenu } from './mac'
 import { ProjectSecrets, Vault } from './vault'
 import { Projects } from './projects'
+import { readAutostart, setAutostart, startsQuiet } from './autostart'
+import { ErrorLog } from './diagnostic'
+import { Notices } from './notices'
+import { Storage } from './storage'
+import { diagnosticText } from '../shared/diagnostic'
+import type { NoticeTarget, NoticeText } from '../shared/notices'
+import { fileSize } from '../shared/storage'
+import { isTestVersion } from '../shared/version'
 import { installGit } from './git'
 import { Versions } from './versions'
 
@@ -111,6 +120,24 @@ function toFrame(png: Buffer): AndroidFrame {
 
 async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
+  /** Nomes e valores da pessoa, que não podem ficar no registro de erros. */
+  const errors = new ErrorLog(join(app.getPath('userData'), 'erros.log'), {
+    code: __filename,
+    names() {
+      const { environments, data, suites, projects: known, jira, businessmap, themes } = store.settings()
+      const lists = [store.tests().flatMap(({ name, feature, folder = '', tags = [], steps }) => [name, feature, folder, ...folder.split('/'), ...tags, ...steps.flatMap(secretValues)]), store.bugs().map(({ title }) => title)]
+      const shared = [store.methods(), store.siteScreens(), suites, known, environments, themes].flatMap((list) => list.map(({ name }) => name))
+      const values = [...data, ...environments.flatMap((item) => item.data ?? [])].flatMap(({ name, value }) => [name, value])
+      return [...lists.flat(), ...shared, ...values, ...store.knowledge().map(({ title }) => title), ...Object.values(jira), ...Object.values(businessmap)].filter((text) => typeof text === 'string')
+    },
+  })
+  // Só observa: o Electron segue com o que faria sem isto.
+  process.on('uncaughtExceptionMonitor', (error) => errors.add('principal', error))
+  // O Electron só escreve estes no console e segue. Com quem escute, ele deixa de escrever.
+  process.on('unhandledRejection', (error) => {
+    console.error(error)
+    errors.add('principal', error)
+  })
   const drafts = new Map<string, Draft>()
   // As imagens de um bug são sempre PNG.
   const failureImages = (image: Buffer | null, first = false): Draft['images'] =>
@@ -174,6 +201,7 @@ async function createWindow(): Promise<void> {
 
   const emit = <K extends keyof Events>(event: K, payload: Events[K]): void => {
     if (event === 'draft') drafts.set((payload as Draft).id, payload as Draft)
+    if (event === 'notice' && !(payload as Events['notice']).ok) errors.add('aviso', (payload as Events['notice']).text)
     if (!window.isDestroyed()) window.webContents.send(`event:${event}`, payload)
   }
 
@@ -226,22 +254,30 @@ async function createWindow(): Promise<void> {
     if (settings.ideOnly && connector !== 'ide') throw new Error('Só a IDE está liberada em Configurações. Escolha uma IDE.')
     return { connector: connectors[connector], model }
   }
-  /** Aviso do Windows. O clique traz o aplicativo para a frente. */
-  const notifyPerson = (title: string, body: string) => {
+  /** Sem esta referência, o aviso some da memória e o clique não chega. */
+  const shownNotices = new Set<Notification>()
+  /** Aviso do sistema. O clique traz o aplicativo para a frente, no destino dele. */
+  const notifyPerson = (text: NoticeText & { silent: boolean }, target: NoticeTarget | null) => {
     if (!Notification.isSupported()) return
-    const notification = new Notification({ title, body })
+    const notification = new Notification(text)
+    shownNotices.add(notification)
+    if (shownNotices.size > 20) shownNotices.delete(shownNotices.values().next().value!)
     notification.on('click', () => {
+      shownNotices.delete(notification)
       if (window.isDestroyed()) return
       if (window.isMinimized()) window.restore()
+      window.show()
       window.focus()
+      if (target) emit('openNotice', target)
     })
     notification.show()
   }
+  // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
+  const emulatorFolder = join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador')
   let authorities: string[] | null = null
   const android = new Android({
     folder: join(app.getPath('userData'), 'android'),
-    // São vários GB: não podem ir para a pasta que o Windows da empresa copia pela rede.
-    emulatorFolder: join(process.env['LOCALAPPDATA'] ?? app.getPath('userData'), 'SentinelQA-emulador'),
+    emulatorFolder,
     files: () => helperFiles(__filename),
     request,
     toFrame,
@@ -275,7 +311,18 @@ async function createWindow(): Promise<void> {
   const profiles = new ProfileFolders(join(app.getPath('userData'), 'navegadores'), (state) => emit('browserProfiles', state))
   const openBrowsers = new OpenBrowsers((state) => emit('openBrowsers', state))
   const automation = new Automation(browser, store, emit, selected, (slot) => windowPosition(null, slot), profiles, openBrowsers, android)
-  automation.onWaiting = ({ waiting }) => notifyPerson('O agente espera você', waiting ?? '')
+  const notices = new Notices(
+    {
+      settings: () => store.settings().notices,
+      away: () => !window.isDestroyed() && (!window.isFocused() || window.isMinimized()),
+      show: notifyPerson,
+      project: () => store.project && { id: store.project.content.id, name: store.project.content.name },
+    },
+    automation.spending.month(),
+  )
+  automation.onWaiting = (agent) => notices.waiting(agent)
+  automation.onEnded = (agent) => notices.agentEnded(agent)
+  automation.onSpending = () => notices.spending(automation.spending.month(), store.settings().spendLimits.month)
   const testsOf = (group: string) => {
     if (!isSuiteGroup(group)) {
       const tests = store.tests().filter((test) => inGroup(test, group))
@@ -287,15 +334,16 @@ async function createWindow(): Promise<void> {
     return testsOfSuite(suite, store.tests())
   }
   const scheduler = new Scheduler(async ({ feature }) => {
-    const report = (ok: boolean, text: string) => {
-      emit('scheduled', { ok, text: `Execução agendada: ${text}` })
-      notifyPerson('Execução agendada', text)
-    }
+    const report = (ok: boolean, text: string) => emit('scheduled', { ok, text: `Execução agendada: ${text}` })
     try {
       const result = await automation.runTests(testsOf(feature))
       report(result.failed.length === 0 && !result.skipped && !result.blocked, describeBatch(result))
+      notices.scheduled(result)
     } catch (error) {
-      if (!window.isDestroyed()) report(false, `não terminou. ${(error as Error).message}`)
+      if (window.isDestroyed()) return
+      const text = `não terminou. ${(error as Error).message}`
+      report(false, text)
+      notices.scheduleBroken(`Execução agendada: ${text}`)
     }
   })
   const capture = new AppCapture(android, () => store.settings().appClear)
@@ -336,6 +384,14 @@ async function createWindow(): Promise<void> {
   )
 
   const secrets = new ProjectSecrets(join(app.getPath('userData'), 'senhas-dos-projetos'), safeStorage)
+  const storage = new Storage(store, { dir: app.getPath('userData'), emulator: emulatorFolder, secrets, busy: () => automation.busy !== null })
+  const cleaning = setInterval(() => {
+    try {
+      storage.tick()
+    } catch (error) {
+      errors.add('limpeza', error)
+    }
+  }, 60_000)
   const projects = new Projects(store, {
     secrets: (project) => secrets.of(project),
     copies: join(app.getPath('userData'), 'codigo-substituido'),
@@ -464,6 +520,8 @@ async function createWindow(): Promise<void> {
   }
 
   const tagStep = (event: string, params: FieldCheck[]): LeafStep => checkLeaf({ action: 'ver-evento', event, params }, 0)
+  /** O último texto mostrado, que é o que vai para o arquivo. */
+  let diagnostic = ''
   const api: Api = {
     androidWatch: async (on) => android.watch(on === true),
     androidDownload: () => android.download(),
@@ -1007,6 +1065,7 @@ async function createWindow(): Promise<void> {
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
     },
     failureVideo: async (id, first) => store.failureVideo(id, first === true),
+    failureCleaned: async (id) => store.failureCleaned(id),
     async saveVideo(id, first) {
       const video = store.failureVideo(id, first === true)
       if (!video) throw new Error('Este teste não tem vídeo guardado.')
@@ -1049,7 +1108,11 @@ async function createWindow(): Promise<void> {
     },
     acceptProblem: async (id, index, why) => automation.acceptProblem(id, index, why),
     rejectProblem: async (id, index) => automation.rejectProblem(id, index),
-    runTests: (ids) => automation.runTests(ids.map((id) => ({ id }))),
+    async runTests(ids) {
+      const result = await automation.runTests(ids.map((id) => ({ id })))
+      if (ids.length > 1) notices.batch(result)
+      return result
+    },
     async setTags(ids, tags) {
       const checked = parseTags(tags.join(' '))
       for (const id of ids) store.updateTest(id, { tags: checked })
@@ -1289,6 +1352,54 @@ async function createWindow(): Promise<void> {
       const chosen = patch.environment ?? store.settings().environment
       return apply({ ...patch, environments, environment: environments.some(({ name }) => name === chosen) ? chosen : '' })
     },
+    storage: () => storage.view(),
+    cleanStorage: async (kind) => storage.clean(kind),
+    cleanupPreview: async (days) => storage.previewOf(days),
+    cleanOld: async () => storage.cleanOld(),
+    unusedSecrets: async () => storage.unusedSecrets(),
+    deleteUnusedSecrets: async (keys) => storage.deleteUnusedSecrets(keys),
+    noticeSupport: async () => Notification.isSupported(),
+    testNotice: async () => notifyPerson({ title: 'Aviso de teste', body: 'Os avisos do SentinelQA aparecem assim.', silent: !store.settings().notices.sound }, null),
+    autostart: async () => readAutostart(app, process.platform),
+    setAutostart: async (on) => setAutostart(app, process.platform, on === true),
+    async diagnostic() {
+      const settings = store.settings()
+      const [width, height] = window.getContentSize() as [number, number]
+      const memory = process.getSystemMemoryInfo()
+      return (diagnostic = diagnosticText({
+        now: new Date(),
+        version: app.getVersion(),
+        testVersion: isTestVersion(app.getVersion()),
+        beta: (settings.updateChannel || (isTestVersion(app.getVersion()) ? 'beta' : 'estavel')) === 'beta',
+        system: `${process.platform} ${process.getSystemVersion()}, ${process.arch}`,
+        memory: { total: fileSize(memory.total * 1024), free: fileSize(memory.free * 1024) },
+        language: app.getLocale(),
+        window: { width, height },
+        theme: settings.theme === 'sistema' ? 'sistema' : THEMES.some(({ id }) => id === settings.theme) ? 'padrao' : 'proprio',
+        tests: store.tests().length,
+        bugs: store.bugs().length,
+        connections: await api.connectors(),
+        errors: errors.entries(),
+      }))
+    },
+    async saveDiagnostic() {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Salvar diagnóstico',
+        defaultPath: join(app.getPath('documents'), `sentinelqa-diagnostico-${new Date().toLocaleDateString('sv')}.txt`),
+        filters: [{ name: 'Texto', extensions: ['txt'] }],
+      })
+      if (canceled || !filePath) return null
+      try {
+        writeFileSync(filePath, diagnostic)
+      } catch {
+        throw new Error('Não foi possível salvar nesta pasta. Escolha outra.')
+      }
+      shell.showItemInFolder(filePath)
+      return filePath
+    },
+    async logError(message, stack) {
+      errors.add('interface', Object.assign(new Error(String(message)), { stack: String(stack) }))
+    },
     version: async () => app.getVersion(),
     checkUpdate: () => updater.check(),
     update: () => updater.install(),
@@ -1298,7 +1409,17 @@ async function createWindow(): Promise<void> {
     ipcMain.handle(name, (event, ...args) => {
       // Só a interface do SentinelQA fala com o processo principal, nunca o site testado.
       if (event.sender !== window.webContents) throw new Error('Origem não autorizada.')
-      return (handler as (...values: unknown[]) => unknown)(...args)
+      // O erro segue para a tela: aqui ele só é anotado.
+      const failed = (error: unknown) => {
+        errors.add(name, error)
+        throw error
+      }
+      try {
+        const answer = (handler as (...values: unknown[]) => unknown)(...args)
+        return answer instanceof Promise ? answer.catch(failed) : answer
+      } catch (error) {
+        failed(error)
+      }
     })
   }
 
@@ -1315,13 +1436,18 @@ async function createWindow(): Promise<void> {
     emit('ide', desk.state)
     emit('android', android.state)
   })
+  window.webContents.on('render-process-gone', (_event, { reason }) => errors.add('interface', `The renderer process is gone: ${reason}`))
   window.webContents.on('will-prevent-unload', () => emit('closing', true))
-  window.once('ready-to-show', () => window.show())
+  // Aberto pelo sistema ao entrar, ele não toma a tela.
+  const quiet = startsQuiet(app, process.platform, process.argv)
+  window.once('ready-to-show', () => (quiet ? window.minimize() : window.show()))
   // Sem isto, o Electron sairia antes de fechar as abas abertas no navegador da pessoa.
   let stopping = false
   app.on('will-quit', (event) => stopping && event.preventDefault())
   window.on('closed', () => {
     clearInterval(checking)
+    clearInterval(cleaning)
+    notices.stop()
     clearTimeout(reading)
     versions.cancel()
     scheduler.stop()

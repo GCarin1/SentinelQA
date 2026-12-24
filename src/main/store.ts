@@ -16,6 +16,7 @@ import { FAILURE_IMAGE, FIRST_FAILURE_IMAGE } from '../shared/test-bug'
 import { markedPng } from './png'
 import { OpenProject } from './project'
 import type { ProjectFolder } from './project-files'
+import type { Amount } from '../shared/storage'
 import type { BugLink } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugChange, BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
@@ -492,7 +493,7 @@ export class Store {
   }
 
   private clearFailure(id: number): void {
-    for (const file of [false, true].flatMap((first) => [this.failureFile(id, first), this.videoFile(id, first)])) rmSync(file, { force: true })
+    for (const file of [...[false, true].flatMap((first) => [this.failureFile(id, first), this.videoFile(id, first)]), this.cleanedFile(id)]) rmSync(file, { force: true })
     for (const { key } of this.pendingScreens(id)) this.clearScreen(id, key)
   }
 
@@ -564,6 +565,21 @@ export class Store {
   failureVideo(id: number, first = false): Buffer<ArrayBuffer> | null {
     const file = this.videoFile(id, first)
     return existsSync(file) ? readFileSync(file) : null
+  }
+
+  /** A tela da falha existia e saiu na limpeza. */
+  failureCleaned(id: number): boolean {
+    return existsSync(this.cleanedFile(id)) && !existsSync(this.failureFile(id))
+  }
+
+  markCleaned(id: number): void {
+    // Um atalho com este nome levaria a escrita para outro lugar.
+    rmSync(this.cleanedFile(id), { force: true })
+    writeFileSync(this.cleanedFile(id), '')
+  }
+
+  private cleanedFile(id: number): string {
+    return join(this.dir, 'falhas', `${Number(id)}.limpa`)
   }
 
   private failureFile(id: number, first = false): string {
@@ -706,6 +722,24 @@ export class Store {
   runs(since: string): Run[] {
     const rows = this.db.prepare('SELECT id, data FROM runs WHERE started_at >= ? ORDER BY started_at DESC, id DESC').all(since)
     return (rows as { id: number; data: string }[]).map((row) => ({ ...JSON.parse(row.data), id: row.id }))
+  }
+
+  /** Quanto o histórico ocupa, inteiro ou só antes de uma data. O gasto com IA fica em outra tabela e não entra. */
+  runUse(before = '9999'): Amount {
+    return { ...this.db.prepare('SELECT COUNT(*) AS count, COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) AS bytes FROM runs WHERE started_at < ?').get(before) } as unknown as Amount
+  }
+
+  deleteRuns(before = '9999'): Amount {
+    const use = this.runUse(before)
+    if (!use.count) return use
+    this.db.prepare('DELETE FROM runs WHERE started_at < ?').run(before)
+    try {
+      // Sem isto, o arquivo continuaria do mesmo tamanho.
+      this.db.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE);')
+    } catch {
+      // Sem espaço para reescrever o arquivo: as próximas execuções reaproveitam o lugar.
+    }
+    return use
   }
 
   /** Últimas execuções de cada teste, da mais nova para a mais antiga. */

@@ -15,6 +15,7 @@ const METHODS = [
   'androidWatch', 'androidDownload', 'androidTerms', 'androidSelect', 'emulatorInstall', 'emulatorCancel', 'emulatorTurnOn', 'emulatorTurnOff', 'emulatorRemove', 'emulatorFeatures', 'androidApps', 'androidInstall', 'androidOpen', 'androidClear', 'androidRemoveHelper', 'androidInput', 'androidInspect', 'androidAccessibility', 'androidReportIssue', 'androidReport', 'androidDismissCrash', 'androidNetworkStart', 'androidNetworkStop', 'androidNetworkChoose', 'androidNetworkClear', 'androidRequest', 'androidTagsStart', 'androidTagsStop', 'androidTagsClear', 'androidCopyCurl', 'androidExportHar', 'androidNetworkConfig', 'androidDraftCalls', 'androidReopen',
   'androidStartMap', 'androidStopMap', 'androidMapNow', 'androidScreenImage', 'androidRenameScreen', 'androidRemoveScreen', 'androidSaveMap',
   'reopenIde', 'copyText', 'closeWindow', 'getSettings', 'setSettings', 'version', 'checkUpdate', 'update', 'releaseNotes',
+  'storage', 'cleanStorage', 'cleanupPreview', 'cleanOld', 'unusedSecrets', 'deleteUnusedSecrets', 'failureCleaned', 'noticeSupport', 'testNotice', 'autostart', 'setAutostart', 'diagnostic', 'saveDiagnostic', 'logError',
 ] as const satisfies (keyof Api)[]
 
 // O compilador acusa aqui qualquer pedido da interface que faltar na lista.

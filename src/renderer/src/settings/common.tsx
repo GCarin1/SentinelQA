@@ -15,6 +15,10 @@ export interface BlockProps {
   open: (section: SettingsSection) => void
   /** Abre a parte Dados da página Testes. */
   openData: () => void
+  /** Abre a página Aplicativo. */
+  openPhone: () => void
+  /** Há um teste ou um agente em execução. */
+  busy: boolean
 }
 
 /** Controle que a busca encontra. `id` é o do elemento na tela. */

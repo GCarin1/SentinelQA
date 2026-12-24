@@ -16,6 +16,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type TestDraft, DEFAULT_SETTINGS, type Draft, type Settings } from '../../shared/types'
 import type { ElementMeasures } from '../../shared/element-style'
 import type { BatchResult } from '../../shared/schedule'
+import type { NoticeTarget } from '../../shared/notices'
+import { START_PAGES } from '../../shared/preferences'
 import { DEFAULT_THEME } from '../../shared/themes'
 import { messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
@@ -76,6 +78,10 @@ const GROUPS = [
   },
 ] as const
 
+const isStart = (page: string): page is Page => page !== 'ultima' && START_PAGES.some((item) => item === page)
+const firstPage = ({ startPage, lastPage }: Pick<Settings, 'startPage' | 'lastPage'>): Page =>
+  startPage !== 'ultima' ? startPage : isStart(lastPage) ? lastPage : 'navegador'
+
 export interface Notice {
   kind: 'ok' | 'erro'
   text: string
@@ -109,6 +115,8 @@ export function App() {
   useEffect(() => {
     if (page !== 'configuracoes') setSettingsAt((at) => ({ ...at, section: 'ia' }))
   }, [page])
+  // Só as páginas que podem abrir primeiro. Quem fecha em Configurações volta à página de antes.
+  useEffect(() => void (ready && isStart(page) && sentinel.setSettings({ lastPage: page }).catch(() => {})), [page, ready])
   const project = useEvent('project', null)
   const versions = useEvent('versions', null)
   const [projectMenu, setProjectMenu] = useState(false)
@@ -162,16 +170,19 @@ export function App() {
   useEffect(() => setUnsaved(building && isDirty(building) ? 'o teste' : null), [building])
 
   const fail = (error: unknown) => setNotice({ kind: 'erro', text: messageOf(error) })
-  const go = (next: Page) => {
-    // Montar um teste inclui ir ao site e voltar: isso não é sair dele.
-    if (building && (next === 'testes' || next === 'navegador')) return setPage(next)
-    void canLeave().then((yes) => {
-      if (!yes) return
+  /** Sai do que está aberto, depois de perguntar pelo que não foi salvo. */
+  const leave = () =>
+    canLeave().then((yes) => {
+      if (!yes) return false
       setBuilding(null)
       setVisit(null)
       if (recording?.insert) void sentinel.discardRecording().catch(fail)
-      setPage(next)
+      return true
     })
+  const go = (next: Page) => {
+    // Montar um teste inclui ir ao site e voltar: isso não é sair dele.
+    if (building && (next === 'testes' || next === 'navegador')) return setPage(next)
+    void leave().then((yes) => yes && setPage(next))
   }
   const recordHere = () => {
     setPage('navegador')
@@ -218,6 +229,31 @@ export function App() {
       .then(setSettings)
       .catch((error) => setNotice({ kind: 'erro', text: messageOf(error) }))
 
+  /** Testes que um aviso pediu para mostrar, e se ele pediu a conversa com um agente. */
+  const [showOnly, setShowOnly] = useState<number[] | null>(null)
+  const [calledAgent, setCalledAgent] = useState(false)
+  const openNotice = useRef<(target: NoticeTarget) => Promise<void>>(async () => {})
+  openNotice.current = async ({ place, project: from }) => {
+    // Na aba Navegador, o site cobriria a pergunta.
+    if (building && page === 'navegador') setPage('testes')
+    if (!(await leave())) return
+    if (place.to === 'gastos') return openSettings('modelos')
+    const here = (from?.id ?? null) === (project?.id ?? null)
+    if (!here) setNotice({ kind: 'ok', text: from ? `Este aviso era do projeto ${from.name}.` : 'Este aviso era dos testes deste computador.' })
+    if (place.to === 'agente') {
+      if (place.agent !== null) setChosenAgent(place.agent)
+      setAllAgents(place.agent === null)
+      setCalledAgent(true)
+      return setPage('agente')
+    }
+    setOpenTest(null)
+    setTestsPlace({ tab: 'testes', screen: null, element: null })
+    if (here) setGroupResult(place.result)
+    setShowOnly(here ? (place.result?.failedIds ?? []) : [])
+    setPage('testes')
+    if (here && place.error) setNotice({ kind: 'erro', text: place.error })
+  }
+
   // Ambientes, dados e suítes vêm do projeto aberto. O teste aberto era do anterior.
   const projectId = project?.id ?? null
   useEffect(() => void (ready && reload()), [project])
@@ -237,7 +273,15 @@ export function App() {
     })
 
   useEffect(() => {
-    void reload().finally(() => setReady(true))
+    // A página escolhida entra antes de qualquer outra aparecer.
+    void sentinel
+      .getSettings()
+      .then((loaded) => {
+        setSettings(loaded)
+        setPage(firstPage(loaded))
+      })
+      .catch(fail)
+      .finally(() => setReady(true))
     // O site também aparece na página Agente, onde o painel do lado é outro.
     const toBrowser = () => setPage((now) => (now === 'agente' ? 'navegador' : now))
     const stops = [
@@ -267,6 +311,7 @@ export function App() {
         setPage('agente')
       }),
       sentinel.on('notice', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
+      sentinel.on('openNotice', (target) => void openNotice.current(target)),
       sentinel.on('closing', () => void canClose().then((yes) => (yes ? sentinel.closeWindow() : undefined))),
       sentinel.on('scheduled', ({ ok, text }) => setNotice({ kind: ok ? 'ok' : 'erro', text })),
       sentinel.on('preview', ({ agentId, dataUrl }) => setPreviews((all) => ({ ...all, [agentId]: dataUrl }))),
@@ -505,6 +550,8 @@ export function App() {
                 reload={reload}
                 openSettings={() => openSettings('modelos')}
                 goalTaken={() => setAgentGoal(null)}
+                called={calledAgent}
+                answered={() => setCalledAgent(false)}
                 agents={agents}
                 agent={agent}
                 select={setChosenAgent}
@@ -571,6 +618,8 @@ export function App() {
             batch={batch}
             groupResult={groupResult}
             setGroupResult={setGroupResult}
+            showOnly={showOnly}
+            shownOnly={() => setShowOnly(null)}
             project={project}
             versions={versions}
             openVersions={() => go('versoes')}
@@ -677,6 +726,8 @@ export function App() {
               setTestsPlace({ ...testsPlace, tab: 'dados' })
               setPage('testes')
             }}
+            openPhone={() => go('aplicativo')}
+            busy={testing || debugging || running.length > 0}
             settings={settings}
             save={save}
             reload={reload}

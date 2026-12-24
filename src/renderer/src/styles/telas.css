@@ -1399,3 +1399,16 @@ td.tag-name button { padding: 0; min-height: 0; font-weight: 600; color: var(--t
 .org > .wide { flex: 1 1 260px; display: grid; gap: 4px; min-width: 0; }
 .org:has(.name-rule) { align-items: start; }
 .name-rule { overflow-wrap: anywhere; }
+
+/* ---- Armazenamento, abertura, avisos e diagnóstico ---- */
+.settings .option { display: grid; gap: 4px; }
+.settings .option > .hint { padding-left: 25px; }
+.settings .option .link { min-height: 0; padding: 0; }
+.settings :is(.storage-total, h3):focus { outline: none; }
+.storage-total { margin: 0; color: var(--muted); }
+.storage-total strong { color: var(--text); font: 600 22px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+/* A altura já conta com o botão: a linha não muda de tamanho quando a medida chega. */
+.storage tbody tr { height: 45px; }
+.storage td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.storage :is(th, td):last-child { width: 150px; padding-right: 0; }
+.dialog .diagnostic { max-height: min(52vh, 460px); margin: 0 0 10px; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -27,8 +27,12 @@ export class Projects {
 
   /** Volta ao projeto que estava aberto. Devolve o motivo quando ele não abre. */
   start(): string | null {
-    const { project } = this.store.settings()
+    const { project, reopenProject } = this.store.settings()
     if (!project) return null
+    if (!reopenProject) {
+      this.store.saveSettings({ project: '' })
+      return null
+    }
     try {
       this.attach(this.folder(project))
       return null

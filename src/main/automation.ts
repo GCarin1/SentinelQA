@@ -191,7 +191,10 @@ export class Automation {
     private android: Pick<Android, 'use' | 'free' | 'ready' | 'attend' | 'phone' | 'failure' | 'shoot' | 'reporter' | 'deviceName'> | null = null,
   ) {
     this.screens = new SiteScreens(store, () => this.tests.size > 0)
-    this.spending = new Spending(store, () => this.measureAll())
+    this.spending = new Spending(store, () => {
+      this.measureAll()
+      this.onSpending()
+    })
   }
 
   /** O que um reinício do aplicativo interromperia agora. */
@@ -211,6 +214,10 @@ export class Automation {
 
   /** Avisa que um agente parou à espera da pessoa. */
   onWaiting: (agent: AgentState) => void = () => {}
+  /** Um agente terminou sozinho, e não porque a pessoa mandou parar. */
+  onEnded: (agent: AgentState) => void = () => {}
+  /** O gasto do mês mudou. */
+  onSpending: () => void = () => {}
 
   get agents(): AgentState[] {
     return this.sessions.map(({ state }) => state)
@@ -339,7 +346,7 @@ export class Automation {
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
-    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, attempt: 1, attempts: 1, slot, environment, network })
+    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, attempt: 1, attempts: 1, slot, environment, network: this.isApp(id) ? '' : networkIn(testBrowser, network) })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
@@ -1190,6 +1197,7 @@ export class Automation {
       clearInterval(watching)
       this.patch(session, { running: false })
       session.record?.(failure)
+      if (!signal.aborted && !session.stopped) this.onEnded(session.state)
     }
   }
 

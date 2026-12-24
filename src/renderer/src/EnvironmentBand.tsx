@@ -1,5 +1,6 @@
 import { Server } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { NETWORK_PHRASE } from '../../shared/condition'
 import type { Environment } from '../../shared/environments'
 import type { EnvironmentColor, NetworkCondition } from '../../shared/preferences'
 
@@ -16,13 +17,11 @@ export function EnvironmentBand({ color, text }: { color: EnvironmentColor; text
   )
 }
 
-const NETWORK: Record<Exclude<NetworkCondition, ''>, string> = { '3g': 'com 3G', lenta: 'com internet lenta', 'sem-conexao': 'sem conexão' }
-
 /** Onde e como os testes rodam. Sem um ambiente com cor e com a internet normal, não há faixa. */
 export function RunBand({ environments, environment, network, running }: { environments: Environment[]; environment: string; network: NetworkCondition; running: boolean }) {
   const found = environments.find(({ name }) => name === environment)
   const place = found?.color ? `em ${found.name}` : ''
-  const how = network ? NETWORK[network] : ''
+  const how = network ? NETWORK_PHRASE[network] : ''
   if (!place && !how) return null
   return <EnvironmentBand color={found?.color ?? 'cinza'} text={`${running ? 'Executando' : 'Os testes rodam'} ${[place, how].filter(Boolean).join(', ')}`} />
 }

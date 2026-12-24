@@ -1,4 +1,6 @@
 import { DEFAULT_PREFERENCES, type NetworkCondition, type Preferences } from './preferences'
+import type { NoticeTarget } from './notices'
+import type { Cleaned, CleanupPreview, StorageKind, StorageView, UnusedSecret } from './storage'
 import { DEFAULT_THEME, type OwnTheme } from './themes'
 import type { AppCheck } from './app-accessibility'
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
@@ -439,6 +441,13 @@ export interface DisplayInfo {
 }
 
 /** Um agente: um pedido, um navegador e uma tela. */
+/** Início automático com o computador. */
+export interface AutostartState {
+  on: boolean
+  /** Por que não dá para mudar aqui, ou null. */
+  reason: string | null
+}
+
 export interface AgentState {
   id: number
   /** O que ele está fazendo, em poucas palavras. O pedido pode ter dados de acesso e não serve de nome. */
@@ -783,6 +792,8 @@ export interface Api {
   failureVideo(id: number, first?: boolean): Promise<Uint8Array<ArrayBuffer> | null>
   saveVideo(id: number, first?: boolean): Promise<string | null>
   /** O gravador de vídeo do Playwright já foi baixado. */
+  /** A tela da falha saiu na limpeza. */
+  failureCleaned(id: number): Promise<boolean>
   hasVideoRecorder(): Promise<boolean>
   downloadVideoRecorder(): Promise<void>
   /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
@@ -889,6 +900,26 @@ export interface Api {
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
   version(): Promise<string>
+  /** Quanto cada coisa ocupa neste computador. */
+  storage(): Promise<StorageView>
+  cleanStorage(kind: StorageKind): Promise<Cleaned>
+  /** O que a limpeza automática apagaria agora com este prazo. */
+  cleanupPreview(days: number): Promise<CleanupPreview>
+  /** Aplica agora o prazo já salvo. */
+  cleanOld(): Promise<Cleaned>
+  unusedSecrets(): Promise<UnusedSecret[]>
+  /** Devolve quantas saíram. Só sai o que continua sem uso. */
+  deleteUnusedSecrets(keys: string[]): Promise<number>
+  noticeSupport(): Promise<boolean>
+  testNotice(): Promise<void>
+  /** Início com o computador, lido do sistema. */
+  autostart(): Promise<AutostartState>
+  setAutostart(on: boolean): Promise<AutostartState>
+  /** Texto exato que `saveDiagnostic` grava. */
+  diagnostic(): Promise<string>
+  saveDiagnostic(): Promise<string | null>
+  /** Anota um erro da interface. */
+  logError(message: string, stack: string): Promise<void>
   /** Procura uma versão mais nova. Devolve o número dela, ou null. */
   checkUpdate(): Promise<string | null>
   update(): Promise<void>
@@ -1031,6 +1062,8 @@ export interface Events {
   notice: { ok: boolean; text: string }
   /** Pedido para o agente, a partir de um elemento. */
   agentGoal: string
+  /** A pessoa clicou em um aviso do computador. */
+  openNotice: NoticeTarget
   /** A pessoa quer fechar o aplicativo com algo por salvar. */
   closing: true
   update: UpdateState

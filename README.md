@@ -328,7 +328,7 @@ Um resultado sem problemas não prova que o site é seguro, e a análise não su
 - **Etiquetas** agrupam testes de funcionalidades diferentes, como `fumaça` e `regressão`. Use **Mais > Etiquetas** e filtre a lista por etiqueta ou por resultado.
 - **Escrita dos testes:** em **Configurações > Testes**, escolha as palavras-chave do Gherkin em português ou em inglês, as etiquetas de todo teste novo e uma regra para o nome do cenário, que a IA segue. Com um projeto aberto, essas escolhas e as metas valem para o projeto e vão para a pasta dele.
 - **Suítes** juntam testes com um objetivo, como fumaça, regressão ou reteste, a partir das etiquetas deles. Execute uma suíte de uma vez ou agende. Um teste novo com a etiqueta já entra nela.
-- **Agendamento** executa todos os testes, ou os de uma suíte, funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
+- **Agendamento** executa todos os testes, ou os de uma suíte, funcionalidade ou etiqueta, nos dias e no horário escolhidos, e avisa o resultado. O SentinelQA precisa estar aberto: em **Configurações > Abertura e avisos**, marque **Iniciar com o computador** para ele abrir minimizado. Se o computador estiver suspenso na hora, a execução começa quando ele voltar. O agendamento não vai no perfil exportado.
 - **Relatório** salva um arquivo HTML com o resultado mais recente de cada teste da funcionalidade escolhida e o motivo das falhas. Senhas nunca entram, e os dados pessoais seguem a opção de mascaramento.
 
 ## Ambientes, falhas e histórico
@@ -347,6 +347,8 @@ Um resultado sem problemas não prova que o site é seguro, e a análise não su
 - **Metas:** em **Configurações > Testes**, escolha a aprovação mínima e o máximo de testes instáveis. A Observabilidade compara o período com elas; uma meta não atingida não impede nada.
 
 - **Dia a dia:** busque por texto, duplique um teste para criar uma variação e use **Repetir as falhas** para executar só o que falhou. O botão **Executar** do alto e **Relatório** valem para os testes que estão na lista. Em navegador externo, **Testes ao mesmo tempo** define quantos rodam juntos, de 1 a 6; se o computador ficar lento, diminua. **Interromper todos** encerra o grupo.
+
+- **Espaço em disco:** **Configurações > Armazenamento** mostra quanto cada coisa ocupa e limpa os vídeos, as telas das falhas e o histórico, na hora ou sozinho depois do prazo que você escolher. Testes, bugs, telas aprovadas e o gasto do mês com IA nunca são apagados. Ali também aparecem as senhas que nenhum projeto usa mais.
 
 As senhas dos ambientes e das tabelas ficam no computador sem criptografia e não vão nas exportações. Com um projeto aberto, elas ficam no cofre do sistema. Use só contas de teste.
 
@@ -422,6 +424,12 @@ Em **Configurações > Aparência**, escolha um dos temas prontos (Grafite, Noit
 Qualquer outra regra de CSS também vale, mas os nomes das classes podem mudar entre versões. **Salvar em arquivo** e **Abrir arquivo CSS** servem para passar o tema a outra pessoa. O CSS não busca nada na internet, e o site testado não muda.
 
 Se um CSS deixar a tela ilegível, Ctrl+Alt+0 volta ao tema Grafite sem apagar o que você escreveu.
+
+## Escolher como o aplicativo abre e avisa
+
+Em **Configurações > Abertura e avisos**, escolha a página inicial, que pode ser a última que você usou, e se o último projeto reabre. Os avisos do computador aparecem quando o SentinelQA não está à frente: fim de um grupo de testes, agente parado e gasto em 80% do limite. O clique leva ao assunto do aviso.
+
+Para pedir ajuda, **Configurações > Sobre > Gerar diagnóstico** monta um arquivo de texto com a versão, o sistema e os últimos erros. Você lê o texto inteiro antes de salvar ou copiar, e ele não leva endereços, nomes, senhas nem o que foi enviado à IA.
 
 ## Levar o perfil para outro computador
 

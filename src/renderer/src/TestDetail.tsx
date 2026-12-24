@@ -700,10 +700,12 @@ function FailureView({ id, first = false, notify }: { id: number; first?: boolea
   const [image, setImage] = useState<string | null>(null)
   const [video, setVideo] = useState<string | null>(null)
   const [playing, setPlaying] = useState(first)
+  const [cleaned, setCleaned] = useState(false)
   useEffect(() => {
     let url: string | null = null
     let gone = false
     void sentinel.failureImage(id, first).then(setImage, () => {})
+    if (!first) void sentinel.failureCleaned(id).then(setCleaned, () => {})
     void sentinel.failureVideo(id, first).then(
       (bytes) => {
         if (!bytes || gone) return
@@ -717,7 +719,7 @@ function FailureView({ id, first = false, notify }: { id: number; first?: boolea
       if (url) URL.revokeObjectURL(url)
     }
   }, [id])
-  if (!image && !video) return null
+  if (!image && !video) return cleaned ? <p className="hint">A tela desta falha foi apagada na limpeza.</p> : null
   const watching = video !== null && (playing || !image)
   return (
     <figure>
