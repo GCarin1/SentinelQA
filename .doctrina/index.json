@@ -94,7 +94,7 @@
         "id": "exportacao",
         "path": ".doctrina/specs/exportacao/spec.md",
         "status": "active",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "last_updated": "2026-12-22",
         "implementation": "partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian",
         "realizes": [
@@ -420,14 +420,6 @@
         "id": "0089-varios-bugs-em-lista-e-juncao",
         "title": "Vários bugs em lista e junção",
         "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0090-exportar-automacao-em-outras-linguagens",
-        "title": "Exportar automação em outras linguagens",
-        "path": ".doctrina/changes/0090-exportar-automacao-em-outras-linguagens",
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
@@ -1831,6 +1823,20 @@
           }
         ],
         "lane": "chore (confident; signals: renomear)"
+      },
+      {
+        "id": "0090-exportar-automacao-em-outras-linguagens",
+        "title": "Exportar automação em outras linguagens",
+        "path": ".doctrina/changes/archive/2026-12-24-0090-exportar-automacao-em-outras-linguagens",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "exportacao",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
       },
       {
         "id": "0091-codigo-exportado-fiel-e-melhorias-de-uso",

@@ -1,6 +1,7 @@
 # Change 0090-exportar-automacao-em-outras-linguagens — Exportar automação em outras linguagens
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
@@ -53,3 +54,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/exportacao/delta.md=a6980f1d,b9438fa8,53662e9f,ff48670a,530e4651,33290675,b5d15e12,d90b5a5b -->

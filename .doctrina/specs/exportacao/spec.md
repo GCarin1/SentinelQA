@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** captura-de-bugs
 **Last updated:** 2026-12-22
-**Version:** 0.5.0
+**Version:** 0.6.0
 
 ## Purpose
 
@@ -26,12 +26,17 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 - Quando a ferramenta cria o item mas recusa parte do conteúdo, o sistema deve guardar o endereço e dizer o que ficou de fora.
 - Quando o usuário exporta o relatório, o sistema deve gravar um HTML único com o resultado mais recente de cada teste e o motivo no passo que falhou.
 - Quando um envio falha porque o destino não está configurado, o sistema deve oferecer no aviso o caminho para configurá-lo.
+- Quando o usuário exporta testes, o sistema deve oferecer TypeScript com Playwright, Python com Playwright, Python com Selenium, Ruby com Selenium, JavaScript com Cypress e Robot Framework.
+- Quando o usuário escolhe uma linguagem diferente de TypeScript, o sistema deve gravar uma pasta nova pronta para rodar, com os testes escolhidos, os fluxos que eles usam, os ambientes e as instruções.
+- Quando um teste tem um passo que a ferramenta escolhida não faz, o sistema deve exportá-lo marcado para pular e mostrar o motivo.
 
 ### Unwanted-behavior (must-not)
 
 - O sistema não deve enviar uma credencial por conexão sem criptografia, nem a um site ou conta diferente daquele em que ela foi informada.
 - O relatório não deve conter senhas, scripts nem recursos externos.
 - O sistema não deve deixar uma pasta pela metade quando a exportação falha.
+- O sistema não deve gravar no código exportado uma senha, nem um dado que os testes escolhidos não usam.
+- O sistema não deve exportar um teste incompleto como se ele conferisse tudo.
 
 ## Acceptance criteria
 
@@ -48,6 +53,8 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 11. [verified] Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta — verified by `test/report.test.ts`
 12. [verified] O relatório HTML sai sem a senha escrita em um passo, com o mascaramento ligado ou desligado — verified by `test/regression.test.ts`
 13. [verified] o aviso do Jira sem configuração leva às Configurações — verified by `test/e2e-bugs.test.ts`
+14. Cada linguagem recebe os testes de site, sem senha, com arquivos que ela aceita, e o que ela não faz sai marcado para pular — verified by `test/automation-code.test.ts`
+15. A tela exporta os testes listados em Ruby e lembra a linguagem escolhida — verified by `test/e2e-tests-list.test.ts`
 
 ## Maturity
 
