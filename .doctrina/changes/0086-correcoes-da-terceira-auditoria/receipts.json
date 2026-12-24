@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Agente: endereços, orientações, conclusão e interrupção",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/reuse.test.ts test/e2e-agent-orders.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 37653,
+      "fingerprint": "b498df5d9e3c2807e3efe6cbaefbd3308bb73017af2e35c045288dd7e1f777fd",
+      "at": "2026-12-24T11:54:50.810Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Gravação e exemplos",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/data.test.ts test/e2e-record-gaps.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 7886,
+      "fingerprint": "b498df5d9e3c2807e3efe6cbaefbd3308bb73017af2e35c045288dd7e1f777fd",
+      "at": "2026-12-24T11:55:28.881Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Documentos, cobertura, observabilidade e atualização",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/coverage.test.ts test/openapi.test.ts test/update-race.test.ts test/e2e-ui.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 7619,
+      "fingerprint": "b498df5d9e3c2807e3efe6cbaefbd3308bb73017af2e35c045288dd7e1f777fd",
+      "at": "2026-12-24T11:55:37.134Z",
+      "runs": 1
+    }
+  }
+}
