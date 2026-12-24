@@ -94,6 +94,21 @@ it('exporta os testes listados em outra linguagem e lembra a escolha', async () 
   await dialog.waitFor({ state: 'detached' })
 })
 
+it('mostra o que a ferramenta não faz e, sem poder gravar, diz o motivo', async () => {
+  await ui.evaluate(() => (window as any).sentinel.saveTest({ id: 3, feature: 'Acesso', name: 'Ainda sem execução', folder: '', tags: [], covers: [], examples: null, steps: [{ action: 'abrir', url: 'https://loja.exemplo/' }, { action: 'ver-seguranca', impact: 'serio' }] }))
+  const folder = (to: string) => sentinel.app.evaluate(({ dialog }, place) => void (dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [place] })), to)
+  await folder('/dev/null')
+  await button('Exportar automação').click()
+  await ui.getByRole('radio', { name: /^Robot Framework/ }).check()
+  await button('Escolher a pasta').click()
+  expect(await ui.getByRole('dialog').getByRole('alert').innerText()).toMatch(/^Não .*\/dev\/null/)
+  await folder(sentinel.exports)
+  await button('Escolher a pasta').click()
+  const result = ui.getByRole('dialog', { name: '3 testes em Robot Framework' })
+  expect(await result.innerText()).toMatch(/Saíram, mas são pulados\s+Ainda sem execução\s+O teste verifica segurança/)
+  await button('Fechar').click()
+})
+
 it('abre o teste ao lado da lista, relata a falha e volta à largura toda', async () => {
   await sentinel.openItem('Botão de entrada')
   await ui.getByRole('heading', { name: 'Botão de entrada' }).waitFor()

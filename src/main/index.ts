@@ -37,6 +37,7 @@ import { OpenBrowsers } from './browsers/open'
 import { OpenCapture } from './browsers/open-capture'
 import { ProfileFolders } from './browsers/profiles'
 import { thumbnail } from './browsers/image'
+import { readable } from './disk-errors'
 import { AUTOMATION_TARGETS } from '../shared/automation'
 import { exportAutomation, exportBug, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
@@ -1448,7 +1449,7 @@ async function createWindow(): Promise<void> {
       // O erro segue para a tela: aqui ele só é anotado.
       const failed = (error: unknown) => {
         errors.add(name, error)
-        throw error
+        throw readable(error)
       }
       try {
         const answer = (handler as (...values: unknown[]) => unknown)(...args)
