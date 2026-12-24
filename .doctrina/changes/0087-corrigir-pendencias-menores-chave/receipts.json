@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Senhas, exclusão em grupo e agendamento",
+      "kind": "run",
+      "command": "npx vitest run test/storage.test.ts test/schedule.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1282,
+      "fingerprint": "da7c4f84d8e285d25b442725d88e87015437cf8b24f856bb8a58b51067609596",
+      "at": "2026-12-24T16:59:58.334Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Perfil e IDE",
+      "kind": "run",
+      "command": "npx vitest run test/mask-fields.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1626,
+      "fingerprint": "da7c4f84d8e285d25b442725d88e87015437cf8b24f856bb8a58b51067609596",
+      "at": "2026-12-24T17:00:02.023Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Telas",
+      "kind": "run",
+      "command": "npm run build && xvfb-run -a npx vitest run test/e2e-forms.test.ts test/e2e-tags.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 87699,
+      "fingerprint": "da7c4f84d8e285d25b442725d88e87015437cf8b24f856bb8a58b51067609596",
+      "at": "2026-12-24T17:00:04.151Z",
+      "runs": 1
+    }
+  }
+}

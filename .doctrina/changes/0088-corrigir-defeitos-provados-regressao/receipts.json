@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Dados: relatório, perfil, regras e requisição",
+      "kind": "run",
+      "command": "npx vitest run test/regression.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1083,
+      "fingerprint": "da7c4f84d8e285d25b442725d88e87015437cf8b24f856bb8a58b51067609596",
+      "at": "2026-12-24T16:59:56.810Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Telas",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1527,
+      "fingerprint": "da7c4f84d8e285d25b442725d88e87015437cf8b24f856bb8a58b51067609596",
+      "at": "2026-12-24T17:00:00.058Z",
+      "runs": 1
+    }
+  }
+}
