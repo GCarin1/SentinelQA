@@ -1,6 +1,7 @@
 # Change 0087-corrigir-pendencias-menores-chave — Corrigir as pendências menores: chave do cofre com barra no nome, exclusão em grupo inteira ou nada, agendamento que coincide com outro, nome do fluxo ao renomear sem salvar, altura sem largura na IDE, marcador da barra lateral ao abrir projeto, compactação do banco sem travar, campos de mascaramento importados além do limite, severidade do relato vindo de Tags e foco do teclado ao salvar
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** chore (confident; signals: renomear)
@@ -51,3 +52,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/perfil/delta.md=fd8a0100,89b72754,d830313f,e7c38c12 specs/ponte-ide/delta.md=e361b18d,c9ef918d,e7c38c12 specs/projeto-de-testes/delta.md=ec56eea4,0b025e4e,e7c38c12 specs/testes/delta.md=f67a4eaf,0ac89f96,4c06ddd6,acc3aa5e,23dba596,6131025a,d90b5a5b -->

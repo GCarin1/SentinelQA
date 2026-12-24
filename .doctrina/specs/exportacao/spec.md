@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** captura-de-bugs
 **Last updated:** 2026-12-22
-**Version:** 0.4.0
+**Version:** 0.4.1
 
 ## Purpose
 
@@ -45,6 +45,7 @@ Leva os bugs para as ferramentas em que o time do QA já trabalha.
 9. [verified] O relatório traz totais e o motivo da falha, sem senha nem código do site testado — verified by `test/report-tests.test.ts`
 10. [verified] O botão grava o arquivo com o resultado da última execução — verified by `test/e2e-tests.test.ts`
 11. [verified] Uma captura que sumiu interrompe a exportação com o motivo e sem criar a pasta — verified by `test/report.test.ts`
+12. [verified] O relatório HTML sai sem a senha escrita em um passo, com o mascaramento ligado ou desligado — verified by `test/regression.test.ts`
 
 ## Maturity
 

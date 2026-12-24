@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.9.0
+**Version:** 0.9.2
 
 ## Purpose
 
@@ -40,6 +40,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando o usuário clica em um aviso, o sistema deve abrir o que ele cita sem descartar o que não foi salvo.
 - Quando a janela não comporta o tamanho de texto escolhido, o sistema deve usar o maior que cabe.
 - Quando o usuário escolhe uma tecla que já está em uso, o sistema deve dizer por quem e pedir confirmação antes de trocar.
+- Quando um perfil importado traz mais campos para mascarar do que cabem na lista, o sistema deve informar quantos ficaram de fora.
 
 ### State-driven
 
@@ -81,6 +82,10 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 20. [verified] O site fica no lugar e no tamanho dele em cada tamanho de texto, e o clique acerta — verified by `test/e2e-comfort.test.ts`
 21. [verified] Trocar uma tecla recusa a reservada, avisa do conflito, vale na hora e volta ao padrão — verified by `test/e2e-comfort.test.ts`
 22. [verified] Uma tecla inválida, repetida ou de uma ação que não existe é ignorada — verified by `test/shortcuts.test.ts`
+23. [verified] A importação conta os campos para mascarar que não couberam — verified by `test/mask-fields.test.ts`
+24. [verified] Depois de salvar pelo teclado, o foco continua no botão — verified by `test/e2e-agent-limits.test.ts`
+25. [verified] Um teste com a senha composta por uma coluna de exemplos volta na importação — verified by `test/regression.test.ts`
+26. [verified] A importação mantém a ordem dos testes e não repete um fluxo igual — verified by `test/regression.test.ts`
 
 ## Maturity
 

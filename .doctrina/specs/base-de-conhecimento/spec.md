@@ -5,7 +5,7 @@
 **Implementation:** verified — testes unitários e e2e
 **Realizes:** SC3
 **Last updated:** 2026-12-22
-**Version:** 0.9.1
+**Version:** 0.9.2
 
 ## Purpose
 
@@ -33,6 +33,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 - Quando o usuário importa um texto em UTF-16 ou na codificação antiga do Windows, o sistema deve guardar os acentos corretos.
 - Quando o usuário sai de uma especificação com alterações não salvas, o sistema deve pedir confirmação.
 - Quando o usuário importa um documento com o nome de outro e conteúdo diferente, o sistema deve perguntar se troca o antigo ou mantém os dois.
+- Quando o usuário troca o título de um documento, o sistema deve manter as ligações dos testes com as regras dele.
 
 ### Unwanted-behavior (must-not)
 
@@ -60,6 +61,7 @@ Dá ao agente o contexto para saber o que validar: as especificações do sistem
 16. [verified] Um texto em UTF-8, UTF-16 ou Windows-1252 mantém os acentos — verified by `test/text.test.ts`
 17. [verified] Uma especificação em edição só se perde depois da confirmação, e dois cliques em Salvar criam uma só — verified by `test/e2e-audit.test.ts`
 18. [verified] Reimportar o mesmo texto não duplica, a versão nova pergunta antes de trocar e um arquivo vazio é recusado — verified by `test/e2e-ui.test.ts`
+19. [verified] Renomear um documento mantém a cobertura das regras — verified by `test/regression.test.ts`
 
 ## Maturity
 

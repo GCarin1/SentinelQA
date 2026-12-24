@@ -8,7 +8,7 @@
 **Realizes:** SC3, SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.3.0
+**Version:** 0.3.1
 
 ## Purpose
 
@@ -44,6 +44,7 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 - O sistema não deve gravar na pasta do projeto uma senha escrita como número em um JSON ou no primeiro campo de um formulário.
 - O sistema não deve gravar na pasta do projeto uma senha que esteja em lista, objeto, JSON em texto, XML ou conferência de um passo de API.
 - O sistema não deve dar como salva uma mudança que um arquivo danificado do projeto impede de gravar.
+- O sistema não deve trocar a senha de dois dados cujos nomes ou ambientes têm barra.
 
 ## Acceptance criteria
 
@@ -59,6 +60,7 @@ Mantém os testes em uma pasta que é um projeto Playwright completo, organizada
 10. [verified] Essas senhas ficam fora da pasta, e o corpo roda igual ao original — verified by `test/project-files.test.ts`
 11. [verified] As senhas saem de todos esses formatos, e o passo roda igual — verified by `test/project-files.test.ts`
 12. [verified] Com o arquivo de dados danificado, salvar um dado avisa — verified by `test/project-files.test.ts`
+13. [verified] Senhas de nomes com barra não se misturam, e as gravadas por versões anteriores continuam lidas — verified by `test/storage.test.ts`
 
 ## Maturity
 

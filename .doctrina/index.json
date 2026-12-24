@@ -47,7 +47,7 @@
         "id": "base-de-conhecimento",
         "path": ".doctrina/specs/base-de-conhecimento/spec.md",
         "status": "active",
-        "version": "0.9.1",
+        "version": "0.9.2",
         "last_updated": "2026-12-22",
         "implementation": "verified — testes unitários e e2e",
         "realizes": [
@@ -94,7 +94,7 @@
         "id": "exportacao",
         "path": ".doctrina/specs/exportacao/spec.md",
         "status": "active",
-        "version": "0.4.0",
+        "version": "0.4.1",
         "last_updated": "2026-12-22",
         "implementation": "partial — Jira e Businessmap provados com servidores simulados; falta conta real e abrir a nota no Obsidian",
         "realizes": [
@@ -153,7 +153,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.9.2",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -167,7 +167,7 @@
         "id": "ponte-ide",
         "path": ".doctrina/specs/ponte-ide/spec.md",
         "status": "active",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "last_updated": "2026-12-22",
         "implementation": "partial — provado com cliente MCP e Claude Code; falta uso no Cursor e no VS Code reais",
         "realizes": [
@@ -183,7 +183,7 @@
         "id": "projeto-de-testes",
         "path": ".doctrina/specs/projeto-de-testes/spec.md",
         "status": "active",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.30.1",
+        "version": "0.31.1",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -415,22 +415,6 @@
         "status": "proposed",
         "opened": "2026-12-22",
         "lane": "product"
-      },
-      {
-        "id": "0087-corrigir-pendencias-menores-chave",
-        "title": "Corrigir as pendências menores: chave do cofre com barra no nome, exclusão em grupo inteira ou nada, agendamento que coincide com outro, nome do fluxo ao renomear sem salvar, altura sem largura na IDE, marcador da barra lateral ao abrir projeto, compactação do banco sem travar, campos de mascaramento importados além do limite, severidade do relato vindo de Tags e foco do teclado ao salvar",
-        "path": ".doctrina/changes/0087-corrigir-pendencias-menores-chave",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "chore (confident; signals: renomear)"
-      },
-      {
-        "id": "0088-corrigir-defeitos-provados-regressao",
-        "title": "Corrigir os defeitos provados na regressão do beta 13: senha no relatório HTML, perfil que não importa, ligação de regras ao renomear documento, passos gravados que o editor recusa, repetição e ordem ao importar perfil, e a dobra Navegador e tela do agente",
-        "path": ".doctrina/changes/0088-corrigir-defeitos-provados-regressao",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "chore (confident; signals: renomear)"
       }
     ],
     "changes_archive": [
@@ -1779,6 +1763,58 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0087-corrigir-pendencias-menores-chave",
+        "title": "Corrigir as pendências menores: chave do cofre com barra no nome, exclusão em grupo inteira ou nada, agendamento que coincide com outro, nome do fluxo ao renomear sem salvar, altura sem largura na IDE, marcador da barra lateral ao abrir projeto, compactação do banco sem travar, campos de mascaramento importados além do limite, severidade do relato vindo de Tags e foco do teclado ao salvar",
+        "path": ".doctrina/changes/archive/2026-12-24-0087-corrigir-pendencias-menores-chave",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "ponte-ide",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "projeto-de-testes",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "chore (confident; signals: renomear)"
+      },
+      {
+        "id": "0088-corrigir-defeitos-provados-regressao",
+        "title": "Corrigir os defeitos provados na regressão do beta 13: senha no relatório HTML, perfil que não importa, ligação de regras ao renomear documento, passos gravados que o editor recusa, repetição e ordem ao importar perfil, e a dobra Navegador e tela do agente",
+        "path": ".doctrina/changes/archive/2026-12-24-0088-corrigir-defeitos-provados-regressao",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
+          {
+            "capability": "base-de-conhecimento",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "exportacao",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "chore (confident; signals: renomear)"
       }
     ],
     "skills": [],

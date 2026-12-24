@@ -6,7 +6,7 @@
 **Realizes:** SC2
 **Depends on:** navegador, captura-de-bugs, testes
 **Last updated:** 2026-12-22
-**Version:** 0.9.0
+**Version:** 0.9.1
 
 ## Purpose
 
@@ -39,6 +39,7 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 - O sistema não deve aceitar no canal local quem não apresenta o segredo da execução atual.
 - O sistema não deve entregar a uma IDE o pedido destinado a outra.
 - O sistema não deve alterar um agente da IDE que não criou.
+- O sistema não deve abrir uma sessão pela IDE com só uma das medidas do viewport.
 
 ## Acceptance criteria
 
@@ -57,6 +58,7 @@ Servidor MCP que dá ao modo agente do VS Code, do Cursor ou do Claude Code aces
 13. [verified] O modelo escolhido vira o agente da IDE no formato dela, e a escuta com o modelo antigo termina — verified by `test/ide-model.test.ts`, `test/e2e-ide.test.ts`
 14. [verified] A observabilidade mostra tokens ou custo da IDE como estimativa — verified by `test/e2e-ide.test.ts`
 15. [verified] As ferramentas informam o tamanho máximo do resultado — verified by `test/e2e-ide.test.ts`
+16. [verified] Altura sem largura devolve um erro que diz o que falta — verified by `test/e2e-agent-limits.test.ts`
 
 ## Maturity
 

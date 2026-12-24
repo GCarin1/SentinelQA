@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.30.1
+**Version:** 0.31.1
 
 ## Purpose
 
@@ -97,6 +97,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um teste passa só na repetição, o sistema deve contá-lo como aprovado e indicar que ele é instável.
 - Quando o usuário troca o idioma com um projeto aberto, o sistema deve pedir confirmação antes de regravar os arquivos.
 - Quando o usuário arrasta com o mouse, dá um duplo clique ou aciona um item que só aparece com o mouse em cima durante a gravação, o sistema deve avisar que a ação não é gravada.
+- Quando chega o horário agendado e há outros testes em execução, o sistema deve esperar que terminem e então executar uma vez.
+- Quando o usuário sai de uma mudança de nome não salva, o sistema deve perguntar antes de descartá-la.
 
 ### State-driven
 
@@ -132,6 +134,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve arredondar um resultado para cima ao compará-lo com a meta.
 - O sistema não deve criar arquivos em um projeto que não usa essas opções.
 - O sistema não deve salvar nem executar uma linha de exemplo que deixa uma conferência sem texto.
+- O sistema não deve excluir só uma parte dos testes selecionados quando um deles não pode ser excluído.
 
 ### Optional
 
@@ -232,6 +235,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 91. [verified] As opções vão com a pasta e sobrevivem à junção de versões — verified by `test/project-style.test.ts`
 92. [verified] A linha de exemplo vazia é recusada ao salvar e ao executar, dizendo a linha e a coluna — verified by `test/data.test.ts`
 93. [verified] O controle deslizante repete o valor gravado, e as ações que não são gravadas avisam — verified by `test/e2e-record-gaps.test.ts`
+94. [verified] Um agendamento que coincide com testes em andamento roda uma vez depois deles — verified by `test/schedule.test.ts`
+95. [verified] A exclusão em grupo tira todos os testes ou nenhum — verified by `test/storage.test.ts`
+96. [verified] Sair com um nome novo não salvo pede confirmação — verified by `test/e2e-forms.test.ts`
+97. [verified] Um teste criado de uma requisição com cabeçalho vazio continua editável — verified by `test/regression.test.ts`
 
 ## Maturity
 

@@ -1,6 +1,7 @@
 # Change 0088-corrigir-defeitos-provados-regressao — Corrigir os defeitos provados na regressão do beta 13: senha no relatório HTML, perfil que não importa, ligação de regras ao renomear documento, passos gravados que o editor recusa, repetição e ordem ao importar perfil, e a dobra Navegador e tela do agente
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** chore (confident; signals: renomear)
@@ -51,3 +52,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/base-de-conhecimento/delta.md=0078fcbd,8c4a30ed,e7c38c12 specs/exportacao/delta.md=ac95434c,e7c38c12 specs/perfil/delta.md=49922830,abd19f99,e7c38c12 specs/testes/delta.md=70c3ff51,e7c38c12 -->
