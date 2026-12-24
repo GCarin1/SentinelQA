@@ -1,5 +1,7 @@
-import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Globe, MousePointerClick, RotateCw, Unplug, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Gauge, Globe, MousePointerClick, RotateCw, Unplug, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { OFFLINE_NOTE } from '../../shared/condition'
+import type { NetworkCondition } from '../../shared/preferences'
 import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { Step, TestCase } from '../../shared/steps'
@@ -17,7 +19,9 @@ import { EmptyState } from './ui/EmptyState'
 import { PRESETS } from './viewports'
 
 /** O motivo em português. O código do navegador continua na barra de baixo. */
-function loadProblem(error: string): string {
+function loadProblem(error: string, condition: NetworkCondition): string {
+  // Aqui quem cortou a rede foi a pessoa, e não o computador.
+  if (condition === 'sem-conexao' && /INTERNET_DISCONNECTED/.test(error)) return OFFLINE_NOTE
   const known: [RegExp, string][] = [
     [/NAME_NOT_RESOLVED/, 'O endereço não foi encontrado. Confira se está certo e se a VPN ou a rede do sistema está ligada.'],
     [/CONNECTION_REFUSED/, 'O servidor recusou a conexão. O sistema pode estar fora do ar ou em outra porta.'],
@@ -29,6 +33,12 @@ function loadProblem(error: string): string {
     [/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE/, 'O servidor fechou a conexão antes de responder.'],
   ]
   return known.find(([code]) => code.test(error))?.[1] ?? 'Confira o endereço e a rede e tente de novo.'
+}
+
+const CONDITION_TEXT: Record<Exclude<NetworkCondition, ''>, string> = {
+  lenta: 'Internet lenta ligada. O site demora mais que o normal.',
+  '3g': '3G ligado. O site demora mais que o normal.',
+  'sem-conexao': 'Sem conexão. O site não recebe nada até você voltar ao normal.',
 }
 
 interface Props {
@@ -75,6 +85,7 @@ export function BrowserPage({
 }: Props) {
   const page = useEvent('page')
   const simulations = useEvent('simulations', [])
+  const condition = useEvent('networkCondition', '')
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
   const [custom, setCustom] = useState(false)
@@ -97,6 +108,8 @@ export function BrowserPage({
         if (rules.length > simulations.length) notify({ kind: 'ok', text: 'Simulação ligada. Repita a ação na página ou recarregue.' })
       }),
     )
+
+  const setCondition = (next: NetworkCondition) => act(sentinel.setNetworkCondition(next))
 
   useEffect(() => {
     if (page?.url) setAddress(page.url)
@@ -237,29 +250,50 @@ export function BrowserPage({
             <span className="label">{page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}</span>
           </button>
         </form>
-        {simulations.length > 0 && (
+        {(simulations.length > 0 || condition) && (
           <div className="simulations" role="group" aria-label="Simulações ligadas">
-            <FlaskConical size={15} aria-hidden />
-            <ul>
-              {simulations.map((rule, index) => (
-                <li key={index}>
-                  <span title={describeSimulation(rule, (text) => text)}>
-                    {describeSimulation({ ...rule, url: shortPath(rule.url), body: undefined }, (text) => text).replace(/^simulo /, '')}
-                  </span>
-                  {!locked && (
-                    <button
-                      className="icon"
-                      aria-label={`Encerrar a simulação de ${shortPath(rule.url)}`}
-                      title="Encerrar"
-                      onClick={() => void setSimulations(simulations.filter((item) => item !== rule))}
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {!locked && (
+            {condition && (
+              <>
+                <Gauge size={15} aria-hidden />
+                <span className="condition">{CONDITION_TEXT[condition]}</span>
+                {!locked && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      // O botão some junto com a faixa.
+                      void setCondition('').then(() => document.getElementById('condicao-da-rede')?.focus())
+                    }
+                  >
+                    Voltar ao normal
+                  </button>
+                )}
+              </>
+            )}
+            {simulations.length > 0 && (
+              <>
+                <FlaskConical size={15} aria-hidden />
+                <ul>
+                  {simulations.map((rule, index) => (
+                    <li key={index}>
+                      <span title={describeSimulation(rule, (text) => text)}>
+                        {describeSimulation({ ...rule, url: shortPath(rule.url), body: undefined }, (text) => text).replace(/^simulo /, '')}
+                      </span>
+                      {!locked && (
+                        <button
+                          className="icon"
+                          aria-label={`Encerrar a simulação de ${shortPath(rule.url)}`}
+                          title="Encerrar"
+                          onClick={() => void setSimulations(simulations.filter((item) => item !== rule))}
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {simulations.length > 0 && !locked && (
               <button className="link" onClick={() => void setSimulations([])}>
                 Voltar às respostas reais
               </button>
@@ -269,7 +303,7 @@ export function BrowserPage({
         {page?.loading && <div className="loading-line" aria-hidden />}
         <div className="stage" ref={stage}>
           {page?.error && (
-            <EmptyState Icon={Unplug} title="A página não abriu" text={loadProblem(page.error)}>
+            <EmptyState Icon={Unplug} title="A página não abriu" text={loadProblem(page.error, condition)}>
               <button className="primary" onClick={() => act(sentinel.navigate(address || page.url))}>
                 <RotateCw size={14} aria-hidden /> Tentar de novo
               </button>
@@ -311,6 +345,8 @@ export function BrowserPage({
           locked={locked}
           simulations={simulations}
           setSimulations={setSimulations}
+          condition={condition}
+          setCondition={(next) => void setCondition(next)}
           onDraft={setDraft}
           onSecurityTest={(finding) => void act(sentinel.testSecurity(finding.level).then(onRecorded))}
           recording={recording !== null}

@@ -16,6 +16,7 @@ import {
   Square,
   Tag,
   Trash2,
+  TriangleAlert,
   Wrench,
   X,
 } from 'lucide-react'
@@ -26,8 +27,9 @@ import { withoutDocuments } from '../../shared/documents'
 import { SESSION_LABEL, startsClean, type TestSession } from '../../shared/session'
 import { describeLocator } from '../../shared/locators'
 import { expandStep, findMethod, isAppTest, type Method } from '../../shared/methods'
-import { seconds, type PastRun } from '../../shared/history'
-import { findsProblems, describeStep, gherkinLines, scenarioKeyword, type Step, type TestCase, type UseStep } from '../../shared/steps'
+import { NETWORK_PHRASE } from '../../shared/condition'
+import { attemptsText, seconds, type PastRun } from '../../shared/history'
+import { findsProblems, describeStep, gherkinLines, midSentence, scenarioKeyword, type Step, type TestCase, type TestRun, type UseStep } from '../../shared/steps'
 import type { Bug, Repair } from '../../shared/types'
 import { messageOf, sentinel } from './bridge'
 import { codeState, ProjectCode } from './ProjectCode'
@@ -56,7 +58,8 @@ interface Props extends Pick<PageProps, 'project' | 'versions' | 'openVersions' 
   reporting: boolean
   /** Relata um problema do resultado, pela posição dele. */
   reportProblem: (index: number) => void
-  report: () => Promise<void>
+  /** Com `first`, relata a primeira falha de um teste que repetiu. */
+  report: (first?: boolean) => Promise<void>
   /** Abre o teste no construtor. */
   edit: () => void
   /** Abre a edição já parada antes do primeiro passo. */
@@ -127,7 +130,7 @@ export function TestDetail({
   const outer = failedStep === null ? undefined : test.steps[failedStep]
   /** O passo que falhou, mesmo quando ele está dentro de um método. */
   const failed = outer?.action === 'usar' ? findMethod(methods, outer.method)?.steps[lastRun?.failedPart ?? -1] : outer
-  const state = testStatus(test, running)
+  const state = testStatus(test, running ? current : undefined)
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const run = async () => {
     setRepair(null)
@@ -158,6 +161,9 @@ export function TestDetail({
   const body = (
     <>
       {code && <ProjectCode state={code} notify={notify} />}
+      {lastRun?.attempts && !running && (
+        <Attempts key={`${lastRun.startedAt} ${screenRevision}`} id={test.id} run={lastRun} disabled={busy || reporting} report={report} notify={notify} />
+      )}
       {showCode && !code?.manual ? (
         <pre className="code">{codeOf(test, methods, names, settings.mask)}</pre>
       ) : (
@@ -466,7 +472,7 @@ export function TestDetail({
               {shown.feature}
               {test.viewport && !onApp && `, ${test.viewport.width} x ${test.viewport.height}`}
               {lastRun &&
-                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''} (${seconds(lastRun.durationMs).replace(' ', '\u00a0')})`}
+                `, última execução em ${new Date(lastRun.startedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} no ${placeOf(lastRun)}${lastRun.environment ? `, em ${lastRun.environment}` : ''}${lastRun.network ? `, ${NETWORK_PHRASE[lastRun.network]}` : ''} (${seconds(lastRun.durationMs).replace(' ', '\u00a0')})`}
             </p>
             {moving && (
               <FolderForm
@@ -631,16 +637,69 @@ export function TestDetail({
   )
 }
 
+interface AttemptsProps extends Pick<Props, 'report' | 'notify'> {
+  id: number
+  run: TestRun
+  disabled: boolean
+}
+
+/** O teste precisou repetir: diz em que tentativa terminou e mostra a primeira falha, que some da lista de passos. */
+function Attempts({ id, run, disabled, report, notify }: AttemptsProps) {
+  const { firstFailure: first, ok } = run
+  /** Na mesma parada, a falha mostrada embaixo já diz tudo. */
+  const other = first !== undefined && (ok || first.failedStep !== run.failedStep || first.failedPart !== run.failedPart)
+  const [image, setImage] = useState<string | null>()
+  const [video, setVideo] = useState(false)
+  const [watching, setWatching] = useState(false)
+  useEffect(() => {
+    if (!other) return
+    void sentinel.failureImage(id, true).then(setImage, () => setImage(null))
+    void sentinel.failureVideo(id, true).then((bytes) => setVideo(bytes !== null), () => {})
+  }, [id, other])
+  return (
+    <div className={`note attempts ${ok ? 'warn' : 'error'}`} role="group" aria-label="Tentativas">
+      <TriangleAlert size={15} aria-hidden />
+      <div>
+        <p>
+          <strong>{attemptsText(run)}.</strong>
+          {other && ` Na 1ª, parou no passo ${first.failedStep + 1}: ${midSentence(first.message)}`}
+        </p>
+        {other && image === null && <p className="hint">A tela desta falha não está mais guardada.</p>}
+        {other && (
+          <div className="row wrap">
+            {image && (
+              <Zoom src={image} alt="Tela da primeira falha">
+                <ImageIcon size={14} aria-hidden /> Ver a tela da 1ª falha
+              </Zoom>
+            )}
+            {video && (
+              <button aria-expanded={watching} onClick={() => setWatching(!watching)}>
+                <Film size={14} aria-hidden /> {watching ? 'Fechar o vídeo' : 'Ver o vídeo da 1ª falha'}
+              </button>
+            )}
+            {ok && (
+              <button disabled={disabled} onClick={() => void report(true)}>
+                <BugIcon size={14} aria-hidden /> Relatar bug
+              </button>
+            )}
+          </div>
+        )}
+        {watching && <FailureView id={id} first notify={notify} />}
+      </div>
+    </div>
+  )
+}
+
 /** Tela da falha e, quando houve gravação, o vídeo da execução. */
-function FailureView({ id, notify }: { id: number } & Pick<Props, 'notify'>) {
+function FailureView({ id, first = false, notify }: { id: number; first?: boolean } & Pick<Props, 'notify'>) {
   const [image, setImage] = useState<string | null>(null)
   const [video, setVideo] = useState<string | null>(null)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useState(first)
   useEffect(() => {
     let url: string | null = null
     let gone = false
-    void sentinel.failureImage(id).then(setImage, () => {})
-    void sentinel.failureVideo(id).then(
+    void sentinel.failureImage(id, first).then(setImage, () => {})
+    void sentinel.failureVideo(id, first).then(
       (bytes) => {
         if (!bytes || gone) return
         url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }))
@@ -673,7 +732,7 @@ function FailureView({ id, notify }: { id: number } & Pick<Props, 'notify'>) {
           <button
             onClick={() =>
               sentinel
-                .saveVideo(id)
+                .saveVideo(id, first)
                 .then((file) => file && notify({ kind: 'ok', text: `Vídeo salvo em ${file}` }))
                 .catch((error) => notify({ kind: 'erro', text: messageOf(error) }))
             }

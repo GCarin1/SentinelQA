@@ -9,7 +9,7 @@ import { periodStart } from '../shared/metrics'
 import { BUG_SEVERITY, problemBugText } from '../shared/problems'
 import { toProblems } from '../shared/security'
 import type { FieldCheck } from '../shared/response'
-import type { LeafStep } from '../shared/steps'
+import { runOfFirstFailure, type LeafStep } from '../shared/steps'
 import { tagBugText } from '../shared/analytics'
 import { checkLeaf } from '../shared/editing'
 import { hasSecretPath, safeUrl } from '../shared/security-rules'
@@ -61,14 +61,14 @@ import { inGroup, parseFolder, parseTags } from '../shared/tags'
 import { paint, type Mark } from '../shared/marks'
 import { markedPng, pngUrl } from './png'
 import { elementGoal } from '../shared/knowledge'
-import { FAILURE_IMAGE, bugFromFailure, bugFromProblem } from '../shared/test-bug'
+import { FAILURE_IMAGE, FIRST_FAILURE_IMAGE, bugFromFailure, bugFromProblem } from '../shared/test-bug'
 import { describeBatch } from '../shared/schedule'
 import { checkSuites, isSuiteGroup, suiteOf, testsOfSuite } from '../shared/suites'
 import { Recorder } from './recorder'
 import { Scheduler } from './scheduler'
 import { exportProfile, importProfile } from './profile'
 import { Store } from './store'
-import { checkPreferences } from '../shared/preferences'
+import { checkPreferences, NETWORKS } from '../shared/preferences'
 import { checkThemes, resolveTheme } from '../shared/themes'
 import { Trackers } from './trackers'
 import { Updater } from './updater'
@@ -113,8 +113,8 @@ async function createWindow(): Promise<void> {
   const store = new Store(app.getPath('userData'))
   const drafts = new Map<string, Draft>()
   // As imagens de um bug são sempre PNG.
-  const failureImages = (image: Buffer | null): Draft['images'] =>
-    image ? [{ name: FAILURE_IMAGE, label: 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : []
+  const failureImages = (image: Buffer | null, first = false): Draft['images'] =>
+    image ? [{ name: first ? FIRST_FAILURE_IMAGE : FAILURE_IMAGE, label: first ? 'Tela da primeira falha' : 'Tela no momento da falha', dataUrl: nativeImage.createFromBuffer(image).toDataURL() }] : []
   const vault = new Vault(join(app.getPath('userData'), 'chaves.json'), safeStorage)
   // A rede do Chromium respeita o proxy configurado no Windows.
   const request = (url: string, init?: RequestInit) => net.fetch(url, { ...init, credentials: 'omit' })
@@ -655,6 +655,11 @@ async function createWindow(): Promise<void> {
       const { origin, pathname } = new URL(browser.url || request.url)
       return store.addTest({ ...test, steps: [{ action: 'abrir', url: origin + (browser.url ? pathname : '/') }, ...test.steps] })
     },
+    async setNetworkCondition(condition) {
+      if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
+      if (!NETWORKS.includes(condition)) throw new Error('Escolha uma condição de rede.')
+      await browser.setNetwork(condition)
+    },
     async setSimulations(rules) {
       if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
       await browser.simulate(
@@ -994,13 +999,13 @@ async function createWindow(): Promise<void> {
     pauseDebug: async () => automation.pauseDebug(),
     stopDebug: () => automation.stopDebug(),
     testHistory: async () => store.testHistory(),
-    async failureImage(id) {
-      const image = store.failureImage(id)
+    async failureImage(id, first) {
+      const image = store.failureImage(id, first === true)
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
     },
-    failureVideo: async (id) => store.failureVideo(id),
-    async saveVideo(id) {
-      const video = store.failureVideo(id)
+    failureVideo: async (id, first) => store.failureVideo(id, first === true),
+    async saveVideo(id, first) {
+      const video = store.failureVideo(id, first === true)
       if (!video) throw new Error('Este teste não tem vídeo guardado.')
       const { canceled, filePath } = await dialog.showSaveDialog(window, {
         title: 'Salvar vídeo da falha',
@@ -1014,15 +1019,17 @@ async function createWindow(): Promise<void> {
     },
     hasVideoRecorder: async () => hasVideoRecorder(),
     downloadVideoRecorder: () => downloadBrowser('ffmpeg'),
-    async reportTest(id) {
+    async reportTest(id, first) {
       const { environments, viewport, data } = store.settings()
-      const report = bugFromFailure(openMethods(store.test(id), store.methods()), environments, viewport ?? browser.viewport, data)
-      const image = store.failureImage(id)
+      const test = store.test(id)
+      const failed = first ? { ...test, lastRun: test.lastRun && runOfFirstFailure(test.lastRun) } : test
+      const report = bugFromFailure(openMethods(failed, store.methods()), environments, viewport ?? browser.viewport, data)
+      const image = store.failureImage(id, first === true)
       const draft: Draft = {
         id: randomUUID(),
         ...report,
         // A tela de outro aplicativo fica só no resultado do teste.
-        images: report.evidence.app?.notice ? [] : failureImages(image),
+        images: report.evidence.app?.notice ? [] : failureImages(image, first),
       }
       drafts.set(draft.id, draft)
       return draft
@@ -1300,6 +1307,7 @@ async function createWindow(): Promise<void> {
     emit('agents', automation.agents)
     emit('recording', recorder().state)
     emit('simulations', browser.simulations)
+    emit('networkCondition', browser.networkCondition)
     emit('unseenBugs', store.unseenBugs())
     emit('ide', desk.state)
     emit('android', android.state)

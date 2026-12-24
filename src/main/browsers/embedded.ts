@@ -3,7 +3,7 @@ import { analyze } from '../security'
 import type { SecurityReport } from '../../shared/security'
 import { randomUUID } from 'node:crypto'
 import { axe } from '../axe'
-import { nativeImage, session, WebContentsView, type BaseWindow, type NativeImage } from 'electron'
+import { nativeImage, session, WebContentsView, type BaseWindow, type Debugger, type NativeImage } from 'electron'
 import { isApi } from '../../shared/network'
 import type {
   ApiCapture,
@@ -24,6 +24,8 @@ import { type Picked, type Recorded } from '../../shared/recording'
 import { kindOf, screenName, screenPath, statusFrom, type ElementStatus, type PageElement, type PickedElement } from '../../shared/screens'
 import { measureFacts, toMeasures, type RawMeasures } from '../../shared/element-style'
 import type { Step } from '../../shared/steps'
+import { NETWORK_SPEED, OFFLINE_NOTE } from '../../shared/condition'
+import type { NetworkCondition } from '../../shared/preferences'
 import { HIGHLIGHT } from '../highlight'
 import { BINDING, PICK, RECORDER, RECORDER_WORLD } from '../recorder-script'
 import { Consent } from './consent'
@@ -31,13 +33,14 @@ import { toLogin, type Login } from './login'
 import { DESCRIBE_ELEMENT } from './inspect-element'
 import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEMENT, TARGET_ELEMENT, WAIT_CLICK } from './target-element'
 import { cropTo, elementImages, image, outline } from './image'
+import { PAGE_TIMEOUT } from '../driver'
 import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
 
-type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations' | 'tags'>(event: K, payload: Events[K]) => void
+type Emit = <K extends 'apiCapture' | 'elementAudit' | 'measures' | 'testDraft' | 'page' | 'network' | 'console' | 'draft' | 'simulations' | 'networkCondition' | 'tags'>(event: K, payload: Events[K]) => void
 
 /* Recortes do protocolo DevTools usados aqui. */
 interface CdpRequest {
@@ -67,8 +70,6 @@ export interface TargetElement {
 const SCROLL = '({ x: scrollX, y: scrollY })'
 /** Tempo em que as chamadas depois do clique são atribuídas ao elemento. */
 const CAPTURE_WINDOW = 3000
-/** O mesmo prazo dos navegadores externos. */
-const OPEN_TIMEOUT = 30_000
 
 interface Capture {
   name: string
@@ -112,6 +113,7 @@ export class SiteBrowser implements BrowserPort {
   /** Na captura para comparar telas, a página fica no tamanho real. */
   private still = false
   private rules: Simulation[] = []
+  private condition: NetworkCondition = ''
   /** Chamadas à espera de uma demora simulada, pelo número da rede. */
   private delayed = new Set<string>()
   /** Resposta simulada que a rede ainda não anunciou. */
@@ -206,10 +208,15 @@ export class SiteBrowser implements BrowserPort {
     const { view } = this
     const { debugger: cdp } = view.webContents
     cdp.attach('1.3')
-    cdp.on('message', (_event, method, params) => this.view === view && this.onCdp(method, params))
+    cdp.on('message', (_event, method, params, child) => {
+      if (method === 'Target.attachedToTarget') void this.limitChild(cdp, params.sessionId)
+      // De um quadro de outro site ou de um worker só interessa a rede dele.
+      else if (!child && this.view === view) this.onCdp(method, params)
+    })
     await this.view.webContents.loadURL('about:blank')
     for (const domain of ['Page', 'DOM', 'Runtime', 'Log', 'Overlay']) await cdp.sendCommand(`${domain}.enable`)
     await cdp.sendCommand('Network.enable', { maxPostDataSize: MAX_BODY })
+    if (this.condition) await this.limit(this.condition)
     this.layout()
   }
 
@@ -308,22 +315,24 @@ export class SiteBrowser implements BrowserPort {
   }
 
   /** Mantém a página ativa durante o trabalho, mesmo que a tela mostre outra coisa. */
-  async automate<T>(viewport: Viewport | null, work: () => Promise<T>): Promise<T> {
+  async automate<T>(viewport: Viewport | null, work: () => Promise<T>, network: NetworkCondition = ''): Promise<T> {
     const previous = this.custom
-    const { rules } = this
+    const { rules, condition } = this
     this.stopWaiting()
-    // O que a pessoa simulou na aba Navegador não muda o resultado de um teste.
+    // O que a pessoa simulou na aba Navegador, na API ou na rede, não muda o resultado de um teste.
     await this.simulate([])
     this.automations++
     this.custom = viewport
     this.layout()
     try {
+      if (condition || network) await this.setNetwork(network)
       return await work()
     } finally {
       this.automations--
       this.custom = previous
       this.layout()
       await this.simulate(rules).catch(() => {})
+      if (condition || this.condition) await this.setNetwork(condition).catch(() => {})
     }
   }
 
@@ -362,14 +371,14 @@ export class SiteBrowser implements BrowserPort {
     return hostsOf(this.url, this.network)
   }
 
-  async open(url: string, signal?: AbortSignal): Promise<void> {
+  async open(url: string, signal?: AbortSignal, patience = PAGE_TIMEOUT): Promise<void> {
     const { webContents } = this.view
     let late = false
     const stop = () => !webContents.isDestroyed() && webContents.stop()
     const timer = setTimeout(() => {
       late = true
       stop()
-    }, OPEN_TIMEOUT)
+    }, patience)
     signal?.addEventListener('abort', stop, { once: true })
     try {
       await this.navigate(url)
@@ -378,8 +387,8 @@ export class SiteBrowser implements BrowserPort {
       signal?.removeEventListener('abort', stop)
     }
     signal?.throwIfAborted()
-    if (late) throw new Error(`A página não abriu em ${OPEN_TIMEOUT / 1000} segundos.`)
-    if (this.loadError) throw new Error(this.loadError)
+    if (late) throw new Error(`A página não abriu em ${patience / 1000} segundos.`)
+    if (this.loadError) throw new Error(this.condition === 'sem-conexao' ? `${this.loadError} ${OFFLINE_NOTE}` : this.loadError)
   }
 
   /** Fila do que não pode coincidir: uma captura no meio de um clique faz a página perder o clique. */
@@ -431,6 +440,47 @@ export class SiteBrowser implements BrowserPort {
     }
     this.rules = rules
     this.emit('simulations', rules)
+  }
+
+  // ---- Condição da rede ----
+
+  get networkCondition(): NetworkCondition {
+    return this.condition
+  }
+
+  async setNetwork(condition: NetworkCondition): Promise<void> {
+    const before = this.condition
+    this.condition = condition
+    try {
+      await this.limit(condition)
+    } catch {
+      this.condition = before
+      await this.limit(before).catch(() => {})
+      throw new Error('A condição de rede não foi aplicada. Tente de novo.')
+    } finally {
+      this.emit('networkCondition', this.condition)
+    }
+  }
+
+  private async limit(condition: NetworkCondition): Promise<void> {
+    // Um quadro de outro site e um worker têm rede própria: cada um recebe a condição ao aparecer, e desligar isto a tira deles.
+    await this.send('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true })
+    await this.send('Network.emulateNetworkConditions', NETWORK_SPEED[condition])
+    if (condition) await this.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true })
+  }
+
+  /** O alvo pode sumir no meio, e aí não há o que limitar. */
+  private async limitChild(cdp: Debugger, session: string): Promise<void> {
+    const { offline, ...speed } = NETWORK_SPEED[this.condition]
+    try {
+      await cdp.sendCommand('Network.enable', {}, session)
+      await cdp.sendCommand('Network.emulateNetworkConditions', { offline, ...speed }, session)
+      await cdp.sendCommand('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, session)
+    } catch {
+      // Um worker não aceita o comando geral, só o que separa por endereço.
+      const rules = { offline, matchedNetworkConditions: [{ urlPattern: '', offline, ...speed }] }
+      await cdp.sendCommand('Network.emulateNetworkConditionsByRule', rules, session).catch(() => {})
+    }
   }
 
   private async onPaused({ requestId, networkId, request }: { requestId: string; networkId?: string; request: CdpRequest }): Promise<void> {
@@ -628,16 +678,18 @@ export class SiteBrowser implements BrowserPort {
   }
 
   /** Requisição direta com os cookies da sessão do site testado. */
-  async fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }> {
+  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT): Promise<{ status: number; body: string }> {
     const { url, method, body } = request
-    const response = await this.view.webContents.session.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
-      method,
-      credentials: 'include',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
-      headers: headersOf(request),
-      ...(body ? { body } : {}),
+    return inCondition(this.condition, signal, patience, async () => {
+      const response = await this.view.webContents.session.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+        method,
+        credentials: 'include',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(patience)]),
+        headers: headersOf(request),
+        ...(body ? { body } : {}),
+      })
+      return { status: response.status, body: (await response.text()).slice(0, MAX_RESPONSE) }
     })
-    return { status: response.status, body: (await response.text()).slice(0, MAX_RESPONSE) }
   }
 
   tags(since: number): TagEvent[] {
@@ -1004,6 +1056,7 @@ export class SiteBrowser implements BrowserPort {
       element: null,
       request: null,
       consoleErrors: this.consoleErrors(),
+      ...(this.condition && { network: this.condition }),
     }
   }
 

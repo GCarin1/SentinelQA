@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronUp, FileDown, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { failed, hostOf, matchesLog, type ConsoleFilter } from '../../shared/network'
+import { NETWORK_OPTIONS } from '../../shared/condition'
+import type { NetworkCondition } from '../../shared/preferences'
 import type { Simulation } from '../../shared/simulate'
 import type { Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
@@ -22,6 +24,8 @@ interface Props {
   locked: boolean
   simulations: Simulation[]
   setSimulations: (rules: Simulation[]) => Promise<unknown>
+  condition: NetworkCondition
+  setCondition: (condition: NetworkCondition) => void
   onDraft: (draft: Draft) => void
   onTest: (id: number) => void
   onSecurityTest: (finding: SecurityFinding) => void
@@ -37,7 +41,7 @@ const fit = (height: number) => Math.min(MAX, Math.max(MIN, Math.round(height)))
 const LEVELS: Record<ConsoleFilter, string> = { '': 'Todas as mensagens', error: 'Erros', warning: 'Avisos', info: 'Informações' }
 type Tab = 'rede' | 'tags' | 'console' | 'acessibilidade' | 'seguranca'
 
-export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, onDraft, onTest, onSecurityTest, onTagTest, recording, notify, act }: Props) {
+export function LogsPanel({ settings, save, url, canReport, locked, simulations, setSimulations, condition, setCondition, onDraft, onTest, onSecurityTest, onTagTest, recording, notify, act }: Props) {
   const open = settings.logsOpen
   const [height, setHeight] = useState(fit(settings.logsHeight))
   const drag = useRef<{ y: number; height: number } | null>(null)
@@ -133,6 +137,20 @@ export function LogsPanel({ settings, save, url, canReport, locked, simulations,
           </button>
         </div>
         <div className="spacer" />
+        <select
+          id="condicao-da-rede"
+          aria-label="Condição da rede"
+          title={locked ? 'Espere o teste ou o agente terminar' : 'Condição da rede do navegador embutido'}
+          disabled={locked}
+          value={condition}
+          onChange={({ target }) => setCondition(target.value as NetworkCondition)}
+        >
+          {NETWORK_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
         {open && tab === 'rede' && (
           <button
             className="icon"

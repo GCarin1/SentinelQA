@@ -1,3 +1,4 @@
+import { NETWORK_LABEL } from './condition'
 import { maskEvidence, maskText } from './mask'
 import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type Evidence, type NetworkDetail } from './types'
 
@@ -45,6 +46,7 @@ export function evidenceToMarkdown(e: Evidence): string {
           ...(e.viewport.width ? [`- Tamanho da tela: ${e.viewport.width} x ${e.viewport.height}`] : []),
         ]
       : [`- Página: ${line(e.pageUrl)}`, `- Viewport: ${e.viewport.width} x ${e.viewport.height}`, `- Navegador: ${e.userAgent}`]),
+    ...(e.network ? [`- Rede: ${NETWORK_LABEL[e.network]}`] : []),
     `- Capturado em: ${e.capturedAt}`,
     ...(app?.notice ? [`- Captura: ${line(app.notice)}`] : []),
   ]

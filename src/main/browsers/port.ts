@@ -1,3 +1,5 @@
+import { NETWORK_SPEED, OFFLINE_NOTE } from '../../shared/condition'
+import type { NetworkCondition } from '../../shared/preferences'
 import type { DefectPlace } from '../driver-scripts'
 import type { TagEvent } from '../../shared/analytics'
 import type { Simulation } from '../../shared/simulate'
@@ -30,13 +32,13 @@ export interface BrowserPort {
   readonly busy: boolean
   /** Servidores que a página usa: o dela e os das APIs que ela chamou. */
   readonly hosts: Set<string>
-  /** Abre o endereço ou lança o motivo da falha. */
-  open(url: string, signal?: AbortSignal): Promise<void>
+  /** Abre o endereço ou lança o motivo da falha. `patience` é o prazo, em ms. */
+  open(url: string, signal?: AbortSignal, patience?: number): Promise<void>
   evaluate<T>(expression: string): Promise<T>
   click(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>
   pressKey(key: string): Promise<void>
-  fetch(request: ApiRequest, signal: AbortSignal): Promise<{ status: number; body: string }>
+  fetch(request: ApiRequest, signal: AbortSignal, patience?: number): Promise<{ status: number; body: string }>
   /** Problemas de segurança visíveis no que a página já recebeu, sem pedir nada ao site. */
   checkSecurity(): Promise<SecurityReport>
   detail(requestId: number): NetworkDetail | null
@@ -62,6 +64,29 @@ export interface BrowserPort {
   focus?(): Promise<void>
   /** Miniatura da página em data URL. */
   preview(): Promise<string>
+}
+
+/** Um passo de API sai por fora da página, onde o navegador não aplica a condição de rede. Aqui ela é repetida pela conta. */
+export async function inCondition<T extends { body: string }>(condition: NetworkCondition, signal: AbortSignal, patience: number, send: () => Promise<T>): Promise<T> {
+  if (!condition) return send()
+  const { offline, latency, downloadThroughput } = NETWORK_SPEED[condition]
+  if (offline) throw new Error(`A requisição não saiu. ${OFFLINE_NOTE}`)
+  const response = await send()
+  const slower = latency + (Buffer.byteLength(response.body) / downloadThroughput) * 1000
+  await new Promise<void>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      if (slower > patience) reject(new Error(`A resposta não chegou em ${patience / 1000} segundos.`))
+      else resolve()
+    }, Math.min(slower, patience))
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort', stop, { once: true })
+  })
+  return response
 }
 
 export function normalizeUrl(input: string): string {

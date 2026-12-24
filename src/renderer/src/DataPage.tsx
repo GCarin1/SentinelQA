@@ -2,6 +2,7 @@ import { Folder, Layers, Lock, Pencil, Plus, Server, Trash2 } from 'lucide-react
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { isSecretName, missingSecrets, type Datum } from '../../shared/data'
 import { documentsIn } from '../../shared/documents'
+import { PAGE_WAITS, STEP_WAITS } from '../../shared/preferences'
 import { checkData, checkEnvironments, type Environment } from '../../shared/environments'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
 import type { TestCase } from '../../shared/steps'
@@ -98,7 +99,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
   const saveEnvironment = async ({ was, fields }: { was: string; fields: Environment }) => {
     try {
       const next = checkEnvironments(
-        was ? environments.map((item) => (item.name === was ? { ...item, ...fields } : item)) : [...environments, fields],
+        was ? environments.map((item) => (item.name === was ? { ...fields, ...(item.data && { data: item.data }) } : item)) : [...environments, fields],
       )
       const name = fields.name.trim()
       if (await apply({ environments: next, ...(was && settings.environment === was ? { environment: name } : {}) }, 'Ambiente salvo.'))
@@ -162,6 +163,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
             <EnvironmentForm
               initial={environment.fields}
               isNew={!environment.was}
+              general={settings}
               cancel={() => setEnvironment(null)}
               save={(fields) => void saveEnvironment({ was: environment.was, fields })}
             />
@@ -175,7 +177,7 @@ export function DataPage({ tests, methods, settings, save, inProject, views, not
                     <>
                       <button
                         onClick={() =>
-                          leave(() => setEnvironment({ was: current.name, fields: { name: current.name, site: current.site, api: current.api } }))
+                          leave(() => setEnvironment({ was: current.name, fields: current }))
                         }
                       >
                         <Pencil size={14} aria-hidden /> Editar ambiente
@@ -401,14 +403,16 @@ function DatumForm({ initial, inProject, cancel, save }: DatumFormProps) {
 interface EnvironmentFormProps {
   initial: Environment
   isNew: boolean
+  /** As esperas que valem quando o ambiente não tem as próprias. */
+  general: Pick<Settings, 'stepWait' | 'pageWait'>
   cancel: () => void
   save: (fields: Environment) => void
 }
 
-function EnvironmentForm({ initial, isNew, cancel, save }: EnvironmentFormProps) {
+function EnvironmentForm({ initial, isNew, general, cancel, save }: EnvironmentFormProps) {
   const [draft, setDraft] = useState(initial)
   const [start] = useState(initial)
-  useUnsaved('o ambiente', draft.name !== start.name || draft.site !== start.site || draft.api !== start.api)
+  useUnsaved('o ambiente', (['name', 'site', 'api', 'stepWait', 'pageWait'] as const).some((key) => draft[key] !== start[key]))
   const field = (label: string, key: 'name' | 'site' | 'api', placeholder: string) => (
     <label>
       {label}
@@ -420,6 +424,25 @@ function EnvironmentForm({ initial, isNew, cancel, save }: EnvironmentFormProps)
         value={draft[key]}
         onChange={({ target }) => setDraft({ ...draft, [key]: target.value })}
       />
+    </label>
+  )
+  const wait = (label: string, key: 'stepWait' | 'pageWait', options: readonly number[]) => (
+    <label>
+      {label}
+      <select
+        value={draft[key] ?? ''}
+        onChange={({ target }) => {
+          const { [key]: _own, ...rest } = draft
+          setDraft(target.value ? { ...rest, [key]: Number(target.value) } : rest)
+        }}
+      >
+        <option value="">Igual ao geral ({general[key]} s)</option>
+        {options.map((value) => (
+          <option key={value} value={value}>
+            {value} s
+          </option>
+        ))}
+      </select>
     </label>
   )
   return (
@@ -439,6 +462,8 @@ function EnvironmentForm({ initial, isNew, cancel, save }: EnvironmentFormProps)
       {field('Nome do ambiente', 'name', 'Homologação')}
       {field('Endereço do site', 'site', 'https://homologacao.exemplo.com')}
       {field('Endereço da API, se for outro', 'api', 'https://api.homologacao.exemplo.com')}
+      {wait('Espera em cada passo', 'stepWait', STEP_WAITS)}
+      {wait('Espera para abrir uma página', 'pageWait', PAGE_WAITS)}
       <div className="row">
         <button className="primary">Salvar ambiente</button>
         <button type="button" onClick={cancel}>

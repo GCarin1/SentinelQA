@@ -1,9 +1,10 @@
 import { placeOf } from './browsers'
-import { seconds } from './history'
+import { NETWORK_LABEL } from './condition'
+import { attemptsText, seconds } from './history'
 import { maskText } from './mask'
 import { withoutSecrets } from './data'
 import { withoutDocuments } from './documents'
-import { gherkinLines, type TestCase } from './steps'
+import { gherkinLines, midSentence, type TestCase } from './steps'
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
@@ -28,7 +29,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     const { id, name, steps, viewport, lastRun } = visible(test)
     const state = !lastRun ? 'Não executado' : lastRun.ok ? 'Passou' : 'Falhou'
     const details = [
-      lastRun && `${when(lastRun.startedAt)}, ${placeOf(lastRun)}${lastRun.environment ? `, ${lastRun.environment}` : ''}, ${seconds(lastRun.durationMs)}`,
+      lastRun && `${when(lastRun.startedAt)}, ${placeOf(lastRun)}${lastRun.environment ? `, ${lastRun.environment}` : ''}${lastRun.network ? `, Rede: ${NETWORK_LABEL[lastRun.network]}` : ''}, ${seconds(lastRun.durationMs)}`,
       viewport && `${viewport.width} x ${viewport.height}`,
       `teste ${id}`,
     ].filter(Boolean)
@@ -37,9 +38,12 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
       return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}</p>` : ''}</li>`
     })
     const shot = lastRun && !lastRun.ok ? image(id) : null
+    const first = lastRun?.firstFailure
+    const tried = lastRun && attemptsText(lastRun)
+    const again = tried ? `<p>${text(`${tried}.${first ? ` Na 1ª, parou no passo ${first.failedStep + 1}: ${midSentence(first.message)}` : ''}`)}</p>` : ''
     return `<details class="${!lastRun ? 'none' : lastRun.ok ? 'ok' : 'bad'}"${lastRun && !lastRun.ok ? ' open' : ''}>
 <summary><b>${state}</b> ${text(name)}<small>${text(details.join(', '))}</small></summary>
-<ol>${lines.join('')}</ol>${table(test)}${shot ? `\n<img alt="Tela no momento da falha" src="data:image/jpeg;base64,${shot}">` : ''}
+${again}<ol>${lines.join('')}</ol>${table(test)}${shot ? `\n<img alt="Tela no momento da falha" src="data:image/jpeg;base64,${shot}">` : ''}
 </details>`
   }
 

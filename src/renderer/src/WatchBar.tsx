@@ -18,6 +18,7 @@ export function WatchBar({ progress: [test], batch, back }: Props) {
       {test && (
         <span className="hint">
           passo {test.step + 1} de {test.steps}
+          {test.attempt > 1 && `, tentativa ${test.attempt} de ${test.attempts}`}
         </span>
       )}
       {batch && (

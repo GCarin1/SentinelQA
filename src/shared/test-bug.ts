@@ -9,6 +9,8 @@ import type { Draft, Evidence, Viewport } from './types'
 
 /** Nome da captura que vem da tela guardada no teste. */
 export const FAILURE_IMAGE = 'falha.png'
+/** A mesma captura, da primeira tentativa de uma execução que repetiu. */
+export const FIRST_FAILURE_IMAGE = 'primeira-falha.png'
 
 /** Relato preenchido com a última falha de um teste. As senhas usadas na execução ficam de fora. */
 export function bugFromFailure(test: TestCase, environments: Environment[], defaultViewport: Viewport, general: Datum[] = []): { title: string; description: string; evidence: Evidence } {
@@ -72,7 +74,7 @@ function report(test: TestCase, run: TestRun, failedStep: number, reason: string
   return {
     title: `Falha no teste ${clean(test.name)}`,
     description: `Resultado atual: ${message}\n\nResultado esperado: ${expected}`,
-    evidence: app ? { ...appEvidence(cleanApp({ ...at, device: placeOf(run), element: null, steps: [] }, clean), size, run.startedAt), test: failure } : {
+    evidence: { ...(run.network && { network: run.network }), ...(app ? { ...appEvidence(cleanApp({ ...at, device: placeOf(run), element: null, steps: [] }, clean), size, run.startedAt), test: failure } : {
       pageUrl: clean(page || (opened?.action === 'abrir' ? opened.url : '')),
       pageTitle: '',
       viewport: run.failedPage?.viewport ?? test.viewport ?? defaultViewport,
@@ -82,6 +84,6 @@ function report(test: TestCase, run: TestRun, failedStep: number, reason: string
       request: null,
       consoleErrors: [],
       test: failure,
-    },
+    }) },
   }
 }

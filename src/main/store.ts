@@ -12,7 +12,7 @@ import type { SiteScreen } from '../shared/screens'
 import type { TestSession } from '../shared/session'
 import { HISTORY_SIZE, type PastRun } from '../shared/history'
 import type { Step, TestCase, TestRun } from '../shared/steps'
-import { FAILURE_IMAGE } from '../shared/test-bug'
+import { FAILURE_IMAGE, FIRST_FAILURE_IMAGE } from '../shared/test-bug'
 import { markedPng } from './png'
 import { OpenProject } from './project'
 import type { ProjectFolder } from './project-files'
@@ -439,8 +439,8 @@ export class Store {
     return (this.db.prepare("SELECT * FROM tests WHERE scope = '' ORDER BY id DESC").all() as unknown as TestRow[]).map(toTest)
   }
 
-  /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. */
-  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; folder?: string; session?: TestSession; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null): TestCase {
+  /** Um resultado novo, ou a falta dele, troca também a captura e o vídeo da falha. O vídeo chega como caminho de um arquivo. `first` é o da primeira tentativa, quando o teste repetiu. */
+  updateTest(id: number, patch: { feature?: string; name?: string; steps?: Step[]; examples?: TestCase['examples']; tags?: string[]; covers?: Cover[]; folder?: string; session?: TestSession; lastRun?: TestRun | null }, failure: Uint8Array | null = null, video: string | null = null, first: { image: Uint8Array | null; video: string | null } | null = null): TestCase {
     const next = { ...this.test(id), ...patch }
     const { lastRun, ...content } = patch
     if (this.project) {
@@ -451,14 +451,8 @@ export class Store {
       .run(next.feature, next.name, JSON.stringify(next.steps), JSON.stringify(next.examples ?? null), JSON.stringify(next.tags ?? []), JSON.stringify(next.covers ?? []), next.folder ?? '', next.session ?? '', JSON.stringify(next.lastRun), id)
     if (patch.lastRun !== undefined) {
       this.clearFailure(id)
-      if (failure || video) mkdirSync(join(this.dir, 'falhas'), { recursive: true })
-      if (failure) writeFileSync(this.failureFile(id), failure)
-      try {
-        if (video) copyFileSync(video, this.videoFile(id))
-      } catch {
-        // Sem o vídeo, o resultado continua valendo. Metade de um arquivo não serve.
-        rmSync(this.videoFile(id), { force: true })
-      }
+      this.keepFailure(id, failure, video)
+      if (first) this.keepFailure(id, first.image, first.video, true)
     }
     // No projeto, uma senha escrita no passo volta como o nome de um dado.
     return this.project ? this.test(id) : next
@@ -486,8 +480,19 @@ export class Store {
     rmSync(this.screenDir(id), { recursive: true, force: true })
   }
 
+  private keepFailure(id: number, image: Uint8Array | null, video: string | null, first = false): void {
+    if (image || video) mkdirSync(join(this.dir, 'falhas'), { recursive: true })
+    if (image) writeFileSync(this.failureFile(id, first), image)
+    try {
+      if (video) copyFileSync(video, this.videoFile(id, first))
+    } catch {
+      // Sem o vídeo, o resultado continua valendo. Metade de um arquivo não serve.
+      rmSync(this.videoFile(id, first), { force: true })
+    }
+  }
+
   private clearFailure(id: number): void {
-    for (const file of [this.failureFile(id), this.videoFile(id)]) rmSync(file, { force: true })
+    for (const file of [false, true].flatMap((first) => [this.failureFile(id, first), this.videoFile(id, first)])) rmSync(file, { force: true })
     for (const { key } of this.pendingScreens(id)) this.clearScreen(id, key)
   }
 
@@ -540,31 +545,33 @@ export class Store {
     return join(this.screenDir(id), `${key}.${kind}`)
   }
 
-  /** Tela no momento da última falha, em JPEG. */
-  failureImage(id: number): Buffer | null {
-    const file = this.failureFile(id)
+  /** Tela no momento da última falha, em JPEG. Com `first`, a da primeira tentativa de uma execução que repetiu. */
+  failureImage(id: number, first = false): Buffer | null {
+    const file = this.failureFile(id, first)
     return existsSync(file) ? readFileSync(file) : null
   }
 
   /** A captura coberta em um relato também cobre a tela guardada no teste, quando ainda é a da mesma execução. */
   coverFailure({ test, capturedAt }: Evidence, name: string, paintOver: (jpeg: Buffer) => Uint8Array): void {
-    if (!test || name !== FAILURE_IMAGE || !existsSync(this.failureFile(test.id))) return
+    if (!test || ![FAILURE_IMAGE, FIRST_FAILURE_IMAGE].includes(name)) return
+    const file = this.failureFile(test.id, name === FIRST_FAILURE_IMAGE)
+    if (!existsSync(file)) return
     const run = this.db.prepare('SELECT last_run FROM tests WHERE id = ?').get(test.id) as { last_run: string | null } | undefined
-    if (run?.last_run && JSON.parse(run.last_run).startedAt === capturedAt) replaceFile(this.failureFile(test.id), paintOver(readFileSync(this.failureFile(test.id))))
+    if (run?.last_run && JSON.parse(run.last_run).startedAt === capturedAt) replaceFile(file, paintOver(readFileSync(file)))
   }
 
   /** Vídeo da última falha, em WebM. */
-  failureVideo(id: number): Buffer<ArrayBuffer> | null {
-    const file = this.videoFile(id)
+  failureVideo(id: number, first = false): Buffer<ArrayBuffer> | null {
+    const file = this.videoFile(id, first)
     return existsSync(file) ? readFileSync(file) : null
   }
 
-  private failureFile(id: number): string {
-    return join(this.dir, 'falhas', `${Number(id)}.jpg`)
+  private failureFile(id: number, first = false): string {
+    return join(this.dir, 'falhas', `${Number(id)}${first ? '-primeira' : ''}.jpg`)
   }
 
-  private videoFile(id: number): string {
-    return join(this.dir, 'falhas', `${Number(id)}.webm`)
+  private videoFile(id: number, first = false): string {
+    return join(this.dir, 'falhas', `${Number(id)}${first ? '-primeira' : ''}.webm`)
   }
 
   // ---- Métodos ----
@@ -714,8 +721,8 @@ export class Store {
       .all(HISTORY_SIZE) as { test: number; data: string }[]
     const history: Record<number, PastRun[]> = {}
     for (const { test, data } of rows) {
-      const { startedAt, durationMs, ok, message, browser, device, environment = '' } = JSON.parse(data) as Run & { browser: PastRun['browser'] }
-      ;(history[test] ??= []).push({ startedAt, durationMs, ok, message, browser, ...(device ? { device } : {}), environment })
+      const { startedAt, durationMs, ok, message, browser, device, environment = '', network, attempts } = JSON.parse(data) as Run & { browser: PastRun['browser'] }
+      ;(history[test] ??= []).push({ startedAt, durationMs, ok, message, browser, ...(device ? { device } : {}), environment, ...(network && { network }), ...(attempts && { attempts }) })
     }
     return history
   }

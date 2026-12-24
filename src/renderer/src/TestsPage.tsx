@@ -32,7 +32,7 @@ import { dataNames } from '../../shared/data'
 import { describeBatch, type BatchProgress, type BatchResult } from '../../shared/schedule'
 import { plain } from '../../shared/network'
 import { foldersOf, inFolder, tagsOf } from '../../shared/tags'
-import { isUnstable, type PastRun } from '../../shared/history'
+import { isUnstable, passedOnRetry, type PastRun } from '../../shared/history'
 import { matchesResult, RESULTS, resultOf, sortTests, type Result } from '../../shared/test-list'
 import { FolderForm } from './FolderForm'
 import { editTest, newTest, type Building } from './building'
@@ -105,13 +105,14 @@ const closedFolders = (): string[] => {
 }
 const GROUPING_KEY = 'testes-agrupar'
 type Grouping = 'pasta' | 'funcionalidade'
-export function testStatus({ lastRun }: TestCase, running: boolean): { label: string; tone: Tone } {
-  if (running) return { label: 'Executando', tone: 'andamento' }
+export function testStatus({ lastRun }: TestCase, running: TestProgress | undefined): { label: string; tone: Tone } {
+  if (running) return { label: running.attempt > 1 ? `Repetindo, tentativa ${running.attempt} de ${running.attempts}` : 'Executando', tone: 'andamento' }
   if (!lastRun) return { label: 'Não executado', tone: 'neutro' }
+  if (passedOnRetry(lastRun)) return { label: `Passou na ${lastRun.attempts}ª`, tone: 'aviso' }
   return lastRun.ok ? { label: 'Passou', tone: 'ok' } : { label: 'Falhou', tone: 'erro' }
 }
 /** Um teste que não pôde rodar pede atenção, mas não é uma falha do sistema testado. */
-const batchTone = ({ failed, skipped, blocked }: BatchResult): Tone => (failed.length ? 'erro' : skipped || blocked ? 'aviso' : 'ok')
+const batchTone = ({ failed, skipped, blocked, retriedIds }: BatchResult): Tone => (failed.length ? 'erro' : skipped || blocked || retriedIds ? 'aviso' : 'ok')
 const TONE: Record<Result, Tone> = { falhou: 'erro', instavel: 'aviso', 'nao-executado': 'neutro', passou: 'ok' }
 export function TestsPage({
   selected,
@@ -154,8 +155,8 @@ export function TestsPage({
   const [search, setSearch] = useState('')
   const [result, setResult] = useState<Result | ''>('')
   const [tag, setTag] = useState('')
-  /** Só estes testes, os que falharam na execução em grupo. */
-  const [only, setOnly] = useState<number[] | null>(null)
+  /** Só estes testes, os que falharam ou repetiram na execução em grupo. */
+  const [only, setOnly] = useState<{ ids: number[]; label: string } | null>(null)
   /** O que a barra de seleção está pedindo. */
   const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
   const [newTags, setNewTags] = useState('')
@@ -201,7 +202,7 @@ export function TestsPage({
       ),
   )
   const listed = sortTests(
-    matching.filter((item) => (!only || only.includes(item.id)) && (!result || matchesResult(item, past(item.id), result))),
+    matching.filter((item) => (!only || only.ids.includes(item.id)) && (!result || matchesResult(item, past(item.id), result))),
     history,
   )
   const folders = foldersOf(all)
@@ -240,6 +241,7 @@ export function TestsPage({
     selectAll: elsewhere ? () => {} : markAll,
   })
   if (!tests) return <Skeleton />
+  const repeating = progress.filter(({ attempt }) => attempt > 1).length
   const testing = progress.length > 0 || batch !== null
   const run = (items: TestCase[]) => {
     if (settings.testBrowser === 'embutido' && settings.testWatch && !items.every(isApp)) watch()
@@ -503,6 +505,7 @@ export function TestsPage({
               {batch.done} de {batch.total} concluídos
             </span>
             {batch.failed > 0 && <span className="error-text">{batch.failed === 1 ? '1 falhou' : `${batch.failed} falharam`}</span>}
+            {repeating > 0 && <span>{repeating} repetindo</span>}
             <progress aria-label="Andamento da execução em grupo" max={batch.total} value={batch.done} />
             <button onClick={() => void sentinel.stopTests()}>
               <Square size={13} aria-hidden /> Interromper todos
@@ -517,10 +520,20 @@ export function TestsPage({
               <button
                 onClick={() => {
                   showAll()
-                  setOnly(groupResult.failedIds ?? [])
+                  setOnly({ ids: groupResult.failedIds ?? [], label: 'Falhas da última execução em grupo' })
                 }}
               >
                 Ver o que falhou
+              </button>
+            )}
+            {groupResult.retriedIds && (
+              <button
+                onClick={() => {
+                  showAll()
+                  setOnly({ ids: groupResult.retriedIds ?? [], label: 'Passaram na repetição' })
+                }}
+              >
+                Ver o que repetiu
               </button>
             )}
             <button className="icon" aria-label="Fechar o resultado" title="Fechar" onClick={() => setGroupResult(null)}>
@@ -617,7 +630,7 @@ export function TestsPage({
           <>
             {only && (
               <button className="run-filter" aria-label="Mostrar todos os testes" onClick={() => setOnly(null)}>
-                <span>Falhas da última execução em grupo</span> <X size={13} aria-hidden />
+                <span>{only.label}</span> <X size={13} aria-hidden />
               </button>
             )}
             <Chips
@@ -722,7 +735,7 @@ export function TestsPage({
                   </li>
                 ),
                 ...(isClosed(name) ? [] : items).map((item) => {
-                  const running = progress.some(({ testId }) => testId === item.id)
+                  const running = progress.find(({ testId }) => testId === item.id)
                   const state = resultOf(item, past(item.id))
                   const found = bugsOf(item.id).length
                   const foundText = found === 1 ? '1 bug' : `${found} bugs`
@@ -756,11 +769,17 @@ export function TestsPage({
                         </div>
                         <small className="wide extra">{item.feature}</small>
                         <Badge tone={running ? 'andamento' : TONE[state]}>
-                          {running
-                            ? 'Executando'
-                            : item.lastRun && isUnstable(past(item.id))
-                              ? `${item.lastRun.ok ? 'Passou' : 'Falhou'}, instável`
-                              : RESULTS[state]}
+                          {running ? (
+                            running.attempt > 1 ? `Tentativa ${running.attempt} de ${running.attempts}` : 'Executando'
+                          ) : item.lastRun && passedOnRetry(item.lastRun) ? (
+                            <>
+                              Passou na {item.lastRun.attempts}ª<span className="sr-only"> tentativa</span>
+                            </>
+                          ) : item.lastRun && isUnstable(past(item.id)) ? (
+                            `${item.lastRun.ok ? 'Passou' : 'Falhou'}, instável`
+                          ) : (
+                            RESULTS[state]
+                          )}
                         </Badge>
                         <Spark past={past(item.id)} />
                         <small className="wide extra">{found > 0 && <b className="new">{foundText}</b>}</small>
@@ -795,7 +814,7 @@ export function TestsPage({
             reload={load}
             bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
             reporting={draft !== null}
-            report={() => sentinel.reportTest(test.id).then(setDraft).catch(fail)}
+            report={(first) => sentinel.reportTest(test.id, first).then(setDraft).catch(fail)}
             reportProblem={(index) => void sentinel.reportProblem(test.id, index).then(setDraft).catch(fail)}
             openBug={openBug}
             replace={(next) => setTests(tests.map((item) => (item.id === next.id ? next : item)))}
@@ -834,8 +853,8 @@ export function TestsPage({
 function Spark({ past }: { past: PastRun[] }) {
   return (
     <i className="spark" title={past.length ? `Últimas ${past.length} execuções` : undefined} aria-hidden>
-      {past.toReversed().map(({ startedAt, ok }) => (
-        <b key={startedAt} className={ok ? 'ok' : 'erro'} />
+      {past.toReversed().map((run) => (
+        <b key={run.startedAt} className={passedOnRetry(run) ? 'aviso' : run.ok ? 'ok' : 'erro'} />
       ))}
     </i>
   )

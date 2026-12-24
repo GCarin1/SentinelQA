@@ -1,4 +1,4 @@
-import { DEFAULT_PREFERENCES, type Preferences } from './preferences'
+import { DEFAULT_PREFERENCES, type NetworkCondition, type Preferences } from './preferences'
 import { DEFAULT_THEME, type OwnTheme } from './themes'
 import type { AppCheck } from './app-accessibility'
 import { NO_SPEND_LIMITS, type Price, type SpendChoice, type SpendGauge, type SpendingView, type SpendKind, type SpendLimits } from './spending'
@@ -143,6 +143,8 @@ export interface Evidence {
   element: ElementInfo | null
   request: NetworkDetail | null
   consoleErrors: string[]
+  /** Rede simulada no momento do relato. Ausente é a internet normal. */
+  network?: NetworkCondition
   /** Chamadas que o clique no elemento acionou, quando a pessoa pediu a captura. */
   apis?: NetworkDetail[]
   /** Só em relatos criados a partir de um teste. */
@@ -489,6 +491,9 @@ export interface TestProgress {
   steps: number
   /** Linha de exemplo em execução. */
   example: number
+  /** Vez em andamento, contada de 1, e quantas são no máximo. */
+  attempt: number
+  attempts: number
 }
 
 /** Registro para a observabilidade. */
@@ -515,6 +520,10 @@ export interface Run {
   /** Só em execuções de teste. */
   testId?: number
   environment?: string
+  /** Rede simulada. Ausente é a internet normal. */
+  network?: NetworkCondition
+  /** Quantas vezes o teste rodou até este resultado. Ausente é uma. */
+  attempts?: number
   actions: { text: string; ok: boolean }[]
 }
 
@@ -618,6 +627,8 @@ export interface Api {
   testFromRequest(id: number): Promise<TestCase>
   /** Troca as respostas simuladas na aba Navegador. */
   setSimulations(rules: Simulation[]): Promise<void>
+  /** Troca a rede do navegador embutido até a pessoa voltar ao normal ou fechar o aplicativo. */
+  setNetworkCondition(condition: NetworkCondition): Promise<void>
   checkAccessibility(): Promise<AccessibilityIssue[]>
   /** Destaca na página um elemento apontado pela verificação. */
   highlight(selector: string): Promise<void>
@@ -761,16 +772,16 @@ export interface Api {
   listTests(): Promise<TestCase[]>
   /** Últimas execuções por número do teste, da mais nova para a mais antiga. */
   testHistory(): Promise<Record<number, PastRun[]>>
-  /** Tela no momento da última falha, em data URL, ou null. */
-  failureImage(id: number): Promise<string | null>
+  /** Tela no momento da última falha, em data URL, ou null. Com `first`, a da primeira tentativa de uma execução que repetiu. */
+  failureImage(id: number, first?: boolean): Promise<string | null>
   /** Vídeo da última falha, em WebM, ou null. */
-  failureVideo(id: number): Promise<Uint8Array<ArrayBuffer> | null>
-  saveVideo(id: number): Promise<string | null>
+  failureVideo(id: number, first?: boolean): Promise<Uint8Array<ArrayBuffer> | null>
+  saveVideo(id: number, first?: boolean): Promise<string | null>
   /** O gravador de vídeo do Playwright já foi baixado. */
   hasVideoRecorder(): Promise<boolean>
   downloadVideoRecorder(): Promise<void>
   /** Prepara o relato da última falha. Nada é salvo até `saveBug`. */
-  reportTest(id: number): Promise<Draft>
+  reportTest(id: number, first?: boolean): Promise<Draft>
   /** Relato de um problema da última execução, pela posição dele no resultado. */
   /** Análise da página aberta, só com o que ela já recebeu. */
   checkSecurity(): Promise<SecurityReport>
@@ -981,6 +992,8 @@ export interface Events {
   console: ConsoleEntry[]
   /** Respostas simuladas na aba Navegador. */
   simulations: Simulation[]
+  /** Rede simulada no navegador embutido. */
+  networkCondition: NetworkCondition
   draft: Draft
   agents: AgentState[]
   /** Imagem atual do navegador de um agente. */

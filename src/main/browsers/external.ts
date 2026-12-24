@@ -7,16 +7,19 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page, type Request, type Route, type Video } from 'playwright-core'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Frame, type Page, type Request, type Route, type Video } from 'playwright-core'
 import type { OpenWork } from './open'
 import { BROWSER_LABEL, OPEN_BASE, type BrowserId, type BrowserInfo, type OpenBrowserId } from '../../shared/browsers'
+import { NETWORK_SPEED, OFFLINE_NOTE } from '../../shared/condition'
+import type { NetworkCondition } from '../../shared/preferences'
 import { ruleFor, SIMULATED, simulatedHeaders, type Simulation } from '../../shared/simulate'
 import type { Draft, ElementInfo, NetworkDetail, Rect, Viewport } from '../../shared/types'
 import { nativeImage } from 'electron'
+import { PAGE_TIMEOUT } from '../driver'
 import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { elementImages, image } from './image'
 import type { Login } from './login'
-import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { wasInterrupted, hasFailed, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido' | OpenBrowserId>
 
@@ -93,6 +96,8 @@ export interface LaunchOptions {
   videoDir: string | null
   /** Pasta do perfil do SentinelQA, que guarda o login entre execuções, ou null para uma sessão que some no fim. */
   profileDir: string | null
+  /** Rede simulada. Vale para a janela inteira e some com ela. */
+  condition?: NetworkCondition
 }
 
 /** Extensões que a empresa instala podem fazer parte do login, e no Mac as Chaves do sistema protegem os cookies dele. O Playwright desligaria as duas. */
@@ -133,6 +138,8 @@ export class ExternalBrowser implements BrowserPort {
   private errors: string[] = []
   private nextId = 1
   private rules: Simulation[] = []
+  /** A página aberta já recebeu a condição de rede. */
+  private limited: Promise<void> = Promise.resolve()
   /** Chamadas à espera de uma demora simulada. A página pode mostrar o carregamento, e o teste segue. */
   private delayed = new Set<Request>()
   private userAgent = ''
@@ -151,6 +158,7 @@ export class ExternalBrowser implements BrowserPort {
     /** Abas deste trabalho, quando o navegador é o que a pessoa já tem aberto e atende outros ao mesmo tempo. */
     private own: Set<Page> | null = null,
     private work: OpenWork | null = null,
+    private condition: NetworkCondition = '',
   ) {}
 
   /** Trabalha em uma aba nova do navegador que a pessoa já tem aberto, com a sessão dela. */
@@ -167,7 +175,7 @@ export class ExternalBrowser implements BrowserPort {
     }
   }
 
-  static async launch({ id, viewport, visible, position, login, videoDir, profileDir }: LaunchOptions): Promise<ExternalBrowser> {
+  static async launch({ id, viewport, visible, position, login, videoDir, profileDir, condition = '' }: LaunchOptions): Promise<ExternalBrowser> {
     const executablePath = executableOf(id)
     if (!executablePath) throw new Error(`O ${BROWSER_LABEL[id]} não está disponível neste computador.`)
     const chromiumBased = id === 'chrome' || id === 'edge'
@@ -179,10 +187,11 @@ export class ExternalBrowser implements BrowserPort {
       chromiumSandbox: process.platform !== 'linux',
       args: chromiumBased && position ? [`--window-position=${Math.round(position.x)},${Math.round(position.y)}`] : [],
     }
+    const offline = condition === 'sem-conexao' ? { offline: true } : {}
     const recording = videoDir ? { recordVideo: { dir: videoDir, size: videoSize(viewport) } } : {}
     if (profileDir) {
-      const context = await chromium.launchPersistentContext(profileDir, { ...options, args: [...options.args, KEEP_SESSION], viewport, ...recording, ignoreDefaultArgs: PROFILE_KEEPS })
-      const self = new ExternalBrowser(null, context, viewport, () => Promise.reject(new Error('O perfil tem uma sessão só.')))
+      const context = await chromium.launchPersistentContext(profileDir, { ...options, args: [...options.args, KEEP_SESSION], viewport, ...recording, ...offline, ignoreDefaultArgs: PROFILE_KEEPS })
+      const self = new ExternalBrowser(null, context, viewport, () => Promise.reject(new Error('O perfil tem uma sessão só.')), null, null, condition)
       // A sessão é a da pessoa: um cenário novo não a apaga.
       self.reset = undefined
       context.on('close', () => self.onClosed?.())
@@ -201,6 +210,7 @@ export class ExternalBrowser implements BrowserPort {
         const context = await browser.newContext({
           viewport,
           ...recording,
+          ...offline,
           ...(kept ? { storageState: kept } : login ? { storageState: { cookies: [], origins: login.origins } } : {}),
         })
         if (kept) return context
@@ -208,7 +218,7 @@ export class ExternalBrowser implements BrowserPort {
         await Promise.all((login?.cookies ?? []).map((cookie) => context.addCookies([cookie]).catch(() => {})))
         return context
       }
-      const self = new ExternalBrowser(browser, await newContext(), viewport, newContext)
+      const self = new ExternalBrowser(browser, await newContext(), viewport, newContext, null, null, condition)
       browser.on('disconnected', () => self.onClosed?.())
       await self.start()
       self.userAgent = await self.page.evaluate<string>('navigator.userAgent')
@@ -224,13 +234,16 @@ export class ExternalBrowser implements BrowserPort {
     // Um link que abre outra aba leva a automação para ela, como faria uma pessoa.
     // No perfil, uma aba restaurada também é uma página nova, e só as que a página atual abre interessam.
     if (this.browser) context.on('page', (page) => this.context === context && this.attach(page))
-    await this.freshPage()
+    const page = await this.freshPage()
+    // O Firefox e o WebKit não avisam quando ignoram o pedido.
+    if (this.condition === 'sem-conexao' && (await page.evaluate<boolean>('navigator.onLine'))) throw new Error('Este navegador não aceitou a condição Sem conexão.')
   }
 
   /** Página em branco. No perfil, fecha as abas que voltaram da última vez, que se acumulariam. */
   private async freshPage(): Promise<Page> {
     const page = this.work?.page ?? (await this.context.newPage())
     this.attach(page)
+    await this.limited
     if (this.own) await page.setViewportSize(this.viewport)
     else if (!this.browser) await Promise.all(this.context.pages().map((other) => other !== page && other.close().catch(() => {})))
     return page
@@ -307,9 +320,24 @@ export class ExternalBrowser implements BrowserPort {
     return route.fulfill({ status: rule.status!, headers: simulatedHeaders(rule.body, request.headers()['origin']), body: rule.body ?? '' })
   }
 
+  /** Limita a velocidade da página, dos workers e dos quadros de outros sites. Cortar a rede é uma opção da própria sessão. */
+  private async limit(page: Page): Promise<void> {
+    if (!this.condition || this.condition === 'sem-conexao') return
+    const slow = async (target: Page | Frame) => {
+      const cdp = await this.context.newCDPSession(target)
+      await cdp.send('Network.enable')
+      await cdp.send('Network.emulateNetworkConditions', NETWORK_SPEED[this.condition])
+    }
+    // Só um quadro de outro site é um alvo à parte. Os do mesmo site já seguem a página.
+    page.on('framenavigated', (frame) => frame.parentFrame() && void slow(frame).catch(() => {}))
+    await slow(page)
+  }
+
   private attach(page: Page): void {
     if (this.page === page) return
     this.page = page
+    this.limited = this.limit(page)
+    this.limited.catch(() => {})
     if (this.own) {
       this.own.add(page)
       if (this.rules.length) void this.route(page).catch(() => {})
@@ -423,11 +451,12 @@ export class ExternalBrowser implements BrowserPort {
     return hostsOf(this.url, this.network)
   }
 
-  async open(url: string): Promise<void> {
+  async open(url: string, _signal?: AbortSignal, patience = PAGE_TIMEOUT): Promise<void> {
     try {
-      await this.page.goto(normalizeUrl(url), { waitUntil: 'load', timeout: 30_000 })
+      await this.page.goto(normalizeUrl(url), { waitUntil: 'load', timeout: patience })
     } catch (error) {
-      throw new Error(`A página não abriu (${(error as Error).message.split('\n')[0]}).`)
+      if ((error as Error).name === 'TimeoutError') throw new Error(`A página não abriu em ${patience / 1000} segundos.`)
+      throw new Error(`A página não abriu (${(error as Error).message.split('\n')[0]}).${this.condition === 'sem-conexao' ? ` ${OFFLINE_NOTE}` : ''}`)
     }
   }
 
@@ -447,16 +476,18 @@ export class ExternalBrowser implements BrowserPort {
     return this.page.keyboard.press(key)
   }
 
-  async fetch(request: ApiRequest, signal: AbortSignal) {
+  async fetch(request: ApiRequest, signal: AbortSignal, patience = PAGE_TIMEOUT) {
     const { url, method, body } = request
-    const response = await this.context.request.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
-      method,
-      signal,
-      timeout: 30_000,
-      headers: headersOf(request),
-      ...(body ? { data: body } : {}),
+    return inCondition(this.condition, signal, patience, async () => {
+      const response = await this.context.request.fetch(normalizeUrl(new URL(url, this.url || undefined).href), {
+        method,
+        signal,
+        timeout: patience,
+        headers: headersOf(request),
+        ...(body ? { data: body } : {}),
+      })
+      return { status: response.status(), body: (await response.text()).slice(0, MAX_RESPONSE) }
     })
-    return { status: response.status(), body: (await response.text()).slice(0, MAX_RESPONSE) }
   }
 
   detail(requestId: number): NetworkDetail | null {

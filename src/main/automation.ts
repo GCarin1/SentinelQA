@@ -11,7 +11,10 @@ import { addCovers, matchRules } from '../shared/coverage'
 import type { Lesson, LessonText } from '../shared/lessons'
 import { type DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
-import { inEnvironment } from '../shared/environments'
+import { inEnvironment, waitsIn } from '../shared/environments'
+import { networkIn } from '../shared/condition'
+import { passedOnRetry } from '../shared/history'
+import { MAX_RETRIES, type NetworkCondition } from '../shared/preferences'
 import { callMethod, checkMethodName, createMethod, editedMethod, equivalent, expandSteps, expandStep, isAppTest, openMethods, reuseMethods, sameStep, type Method } from '../shared/methods'
 import { parseFolder, parseTags } from '../shared/tags'
 import { pathItem, hasPassword, openedHost, pickPath, relatedPaths, samePathSoFar, savedPassword, savedPaths, type SavedPath } from '../shared/reuse'
@@ -19,7 +22,7 @@ import { SiteScreens } from './site-screens'
 import type { TestForm } from '../shared/types'
 import { withoutDocuments } from '../shared/documents'
 import { startsClean } from '../shared/session'
-import { findsProblems, appOf, describeStep, gherkinLines, isAppStep, worksInApp, isCheck, type LeafStep, type Step, type Target as StepTarget, type TestCase } from '../shared/steps'
+import { findsProblems, appOf, describeStep, gherkinLines, isAppStep, worksInApp, isCheck, type LeafStep, type FailurePoint, type Step, type Target as StepTarget, type TestCase, type TestRun } from '../shared/steps'
 import { isPackage } from '../shared/android'
 import { AppDriver } from './android/driver'
 import type { AppShot } from './android/report'
@@ -31,7 +34,7 @@ import { percentText } from '../shared/visual'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
-import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, type DebugResult, Events, Rect, Repair, Run, Viewport } from '../shared/types'
+import { AGENT_TURNS, type AiChoice, type AgentEntry, AgentOptions, AgentState, BugText, type DebugResult, Events, Rect, Repair, Run, type Settings, Viewport } from '../shared/types'
 import { spentOn, type Answer, type Connector } from './agents/connectors'
 import { aboutLogin, asksPassword, asksTeam, finish, focusText, isLogin, isLogout, Progress, screenOf, SCREENS, signatureOf, STOP_AFTER, testsLogin, usesPassword, type Entry, type Planned } from './agents/focus'
 import { defectPlace, buildAgentPrompt, buildRepairPrompt, describeFailures, describePage, parseTurn, toStep, type PromptInput, type AgentScenario, type AgentTurn, type MethodProposal, type TeamPart } from './agents/protocol'
@@ -41,7 +44,7 @@ import { ExternalBrowser, hasVideoRecorder, listBrowsers } from './browsers/exte
 import type { ProfileFolders } from './browsers/profiles'
 import type { BrowserPort } from './browsers/port'
 import { compareShots } from './browsers/image'
-import { Cancelled, Driver, type StepRunner, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
+import { Cancelled, Driver, NeedsPerson, type StepRunner, type Waits, type PageElement, type PageSnapshot, type ScreenStep } from './driver'
 import { Spending } from './spending'
 import { checkSpendLimits, isOver, pauseText, stoppedText, usd, type SpendChoice, type SpendGauge, type SpendKind } from '../shared/spending'
 import type { PendingScreen, Store } from './store'
@@ -55,6 +58,12 @@ const PREVIEW_EVERY = 1_500
 const WORK_NAME: Record<AgentOptions['mode'], string> = { teste: 'Criação de testes', explorar: 'Exploração', tarefa: 'Tarefa' }
 
 type Emit = <K extends 'agents' | 'preview' | 'testProgress' | 'batch' | 'debug'>(event: K, payload: Events[K]) => void
+/** Quanto o motor espera em um teste, em ms, com o que o ambiente troca. */
+const waitsOf = (settings: Settings): Waits => {
+  const { stepWait, pageWait } = waitsIn(settings)
+  return { step: stepWait * 1000, page: pageWait * 1000 }
+}
+
 type AskModel = { connector: Connector; model: string }
 type Position = Pick<Rect, 'x' | 'y'>
 
@@ -73,6 +82,19 @@ interface Target {
   app?: AgentOptions['app']
   /** Pasta para o vídeo, quando a execução é gravada. */
   videoDir?: string
+  /** Rede simulada na execução de um teste. */
+  network?: NetworkCondition
+}
+
+/** O que uma tentativa de executar o teste deixou. */
+interface Attempt {
+  failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null; shot?: AppShot }[]
+  screens: PendingScreen[]
+  found: Problem[][]
+  checked: Map<number, { kind: ProblemKind; url: string; base?: string }>
+  video: string | null
+  /** Repetir daria no mesmo: falta aprovar uma tela ou informar um valor. */
+  final: boolean
 }
 
 /** Teste com os métodos abertos. `from` diz de que passo do teste salvo veio cada um. */
@@ -148,7 +170,7 @@ class NotReady extends Error {}
 export class Automation {
   private sessions: Session[] = []
   private shooting = new Set<number>()
-  private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; slot: number }>()
+  private tests = new Map<number, { controller: AbortController; name: string; step: number; steps: number; example: number; attempt: number; attempts: number; slot: number }>()
   private embeddedBusy = false
   private batch: { queues: number[][]; running: Set<number>; progress: BatchProgress } | null = null
   private nextId = 1
@@ -218,14 +240,14 @@ export class Automation {
 
   /** Abre o navegador escolhido, entrega ao trabalho e fecha no fim. */
   private async withBrowser<T>(
-    { browser, viewport, visible, position, login, profile, clean, videoDir }: Target,
+    { browser, viewport, visible, position, login, profile, clean, videoDir, network = '' }: Target,
     controller: AbortController,
     work: (port: BrowserPort) => Promise<T>,
   ): Promise<T> {
     if (browser === 'embutido') {
       const release = this.holdEmbedded()
       try {
-        return await this.embedded.automate(viewport, () => (clean ? this.embedded.withCleanSession(() => work(this.embedded)) : work(this.embedded)))
+        return await this.embedded.automate(viewport, () => (clean ? this.embedded.withCleanSession(() => work(this.embedded)) : work(this.embedded)), network)
       } finally {
         release()
       }
@@ -240,7 +262,7 @@ export class Automation {
     if (profile && !clean && profiles && keepsProfile(browser)) {
       const release = profiles.hold(browser)
       try {
-        const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: null, videoDir: videoDir ?? null, profileDir: profiles.dir(browser) }).catch((error: Error) => {
+        const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: null, videoDir: videoDir ?? null, profileDir: profiles.dir(browser), condition: network }).catch((error: Error) => {
           throw new Error(`O perfil do SentinelQA no ${BROWSER_LABEL[browser]} não abriu. Feche as janelas dele e tente de novo. Se continuar, a empresa pode bloquear a automação do navegador. Motivo: ${error.message.split('\n')[0]}`)
         })
         return await this.drive(external, controller, work)
@@ -249,7 +271,7 @@ export class Automation {
       }
     }
     const session = login && !clean ? await this.embedded.login() : null
-    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null, profileDir: null })
+    const external = await ExternalBrowser.launch({ id: browser, viewport, visible, position, login: session, videoDir: videoDir ?? null, profileDir: null, condition: network })
     return this.drive(external, controller, work)
   }
 
@@ -317,7 +339,7 @@ export class Automation {
     const controller = new AbortController()
     const taken = [...this.tests.values()].map((item) => item.slot)
     const slot = [...taken, 0].map((_, index) => index).find((index) => !taken.includes(index))!
-    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, slot })
+    this.tests.set(id, { controller, name: saved.name, step: 0, steps: saved.steps.length, example: 0, attempt: 1, attempts: 1, slot })
     this.emitProgress()
     try {
       const viewport = test.viewport ?? this.embedded.viewport
@@ -329,7 +351,7 @@ export class Automation {
   }
 
   private emitProgress(): void {
-    this.emit('testProgress', [...this.tests].map(([testId, { name, step, steps, example }]) => ({ testId, name, step, steps, example })))
+    this.emit('testProgress', [...this.tests].map(([testId, { name, step, steps, example, attempt, attempts }]) => ({ testId, name, step, steps, example, attempt, attempts })))
   }
 
   stopTest(id: number): void {
@@ -375,8 +397,10 @@ export class Automation {
         running.add(id)
         try {
           const { name, lastRun } = await this.runTest(id)
-          if (lastRun?.ok) result.passed++
-          else {
+          if (lastRun?.ok) {
+            result.passed++
+            if (passedOnRetry(lastRun)) (result.retriedIds ??= []).push(id)
+          } else {
             result.failed.push(name)
             failedIds.push(id)
           }
@@ -499,6 +523,8 @@ export class Automation {
       const called = step.action === 'usar' ? callMethod(methods, step.method, step.values) : checkLeaf(step, 0)
       const open = inEnvironment(expandSteps(this.screens.relink([called]), methods).steps, environments, environment)
       const rounds = resolveSteps({ steps: open, examples }, environments, environment, data)
+      // Lidas a cada passo: a pessoa pode aumentar a espera sem recomeçar a depuração.
+      runner.waits = waitsOf(settings)
       const { failedStep, message } = await runner.runAll(rounds[row] ?? rounds[0]!, AbortSignal.any([turn.signal, debug.controller.signal]))
       if (failedStep === null) return result(true, step.action === 'ver-tela' ? 'A imagem só é comparada quando o teste é executado.' : null)
       return result(false, step.action === 'usar' ? `No passo ${failedStep + 1} do fluxo, ${describeStep(open[failedStep]!)}: ${message}` : message)
@@ -539,74 +565,118 @@ export class Automation {
       const settings = this.store.settings()
       const { environment, testWatch } = settings
       const watching = testWatch && target.browser === 'embutido'
-      const started = Date.now()
-      let video: string | null = null
-      const screens: PendingScreen[] = []
-      const found: Problem[][] = []
-      const checked = new Map<number, { kind: ProblemKind; url: string; base?: string }>()
+      const waits = waitsOf(settings)
       const app = this.isApp(id)
+      const network = app ? '' : networkIn(target.browser, settings.network)
+      const limit = 1 + Math.min(MAX_RETRIES, Math.max(0, Math.round(settings.retries) || 0))
+      const started = Date.now()
       let device: string | undefined
-      const failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null; shot?: AppShot }[] = []
       const onStep = async (example: number, step: number) => {
         Object.assign(this.tests.get(id)!, { step: test.from[step]!.step, example })
         this.emitProgress()
       }
-      const runInApp = () =>
-        this.withPhone('teste', controller, async (android) => {
-          device = android.deviceName
-          for (const [example, steps] of rounds.entries()) {
-            // Cada linha começa com o aplicativo aberto do início.
-            const driver = new AppDriver(android.phone, this.store.settings().appClear)
-            const { failedStep, message } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
-            if (controller.signal.aborted) throw controller.signal.reason
-            if (failedStep !== null) {
-              failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', ...(await android.failure(appOf(steps)!, (Date.now() - started) / 1000)) })
+      const attempt = async (): Promise<Attempt> => {
+        const began = Date.now()
+        const out: Attempt = { failures: [], screens: [], found: [], checked: new Map(), video: null, final: false }
+        const { failures } = out
+        const runInApp = () =>
+          this.withPhone('teste', controller, async (android) => {
+            device = android.deviceName
+            for (const [example, steps] of rounds.entries()) {
+              // Cada linha começa com o aplicativo aberto do início.
+              const driver = new AppDriver(android.phone, this.store.settings().appClear)
+              driver.waits = waits
+              const { failedStep, message, needsPerson } = await driver.runAll(steps, controller.signal, (step) => onStep(example, step))
+              if (controller.signal.aborted) throw controller.signal.reason
+              if (failedStep !== null) {
+                out.final ||= needsPerson === true
+                failures.push({ example, failedStep, message: message ?? 'Falhou.', url: '', ...(await android.failure(appOf(steps)!, (Date.now() - began) / 1000)) })
+              }
             }
-          }
-        })
-      if (app) await runInApp()
-      else for (const [example, steps] of rounds.entries()) {
-        // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
-        let at = 0
-        const film = await this.withBrowser({ ...target, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
-          const { failedStep, message } = await new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, screens), (problems, page) => {
-            found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
-            checked.set(at, page)
-          }).runAll(steps, controller.signal, async (step) => {
-            at = step
-            await onStep(example, step)
-            if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
           })
-          if (failedStep === null || controller.signal.aborted) return null
-          // Sem a imagem, o resultado continua valendo.
-          failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null) })
-          return port instanceof ExternalBrowser ? port.video : null
-        })
-        // O arquivo só fica completo depois que o navegador fecha.
-        video ??= (await film?.path().catch(() => null)) ?? null
-        if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
+        if (app) await runInApp()
+        else for (const [example, steps] of rounds.entries()) {
+          // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
+          let at = 0
+          const film = await this.withBrowser({ ...target, network, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
+            const driver = new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, out.screens), (problems, page) => {
+              out.found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
+              out.checked.set(at, page)
+            })
+            driver.waits = waits
+            const { failedStep, message, needsPerson } = await driver.runAll(steps, controller.signal, async (step) => {
+              at = step
+              await onStep(example, step)
+              if (watching && step > 0) await new Promise((resolve) => setTimeout(resolve, WATCH_PAUSE))
+            })
+            if (failedStep === null || controller.signal.aborted) return null
+            out.final ||= needsPerson === true
+            // Sem a imagem, o resultado continua valendo.
+            failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null) })
+            return port instanceof ExternalBrowser ? port.video : null
+          })
+          // O arquivo só fica completo depois que o navegador fecha.
+          out.video ??= (await film?.path().catch(() => null)) ?? null
+          if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
+        }
+        return out
       }
-      const first = failures[0]
-      const failedStep = first?.failedStep ?? null
+
+      let result = await attempt()
+      const firstTry = result
+      let attempts = 1
+      while (result.failures.length && !result.final && attempts < limit) {
+        // Interromper vale também no intervalo entre uma tentativa e outra.
+        if (controller.signal.aborted) throw new Error(abortMessage(controller.signal))
+        Object.assign(this.tests.get(id)!, { step: 0, example: 0, attempt: attempts + 1, attempts: limit })
+        this.emitProgress()
+        try {
+          result = await attempt()
+        } catch (error) {
+          // O celular saiu do cabo ou o navegador não abriu de novo: vale a falha que já foi vista.
+          if (controller.signal.aborted && !(controller.signal.reason instanceof PhoneUnavailable)) throw error
+          break
+        }
+        attempts++
+      }
+
       const data = dataIn(settings, environment)
-      const origin = failedStep === null ? null : test.from[failedStep]!
-      const called = origin && test.saved.steps[origin.step]!
-      // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
-      const inside = called?.action === 'usar' ? `No passo ${origin!.part! + 1} do fluxo "${called.method}", ${describeStep(test.steps[failedStep!]!)}: ` : ''
-      const detail = first && redact(inside + first.message, test, data)
-      const message = !first ? null : test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail!
-      const shot = first?.shot
-      const run = {
+      /** Onde e por que a tentativa parou, em posições do teste salvo e sem senhas. */
+      const pointOf = ({ failures }: Attempt): FailurePoint | null => {
+        const [first] = failures
+        if (!first) return null
+        const origin = test.from[first.failedStep]!
+        const called = test.saved.steps[origin.step]!
+        const step = test.steps[first.failedStep]!
+        // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
+        const inside = called.action === 'usar' ? `No passo ${origin.part! + 1} do fluxo "${called.method}", ${describeStep(step)}: ` : ''
+        const detail = redact(inside + first.message, test, data)
+        const { shot } = first
+        return {
+          failedStep: origin.step,
+          ...(origin.part === undefined ? {} : { failedPart: origin.part }),
+          message: test.examples ? `${failures.length} de ${rounds.length} exemplos falharam. Exemplo ${first.example + 1}: ${detail}` : detail,
+          ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
+          ...(shot && { failedApp: { package: shot.app.package, version: shot.app.version, activity: shot.app.activity, notice: shot.app.notice, viewport: shot.viewport, crash: shot.app.crash && redact(shot.app.crash, test, data) } }),
+          ...(app ? {} : { failedPage: { url: redact(step.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } }),
+        }
+      }
+      const { failures, screens, found, checked, video } = result
+      const failedStep = failures[0]?.failedStep ?? null
+      const point = pointOf(result)
+      const firstFailure = attempts > 1 ? pointOf(firstTry) : null
+      const tried = { ...(network && { network }), ...(attempts > 1 && { attempts }) }
+      const run: TestRun = {
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
-        ok: failedStep === null,
-        failedStep: origin?.step ?? null,
-        ...(origin?.part === undefined ? {} : { failedPart: origin.part }),
-        message,
+        ok: !point,
+        failedStep: null,
+        message: null,
         browser: app ? null : target.browser,
         ...(device ? { device } : {}),
         environment,
-        ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
+        ...tried,
+        ...(test.examples ? { failedExamples: [] } : {}),
         ...(checked.size
           ? {
               problems: mergeProblems(found).map((problem) => ({
@@ -617,8 +687,8 @@ export class Automation {
               checked: [...checked].map(([step, { url, ...rest }]) => ({ ...rest, ...test.from[step]!, url: redact(url.replace(/[?#].*$/s, ''), test, data) })),
             }
           : {}),
-        ...(shot && { failedApp: { package: shot.app.package, version: shot.app.version, activity: shot.app.activity, notice: shot.app.notice, viewport: shot.viewport, crash: shot.app.crash && redact(shot.app.crash, test, data) } }),
-        ...(first && !app ? { failedPage: { url: redact(test.steps[failedStep!]!.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } } : {}),
+        ...point,
+        ...(firstFailure && { firstFailure }),
       }
       this.store.addRun({
         kind: 'teste',
@@ -626,19 +696,20 @@ export class Automation {
         startedAt: run.startedAt,
         durationMs: run.durationMs,
         ok: run.ok,
-        message,
+        message: run.message,
         connector: null,
         model: null,
         costUsd: null,
-        browser: run.browser,
+        browser: run.browser ?? null,
         ...(device ? { device } : {}),
         testId: id,
         environment,
+        ...tried,
         actions: test.steps
           .slice(0, failedStep === null ? undefined : failedStep + 1)
           .map((step, index) => ({ text: redact(describeStep(step), test, data), ok: index !== failedStep })),
       })
-      const updated = this.store.updateTest(id, { lastRun: run }, first?.image, video)
+      const updated = this.store.updateTest(id, { lastRun: run }, failures[0]?.image, video, firstFailure && { image: firstTry.failures[0]!.image, video: firstTry.video })
       for (const screen of screens) this.store.saveScreen(id, screen)
       return updated
     })
@@ -653,7 +724,7 @@ export class Automation {
       let current = await shoot()
       if (!approved) {
         pending.push({ key, label, current, difference: null })
-        throw new Error(`A tela "${name}" ainda não tem uma imagem aprovada neste navegador e tamanho. Confira a imagem do teste e aprove.`)
+        throw new NeedsPerson(`A tela "${name}" ainda não tem uma imagem aprovada neste navegador e tamanho. Confira a imagem do teste e aprove.`)
       }
       let result = compareShots(approved, current)
       // Uma imagem ou fonte que chega depois não é uma mudança.
@@ -728,6 +799,7 @@ export class Automation {
       const { failedStep, page } = await this.withBrowser(target, controller, async (port) => {
         // Aqui só interessa chegar ao elemento que falhou.
         const driver = new Driver(port, async () => {})
+        driver.waits = waitsOf(this.store.settings())
         const result = await driver.runAll(steps, signal)
         if (signal.aborted) throw new Error(abortMessage(signal))
         return { ...result, page: await driver.snapshot() }
@@ -1762,7 +1834,7 @@ export class Automation {
       this.store.addMethod(method)
       for (const test of this.store.tests()) {
         // O resultado de um teste em execução ou que falhou aponta para os passos como estão agora.
-        if (this.tests.has(test.id) || (test.lastRun && !test.lastRun.ok)) continue
+        if (this.tests.has(test.id) || (test.lastRun && (!test.lastRun.ok || test.lastRun.firstFailure))) continue
         const next = reuseMethods(test.steps, [...methods, method])
         if (next.length === test.steps.length) continue
         this.store.rewriteSteps({ ...test, steps: next })

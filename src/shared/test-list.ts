@@ -1,4 +1,4 @@
-import { isUnstable, type PastRun } from './history'
+import { isUnstable, passedOnRetry, type PastRun } from './history'
 import type { TestCase } from './steps'
 
 export const RESULTS = { falhou: 'Falhou', instavel: 'Instável', 'nao-executado': 'Não executado', passou: 'Passou' } as const
@@ -8,12 +8,12 @@ export type Result = keyof typeof RESULTS
 export function resultOf({ lastRun }: Pick<TestCase, 'lastRun'>, past: PastRun[]): Result {
   if (!lastRun) return 'nao-executado'
   if (!lastRun.ok) return 'falhou'
-  return isUnstable(past) ? 'instavel' : 'passou'
+  return passedOnRetry(lastRun) || isUnstable(past) ? 'instavel' : 'passou'
 }
 
 /** Um teste que falhou e também oscila entra nos dois filtros. */
 export const matchesResult = (test: Pick<TestCase, 'lastRun'>, past: PastRun[], result: Result): boolean =>
-  resultOf(test, past) === result || (result === 'instavel' && test.lastRun !== null && isUnstable(past))
+  resultOf(test, past) === result || (result === 'instavel' && test.lastRun !== null && (passedOnRetry(test.lastRun) || isUnstable(past)))
 
 const ORDER = Object.keys(RESULTS)
 

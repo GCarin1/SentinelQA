@@ -1362,3 +1362,17 @@ td.tag-name button { padding: 0; min-height: 0; font-weight: 600; color: var(--t
   .themes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .themes .theme-sample { height: 52px; }
 }
+/* Espera, repetição e condição da rede */
+.spark b.aviso { background: var(--warning); opacity: 1; }
+.attempts { margin-bottom: 14px; }
+.attempts > div { flex: 1; }
+.attempts p { overflow-wrap: anywhere; }
+.attempts figure { display: grid; justify-items: start; gap: 6px; margin: 6px 0 0; }
+.attempts video { display: block; max-width: 100%; max-height: 420px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.logs > header > select { flex: none; width: 148px; }
+.simulations .condition { color: var(--text); }
+.network-notes { display: grid; gap: 4px; }
+.network-notes:empty { display: none; }
+.run-summary .run-network { display: none; color: var(--warning); }
+/* Sem lugar para o resumo, a rede alterada continua à vista: ela muda o resultado de todos os testes. */
+@media (max-width: 1320px) { .run-summary .run-network { display: inline; } }

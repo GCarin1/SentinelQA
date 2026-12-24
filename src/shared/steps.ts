@@ -6,6 +6,7 @@ import { secretHeader, type Examples } from './data'
 import { locatorCode } from './locators'
 import type { Method } from './methods'
 import { LIMIT, reaches, PROBLEM_LEVELS, SECURITY_LIMIT, type Accepted, type Problem, type ProblemKind, type ProblemLevel } from './problems'
+import type { NetworkCondition } from './preferences'
 import { TAGS_IMPORT, usesTags, type TagCheck } from './analytics'
 import { pathParts, type FieldCheck } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
@@ -149,6 +150,12 @@ export interface TestRun {
   device?: string
   /** Ausente ou vazio quando usou os endereços gravados. */
   environment?: string
+  /** Rede simulada na execução. Ausente é a internet normal. */
+  network?: NetworkCondition
+  /** Quantas vezes o teste rodou até este resultado. Ausente é uma. */
+  attempts?: number
+  /** Por que o teste precisou repetir. A tela e o vídeo dela ficam guardados à parte. */
+  firstFailure?: FailurePoint
   /** Índices das linhas de exemplo que falharam. */
   failedExamples?: number[]
   /** Página aberta no momento da falha. Ausente em execuções de versões anteriores. */
@@ -159,6 +166,21 @@ export interface TestRun {
   problems?: Problem[]
   /** Endereço em que cada verificação rodou, sem os parâmetros, pelo passo. */
   checked?: { kind: ProblemKind; step: number; part?: number; url: string; /** Dia da base de bibliotecas. */ base?: string }[]
+}
+
+/** Onde e por que uma tentativa parou. */
+export interface FailurePoint extends Pick<TestRun, 'failedPart' | 'failedExamples' | 'failedPage' | 'failedApp'> {
+  failedStep: number
+  message: string
+}
+
+/** A mensagem no meio de uma frase, sem a maiúscula do começo. */
+export const midSentence = (message: string): string => message.replace(/^\p{Lu}(?=\p{Ll}| )/u, (letter) => letter.toLowerCase())
+
+/** O resultado como se a execução tivesse parado na primeira falha. */
+export const runOfFirstFailure = (run: TestRun): TestRun | null => {
+  const { failedPart: _part, failedExamples: _examples, failedPage: _page, failedApp: _app, firstFailure, ...rest } = run
+  return firstFailure ? { ...rest, ...firstFailure, ok: false } : null
 }
 
 const quote = (text: string) => `"${text.replace(/\s+/g, ' ').replace(/"/g, "'")}"`

@@ -89,17 +89,20 @@ export function expandSteps(steps: Step[], methods: Method[]): { steps: LeafStep
 export function openMethods(test: TestCase, methods: Method[]): TestCase {
   const pieces = test.steps.map((step) => (step.action === 'usar' && findMethod(methods, step.method) ? expandStep(step, methods) : [step]))
   const { lastRun } = test
-  if (!lastRun || lastRun.failedStep === null) return { ...test, steps: pieces.flat() }
-  const { failedStep, failedPart, ...run } = lastRun
-  const opened = pieces[failedStep]?.[0] !== test.steps[failedStep]
+  const inner = <T extends { failedStep: number; failedPart?: number }>({ failedStep, failedPart, ...rest }: T) => {
+    const opened = pieces[failedStep]?.[0] !== test.steps[failedStep]
+    return {
+      ...rest,
+      failedStep: pieces.slice(0, failedStep).flat().length + (opened ? (failedPart ?? 0) : 0),
+      ...(opened || failedPart === undefined ? {} : { failedPart }),
+    }
+  }
+  if (!lastRun) return { ...test, steps: pieces.flat() }
+  const { failedStep, firstFailure } = lastRun
   return {
     ...test,
     steps: pieces.flat(),
-    lastRun: {
-      ...run,
-      failedStep: pieces.slice(0, failedStep).flat().length + (opened ? (failedPart ?? 0) : 0),
-      ...(opened || failedPart === undefined ? {} : { failedPart }),
-    },
+    lastRun: { ...(failedStep === null ? lastRun : inner({ ...lastRun, failedStep })), ...(firstFailure && { firstFailure: inner(firstFailure) }) },
   }
 }
 

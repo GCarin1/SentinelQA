@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
+import { NETWORK_LABEL } from '../../shared/condition'
 import { SEVERITIES, SEVERITY_LABEL, type AiChoice, type BugText, type Evidence, type Settings } from '../../shared/types'
 import { AiSelect, aiName, usualAi } from './AiSelect'
 import { messageOf } from './bridge'
@@ -144,6 +145,7 @@ export function EvidenceFacts({ evidence, only }: { evidence: Evidence; only?: '
         ...(viewport.width ? [['Tamanho da tela', `${viewport.width} x ${viewport.height} px`] as [string, string]] : []),
       )
     } else facts.push(['Página', evidence.pageUrl], ['Viewport', `${viewport.width} x ${viewport.height}`])
+    if (evidence.network) facts.push(['Rede', NETWORK_LABEL[evidence.network]])
     if (test) {
       facts.push(
         ['Teste', test.name],

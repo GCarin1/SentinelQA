@@ -1,4 +1,4 @@
-import { ENVIRONMENT_COLORS, LOCAL_PREFERENCES, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
+import { ENVIRONMENT_COLORS, LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
 import { checkThemes, MAX_THEMES, THEMES } from '../shared/themes'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { BROWSER_LABEL, isOpenBrowser } from '../shared/browsers'
@@ -284,6 +284,7 @@ const baseEvidence = object({
   ),
   request: nullable(request),
   consoleErrors: array(string),
+  network: optional(oneOf(NETWORKS)),
 })
 const testEvidence = object({ name: string, feature: string, steps: array(string), message: string, environment: string, example: nullable(string), rule: optional(string) })
 const appEvidence = object({

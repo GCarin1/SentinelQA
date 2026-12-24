@@ -1,5 +1,5 @@
 import { checkName, type Datum } from './data'
-import { ENVIRONMENT_COLORS, PREFERENCE_CHECKS, type EnvironmentColor } from './preferences'
+import { ENVIRONMENT_COLORS, PREFERENCE_CHECKS, type EnvironmentColor, type Preferences } from './preferences'
 import type { Step } from './steps'
 
 export interface Environment {
@@ -15,6 +15,12 @@ export interface Environment {
   /** Esperas em segundos, quando são diferentes das gerais. */
   stepWait?: number
   pageWait?: number
+}
+
+/** Quanto um teste espera, em segundos. O do ambiente vale mais que o geral. */
+export function waitsIn({ stepWait, pageWait, environments, environment }: Pick<Preferences, 'stepWait' | 'pageWait'> & { environments: Environment[]; environment: string }): Pick<Preferences, 'stepWait' | 'pageWait'> {
+  const own = environments.find(({ name }) => name === environment)
+  return { stepWait: own?.stepWait ?? stepWait, pageWait: own?.pageWait ?? pageWait }
 }
 
 function origin(address: string, where: string): string {

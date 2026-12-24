@@ -1,5 +1,6 @@
 import { ChevronRight, Layers, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { passedOnRetry } from '../../shared/history'
 import type { TestCase } from '../../shared/steps'
 import { checkSuite, GOAL_LABEL, isSuiteGroup, SUITE_GOALS, suiteOf, testsOfSuite, type Suite, type SuiteGoal } from '../../shared/suites'
 import { parseTags } from '../../shared/tags'
@@ -205,7 +206,9 @@ export function SuitesPage({ tests, tags, settings, save, busy, views, run, open
                                 {test.name}
                               </button>
                               {test.lastRun ? (
-                                <Badge tone={test.lastRun.ok ? 'ok' : 'erro'}>{test.lastRun.ok ? 'Passou' : 'Falhou'}</Badge>
+                                <Badge tone={passedOnRetry(test.lastRun) ? 'aviso' : test.lastRun.ok ? 'ok' : 'erro'}>
+                                  {passedOnRetry(test.lastRun) ? `Passou na ${test.lastRun.attempts}ª` : test.lastRun.ok ? 'Passou' : 'Falhou'}
+                                </Badge>
                               ) : (
                                 <Badge tone="neutro">Não executado</Badge>
                               )}

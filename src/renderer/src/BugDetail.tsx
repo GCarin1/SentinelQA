@@ -2,6 +2,8 @@ import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Sm
 import { useEffect, useState } from 'react'
 import { apiOf, originText, placeOf } from '../../shared/bug-list'
 import { placeOf as whereRan } from '../../shared/browsers'
+import { NETWORK_PHRASE } from '../../shared/condition'
+import { passedOnRetry } from '../../shared/history'
 import type { TestCase } from '../../shared/steps'
 import { TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import {
@@ -258,8 +260,9 @@ export function BugDetail({
         {retest?.run && (
           <div className="suggestion" role="group" aria-label="Resultado do reteste">
             <p>
-              O teste {retest.run.ok ? 'passou' : 'falhou'} no {whereRan(retest.run)}
-              {retest.run.environment && `, em ${retest.run.environment}`}.{' '}
+              O teste {retest.run.ok ? 'passou' : 'falhou'} {passedOnRetry(retest.run) && `só na ${retest.run.attempts}ª tentativa `}no {whereRan(retest.run)}
+              {retest.run.environment && `, em ${retest.run.environment}`}
+              {retest.run.network && `, ${NETWORK_PHRASE[retest.run.network]}`}.{' '}
               {suggestion === bug.status ? `O bug continua ${label(bug.status)}.` : `Sugestão: marcar como ${label(suggestion)}.`}
             </p>
             {retest.run.message && <p className="hint">{retest.run.message}</p>}

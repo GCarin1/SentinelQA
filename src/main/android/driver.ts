@@ -2,7 +2,7 @@ import { appOf, KEYS, type LeafStep, type Target } from '../../shared/steps'
 import { crashNotice, matchApp, pointOf, type AppElement, type AppScreen } from '../../shared/android'
 import type { TagEvent } from '../../shared/analytics'
 import { tagProblem } from '../../shared/analytics-rules'
-import { Cancelled, delay, POLL, STEP_TIMEOUT, StepRunner, TAG_TIMEOUT } from '../driver'
+import { Cancelled, delay, NeedsPerson, POLL, STEP_TIMEOUT, StepRunner, TAG_TIMEOUT } from '../driver'
 
 /** O que o motor pede ao celular. */
 export interface Phone {
@@ -123,7 +123,7 @@ export class AppDriver extends StepRunner {
       }
       case 'preencher': {
         const { label } = step.target
-        if (step.secret && !step.value) throw new Error(`Falta informar a senha de teste para "${label}".`)
+        if (step.secret && !step.value) throw new NeedsPerson(`Falta informar a senha de teste para "${label}".`)
         const { x, y } = await this.place(step.target, signal)
         await this.phone.tap(x, y)
         // O foco pode ir para um campo dentro do que foi tocado, e nunca para outro lugar da tela.
@@ -150,7 +150,7 @@ export class AppDriver extends StepRunner {
       case 'nao-ver-texto': {
         const expected = step.action === 'ver-texto'
         // A ausência só vale depois que a tela parou.
-        if (!expected) await this.settle(signal)
+        if (!expected) await this.settle(signal, this.waits.step)
         await this.until(signal, async () => shows(await this.read(), step.value) === expected, () =>
           expected ? `O texto "${step.value}" não apareceu na tela.` : `O texto "${step.value}" apareceu na tela.`,
         )
@@ -237,8 +237,8 @@ export class AppDriver extends StepRunner {
   }
 
   /** Espera a tela parar: duas leituras iguais, sem carregamento à vista. */
-  private async settle(signal: AbortSignal): Promise<AppScreen> {
-    const limit = Date.now() + STEP_TIMEOUT
+  private async settle(signal: AbortSignal, patience = Math.min(STEP_TIMEOUT, this.waits.step)): Promise<AppScreen> {
+    const limit = Date.now() + patience
     let last = await this.read()
     for (;;) {
       if (signal.aborted) throw new Cancelled()

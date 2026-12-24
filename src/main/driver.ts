@@ -11,7 +11,9 @@ import type { BrowserPort } from './browsers/port'
 import { HAS_TEXT, LOCATE, IS_REFUSED, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
 
 export const STEP_TIMEOUT = 6_000
-/** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite. */
+/** Prazo para abrir uma página ou receber a resposta de um passo de API. */
+export const PAGE_TIMEOUT = 30_000
+/** Um sistema lento ainda está respondendo: o passo espera mais, sem passar deste limite nem da espera escolhida, se ela for maior. */
 const BUSY_TIMEOUT = 20_000
 export const POLL = 150
 /** O Google Analytics junta os eventos e os envia alguns segundos depois da ação. */
@@ -57,8 +59,19 @@ export class Cancelled extends Error {
   }
 }
 
+export interface Waits {
+  step: number
+  page: number
+}
+
+/** Falha que uma nova tentativa não resolve, porque falta uma ação da pessoa. */
+export class NeedsPerson extends Error {}
+
 /** O que é igual em um site e em um aplicativo: a ordem dos passos e a espera. */
 export abstract class StepRunner {
+  /** Esperas em ms. Só a execução e a depuração de um teste as trocam: no agente, cada erro custaria mais tempo. */
+  waits: Waits = { step: STEP_TIMEOUT, page: PAGE_TIMEOUT }
+
   /** O sistema ainda está respondendo. */
   protected abstract get busy(): boolean
   abstract perform(step: LeafStep, signal: AbortSignal): Promise<void>
@@ -68,26 +81,26 @@ export abstract class StepRunner {
     steps: LeafStep[],
     signal: AbortSignal,
     onStep?: (index: number) => void | Promise<void>,
-  ): Promise<{ failedStep: number | null; message: string | null }> {
+  ): Promise<{ failedStep: number | null; message: string | null; needsPerson?: boolean }> {
     for (const [index, step] of steps.entries()) {
       await onStep?.(index)
       try {
         await this.perform(step, signal)
       } catch (error) {
-        return { failedStep: index, message: (error as Error).message }
+        return { failedStep: index, message: (error as Error).message, ...(error instanceof NeedsPerson && { needsPerson: true }) }
       }
     }
     return { failedStep: null, message: null }
   }
 
-  protected async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string, patience = STEP_TIMEOUT): Promise<void> {
+  protected async until(signal: AbortSignal, check: () => Promise<boolean>, message: () => string, patience = this.waits.step): Promise<void> {
     const start = Date.now()
     for (;;) {
       if (signal.aborted) throw new Cancelled()
       // Uma navegação no meio da leitura invalida o contexto: a próxima volta lê de novo.
       if (await check().catch(() => false)) return
       const waited = Date.now() - start
-      if (waited > BUSY_TIMEOUT || (waited > patience && !this.busy)) throw new Error(message())
+      if (waited > Math.max(BUSY_TIMEOUT, patience) || (waited > patience && !this.busy)) throw new Error(message())
       await delay(POLL)
     }
   }
@@ -133,7 +146,7 @@ export class Driver extends StepRunner {
     if (signal.aborted) throw new Cancelled()
     switch (step.action) {
       case 'abrir':
-        await this.browser.open(step.url, signal)
+        await this.browser.open(step.url, signal, this.waits.page)
         break
       case 'voltar':
       case 'recarregar':
@@ -146,7 +159,7 @@ export class Driver extends StepRunner {
         break
       }
       case 'preencher': {
-        if (step.secret && !step.value) throw new Error(`Falta informar a senha de teste para "${step.target.label}".`)
+        if (step.secret && !step.value) throw new NeedsPerson(`Falta informar a senha de teste para "${step.target.label}".`)
         await this.ready(step.target, signal)
         const mode = await this.browser.evaluate<string>(PREPARE_FILL(step.value))
         if (mode === 'incompativel') throw new Error(`"${step.target.label}" não aceita este texto.`)
@@ -167,7 +180,7 @@ export class Driver extends StepRunner {
       case 'nao-ver-texto': {
         const expected = step.action === 'ver-texto'
         // A ausência só vale depois que a página terminou de carregar.
-        if (!expected) await this.settle()
+        if (!expected) await this.settle(this.waits.step)
         await this.until(signal, async () => (await this.browser.evaluate<boolean>(HAS_TEXT(step.value))) === expected, () =>
           expected ? `O texto "${step.value}" não apareceu na página.` : `O texto "${step.value}" apareceu na página.`,
         )
@@ -208,8 +221,8 @@ export class Driver extends StepRunner {
         return
       case 'requisicao': {
         const blank = Object.entries(step.headers ?? {}).find(([name, value]) => secretHeader(name, value)?.secret === '')
-        if (blank) throw new Error(`Falta o valor do cabeçalho ${blank[0]}. Preencha em Editar passos.`)
-        const response = await this.browser.fetch(step, signal)
+        if (blank) throw new NeedsPerson(`Falta o valor do cabeçalho ${blank[0]}. Preencha em Editar passos.`)
+        const response = await this.browser.fetch(step, signal, this.waits.page)
         if (response.status !== step.status) {
           throw new Error(`A requisição retornou ${response.status}, e o esperado era ${step.status}.`)
         }
@@ -233,11 +246,11 @@ export class Driver extends StepRunner {
         return
       case 'ver-tela':
         if (!this.compareScreen) throw new Error('A comparação com a tela aprovada só acontece na execução de um teste salvo.')
-        await this.settle()
+        await this.settle(this.waits.step)
         await this.compareScreen(step, () => this.browser.stillShot(step.ignore ?? []))
         return
       case 'ver-seguranca': {
-        await this.settle()
+        await this.settle(this.waits.step)
         let report: SecurityReport
         try {
           report = await this.browser.checkSecurity()
@@ -258,7 +271,7 @@ export class Driver extends StepRunner {
             async () => !['ausente', 'escondido', 'repetido'].includes((await this.locate(step.target)).state),
             () => `O elemento "${step.target.label}" não apareceu na página, ou há mais de um.`,
           )
-        await this.settle()
+        await this.settle(this.waits.step)
         let raw: RawIssue[]
         try {
           raw = await this.browser.evaluate<RawIssue[]>(AUDIT(step.level, 'target' in step))
@@ -315,10 +328,13 @@ export class Driver extends StepRunner {
     return found!
   }
 
-  /** Espera a página parar: sem carregamento nem requisição de dados pendente. */
-  private async settle(): Promise<void> {
+  /**
+   * Espera a página parar: sem carregamento nem requisição de dados pendente.
+   * Depois de uma ação, uma espera maior não vale: um site que nunca para de chamar a API a gastaria em cada passo.
+   */
+  private async settle(patience = Math.min(STEP_TIMEOUT, this.waits.step)): Promise<void> {
     await delay(POLL)
-    const limit = Date.now() + STEP_TIMEOUT
+    const limit = Date.now() + patience
     for (let quiet = 0; quiet < 2 && Date.now() < limit; await delay(POLL)) quiet = this.browser.busy ? 0 : quiet + 1
   }
 }

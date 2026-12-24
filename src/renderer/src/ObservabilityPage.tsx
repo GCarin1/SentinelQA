@@ -1,5 +1,7 @@
 import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react'
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { NETWORK_PHRASE } from '../../shared/condition'
+import { attemptsText, passedOnRetry } from '../../shared/history'
 import { placeOf } from '../../shared/browsers'
 import { axisTop, byWeek, splitPeriods, summarize, type DayCount, type History, type Metrics, type TestHealth } from '../../shared/metrics'
 import { countProblems, PROBLEM_LEVEL_LABEL, type ProblemCount } from '../../shared/problems'
@@ -464,7 +466,7 @@ function RunList({ runs }: { runs: Run[] }) {
       {runs.slice(0, shown).map((run) => (
         <details key={run.id}>
           <summary>
-            <StatusIcon tone={run.ok ? 'ok' : 'erro'} />
+            <StatusIcon tone={passedOnRetry(run) ? 'aviso' : run.ok ? 'ok' : 'erro'} />
             <span className="title">{run.title}</span>
             <small>{KIND_LABEL[run.kind]}</small>
             <small>{run.ok ? 'Concluído' : 'Falhou'}</small>
@@ -474,7 +476,7 @@ function RunList({ runs }: { runs: Run[] }) {
           </summary>
           <div>
             <p className="hint">
-              {[run.connector, run.model, (run.browser || run.device) && placeOf(run)].filter(Boolean).join(', ') ||
+              {[run.connector, run.model, (run.browser || run.device) && placeOf(run), run.network && NETWORK_PHRASE[run.network], attemptsText({ ok: run.ok, attempts: run.attempts ?? 1 }).toLowerCase()].filter(Boolean).join(', ') ||
                 'Sem detalhes da conexão'}
             </p>
             {run.message && <p className="error-text">{run.message}</p>}
