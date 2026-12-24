@@ -1,6 +1,7 @@
 # Change 0092-corrigir-defeitos-rodada-exploratoria — Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-24
 - **Date:** 2026-12-24
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=d90b5a5b,7631296a,0855b5dc,20fe12ac,541e1b6c,ba94de0e -->

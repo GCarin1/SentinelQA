@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.32.0
+**Version:** 0.33.0
 
 ## Purpose
 
@@ -102,6 +102,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um teste é exportado como código, o sistema deve conferir textos, valores e opções de lista do mesmo jeito que o aplicativo confere.
 - Quando a gravação escolhe a opção sem texto de uma lista, o sistema deve guardar e repetir essa escolha.
 - Quando o usuário busca testes, o sistema deve achar os que têm todas as palavras no nome, na funcionalidade, na pasta ou nas etiquetas, em qualquer ordem.
+- Quando o usuário sai da página com o relato de uma falha aberto, o sistema deve mantê-lo com o que foi escrito até ele ser salvo ou descartado.
+- Quando o usuário troca de suíte, fecha um elemento de tela ou deixa etiquetas editadas sem salvar, o sistema deve perguntar antes de perder as mudanças.
+- Quando uma pasta só tem subpastas, o sistema deve mostrá-la na lista e permitir executá-la inteira.
 
 ### State-driven
 
@@ -243,6 +246,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 96. [verified] Sair com um nome novo não salvo pede confirmação — verified by `test/e2e-forms.test.ts`
 97. [verified] Um teste criado de uma requisição com cabeçalho vazio continua editável — verified by `test/regression.test.ts`
 98. [verified] o código exportado e o aplicativo dão o mesmo resultado nas mesmas páginas — verified by `test/exported-code.test.ts`
+99. [verified] O relato de uma falha, os nomes, as suítes e os elementos editados não se perdem sem aviso — verified by `test/e2e-unsaved.test.ts`
+100. [verified] Uma pasta que só tem subpastas aparece e é executada inteira — verified by `test/e2e-unsaved.test.ts`
 
 ## Maturity
 

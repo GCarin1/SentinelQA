@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.32.0",
+        "version": "0.33.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -420,14 +420,6 @@
         "id": "0089-varios-bugs-em-lista-e-juncao",
         "title": "Vários bugs em lista e junção",
         "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
-        "status": "proposed",
-        "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0092-corrigir-defeitos-rodada-exploratoria",
-        "title": "Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas",
-        "path": ".doctrina/changes/0092-corrigir-defeitos-rodada-exploratoria",
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
@@ -1869,6 +1861,20 @@
             "capability": "projeto-de-testes",
             "operation": "MODIFIED"
           },
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0092-corrigir-defeitos-rodada-exploratoria",
+        "title": "Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas",
+        "path": ".doctrina/changes/archive/2026-12-24-0092-corrigir-defeitos-rodada-exploratoria",
+        "status": "applied",
+        "applied": "2026-12-24",
+        "specs_affected": [
           {
             "capability": "testes",
             "operation": "MODIFIED"

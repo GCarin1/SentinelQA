@@ -1,0 +1,94 @@
+{
+  "change": "0092-corrigir-defeitos-rodada-exploratoria",
+  "title": "Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas",
+  "lane": "product",
+  "why": "Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário sai da página com o relato de uma falha aberto, o sistema deve mantê-lo com o que foi escrito até ele ser salvo ou descartado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando o usuário troca de suíte, fecha um elemento de tela ou deixa etiquetas editadas sem salvar, o sistema deve perguntar antes de perder as mudanças."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando uma pasta só tem subpastas, o sistema deve mostrá-la na lista e permitir executá-la inteira."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "O relato de uma falha, os nomes, as suítes e os elementos editados não se perdem sem aviso",
+      "proof": "test/e2e-unsaved.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Uma pasta que só tem subpastas aparece e é executada inteira",
+      "proof": "test/e2e-unsaved.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Edições que não se perdem e ações que não se repetem",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Restaurar descarte, nomes de branch e projeto danificado",
+      "kind": "run",
+      "command": "npx vitest run test/git-write.test.ts test/project-files.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Regras com sinais diferentes e bloco de código aberto",
+      "kind": "run",
+      "command": "npx vitest run test/coverage.test.ts test/report.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/renderer/src/unsaved.ts",
+      "src/renderer/src/bridge.ts",
+      "src/renderer/src/TestsPage.tsx",
+      "src/renderer/src/ReportPanel.tsx",
+      "src/renderer/src/ScreensPage.tsx",
+      "src/renderer/src/SuitesPage.tsx",
+      "src/renderer/src/FlowsPage.tsx",
+      "test/e2e-unsaved.test.ts",
+      "src/main/versions.ts",
+      "src/main/git.ts",
+      "src/main/project-files.ts",
+      "test/git-write.test.ts",
+      "test/project-files.test.ts",
+      "src/shared/coverage.ts",
+      "src/shared/markdown.ts",
+      "test/coverage.test.ts",
+      "test/report.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
