@@ -99,6 +99,8 @@ import { isTestVersion } from '../shared/version'
 import { installGit } from './git'
 import { Versions } from './versions'
 
+/** Intervalo entre as consultas que ninguém pediu ao Jira e ao Businessmap. */
+const LINKS_EVERY = 10 * 60_000
 const DOCUMENTS = ['md', 'txt', 'docx', 'pdf', 'feature', 'json', 'yaml', 'yml', 'csv']
 
 function checkText(text: BugText): BugText {
@@ -177,6 +179,8 @@ async function createWindow(): Promise<void> {
       fetch: request,
     }),
   }
+  /** Quando o status dos itens de outras ferramentas foi consultado pela última vez. */
+  let linksCheckedAt = 0
   const trackers = new Trackers({
     key: (id) => vault.get(id),
     settings: () => store.settings(),
@@ -1052,6 +1056,24 @@ async function createWindow(): Promise<void> {
         sending.delete(task)
       }
     },
+    async checkLinks(asked) {
+      const links = store.bugs().flatMap((bug) => bug.links)
+      if (!links.length || (!asked && Date.now() - linksCheckedAt < LINKS_EVERY)) return null
+      linksCheckedAt = Date.now()
+      const problems: string[] = []
+      let checked = 0
+      for (const target of ['jira', 'businessmap'] as const) {
+        try {
+          const states = await trackers.states(target, links)
+          checked += states.size
+          store.setLinkStates(states)
+        } catch (error) {
+          problems.push((error as Error).message)
+        }
+      }
+      return { checked, problems }
+    },
+    keepOpen: async (ids) => store.keepOpen(ids),
     async openLink(id, url) {
       if (!store.bug(id).links.some((link) => link.url === url) || !/^https?:/.test(url)) throw new Error('Endereço não encontrado no bug.')
       await shell.openExternal(url)

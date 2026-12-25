@@ -24,7 +24,7 @@ import {
   type Settings,
   type Severity,
 } from '../../shared/types'
-import type { TrackerId } from '../../shared/trackers'
+import { doneThere, TRACKER_NAME, type TrackerId } from '../../shared/trackers'
 import type { Notice } from './App'
 import { messageOf, sentinel } from './bridge'
 import { useTip } from './shortcuts'
@@ -113,10 +113,24 @@ export function BugsPage({
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
   const load = () => sentinel.listBugs().then(setBugs).catch(fail)
 
+  /** O que mudou no Jira e no Businessmap. Sem pedido, uma falha não vira aviso: a pessoa pode estar sem rede. */
+  const checkLinks = async (asked: boolean) => {
+    try {
+      const result = await sentinel.checkLinks(asked)
+      if (!result) return
+      await load()
+      if (!asked) return
+      if (result.problems.length) fail(new Error(result.problems.join(' ')))
+      else if (!result.checked) notify({ kind: 'erro', text: 'Nenhum item é do Jira ou do Businessmap configurado agora.', action: { label: 'Configurar', run: configure } })
+      else notify({ kind: 'ok', text: result.checked === 1 ? 'Status de 1 item atualizado.' : `Status de ${result.checked} itens atualizado.` })
+    } catch (error) {
+      if (asked) fail(error)
+    }
+  }
   /** O bug aberto agora, para os avisos que chegam depois. */
   const shown = useRef<number | null>(null)
   useEffect(() => {
-    void load()
+    void load().then(() => checkLinks(false))
     const stops = [
       // A IDE reescreveu o bug: o formulário recomeça com o texto novo, a não ser que a pessoa esteja editando.
       sentinel.on('bugChanged', (id) => {
@@ -210,6 +224,7 @@ export function BugsPage({
       fail(error)
     }
   }
+  const finished = bugs.filter(doneThere)
   const countOf = (status: BugFilter['status']) => filterBugs(bugs, { ...active, status }).length
   const unseen = bugs.filter((item) => item.unseen).map(({ id }) => id)
   /** O teste pode ter sido excluído, ou o bug pode ter vindo de outro computador. */
@@ -241,6 +256,20 @@ export function BugsPage({
             </button>
           )}
         </div>
+        {finished.length > 0 && (
+          <div className="suggestion" role="group" aria-label="Concluídos em outra ferramenta">
+            <p>
+              {finished.length === 1 ? `O bug ${finished[0]!.id} está aberto aqui, mas o item dele já foi concluído` : `${finished.length} bugs estão abertos aqui, mas os itens deles já foram concluídos`} no{' '}
+              {[...new Set(finished.flatMap(({ links }) => links.filter(({ state }) => state?.done).map(({ target }) => TRACKER_NAME[target])))].join(' e no ')}.
+            </p>
+            <div className="row wrap">
+              <button className="primary" onClick={() => void change(finished.map(({ id }) => id), { status: 'corrigido' })}>
+                Marcar como {finished.length === 1 ? 'corrigido' : 'corrigidos'}
+              </button>
+              <button onClick={() => void sentinel.keepOpen(finished.map(({ id }) => id)).then(load, fail)}>Deixar como {finished.length === 1 ? 'está' : 'estão'}</button>
+            </div>
+          </div>
+        )}
         {chosen.length > 0 ? (
           <div className="row wrap" role="group" aria-label="Bugs selecionados">
             <strong>{chosen.length === 1 ? '1 selecionado' : `${chosen.length} selecionados`}</strong>
@@ -493,6 +522,7 @@ export function BugsPage({
             change={(next) => change([bug.id], next)}
             remove={() => void remove([bug.id])}
             close={() => void closeDetail()}
+            checkLinks={() => void checkLinks(true)}
             reload={load}
             notify={notify}
           />

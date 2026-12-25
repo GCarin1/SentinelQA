@@ -447,6 +447,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "runtime (signals: configuracao) — opened anyway (--force)"
+      },
+      {
+        "id": "0102-trazer-volta-status-item",
+        "title": "Trazer de volta o status do item no Jira e no Businessmap",
+        "path": ".doctrina/changes/0102-trazer-volta-status-item",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

@@ -6,6 +6,7 @@ import { exportToVault } from '../src/main/exporter'
 import { Store } from '../src/main/store'
 import { Trackers } from '../src/main/trackers'
 import { fitBlocks, parseMarkdown, toAdf, toHtml } from '../src/shared/blocks'
+import { doneThere } from '../src/shared/trackers'
 import { DEFAULT_SETTINGS, type Settings } from '../src/shared/types'
 import { bug, evidence, SECRETS } from './fixtures'
 import { TrackerServer } from './tracker-server'
@@ -162,4 +163,48 @@ it('uma resposta que não é a esperada vira um aviso claro, e não um endereço
   await expect(answer(400, '{"errorMessages":"Sem permissão.","errors":{"campo":{"motivo":"vazio"}}}').send('jira', bug, true)).rejects.toThrow('Sem permissão. vazio')
   const cut = new Trackers({ key: (id) => keys[id] ?? null, settings: () => settings, image: () => PNG, fetch: async () => ({ ok: true, status: 201, text: () => Promise.reject(new Error('terminated')) }) as never })
   await expect(cut.send('jira', bug, true)).rejects.toThrow('Confira se o item foi criado antes de repetir.')
+})
+
+describe('status que volta', () => {
+  const link = (target: 'jira' | 'businessmap', label: string, origin = server.origin) => ({ target, label, url: `${origin}/${label}`, createdAt: '2026-01-01T00:00:00.000Z' })
+
+  it('lê o status no Jira, também do item que mudou de projeto ou sumiu', async () => {
+    server.issues = { 'QA-1': { name: 'Concluído', category: 'done' }, 'QA-2': { name: 'Em análise', category: 'indeterminate' }, 'QA-3': { name: 'A fazer', category: 'new', key: 'LOJA-9' } }
+    const links = [...['QA-1', 'QA-2', 'QA-3', 'QA-4'].map((key) => link('jira', key)), link('jira', 'QA-1', 'https://outro.exemplo'), link('businessmap', '5')]
+    expect([...(await trackers.states('jira', links))]).toEqual([
+      [`${server.origin}/QA-1`, { name: 'Concluído', done: true }],
+      [`${server.origin}/QA-2`, { name: 'Em análise', done: false }],
+      [`${server.origin}/QA-3`, { name: 'A fazer', done: false }],
+      [`${server.origin}/QA-4`, { name: 'Não encontrado', done: false }],
+    ])
+  })
+
+  it('lê a coluna no Businessmap, e o que foi arquivado ou descartado', async () => {
+    server.cards = { 1: { column_id: 14, section: 2 }, 2: { column_id: 15, section: 4 }, 3: { column_id: 16, section: 5, state: 'archived' }, 4: { column_id: 11, section: 1, state: 'discarded' } }
+    const states = await trackers.states('businessmap', ['1', '2', '3', '4', '9'].map((id) => link('businessmap', id)))
+    expect([...states.values()].map(({ name, done }) => [name, done])).toEqual([['Pronto', false], ['Concluído', true], ['Arquivado', true], ['Descartado', false], ['Não encontrado', false]])
+  })
+
+  it('sem chave ou sem item do site não pergunta nada, e uma falha não vira "não encontrado"', async () => {
+    keys = {}
+    expect((await trackers.states('jira', [link('jira', 'QA-1')])).size).toBe(0)
+    expect(server.calls).toEqual([])
+    keys = { jira: 'errado' }
+    await expect(trackers.states('jira', [link('jira', 'QA-1')])).rejects.toThrow('recusou o e-mail ou o token')
+  })
+
+  it('avisa do que foi concluído lá até a pessoa responder, e de novo só quando algo muda', () => {
+    const store = new Store(mkdtempSync(join(tmpdir(), 'status-')))
+    store.addBug({ evidence, images: [] }, bug)
+    const item = link('jira', 'QA-1')
+    store.addLink(1, item)
+    const set = (name: string, done: boolean) => (store.setLinkStates(new Map([[item.url, { name, done }]])), doneThere(store.bug(1)))
+    expect([set('A fazer', false), set('Concluído', true)]).toEqual([false, true])
+    store.keepOpen([1])
+    expect(set('Concluído', true)).toBe(false)
+    expect([set('A fazer', false), set('Concluído', true)]).toEqual([false, true])
+    store.setBugStatus(1, 'corrigido')
+    expect(doneThere(store.bug(1))).toBe(false)
+    store.close()
+  })
 })

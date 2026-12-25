@@ -21,7 +21,7 @@ import { markedPng } from './png'
 import { OpenProject } from './project'
 import type { ProjectFolder } from './project-files'
 import type { Amount } from '../shared/storage'
-import type { BugLink } from '../shared/trackers'
+import type { BugLink, LinkState } from '../shared/trackers'
 import { DEFAULT_SETTINGS, type Bug, type BugChange, BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
 
@@ -340,6 +340,28 @@ export class Store {
     const links = [...this.bug(id).links, link]
     this.db.prepare('UPDATE bugs SET links = ? WHERE id = ?').run(JSON.stringify(links), id)
     return this.bug(id)
+  }
+
+  /** Guarda como estão os itens criados em outras ferramentas, pelo endereço. */
+  setLinkStates(states: ReadonlyMap<string, LinkState>): void {
+    for (const { id, links } of this.bugs()) {
+      const next = links.map((link) => {
+        const state = states.get(link.url)
+        if (!state) return link
+        // Quem mandou deixar como está só é avisado de novo quando algo muda lá.
+        const same = link.state && link.state.name === state.name && link.state.done === state.done
+        return same ? link : { ...link, state }
+      })
+      if (next.some((link, index) => link !== links[index])) this.db.prepare('UPDATE bugs SET links = ? WHERE id = ?').run(JSON.stringify(next), id)
+    }
+  }
+
+  /** A pessoa viu que o item foi concluído lá e deixou estes bugs como estão. */
+  keepOpen(ids: number[]): void {
+    for (const id of ids) {
+      const links = this.bug(id).links.map((link) => (link.state?.done ? { ...link, state: { ...link.state, kept: true } } : link))
+      this.db.prepare('UPDATE bugs SET links = ? WHERE id = ?').run(JSON.stringify(links), id)
+    }
   }
 
   /** Apaga só os bugs indicados e as capturas deles. */

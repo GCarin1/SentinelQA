@@ -57,6 +57,7 @@ interface Props {
   change: (change: BugChange) => Promise<void>
   remove: () => void
   close: () => void
+  checkLinks: () => void
   reload: () => Promise<void>
   notify: (notice: Notice | null) => void
 }
@@ -82,6 +83,7 @@ export function BugDetail({
   change,
   remove,
   close,
+  checkLinks,
   reload,
   notify,
 }: Props) {
@@ -259,9 +261,12 @@ export function BugDetail({
           <p className="hint" aria-label="Itens criados">
             {bug.links.map((link) => (
               <button key={link.url} className="link" onClick={() => void sentinel.openLink(bug.id, link.url).catch(fail)}>
-                {TRACKER_NAME[link.target]} {link.label}, {new Date(link.createdAt).toLocaleDateString('pt-BR')}
+                {TRACKER_NAME[link.target]} {link.label}, {link.state ? link.state.name : new Date(link.createdAt).toLocaleDateString('pt-BR')}
               </button>
             ))}
+            <button className="link" title="Pergunta ao Jira e ao Businessmap como estão os itens" onClick={checkLinks}>
+              Atualizar status
+            </button>
           </p>
         )}
         {retest && !retest.run && (

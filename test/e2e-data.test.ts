@@ -155,6 +155,24 @@ it('envia o bug a cada destino e guarda os endereços', async () => {
   await vi.waitFor(async () => expect(await sentinel.app.evaluate(() => (globalThis as any).aberto)).toBe(`${server.origin}/browse/QA-12`))
 })
 
+it('traz de volta o status do item e oferece fechar o bug aqui', async () => {
+  server.issues = { 'QA-12': { name: 'Em análise', category: 'indeterminate' } }
+  server.cards = { 77: { column_id: 14, section: 2 } }
+  await go('Atualizar status')
+  await ui.getByRole('button', { name: 'Jira QA-12, Em análise' }).waitFor()
+  await ui.getByRole('button', { name: 'Businessmap 77, Pronto' }).waitFor()
+  server.issues['QA-12']!.category = 'done'
+  server.issues['QA-12']!.name = 'Concluído'
+  server.cards['77'] = { column_id: 15, section: 4 }
+  await go('Atualizar status')
+  const notice = ui.getByRole('group', { name: 'Concluídos em outra ferramenta' })
+  await notice.getByText('O bug 4 está aberto aqui, mas o item dele já foi concluído no Jira e no Businessmap.').waitFor()
+  await sentinel.uiShot('bug-concluido-la')
+  await notice.getByRole('button', { name: 'Marcar como corrigido' }).click()
+  await vi.waitFor(async () => expect(await ui.getByLabel('Status do bug').inputValue()).toBe('corrigido'))
+  expect(await notice.count()).toBe(0)
+})
+
 it('exporta o perfil sem as credenciais e importa de volta', async () => {
   await go('Configurações')
   await go('Perfil')

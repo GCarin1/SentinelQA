@@ -15,6 +15,9 @@ const TOKEN = `Basic ${Buffer.from('ana@empresa.com:token-jira').toString('base6
 export class TrackerServer {
   calls: Call[] = []
   failAttachments = false
+  /** Status de cada item do Jira e lugar de cada cartão. */
+  issues: Record<string, { name: string; category: string; key?: string }> = {}
+  cards: Record<string, { column_id: number; section: number; state?: string }> = {}
   origin = ''
   private server!: Server
 
@@ -62,6 +65,17 @@ export class TrackerServer {
       if (fields.project.key === 'LOJA') return [400, { errorMessages: [], errors: { squad: 'Informe o squad.' } }]
       return [201, { id: '10', key: 'QA-12', self: `${this.origin}/rest/api/3/issue/10` }]
     }
+    const issue = (key: string) => {
+      const { name, category, key: moved = key } = this.issues[key]!
+      return { id: '10', key: moved, fields: { status: { name, statusCategory: { key: category } } } }
+    }
+    if (path === '/rest/api/3/issue/bulkfetch') {
+      const { issueIdsOrKeys, fields } = JSON.parse(body.toString())
+      if (String(fields) !== 'status') return [400, { errorMessages: ['Campo inesperado.'] }]
+      return [200, { issues: issueIdsOrKeys.filter((key: string) => this.issues[key]).map(issue), issueErrors: [] }]
+    }
+    const single = /^\/rest\/api\/3\/issue\/([\w-]+)\?fields=status$/.exec(path)?.[1]
+    if (single && this.issues[single]) return [200, issue(single)]
     if (path.endsWith('/attachments')) {
       if (headers['x-atlassian-token'] !== 'no-check') return [403, { errorMessages: ['XSRF check failed'] }]
       return this.failAttachments ? [413, { errorMessages: ['Arquivo grande demais.'] }] : [200, [{ id: '1' }]]
@@ -83,6 +97,11 @@ export class TrackerServer {
       } }]
     }
     if (path === '/api/v2/cards' && method === 'POST') return [200, { data: [{ card_id: 77, board_id: 6 }] }]
+    if (path.startsWith('/api/v2/cards?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      const data = query.get('card_ids')!.split(',').filter((id) => this.cards[id] && (this.cards[id].state ?? 'active') === query.get('state'))
+      return [200, { data: { pagination: { all_pages: 1, current_page: 1, results_per_page: 200 }, data: data.map((id) => ({ card_id: Number(id), board_id: 6, ...this.cards[id] })) } }]
+    }
     return [404, { error: { code: 'NF01', message: 'Not found' } }]
   }
 }

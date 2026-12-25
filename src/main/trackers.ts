@@ -1,6 +1,6 @@
 import { fitBlocks, parseMarkdown, toAdf, toHtml } from '../shared/blocks'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
-import { TRACKER_NAME, type BoardPlaces, type BugLink, type TrackerId } from '../shared/trackers'
+import { TRACKER_NAME, type BoardPlaces, type BugLink, type LinkState, type TrackerId } from '../shared/trackers'
 import type { Bug, ModelOption, Settings, Severity } from '../shared/types'
 import { secureBase, siteOrigin } from './http'
 
@@ -9,6 +9,11 @@ const TIMEOUT = 30_000
 const DESCRIPTION_LIMIT = 28_000
 /** No Businessmap, 1 é a prioridade crítica e 4 a baixa. */
 const PRIORITY: Record<Severity, number> = { critica: 1, alta: 2, media: 3, baixa: 4 }
+/** Seções de quem já terminou: Done e Archive. */
+const DONE_SECTIONS = [4, 5]
+const NOT_FOUND: LinkState = { name: 'Não encontrado', done: false }
+/** Itens pedidos de uma vez. O Jira aceita 100 em qualquer situação. */
+const BATCH = 100
 /** Seções do quadro em que um cartão novo faz sentido: Backlog, Requested e In Progress. */
 const OPEN_SECTIONS = [1, 2, 3]
 
@@ -30,7 +35,8 @@ export interface Sent {
 export class Trackers {
   constructor(private access: TrackerAccess) {}
 
-  private async call(id: TrackerId, path: string, body?: unknown): Promise<Json> {
+  private async call(id: TrackerId, path: string, body?: unknown, reading = !body): Promise<Json> {
+    const again = reading ? '' : ' Confira se o item foi criado antes de repetir.'
     const name = TRACKER_NAME[id]
     const { site } = this.access.settings()[id]
     const key = this.access.key(id)
@@ -53,11 +59,11 @@ export class Trackers {
         signal: AbortSignal.timeout(TIMEOUT),
       })
     } catch (error) {
-      if ((error as Error).name === 'TimeoutError') throw new Error(`O ${name} demorou demais para responder. Confira se o item foi criado antes de repetir.`)
+      if ((error as Error).name === 'TimeoutError') throw new Error(`O ${name} demorou demais para responder.${again}`)
       throw new Error(`Não foi possível conectar a ${siteOrigin(site)}. Confira o endereço e a internet.`)
     }
     const text = await response.text().catch(() => {
-      throw new Error(`A conexão com o ${name} caiu no meio da resposta.${body ? ' Confira se o item foi criado antes de repetir.' : ''}`)
+      throw new Error(`A conexão com o ${name} caiu no meio da resposta.${again}`)
     })
     let json: Json | null = null
     try {
@@ -70,7 +76,8 @@ export class Trackers {
       const textsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [])
       const reasons = [json?.['errorMessages'], json?.['errors'], json?.['error']?.message ?? json?.['error']].flatMap(textsIn)
       const reason = reasons.join(' ').slice(0, 400) || `status ${response.status}`
-      throw new Error(`O ${name} não aceitou o pedido: ${reason}${response.status === 403 ? ' Confira as permissões da sua conta.' : ''}`)
+      const text = `O ${name} não aceitou o pedido: ${reason}${response.status === 403 ? ' Confira as permissões da sua conta.' : ''}`
+      throw Object.assign(new Error(text), { status: response.status })
     }
     if (json === null || typeof json !== 'object') throw new Error(`O ${name} não respondeu no formato esperado. Confira o endereço do site.`)
     return json
@@ -174,6 +181,65 @@ export class Trackers {
 
   send(target: TrackerId, bug: Bug, mask: boolean): Promise<Sent> {
     return target === 'jira' ? this.sendToJira(bug, mask) : this.sendToBusinessmap(bug, mask)
+  }
+
+  // ---- Status ----
+
+  /** Como estão os itens já criados, pelo endereço. Só pergunta ao site configurado agora. */
+  async states(target: TrackerId, links: BugLink[]): Promise<Map<string, LinkState>> {
+    const { site } = this.access.settings()[target]
+    const asked = site && this.access.key(target) ? links.filter((link) => link.target === target && link.url.startsWith(`${siteOrigin(site)}/`)) : []
+    const labels = [...new Set(asked.map(({ label }) => label))]
+    const found = new Map<string, LinkState>()
+    for (let start = 0; start < labels.length; start += BATCH) {
+      const batch = labels.slice(start, start + BATCH)
+      const states = await (target === 'jira' ? this.jiraStates(batch) : this.cardStates(batch))
+      for (const [label, state] of states) found.set(label, state)
+    }
+    return new Map(asked.map(({ url, label }) => [url, found.get(label) ?? NOT_FOUND]))
+  }
+
+  private async jiraStates(keys: string[]): Promise<Map<string, LinkState>> {
+    const stateOf = (issue: Json): LinkState => {
+      const status = issue['fields']?.status
+      if (typeof status?.name !== 'string') throw new Error('O Jira não informou o status do item.')
+      return { name: status.name, done: status.statusCategory?.key === 'done' }
+    }
+    const page = await this.call('jira', '/rest/api/3/issue/bulkfetch', { issueIdsOrKeys: keys, fields: ['status'] }, true)
+    const found = new Map(this.list('jira', page['issues']).map((issue) => [String(issue['key']), stateOf(issue)]))
+    // Um item que mudou de projeto responde com a chave nova: a antiga só vale sozinha.
+    for (const key of keys.filter((item) => !found.has(item))) {
+      try {
+        found.set(key, stateOf(await this.call('jira', `/rest/api/3/issue/${encodeURIComponent(key)}?fields=status`)))
+      } catch (error) {
+        if ((error as { status?: number }).status !== 404) throw error
+      }
+    }
+    return found
+  }
+
+  private async cardStates(ids: string[]): Promise<Map<string, LinkState>> {
+    const found = new Map<string, LinkState>()
+    const boards = new Map<string, Record<string, Json>>()
+    for (const state of ['active', 'archived', 'discarded'] as const) {
+      const wanted = ids.filter((id) => !found.has(id) && /^\d+$/.test(id))
+      if (!wanted.length) break
+      const { data } = await this.call('businessmap', `/api/v2/cards?card_ids=${wanted.join(',')}&state=${state}&fields=card_id,board_id,column_id,section`)
+      for (const card of this.list('businessmap', data?.data)) {
+        const board = String(card['board_id'])
+        if (state === 'active' && !boards.has(board)) {
+          const structure = await this.call('businessmap', `/api/v2/boards/${encodeURIComponent(board)}/currentStructure`)
+          boards.set(board, structure['data']?.columns ?? {})
+        }
+        found.set(
+          String(card['card_id']),
+          state === 'archived' ? { name: 'Arquivado', done: true }
+          : state === 'discarded' ? { name: 'Descartado', done: false }
+          : { name: String(boards.get(board)![card['column_id']]?.['name'] ?? 'No quadro'), done: DONE_SECTIONS.includes(card['section']) },
+        )
+      }
+    }
+    return found
   }
 
   private link(target: TrackerId, label: string, url: string): BugLink {

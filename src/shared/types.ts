@@ -699,6 +699,13 @@ export interface Api {
   exportObsidian(id: number): Promise<string>
   /** Cria o item na ferramenta. O aviso diz o que não acompanhou o bug. */
   sendBug(id: number, target: TrackerId): Promise<{ link: BugLink; warning: string | null }>
+  /**
+   * Pergunta ao Jira e ao Businessmap como estão os itens dos bugs. Sem `asked`, espera um intervalo entre as consultas.
+   * Devolve quantos itens foram consultados e o que não respondeu, ou null quando ainda não era hora.
+   */
+  checkLinks(asked: boolean): Promise<{ checked: number; problems: string[] } | null>
+  /** Deixa abertos bugs cujo item foi concluído na outra ferramenta. */
+  keepOpen(ids: number[]): Promise<void>
   /** Abre no navegador do computador um item já criado. */
   openLink(id: number, url: string): Promise<void>
   jiraProjects(): Promise<ModelOption[]>
