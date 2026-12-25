@@ -1,3 +1,4 @@
+import type { Cause } from './failure'
 import type { MeasuredTime } from './page-time'
 import type { ChangedValue } from './change-value'
 import type { AutomationExport, AutomationTarget } from './automation'
@@ -861,6 +862,11 @@ export interface Api {
   deleteTests(ids: number[]): Promise<void>
   /** `ai` vale só para este pedido. */
   proposeRepair(id: number, ai?: AiChoice): Promise<Repair>
+  /** A IA diz de onde veio a última falha. A sugestão fica no teste até a próxima execução. */
+  explainFailure(id: number, ai?: AiChoice): Promise<TestCase>
+  stopExplaining(id: number): Promise<void>
+  /** A pessoa decide de onde veio a falha da execução que ela está vendo. */
+  setCause(id: number, startedAt: string, cause: Cause): Promise<TestCase>
   applyRepair(id: number, repair: Repair): Promise<TestCase>
   exportTest(id: number): Promise<string | null>
   /** Salva em HTML o último resultado dos testes. */

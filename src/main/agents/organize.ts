@@ -41,7 +41,7 @@ function shorten(evidence: Evidence): Evidence {
 
 /** O conteúdo copiado não pode fechar o bloco em que está nem abrir outro. */
 export const inBlock = (text: string): string =>
-  text.replace(/<(?=\s*\/?\s*(?:evidencia|nota_do_qa|comeco_do_titulo|pedido|boas_praticas|especificacoes_do_sistema|historico|pagina_atual|falhas_observadas)\b)/gi, '&lt;')
+  text.replace(/<(?=\s*\/?\s*(?:evidencia|nota_do_qa|comeco_do_titulo|pedido|boas_praticas|especificacoes_do_sistema|historico|pagina_atual|falhas_observadas|falha_do_teste)\b)/gi, '&lt;')
 
 export const BUG_FORMAT = `- Use apenas fatos presentes na nota e na evidência. Quando faltar uma informação, escreva "a confirmar".
 - Trechos "[mascarado]" escondem dados sensíveis. Não tente adivinhá-los.

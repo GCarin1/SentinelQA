@@ -470,6 +470,16 @@ export class Store {
     return this.project ? this.test(id) : next
   }
 
+  /** Guarda o que se sabe da última falha. A captura e o vídeo continuam. */
+  noteFailure(id: number, startedAt: string, note: Pick<TestRun, 'explained' | 'cause'>): TestCase {
+    const { lastRun } = this.test(id)
+    if (!lastRun || lastRun.ok || lastRun.startedAt !== startedAt) throw new Error('O teste rodou de novo. Confira o resultado novo.')
+    const run = { ...lastRun, ...note }
+    if (this.project) this.project.setRun(id, run)
+    else this.db.prepare('UPDATE tests SET last_run = ? WHERE id = ?').run(JSON.stringify(run), id)
+    return this.test(id)
+  }
+
   /** Troca os passos por outros que fazem o mesmo. O resultado, a captura e o vídeo continuam valendo. */
   rewriteSteps({ id, steps, lastRun: last }: Pick<TestCase, 'id' | 'steps' | 'lastRun'>): void {
     // Os problemas dizem o número do passo. Com outra quantidade de passos, apontariam para o errado.

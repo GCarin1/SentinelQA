@@ -40,6 +40,8 @@ function fake(plan: ('passa' | 'falha' | 'nao-abre')[], during: (attempt: number
     open: async (_url: string, _signal: AbortSignal, patience: number) => void waits.push(patience),
     evaluate: async () => plan[attempt] === 'passa',
     stillShot: async () => Buffer.from('tela'),
+    failures: () => [],
+    consoleErrors: () => [],
     screenshot: async () => Buffer.from(`tela ${attempt + 1}`),
     automate: async (_viewport: unknown, work: () => Promise<unknown>, network: string) => {
       networks.push(network)

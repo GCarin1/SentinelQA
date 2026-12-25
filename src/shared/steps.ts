@@ -1,3 +1,4 @@
+import type { Cause, Explanation, SeenAtFailure } from './failure'
 import { describeTime, type PageTime } from './page-time'
 import { fileStart, type TestFile } from './test-file'
 import { pageImport } from './page-code'
@@ -177,6 +178,12 @@ export interface TestRun {
   failedPage?: { url: string; viewport: Viewport }
   /** O mesmo, em um teste de aplicativo. */
   failedApp?: Pick<AppEvidence, 'package' | 'version' | 'activity' | 'crash' | 'notice'> & { viewport: Viewport }
+  /** O que a página mostrava na falha. Ausente em aplicativos e em execuções antigas. */
+  seen?: SeenAtFailure
+  /** O que a IA sugeriu para esta falha. */
+  explained?: Explanation
+  /** De onde veio a falha, segundo a pessoa. */
+  cause?: Cause
   /** O que as verificações do teste encontraram, também quando ele passou. */
   problems?: Problem[]
   /** Endereço em que cada verificação rodou, sem os parâmetros, pelo passo. */
@@ -184,7 +191,7 @@ export interface TestRun {
 }
 
 /** Onde e por que uma tentativa parou. */
-export interface FailurePoint extends Pick<TestRun, 'failedPart' | 'failedExamples' | 'failedPage' | 'failedApp'> {
+export interface FailurePoint extends Pick<TestRun, 'failedPart' | 'failedExamples' | 'failedPage' | 'failedApp' | 'seen'> {
   failedStep: number
   message: string
 }

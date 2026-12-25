@@ -1,3 +1,4 @@
+import { CAUSES } from '../shared/failure'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
@@ -1261,6 +1262,12 @@ async function createWindow(): Promise<void> {
     deleteTest: async (id) => store.deleteTest(id),
     deleteTests: async (ids) => store.deleteTests(ids),
     proposeRepair: (id, ai) => automation.proposeRepair(id, ai),
+    explainFailure: (id, ai) => automation.explainFailure(id, ai),
+    stopExplaining: async (id) => automation.stopExplaining(id),
+    setCause: async (id, startedAt, cause) => {
+      if (!CAUSES.includes(cause)) throw new Error('Escolha de onde veio a falha.')
+      return store.noteFailure(id, startedAt, { cause })
+    },
     applyRepair: async (id, repair) => automation.applyRepair(id, repair),
     async exportTest(id) {
       const folder = await pickFolder()

@@ -41,6 +41,7 @@ import { Problems } from './Problems'
 import { ScreenChanges } from './ScreenChanges'
 import { taskAi } from '../../shared/task-models'
 import { AiSelect } from './AiSelect'
+import { FailureCause } from './FailureCause'
 import { FolderForm } from './FolderForm'
 import { codeOf } from './code'
 import { TestHistory } from './TestHistory'
@@ -363,6 +364,9 @@ export function TestDetail({
             </div>
           )}
         </section>
+      )}
+      {lastRun && !lastRun.ok && lastRun.failedStep !== null && !running && (
+        <FailureCause key={`causa ${lastRun.startedAt}`} id={test.id} run={lastRun} settings={settings} busy={busy} replace={replace} fail={fail} />
       )}
       {repair && failed && 'target' in failed && (
         <div className="proposal">

@@ -439,6 +439,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product"
+      },
+      {
+        "id": "0099-explicar-falha-teste",
+        "title": "Explicar a falha de um teste",
+        "path": ".doctrina/changes/0099-explicar-falha-teste",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

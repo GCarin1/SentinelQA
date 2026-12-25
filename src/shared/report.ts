@@ -1,3 +1,4 @@
+import { CAUSE_LABEL } from './failure'
 import { placeOf } from './browsers'
 import { NETWORK_LABEL } from './condition'
 import { attemptsText, seconds } from './history'
@@ -41,7 +42,7 @@ export function testReport(tests: TestCase[], mask: boolean, image: (id: number)
     ].filter(Boolean)
     const lines = gherkinLines(steps, language).map((line, index) => {
       const broken = lastRun && !lastRun.ok && lastRun.failedStep === index
-      return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}</p>` : ''}</li>`
+      return `<li${broken ? ' class="broken"' : ''}>${text(line)}${broken ? `<p>${text(lastRun.message ?? 'Falhou.')}${lastRun.cause ? ` Causa: ${CAUSE_LABEL[lastRun.cause].toLowerCase()}.` : ''}</p>` : ''}</li>`
     })
     const shot = lastRun && !lastRun.ok ? image(id) : null
     const first = lastRun?.firstFailure

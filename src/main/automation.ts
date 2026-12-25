@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { cleanApp } from '../shared/app-bug'
 import { titleValues } from '../shared/bug-place'
 import { missingSections, reportRule, titleStart, withStart } from '../shared/bug-template'
-import { MASK, maskText } from '../shared/mask'
+import { MASK, maskBody, maskText } from '../shared/mask'
 import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type Item } from '../shared/budget'
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
 import { allData, checkExamples, checkCells, dataIn, type Datum, redact, resolveSteps, secretCleaner, type Examples, withExamples } from '../shared/data'
@@ -34,6 +34,8 @@ import { PhoneUnavailable, type Android } from './android'
 import { checkAccepted, localDay, mergeProblems, sameAccepted, spotsOf, type Accepted, type Problem, type ProblemKind } from '../shared/problems'
 import { safeUrl } from '../shared/security-rules'
 import { percentText } from '../shared/visual'
+import { parseExplanation, type SeenAtFailure } from '../shared/failure'
+import { buildFailurePrompt } from './agents/failure'
 import { BROWSER_LABEL, keepsProfile } from '../shared/browsers'
 import { MAX_PARALLEL, type BatchProgress, type BatchResult } from '../shared/schedule'
 import { isOpenBrowser, OPEN_BASE, type BrowserId } from '../shared/browsers'
@@ -94,8 +96,19 @@ interface Target {
 }
 
 /** O que uma tentativa de executar o teste deixou. */
+/** O que ajuda a entender a falha: as chamadas e os erros deste teste e o começo do texto da página. */
+async function seenIn(driver: Driver, port: BrowserPort, since: string, before: Set<string>): Promise<SeenAtFailure> {
+  const page = await driver.snapshot().catch(() => null)
+  return {
+    calls: port.failures().filter(({ startedAt }) => startedAt >= since).slice(-10)
+      .map(({ method, url, status, error, simulated, responseBody }) => `${method} ${safeUrl(url).slice(0, 300)} -> ${status ?? error}${simulated ? ' (simulada)' : ''}${responseBody ? `: ${(maskBody(responseBody) ?? '').replace(/\s+/g, ' ').slice(0, 200)}` : ''}`),
+    errors: port.consoleErrors().filter((text) => !before.has(text)).slice(-5).map((text) => text.slice(0, 250)),
+    text: (page?.text ?? '').replace(/\s+/g, ' ').slice(0, 1_500),
+  }
+}
+
 interface Attempt {
-  failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null; shot?: AppShot }[]
+  failures: { example: number; failedStep: number; message: string; url: string; image: Buffer | null; shot?: AppShot; seen?: SeenAtFailure }[]
   screens: PendingScreen[]
   found: Problem[][]
   checked: Map<number, { kind: ProblemKind; url: string; base?: string }>
@@ -647,6 +660,7 @@ export class Automation {
           // Cada linha começa em um navegador novo: uma não herda a sessão da outra.
           let at = 0
           const film = await this.withBrowser({ ...target, network, ...(videoDir ? { videoDir } : {}) }, controller, async (port) => {
+            const [opened, before] = [new Date().toISOString(), new Set(port.consoleErrors())]
             const driver = new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, out.screens), (problems, page) => {
               out.found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
               out.checked.set(at, page)
@@ -662,7 +676,7 @@ export class Automation {
             if (failedStep === null || controller.signal.aborted) return null
             out.final ||= needsPerson === true
             // Sem a imagem, o resultado continua valendo.
-            failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null) })
+            failures.push({ example, failedStep, message: message ?? 'Falhou.', url: port.url, image: await port.screenshot().catch(() => null), seen: await seenIn(driver, port, opened, before) })
             return port instanceof ExternalBrowser ? port.video : null
           })
           // O arquivo só fica completo depois que o navegador fecha.
@@ -701,7 +715,8 @@ export class Automation {
         // Dentro de um método, a mensagem diz também em que passo dele o teste parou.
         const inside = called.action === 'usar' ? `No passo ${origin.part! + 1} do fluxo "${called.method}", ${describeStep(step)}: ` : ''
         const detail = redact(inside + first.message, test, data)
-        const { shot } = first
+        const { shot, seen } = first
+        const clean = (text: string) => maskText(redact(text, test, data))
         return {
           failedStep: origin.step,
           ...(origin.part === undefined ? {} : { failedPart: origin.part }),
@@ -709,6 +724,7 @@ export class Automation {
           ...(test.examples ? { failedExamples: failures.map(({ example }) => example) } : {}),
           ...(shot && { failedApp: { package: shot.app.package, version: shot.app.version, activity: shot.app.activity, notice: shot.app.notice, viewport: shot.viewport, crash: shot.app.crash && redact(shot.app.crash, test, data) } }),
           ...(app ? {} : { failedPage: { url: redact(step.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } }),
+          ...(seen && { seen: { calls: seen.calls.map(clean), errors: seen.errors.map(clean), text: clean(seen.text) } }),
         }
       }
       const { failures, screens, found, checked, times, video } = result
@@ -843,6 +859,67 @@ export class Automation {
     return choice
   }
 
+  /** Um pedido só, com o gasto registrado também quando falha. */
+  private async askOnce(title: string, { connector, model }: { connector: Connector; model: string }, prompt: string, signal: AbortSignal): Promise<Answer> {
+    this.spending.check(connector)
+    const started = Date.now()
+    const record = (message: string | null, spent: Partial<Omit<Answer, 'text'>>) =>
+      this.store.addRun({
+        kind: 'texto',
+        title: title.slice(0, 200),
+        startedAt: new Date(started).toISOString(),
+        durationMs: Date.now() - started,
+        ok: message === null,
+        message,
+        connector: connector.name,
+        model: spent.model ?? (model || null),
+        costUsd: this.spending.add(randomUUID(), connector, model, { costUsd: spent.costUsd ?? null, ...(spent.usage && { usage: spent.usage }) }),
+        ...(spent.estimatedTokens !== undefined && { estimatedTokens: spent.estimatedTokens }),
+        ...(spent.usage && { usage: spent.usage }),
+        browser: null,
+        actions: [],
+      })
+    const answer = await connector.ask(prompt, model, signal).catch((error) => {
+      record((error as Error).message, spentOn(error))
+      throw error
+    })
+    record(null, answer)
+    return answer
+  }
+
+  /** Falhas que a IA está explicando agora, pelo teste. */
+  private explaining = new Map<number, AbortController>()
+
+  /** Pergunta à IA de onde veio a última falha, só com o que a execução guardou. O teste não roda de novo. */
+  async explainFailure(id: number, ai?: AiChoice): Promise<TestCase> {
+    const test = this.store.test(id)
+    const run = test.lastRun
+    if (!run || run.ok || run.failedStep === null) throw new Error('A última execução deste teste não falhou.')
+    if (this.explaining.has(id)) throw new Error('A IA já está explicando esta falha.')
+    const controller = new AbortController()
+    this.explaining.set(id, controller)
+    try {
+      const chosen = this.model(await this.readyAi('corrigir', ai))
+      const settings = this.store.settings()
+      const data = allData(settings)
+      const clean = (text: string) => (settings.mask ? maskText : String)(redact(text, test, data))
+      const history = this.store.testHistory()
+      const others = this.store.tests().flatMap(({ id: other, name }) => (other === id ? [] : (history[other] ?? []).slice(0, 1).map(({ startedAt, ok, message }) => ({ name, startedAt, ok, message }))))
+      const past = (history[id] ?? []).filter(({ startedAt }) => startedAt < run.startedAt)
+      const prompt = buildFailurePrompt({ test, run, past, others, clean })
+      const { text } = await this.askOnce(`Explicação da falha do teste ${test.name}`, chosen, prompt, controller.signal)
+      return this.store.noteFailure(id, run.startedAt, { explained: parseExplanation(text) })
+    } catch (error) {
+      throw controller.signal.aborted ? new Error(abortMessage(controller.signal)) : error
+    } finally {
+      this.explaining.delete(id)
+    }
+  }
+
+  stopExplaining(id: number): void {
+    this.explaining.get(id)?.abort(new Cancelled())
+  }
+
   /** Reproduz o teste até o ponto da falha e pergunta à IA qual elemento substitui o antigo. */
   proposeRepair(id: number, ai?: AiChoice): Promise<Repair> {
     if (this.isApp(id)) return Promise.reject(new Error('A correção por IA ainda não funciona em testes de aplicativo.'))
@@ -873,29 +950,7 @@ export class Automation {
       const called = test.saved.steps[stepIndex]!
       const prompt = buildRepairPrompt(describeStep(step), step.target, page, this.store.settings().mask)
       // O teste levou um tempo, e outro trabalho pode ter chegado ao limite.
-      this.spending.check(connector)
-      const started = Date.now()
-      const record = (message: string | null, spent: Partial<Omit<Answer, 'text'>>) =>
-        this.store.addRun({
-          kind: 'texto',
-          title: `Correção do teste ${test.name}`.slice(0, 200),
-          startedAt: new Date(started).toISOString(),
-          durationMs: Date.now() - started,
-          ok: message === null,
-          message,
-          connector: connector.name,
-          model: spent.model ?? (model || null),
-          costUsd: this.spending.add(randomUUID(), connector, model, { costUsd: spent.costUsd ?? null, ...(spent.usage && { usage: spent.usage }) }),
-          ...(spent.estimatedTokens !== undefined && { estimatedTokens: spent.estimatedTokens }),
-          ...(spent.usage && { usage: spent.usage }),
-          browser: null,
-          actions: [],
-        })
-      const answer = await connector.ask(prompt, model, signal).catch((error) => {
-        record((error as Error).message, spentOn(error))
-        throw error
-      })
-      record(null, answer)
+      const answer = await this.askOnce(`Correção do teste ${test.name}`, { connector, model }, prompt, signal)
       const match = /"ref"\s*:\s*(\d+)/.exec(answer.text)
       const element = match && page.elements[Number(match[1])]
       if (!element) throw new Error('A IA não encontrou um elemento equivalente. Pode ser um defeito no sistema.')

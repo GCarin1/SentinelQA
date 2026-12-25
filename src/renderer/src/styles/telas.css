@@ -1544,3 +1544,9 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .page-time li i.slow { background: var(--error); }
 .page-time b { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); }
 .page-time .hint { display: flex; align-items: center; gap: 6px; }
+.cause { display: grid; gap: 10px; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; }
+.cause h3, .cause p { margin: 0; }
+.cause-hint { display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); }
+.cause-hint ul { margin: 0; padding-left: 18px; }
+.cause-hint li { overflow-wrap: anywhere; }
+.cause .row { align-items: flex-end; }
