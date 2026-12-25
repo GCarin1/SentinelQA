@@ -57,7 +57,7 @@ async function chooseProject(): Promise<void> {
 const button = (name: string | RegExp) => app.ui.getByRole('button', { name, exact: typeof name === 'string' })
 const dialog = () => app.ui.getByRole('dialog')
 const toVersions = () => app.ui.locator('.project').getByRole('button', { name: /^Versões/ }).click()
-const toTests = () => app.ui.locator('.sidebar .nav', { hasText: 'Testes' }).click()
+const toTests = () => app.ui.locator('.sidebar .nav', { hasText: /^\s*Testes(?! manuais)/ }).click()
 const rows = () => app.ui.locator('.bug-list button[data-row]')
 const listed = async (...names: string[]) => {
   await toTests()

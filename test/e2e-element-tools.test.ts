@@ -220,7 +220,7 @@ it('cria um teste a partir do elemento, salva só na confirmação e o teste pas
   await draft.getByRole('button', { name: 'Acrescentar' }).first().click()
   await draft.getByLabel('Texto que aparece').fill('Pago')
   // A edição continua no lugar depois de trocar de página.
-  await ui.locator('.sidebar .nav', { hasText: 'Testes' }).click()
+  await ui.locator('.sidebar .nav', { hasText: /^\s*Testes(?! manuais)/ }).click()
   await ui.locator('.sidebar .nav', { hasText: 'Navegador' }).click()
   expect(await draft.getByLabel('Texto que aparece').inputValue()).toBe('Pago')
   await ui.waitForTimeout(400)

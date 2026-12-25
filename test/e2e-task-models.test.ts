@@ -43,7 +43,7 @@ const claude = () => (existsSync(sentinel.commands) ? readFileSync(sentinel.comm
 const api = <T>(name: string, ...args: unknown[]): Promise<T> => ui.evaluate(([method, values]) => (window as any).sentinel[method as string](...(values as unknown[])), [name, args] as const)
 const settings = () => api<Settings>('getSettings')
 const button = (name: string | RegExp) => ui.getByRole('button', { name, exact: typeof name === 'string' })
-const nav = (name: string) => ui.locator('.sidebar .nav', { hasText: name }).click()
+const nav = (name: string) => ui.locator('.sidebar .nav', { hasText: new RegExp(`^\\s*${name}(?! manuais)`) }).click()
 const list = (task: AiTask) => ui.locator('.task-models').getByLabel(TASK_NAME[task], { exact: true })
 const shown = (label: string) => ui.getByLabel(label, { exact: true }).evaluate((select) => (select as HTMLSelectElement).selectedOptions[0]!.textContent!.trim())
 const toModels = async () => {

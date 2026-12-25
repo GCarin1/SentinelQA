@@ -134,7 +134,7 @@ it('a linhagem do teste mostra versões, autor, cópia, regra e bug, e restaurar
     ),
   )
   await launch()
-  await app.ui.locator('.sidebar .nav', { hasText: 'Testes' }).click()
+  await app.ui.locator('.sidebar .nav', { hasText: /^\s*Testes(?! manuais)/ }).click()
   await app.ui.locator('.bug-list button[data-row]', { hasText: 'Aplica cupom' }).first().click()
   await app.ui.getByRole('tab', { name: 'Linhagem' }).click()
 

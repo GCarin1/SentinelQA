@@ -16,7 +16,7 @@ const data = join(sentinel.dir, 'dados')
 let ui: TestApp['ui']
 let ide: McpClient | undefined
 const button = (name: string) => ui.getByRole('button', { name, exact: true })
-const nav = (name: string) => ui.locator('.sidebar .nav', { hasText: name })
+const nav = (name: string) => ui.locator('.sidebar .nav', { hasText: new RegExp(`^\\s*${name}(?! manuais)`) })
 const section = (name: string) => ui.getByRole('navigation', { name: 'Seções das configurações' }).getByRole('button', { name, exact: true })
 const report = () => ui.locator('.report')
 const title = () => report().getByLabel('Título')

@@ -1,3 +1,4 @@
+import type { ManualWork } from '../shared/manual'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
@@ -52,6 +53,22 @@ export function exportBug(store: Store, id: number, targetDir: string, mask: boo
   for (const { name, data } of images) writeFileSync(join(dir, name), data)
   const file = join(dir, 'bug.md')
   writeFileSync(file, bugToMarkdown(bug, mask))
+  return file
+}
+
+/** Resumo de um teste manual ou de uma sessão, com as telas ao lado. */
+export function exportManual(store: Store, work: ManualWork, text: string, targetDir: string): string {
+  const base = `${work.kind === 'sessao' ? 'sessao' : 'manual'}-${String(work.id).padStart(4, '0')}-${slug(/^# [^:]*: (.*)$/m.exec(text)?.[1] ?? '', 'teste')}`
+  let dir = join(targetDir, base)
+  for (let n = 2; existsSync(dir); n++) dir = join(targetDir, `${base}-${n}`)
+  const names = work.kind === 'sessao' ? work.notes.flatMap(({ image }) => image ?? []) : []
+  mkdirSync(dir)
+  for (const name of names) {
+    const data = store.manual.image(work.id, name)
+    if (data) writeFileSync(join(dir, name), data)
+  }
+  const file = join(dir, 'resumo.md')
+  writeFileSync(file, text)
   return file
 }
 

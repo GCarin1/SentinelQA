@@ -4,6 +4,7 @@ import {
   Bug as BugIcon,
   ChartColumn,
   ClipboardCheck,
+  ClipboardPen,
   Globe,
   ListChecks,
   PanelLeftClose,
@@ -35,6 +36,7 @@ import { IdeBar } from './IdeBar'
 import { KnowledgePage } from './KnowledgePage'
 import { ProjectBlock } from './ProjectBlock'
 import { announceOpen, ProjectPage } from './ProjectPage'
+import { ManualPage } from './ManualPage'
 import { ObservabilityPage } from './ObservabilityPage'
 import { OpenBrowserBar } from './OpenBrowser'
 import { SettingsPage, type SettingsSection } from './SettingsPage'
@@ -53,7 +55,7 @@ import { ConfirmHost, isAsking } from './ui/Dialog'
 import { Toast } from './ui/Toast'
 
 export type Page =
-  'navegador' | 'aplicativo' | 'agente' | 'testes' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes' | 'projeto' | 'versoes'
+  'navegador' | 'aplicativo' | 'agente' | 'testes' | 'manual' | 'bugs' | 'observabilidade' | 'cobertura' | 'conhecimento' | 'configuracoes' | 'projeto' | 'versoes'
 
 const GROUPS = [
   {
@@ -63,6 +65,7 @@ const GROUPS = [
       { id: 'aplicativo', label: 'Aplicativo', Icon: Smartphone },
       { id: 'agente', label: 'Agente', Icon: Bot },
       { id: 'testes', label: 'Testes', Icon: ListChecks },
+      { id: 'manual', label: 'Testes manuais', Icon: ClipboardPen },
       { id: 'bugs', label: 'Bugs', Icon: BugIcon },
     ],
   },
@@ -141,6 +144,10 @@ export function App() {
   /** Resultado da última execução em grupo pedida aqui, até a pessoa fechar ou rodar outra. */
   const [groupResult, setGroupResult] = useState<BatchResult | null>(null)
   const recording = useEvent('recording', null)
+  const manual = useEvent('manual', null)
+  /** Trabalho manual que acabou de ser concluído. */
+  const [doneWork, setDoneWork] = useState<number | null>(null)
+  useEffect(() => void (page !== 'manual' && setDoneWork(null)), [page])
   const android = useEvent('android', NO_ANDROID)
   const site = useEvent('page')
   /** Teste aberto no construtor, que espera enquanto a pessoa grava ou pega um elemento no site. */
@@ -513,6 +520,7 @@ export function App() {
               >
                 <Icon size={17} strokeWidth={1.75} aria-hidden /> <span>{label}</span>
                 {id === 'navegador' && siteRecording && <i className="dot critica running" title="Gravando" />}
+                {id === 'manual' && manual && <i className="dot critica running" title="Em andamento" />}
                 {id === 'aplicativo' && appRecording && <i className="dot critica running" title="Gravando" />}
                 {id === 'aplicativo' && android.map?.running && <i className="dot critica running" title="Mapeando as telas" />}
                 {id === 'bugs' && unseenBugs > 0 && (
@@ -576,6 +584,11 @@ export function App() {
           automated={embeddedInUse}
           hidden={help !== null}
           recording={siteRecording}
+          manual={manual}
+          onManualDone={(id) => {
+            setDoneWork(id)
+            setPage('manual')
+          }}
           onRecorded={openRecorded}
           onTaken={(steps) => {
             setBuilding((now) => now && insert(now, steps))
@@ -704,6 +717,20 @@ export function App() {
               setOpenBug(id)
               setPage('bugs')
             }}
+          />
+        )}
+        {page === 'manual' && (
+          <ManualPage
+            key={doneWork ?? 'manual'}
+            active={manual}
+            opened={doneWork}
+            goToBrowser={() => setPage('navegador')}
+            openBug={(id) => {
+              setBugRun(null)
+              setOpenBug(id)
+              setPage('bugs')
+            }}
+            notify={setNotice}
           />
         )}
         {page === 'conhecimento' && <KnowledgePage showDoubts={showDoubts} setShowDoubts={setShowDoubts} notify={setNotice} />}

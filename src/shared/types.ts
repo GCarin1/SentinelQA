@@ -1,3 +1,4 @@
+import type { ManualWork, NoteKind, Script, ScriptText, StepResult } from './manual'
 import type { Cause } from './failure'
 import type { MeasuredTime } from './page-time'
 import type { ChangedValue } from './change-value'
@@ -862,6 +863,25 @@ export interface Api {
   deleteTests(ids: number[]): Promise<void>
   /** `ai` vale só para este pedido. */
   proposeRepair(id: number, ai?: AiChoice): Promise<Repair>
+  listManual(): Promise<{ scripts: Script[]; works: ManualWork[] }>
+  /** Sem `id`, cria. */
+  saveScript(id: number | null, text: ScriptText): Promise<Script>
+  deleteScript(id: number): Promise<void>
+  startScript(id: number): Promise<ManualWork>
+  startSession(goal: string, minutes: number): Promise<ManualWork>
+  setManualResult(id: number, step: number, result: StepResult | null, note: string): Promise<ManualWork>
+  /** Com `shot`, a nota leva a tela aberta no navegador embutido. */
+  addManualNote(id: number, kind: NoteKind, text: string, shot: boolean): Promise<ManualWork>
+  removeManualNote(id: number, at: string): Promise<ManualWork>
+  finishManual(id: number, summary?: string): Promise<ManualWork>
+  deleteManual(id: number): Promise<void>
+  /** Abre um relato com a página de agora. O bug salvo entra no trabalho em andamento. */
+  reportManual(id: number, step?: number): Promise<void>
+  manualImage(id: number, name: string): Promise<string | null>
+  /** Resumo em Markdown. */
+  manualText(id: number): Promise<string>
+  /** Grava o resumo e as telas em uma pasta. Null se a pessoa desistir. */
+  exportManual(id: number): Promise<string | null>
   /** A IA diz de onde veio a última falha. A sugestão fica no teste até a próxima execução. */
   explainFailure(id: number, ai?: AiChoice): Promise<TestCase>
   stopExplaining(id: number): Promise<void>
@@ -1087,6 +1107,8 @@ export interface Events {
   bugChanged: number
   /** Quantos bugs a pessoa ainda não viu. */
   unseenBugs: number
+  /** Teste manual ou sessão exploratória em andamento. */
+  manual: ManualWork | null
   /** Captura das chamadas de um elemento, ou null. */
   apiCapture: ApiCapture | null
   /** Valor escolhido para mudar pela API, ou null. */

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { confirmAction } from './ui/Dialog'
 
 /** O que foi editado e não foi salvo. Só um editor fica aberto por vez. */
-type Editing = 'os passos' | 'o teste' | 'o bug' | 'a especificação' | 'o tema' | 'o dado' | 'o ambiente' | 'a suíte' | 'o estilo dos testes' | 'os limites do agente' | 'o modelo do relato' | 'os campos mascarados' | 'o novo nome' | 'o elemento' | 'as etiquetas' | 'o aprendizado' | 'os limites de gasto'
+type Editing = 'os passos' | 'o teste' | 'o roteiro' | 'o bug' | 'a especificação' | 'o tema' | 'o dado' | 'o ambiente' | 'a suíte' | 'o estilo dos testes' | 'os limites do agente' | 'o modelo do relato' | 'os campos mascarados' | 'o novo nome' | 'o elemento' | 'as etiquetas' | 'o aprendizado' | 'os limites de gasto'
 let dirty: Editing | null = null
 /** Formulários abertos ao mesmo tempo, como o nome da tela e um elemento dela. */
 const forms: Editing[] = []

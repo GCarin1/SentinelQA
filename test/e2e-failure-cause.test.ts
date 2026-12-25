@@ -51,7 +51,7 @@ it('a IA sugere a causa com os fatos da execução, e a pessoa decide', async ()
     expect(lastRun.seen.calls, testBrowser).toEqual([expect.stringMatching(/^POST http\S+\/api\/pedidos -> 500: \{ "erro": "estoque" \}$/)])
     expect(JSON.stringify(lastRun)).not.toContain('segredo-da-ana')
   }
-  await ui.locator('.sidebar .nav', { hasText: 'Testes' }).click()
+  await ui.locator('.sidebar .nav', { hasText: /^\s*Testes(?! manuais)/ }).click()
   await ui.locator(`[data-row="${id}"]`).click()
   const cause = ui.getByRole('region', { name: 'De onde veio a falha' })
   await cause.getByRole('button', { name: 'Explicar com IA' }).click()

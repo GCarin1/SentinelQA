@@ -1,3 +1,4 @@
+import { NOTES, RESULTS, type ManualWork } from '../shared/manual'
 import { BUG_SECTIONS } from '../shared/bug-template'
 import { joinMaskFields, leftMaskFields } from '../shared/mask-fields'
 import { LOCAL_PREFERENCES, NETWORKS, PREFERENCE_CHECKS, PREFERENCE_KEYS } from '../shared/preferences'
@@ -89,6 +90,8 @@ export function exportProfile(store: Store): Uint8Array {
     metodos: methods,
     telas: store.siteScreens(),
     duvidas: store.doubts().map(({ id: _id, ...doubt }) => (settings.mask ? maskDoubt(doubt) : doubt)),
+    roteiros: store.manual.scripts().map(({ id: _id, ...script }) => script),
+    trabalhosManuais: store.manual.works().map(({ id: _id, bugs: _bugs, ...work }) => (settings.mask ? (JSON.parse(JSON.stringify(work), (key, value) => (typeof value === 'string' && !/^(at|startedAt|finishedAt)$/.test(key) ? maskText(value) : value)) as typeof work) : work)),
     especificacoes: store.knowledge().map(({ title, content }) => ({ title, content })),
     aprendizados: store.lessons.list().map(({ title, content, origin, place }) => ({ title, content, origin, place })),
     bugs,
@@ -176,6 +179,10 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       for (const doubt of profile.doubts) {
         if (!doubts.has(doubt.createdAt)) store.addDoubt(doubt, doubt.pageUrl, doubt.answer, doubt.createdAt)
       }
+      const scripts = new Set(store.manual.scripts().map(({ createdAt }) => createdAt))
+      for (const { createdAt, ...text } of profile.scripts) if (!scripts.has(createdAt)) store.manual.addScript(text, createdAt)
+      const works = new Set(store.manual.works().map(({ startedAt }) => startedAt))
+      for (const work of profile.works) if (!works.has(work.startedAt)) store.manual.importWork(work)
       // O texto pode ter sido mascarado na exportação. O instante da criação identifica o bug.
       const bugs = new Set(store.bugs().map(({ createdAt }) => createdAt))
       for (const bug of profile.bugs) {
@@ -336,6 +343,15 @@ const bug = object({
   createdAt: date,
 })
 
+const script = object({ feature: string, title: string, before: string, steps: array(object({ action: string, expected: string })), createdAt: date })
+const manualWork: Check<ManualWork> = (value, where) => {
+  const common = { title: string, startedAt: date, finishedAt: nullable(date), environment: string }
+  const kind = oneOf(['roteiro', 'sessao'])(record(value, where)['kind'], where)
+  if (kind === 'roteiro')
+    return { id: 0, kind, bugs: [], ...object({ ...common, script: number, feature: string, before: string, steps: array(object({ action: string, expected: string, result: nullable(oneOf(RESULTS)), note: string })) })(value, where) }
+  return { id: 0, kind, bugs: [], ...object({ ...common, minutes: number, notes: array(object({ at: date, kind: oneOf(NOTES), text: string, url: string })), pages: array(string), calls: array(string), summary: string })(value, where) }
+}
+
 function readData(file: Uint8Array | undefined) {
   let raw: unknown
   try {
@@ -355,6 +371,8 @@ function readData(file: Uint8Array | undefined) {
     screens: array(siteScreen)(source['telas'] ?? [], 'tela'),
     doubts: array(object({ title: string, document: string, expected: string, actual: string, pageUrl: string, answer: nullable(string), createdAt: date }))(source['duvidas'] ?? [], 'dúvida'),
     tests: array(testCase(methods))(source['testes'], 'teste'),
+    scripts: array(script)(source['roteiros'] ?? [], 'roteiro'),
+    works: array(manualWork)(source['trabalhosManuais'] ?? [], 'teste manual'),
     knowledge: array(object({ title: string, content: string }))(source['especificacoes'], 'especificação'),
     lessons: array(object({ title: string, content: string, origin: oneOf(['agente', 'pessoa'] as Lesson['origin'][]), place: string }))(source['aprendizados'] ?? [], 'aprendizado'),
     bugs: array(bug)(source['bugs'], 'bug'),

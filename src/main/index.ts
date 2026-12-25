@@ -1,3 +1,5 @@
+import { bugOfStep, plainUrl, workToMarkdown } from '../shared/manual'
+import type { Seen } from './manual'
 import { CAUSES } from '../shared/failure'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -42,7 +44,7 @@ import { ProfileFolders } from './browsers/profiles'
 import { thumbnail } from './browsers/image'
 import { readable } from './disk-errors'
 import { AUTOMATION_TARGETS } from '../shared/automation'
-import { exportAutomation, exportBug, exportTest, exportToVault, insideVault } from './exporter'
+import { exportAutomation, exportBug, exportManual, exportTest, exportToVault, insideVault } from './exporter'
 import { secureBase, siteOrigin } from './http'
 import { checkIdeModel, idePrompt, modelLabel, NO_IDE_MODEL, type IdeModel } from '../shared/ide-model'
 import { writeIdeAgent } from './ide/agent-file'
@@ -63,7 +65,7 @@ import { testReport } from '../shared/report'
 import { readText } from './text'
 import { requestToTest, toCurl, toHar } from '../shared/network'
 import { cleanApp } from '../shared/app-bug'
-import { maskRequest } from '../shared/mask'
+import { maskRequest, maskText } from '../shared/mask'
 import { checkSimulation } from '../shared/simulate'
 import { SESSION_LABEL } from '../shared/session'
 import { inGroup, parseFolder, parseTags } from '../shared/tags'
@@ -217,7 +219,13 @@ async function createWindow(): Promise<void> {
   }
 
   store.onUnseen = (count) => emit('unseenBugs', count)
-  const browser = new SiteBrowser(window, emit, store.settings().viewport)
+  store.manual.onChange = (work) => emit('manual', work)
+  /** Passo do roteiro de cada relato aberto a partir dele. */
+  const draftSteps = new Map<string, number>()
+  const browser = new SiteBrowser(window, (event, payload) => {
+    emit(event, payload)
+    if (event === 'page' && !(payload as Events['page']).loading) lookAround()
+  }, store.settings().viewport)
   /** O site é uma camada à parte: precisa saber o zoom para continuar no lugar dele. */
   const fitText = () => {
     const [width, height] = window.getContentSize() as [number, number]
@@ -547,6 +555,25 @@ async function createWindow(): Promise<void> {
     const shift = 40 * (Math.floor(count / (displayId === null ? displays.length : 1)) % 6)
     return { x: workArea.x + shift, y: workArea.y + shift }
   }
+  /** Página de agora do navegador embutido, para uma nota ou um relato do teste manual. */
+  const pageDraft = async (title: string): Promise<Draft> => {
+    if (!browser.url) throw new Error('Abra o sistema na página Navegador para guardar a tela.')
+    if (automation.embeddedInUse) throw new Error('O navegador embutido está com um agente ou um teste. Espere terminar.')
+    return browser.draft(title)
+  }
+  const seenNow = (since: string): Seen =>
+    automation.embeddedInUse
+      ? { url: '', calls: [] }
+      : { url: browser.url, calls: browser.failures().filter(({ startedAt }) => startedAt >= since).map(({ method, url, status, error }) => `${method} ${plainUrl(url)} -> ${status ?? error}`) }
+  const lookAround = () => {
+    const { active } = store.manual
+    if (active) store.manual.see(seenNow(active.startedAt))
+  }
+  const manualText = (id: number): string => {
+    const text = workToMarkdown(store.manual.work(id), store.bugs())
+    return store.settings().mask ? maskText(text) : text
+  }
+
   const pickFolder = async (): Promise<string | null> => {
     const { canceled, filePaths } = await dialog.showOpenDialog(window, {
       title: 'Escolha a pasta da exportação',
@@ -922,8 +949,47 @@ async function createWindow(): Promise<void> {
       const { start, sections } = modelOf(draft.evidence)
       checkReport(text, start, sections)
       const bug = store.addBug(draft, checkText(text))
+      // A falha de um teste automatizado não faz parte do trabalho manual.
+      if (!draft.evidence.test) store.manual.linkBug(bug.id, draftSteps.get(draftId))
+      draftSteps.delete(draftId)
       drafts.delete(draftId)
       return bug
+    },
+    listManual: async () => ({ scripts: store.manual.scripts(), works: store.manual.works() }),
+    saveScript: async (id, text) => (id === null ? store.manual.addScript(text) : store.manual.updateScript(id, text)),
+    deleteScript: async (id) => store.manual.deleteScript(id),
+    startScript: async (id) => store.manual.startScript(id, store.settings().environment),
+    startSession: async (goal, minutes) => store.manual.startSession(goal, minutes, store.settings().environment),
+    setManualResult: async (id, step, result, note) => store.manual.setResult(id, step, result, note),
+    async addManualNote(id, kind, text, shot) {
+      const work = store.manual.work(id)
+      if (!shot) return store.manual.addNote(id, kind, text, seenNow(work.startedAt))
+      const [image] = (await pageDraft('')).images
+      return store.manual.addNote(id, kind, text, seenNow(work.startedAt), Buffer.from(image!.dataUrl.split(',')[1]!, 'base64'))
+    },
+    removeManualNote: async (id, at) => store.manual.removeNote(id, at),
+    async finishManual(id, summary) {
+      lookAround()
+      return store.manual.finish(id, summary)
+    },
+    deleteManual: async (id) => store.manual.deleteWork(id),
+    async reportManual(id, step) {
+      const work = store.manual.work(id)
+      const draft = await pageDraft('')
+      const text = work.kind === 'roteiro' && step !== undefined ? bugOfStep(work, step) : null
+      if (text) draftSteps.set(draft.id, step!)
+      emit('draft', { ...draft, ...text })
+    },
+    async manualImage(id, name) {
+      const data = store.manual.image(id, name)
+      return data && `data:image/png;base64,${data.toString('base64')}`
+    },
+    manualText: async (id) => manualText(id),
+    async exportManual(id) {
+      const work = store.manual.work(id)
+      const text = manualText(id)
+      const folder = await pickFolder()
+      return folder && exportManual(store, work, text, folder)
     },
     listBugs: async () => store.bugs(),
     seeBugs: async (ids) => store.seeBugs(ids),
@@ -1546,6 +1612,7 @@ async function createWindow(): Promise<void> {
     emit('simulations', browser.simulations)
     emit('networkCondition', browser.networkCondition)
     emit('unseenBugs', store.unseenBugs())
+    emit('manual', store.manual.active)
     emit('ide', desk.state)
     emit('android', android.state)
   })

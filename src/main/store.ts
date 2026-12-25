@@ -1,3 +1,4 @@
+import { ManualTests } from './manual'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -69,6 +70,8 @@ export class Store {
 
   /** Anotações do agente, em arquivos que a pessoa pode editar. */
   readonly lessons: Lessons
+  /** Roteiros, execuções manuais e sessões exploratórias, só deste computador. */
+  readonly manual: ManualTests
 
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true })
@@ -178,6 +181,7 @@ export class Store {
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
+    this.manual = new ManualTests(this.db, dir)
     setMaskFields(this.settings().maskFields)
   }
 

@@ -14,6 +14,8 @@ import { ApiCapturePanel } from './ApiCapturePanel'
 import { EnvironmentBand } from './EnvironmentBand'
 import { LogsPanel } from './LogsPanel'
 import { ValuePanel } from './ValuePanel'
+import { WorkPanel } from './WorkPanel'
+import type { ManualWork } from '../../shared/manual'
 import { MeasuresPanel } from './MeasuresPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
@@ -51,6 +53,9 @@ interface Props {
   /** Há um painel aberto por cima da página, e o site o cobriria. */
   hidden: boolean
   recording: Recording | null
+  /** Teste manual ou sessão em andamento, ao lado do site. */
+  manual: ManualWork | null
+  onManualDone: (id: number) => void
   onRecorded: (test: TestCase) => void
   onTaken: (steps: Step[]) => void
   /** Painel que ocupa o lugar do relato de bug. */
@@ -75,6 +80,8 @@ export function BrowserPage({
   automated,
   hidden,
   recording,
+  manual,
+  onManualDone,
   onRecorded,
   onTaken,
   side,
@@ -398,6 +405,11 @@ export function BrowserPage({
             setDraft(next)
           }}
         />
+      )}
+      {manual && (
+        <div className="kept" hidden={!free || Boolean(measures || apiCapture || valueChange)}>
+          <WorkPanel key={manual.id} work={manual} notify={notify} onFinished={onManualDone} />
+        </div>
       )}
       {testDraft && !draft && !recording && (
         <div className="kept" hidden={Boolean(side)}>

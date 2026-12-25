@@ -60,7 +60,14 @@ const written = () =>
   readdirSync(sentinel.dir, { recursive: true })
     .map((name) => join(sentinel.dir, String(name)))
     .filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile() && !/Singleton/.test(file))
-    .map((file) => readFileSync(file, 'latin1'))
+    .map((file) => {
+      try {
+        return readFileSync(file, 'latin1')
+      } catch {
+        // O Chromium apaga arquivos do cache enquanto a lista é lida.
+        return ''
+      }
+    })
     .join('\n')
 
 beforeAll(async () => {
