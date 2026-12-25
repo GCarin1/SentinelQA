@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.36.0
+**Version:** 0.38.0
 
 ## Purpose
 
@@ -109,6 +109,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um passo envia um arquivo, o sistema deve gerar o arquivo com o nome e o tamanho pedidos e entregá-lo ao campo de arquivo ligado ao elemento.
 - Quando a pessoa escolhe um arquivo durante a gravação, o sistema deve gravar o envio com o nome e o tamanho dele e avisar que o conteúdo não foi copiado.
 - Quando um passo de API guarda um campo da resposta com um nome, o sistema deve usar o valor nos passos seguintes do mesmo cenário em que o nome aparece entre < e >.
+- Quando a pessoa escolhe um contrato OpenAPI ou Swagger e as operações, o sistema deve criar um teste por caso de sucesso, campo ausente, limite, falta de autorização e item inexistente, com o status declarado no contrato.
+- Quando um passo confere o tempo da página, o sistema deve medir a última página aberta e falhar acima do limite, dizendo o tempo e o limite.
+- Quando a pessoa abre um teste que mede o tempo, o sistema deve mostrar as medidas das últimas execuções de cada página, com o limite marcado.
 
 ### State-driven
 
@@ -116,6 +119,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Enquanto a pessoa arrasta um passo, o sistema deve mostrar a caixa junto do ponteiro e abrir o espaço em que ela vai entrar.
 - Enquanto a janela está no menor tamanho, a lista de testes deve mostrar o nome de cada teste em até duas linhas e manter a ação principal à vista.
 - Enquanto um teste está em execução, o sistema deve mostrar o ambiente com que ele começou.
+- Enquanto o contrato não declara a resposta de um caso, o sistema deve usar o status de costume e dizer em quantos casos isso acontece.
 
 ### Unwanted-behavior (must-not)
 
@@ -149,6 +153,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve guardar no teste o conteúdo do arquivo que a pessoa escolheu.
 - O sistema não deve mostrar em mensagens, nem deixar a IA digitar em um campo comum, um valor guardado que tem nome de senha.
 - O sistema não deve seguir com um passo que guarda um campo ausente ou vazio, nem aceitar um nome que já é de um dado ou de uma coluna.
+- Se a operação usa um corpo que não é JSON ou uma autenticação não aceita, então o sistema deve deixá-la de fora e mostrar o motivo.
+- Se o navegador não informa a medida escolhida, então o sistema deve falhar o passo e dizer isso, sem supor um tempo.
 
 ### Optional
 
@@ -263,6 +269,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 105. [verified] O valor guardado entra no endereço, no corpo e nas conferências, e um segredo não aparece no erro — verified by `test/keep-value.test.ts`
 106. [verified] A pessoa guarda um valor no editor, o usa no passo seguinte e vê o motivo quando o campo não existe — verified by `test/e2e-api.test.ts`
 107. [verified] O projeto exportado repete a chamada com o valor guardado — verified by `test/e2e-project-run.test.ts`
+108. [verified] Os casos seguem os limites, a obrigatoriedade e as respostas do contrato — verified by `test/contract.test.ts`
+109. [verified] Os testes criados rodam sem abrir uma página, acham o limite que a API não confere e não se repetem — verified by `test/e2e-contract.test.ts`
+110. [verified] As medidas da mesma página ficam em ordem, com a mais lenta de cada execução — verified by `test/page-time.test.ts`
+111. [verified] O teste passa com a página rápida, falha com a lenta e mostra o histórico, no embutido e no Chrome — verified by `test/e2e-page-time.test.ts`
 
 ## Maturity
 

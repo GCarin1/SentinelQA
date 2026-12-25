@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.36.0",
+        "version": "0.38.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -422,22 +422,6 @@
         "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
         "status": "proposed",
         "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0097-testes-api-partir-contrato",
-        "title": "Criar testes de API a partir do contrato OpenAPI",
-        "path": ".doctrina/changes/0097-testes-api-partir-contrato",
-        "status": "proposed",
-        "opened": "2026-12-25",
-        "lane": "product (confident; signals: criar, opens with \"criar\")"
-      },
-      {
-        "id": "0098-conferir-tempo-pagina-passo",
-        "title": "Conferir o tempo da página em um passo, com histórico",
-        "path": ".doctrina/changes/0098-conferir-tempo-pagina-passo",
-        "status": "proposed",
-        "opened": "2026-12-25",
         "lane": "product"
       }
     ],
@@ -1944,6 +1928,34 @@
         "id": "0096-enviar-arquivo-gerado-passo",
         "title": "Enviar um arquivo gerado em um passo de teste, gravado ao navegar",
         "path": ".doctrina/changes/archive/2026-12-25-0096-enviar-arquivo-gerado-passo",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0097-testes-api-partir-contrato",
+        "title": "Criar testes de API a partir do contrato OpenAPI",
+        "path": ".doctrina/changes/archive/2026-12-25-0097-testes-api-partir-contrato",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product (confident; signals: criar, opens with \"criar\")"
+      },
+      {
+        "id": "0098-conferir-tempo-pagina-passo",
+        "title": "Conferir o tempo da página em um passo, com histórico",
+        "path": ".doctrina/changes/archive/2026-12-25-0098-conferir-tempo-pagina-passo",
         "status": "applied",
         "applied": "2026-12-25",
         "specs_affected": [

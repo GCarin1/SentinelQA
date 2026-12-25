@@ -97,3 +97,5 @@ One line per archived change, newest last. Appended by
 - 2026-12-25 — 0095-duplo-clique-passar-mouse — Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado (specs: testes MODIFIED)
 - 2026-12-25 — 0096-enviar-arquivo-gerado-passo — Enviar um arquivo gerado em um passo de teste, gravado ao navegar (specs: testes MODIFIED)
 - 2026-12-25 — 0094-guardar-valor-resposta-passo — Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste (specs: testes MODIFIED)
+- 2026-12-25 — 0097-testes-api-partir-contrato — Criar testes de API a partir do contrato OpenAPI (specs: testes MODIFIED)
+- 2026-12-25 — 0098-conferir-tempo-pagina-passo — Conferir o tempo da página em um passo, com histórico (specs: testes MODIFIED)
