@@ -1,6 +1,7 @@
 # Change 0100-testes-manuais-roteiro-sessao — Testes manuais com roteiro e sessão exploratória
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes-manuais/delta.md=text:17e6c21b -->

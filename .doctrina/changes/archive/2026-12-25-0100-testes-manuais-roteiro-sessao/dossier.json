@@ -1,0 +1,78 @@
+{
+  "change": "0100-testes-manuais-roteiro-sessao",
+  "title": "Testes manuais com roteiro e sessão exploratória",
+  "lane": "product",
+  "why": "Testes manuais com roteiro e sessão exploratória",
+  "requirements": [],
+  "criteria": [
+    {
+      "capability": "testes-manuais",
+      "criterion": "O pior resultado dos passos é o resultado do roteiro, e editar o roteiro não muda a execução iniciada",
+      "proof": "test/manual.test.ts"
+    },
+    {
+      "capability": "testes-manuais",
+      "criterion": "Um roteiro escrito na página é executado ao lado do site e o bug salvo aparece ligado ao passo",
+      "proof": "test/e2e-manual.test.ts"
+    },
+    {
+      "capability": "testes-manuais",
+      "criterion": "A sessão mostra notas, telas, páginas e chamadas com falha, e a exportação grava o resumo e as imagens",
+      "proof": "test/e2e-manual.test.ts"
+    },
+    {
+      "capability": "testes-manuais",
+      "criterion": "As páginas e as chamadas são guardadas uma vez e sem os parâmetros do endereço",
+      "proof": "test/manual.test.ts"
+    },
+    {
+      "capability": "testes-manuais",
+      "criterion": "O perfil leva roteiros e trabalhos para outro computador, sem repetir, sem telas e com os dados pessoais mascarados",
+      "proof": "test/manual.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Guardar roteiros, execuções e sessões, com exportação e perfil",
+      "kind": "run",
+      "command": "npx vitest run test/manual.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Mostrar a página e o painel ao lado do site",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/manual.ts",
+      "src/main/manual.ts",
+      "src/main/exporter.ts",
+      "src/main/profile.ts",
+      "src/renderer/src/ManualPage.tsx",
+      "src/renderer/src/WorkPanel.tsx",
+      "src/renderer/src/BrowserPage.tsx",
+      "src/renderer/src/App.tsx"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

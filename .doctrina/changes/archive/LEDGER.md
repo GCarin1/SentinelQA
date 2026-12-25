@@ -99,3 +99,6 @@ One line per archived change, newest last. Appended by
 - 2026-12-25 — 0094-guardar-valor-resposta-passo — Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste (specs: testes MODIFIED)
 - 2026-12-25 — 0097-testes-api-partir-contrato — Criar testes de API a partir do contrato OpenAPI (specs: testes MODIFIED)
 - 2026-12-25 — 0098-conferir-tempo-pagina-passo — Conferir o tempo da página em um passo, com histórico (specs: testes MODIFIED)
+- 2026-12-25 — 0099-explicar-falha-teste — Explicar a falha de um teste (specs: testes MODIFIED)
+- 2026-12-25 — 0100-testes-manuais-roteiro-sessao — Testes manuais com roteiro e sessão exploratória (specs: testes-manuais ADDED)
+- 2026-12-25 — 0101-busca-geral-atalho-teste — Busca geral com atalho: teste, bug, tela, roteiro, página e configuração (specs: perfil MODIFIED)

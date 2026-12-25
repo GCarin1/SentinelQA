@@ -1,0 +1,65 @@
+{
+  "change": "0101-busca-geral-atalho-teste",
+  "title": "Busca geral com atalho: teste, bug, tela, roteiro, página e configuração",
+  "lane": "runtime",
+  "why": "Busca geral com atalho: teste, bug, tela, roteiro, página e configuração",
+  "requirements": [
+    {
+      "capability": "perfil",
+      "requirement": "Quando a pessoa usa o atalho da busca geral ou Buscar na barra lateral, o sistema deve procurar em testes, testes manuais, bugs, telas, páginas e configurações, por nome ou número, e abrir o item escolhido."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "perfil",
+      "criterion": "A busca acha sem acento e em qualquer ordem, põe o número exato em primeiro e abre cada tipo de item pelo teclado",
+      "proof": "test/e2e-search.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Ordenar o que foi achado, por tipo e com o número exato em primeiro",
+      "kind": "run",
+      "command": "npx vitest run test/search.test.ts test/shortcuts.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Mostrar a janela de busca e abrir cada tipo de item",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/search.ts",
+      "src/shared/shortcuts.ts",
+      "test/search.test.ts",
+      "test/shortcuts.test.ts",
+      "src/renderer/src/SearchPanel.tsx",
+      "src/renderer/src/App.tsx",
+      "src/renderer/src/SettingsPage.tsx",
+      "src/renderer/src/ManualPage.tsx",
+      "src/renderer/src/styles/telas.css",
+      "test/e2e-search.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

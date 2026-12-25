@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.38.0
+**Version:** 0.39.0
 
 ## Purpose
 
@@ -112,6 +112,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando a pessoa escolhe um contrato OpenAPI ou Swagger e as operações, o sistema deve criar um teste por caso de sucesso, campo ausente, limite, falta de autorização e item inexistente, com o status declarado no contrato.
 - Quando um passo confere o tempo da página, o sistema deve medir a última página aberta e falhar acima do limite, dizendo o tempo e o limite.
 - Quando a pessoa abre um teste que mede o tempo, o sistema deve mostrar as medidas das últimas execuções de cada página, com o limite marcado.
+- Quando a pessoa pede a explicação de uma falha, o sistema deve mostrar a causa sugerida pela IA, a certeza, o motivo e os sinais, sem executar o teste de novo.
+- Quando a pessoa escolhe a causa de uma falha, o sistema deve guardar a escolha com o resultado, até a próxima execução, e mostrar no relatório.
 
 ### State-driven
 
@@ -155,6 +157,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve seguir com um passo que guarda um campo ausente ou vazio, nem aceitar um nome que já é de um dado ou de uma coluna.
 - Se a operação usa um corpo que não é JSON ou uma autenticação não aceita, então o sistema deve deixá-la de fora e mostrar o motivo.
 - Se o navegador não informa a medida escolhida, então o sistema deve falhar o passo e dizer isso, sem supor um tempo.
+- Se o teste rodou de novo enquanto a IA respondia, então o sistema deve descartar a resposta e avisar.
 
 ### Optional
 
@@ -273,6 +276,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 109. [verified] Os testes criados rodam sem abrir uma página, acham o limite que a API não confere e não se repetem — verified by `test/e2e-contract.test.ts`
 110. [verified] As medidas da mesma página ficam em ordem, com a mais lenta de cada execução — verified by `test/page-time.test.ts`
 111. [verified] O teste passa com a página rápida, falha com a lenta e mostra o histórico, no embutido e no Chrome — verified by `test/e2e-page-time.test.ts`
+112. [verified] O pedido leva os fatos sem dados sensíveis, e uma resposta fora do formato é recusada — verified by `test/failure.test.ts`
+113. [verified] A IA sugere, a pessoa decide, e a senha do teste não entra no resultado nem no pedido — verified by `test/e2e-failure-cause.test.ts`
 
 ## Maturity
 

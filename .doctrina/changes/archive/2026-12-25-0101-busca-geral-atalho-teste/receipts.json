@@ -9,9 +9,9 @@
       "ok": true,
       "exit": 0,
       "timedOut": false,
-      "durationMs": 1911,
+      "durationMs": 817,
       "fingerprint": "db85b6812948d059041fc6a08fe1664da478bbbc1091b929202d32dc9e118731",
-      "at": "2026-12-25T22:59:09.901Z",
+      "at": "2026-12-25T23:11:30.896Z",
       "runs": 1
     },
     "2": {
@@ -22,9 +22,9 @@
       "ok": true,
       "exit": 0,
       "timedOut": false,
-      "durationMs": 7011,
+      "durationMs": 1053,
       "fingerprint": "db85b6812948d059041fc6a08fe1664da478bbbc1091b929202d32dc9e118731",
-      "at": "2026-12-25T22:59:12.623Z",
+      "at": "2026-12-25T23:11:31.962Z",
       "runs": 1
     }
   }
