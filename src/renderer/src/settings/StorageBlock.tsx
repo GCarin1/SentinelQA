@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fileSize, imagesText, previewText, runsText, screensText, videosText, type Cleaned, type StorageKind, type StorageView, type UnusedSecret } from '../../../shared/storage'
+import { fileSize, imagesText, previewText, runsText, videosText, type Cleaned, type StorageKind, type StorageView, type UnusedSecret } from '../../../shared/storage'
 import { messageOf, sentinel } from '../bridge'
 import { confirmAction } from '../ui/Dialog'
 import { SelectSetting, type BlockProps, type SearchItem } from './common'

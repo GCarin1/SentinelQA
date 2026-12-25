@@ -209,7 +209,7 @@ export function checkAccepted({ rule, title, elements, marks, reason, by, at, un
 /** Texto que veio da página, em uma linha só: ele não pode virar título nem imagem do relato. */
 const line = (text: string) => text.replace(/\s+/g, ' ').replaceAll('`', "'")
 
-export function problemBugText({ kind, title, why, standard, rule, level, elements, total }: Problem): string {
+export function problemBugText({ kind, why, standard, rule, level, elements, total }: Problem): string {
   return [
     '### Resumo',
     why,

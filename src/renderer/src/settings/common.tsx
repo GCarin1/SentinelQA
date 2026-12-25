@@ -1,8 +1,6 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Settings } from '../../../shared/types'
 import type { Notice } from '../App'
-import { messageOf } from '../bridge'
-import { useUnsaved } from '../unsaved'
 
 /** O que cada bloco das configurações recebe. */
 export interface BlockProps {
@@ -13,8 +11,6 @@ export interface BlockProps {
   notify: (notice: Notice | null) => void
   /** Abre outra seção, depois de perguntar por uma edição não salva. */
   open: (section: SettingsSection) => void
-  /** Abre a parte Dados da página Testes. */
-  openData: () => void
   /** Abre a página Aplicativo. */
   openPhone: () => void
   /** Há um teste ou um agente em execução. */
@@ -119,30 +115,6 @@ export function SaveButton({ changed, children }: { changed: boolean; children: 
     <button className="primary" aria-disabled={!changed || undefined} onClick={(event) => !changed && event.preventDefault()}>
       {children}
     </button>
-  )
-}
-
-/** Uma lista só, com o botão de salvar. `submit` lança o motivo quando recusa. */
-export function LinesForm({ what, action, initial, submit, ...field }: Omit<Parameters<typeof LinesField>[0], 'value' | 'change' | 'error'> & {
-  what: Parameters<typeof useUnsaved>[0]
-  action: string
-  initial: string[]
-  submit: (lines: string[]) => Promise<unknown>
-}) {
-  const start = initial.join('\n')
-  const [text, setText] = useState(start)
-  const [error, setError] = useState('')
-  useUnsaved(what, text !== start)
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit(linesOf(text)).then(() => setError(''), (reason) => setError(messageOf(reason)))
-      }}
-    >
-      <LinesField {...field} value={text} change={setText} error={error} />
-      <SaveButton changed={text !== start}>{action}</SaveButton>
-    </form>
   )
 }
 

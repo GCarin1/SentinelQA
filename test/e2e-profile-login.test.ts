@@ -126,5 +126,7 @@ it('o SentinelQA fecha sem esperar a janela do perfil', async () => {
     // O Playwright só considera o aplicativo fechado depois que o navegador solta os canais que herdou.
     expect(closeWindow()).toBe(1)
   }
+  // O Chrome que ainda está abrindo ignora o primeiro pedido para fechar.
+  await expect.poll(closeWindow).toBe(0)
   await closed
 }, 15_000)

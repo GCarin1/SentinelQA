@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { Store } from '../src/main/store'
-import { DEFAULT_SETTINGS, type AgentState, type Settings } from '../src/shared/types'
+import { DEFAULT_SETTINGS, type Settings } from '../src/shared/types'
 import { TestApp } from './app'
 import { bug, evidence } from './fixtures'
 
@@ -44,7 +44,6 @@ const toForm = async () => {
   if (!(await request().isVisible())) await button('Novo agente').click()
 }
 const pause = () => ui.getByRole('alert', { name: 'O agente espera você' })
-const newest = async () => (await api<AgentState[]>('listAgents').catch(() => [] as AgentState[])).at(-1)
 const wait = (ms = 1500) => ui.waitForTimeout(ms)
 
 /** Começa um agente pela tela. */

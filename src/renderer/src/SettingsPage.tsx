@@ -271,7 +271,7 @@ export function SettingsPage({ start, openData, openPhone, goTo, busy, settings,
     )
   }
 
-  const block: BlockProps = { settings, save, reload, notify, open, openData, openPhone, busy }
+  const block: BlockProps = { settings, save, reload, notify, open, openPhone, busy }
   return (
     <div className="split">
       <nav className="subnav" aria-label="Seções das configurações">

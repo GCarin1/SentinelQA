@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Store } from '../src/main/store'
 import { TestApp } from './app'
-import { addTests, bare, changeTest, clone, content, fill, git, ID, open, saveAll, see, starter, test, testOf, type Person } from './git-people'
+import { addTests, bare, changeTest, clone, content, fill, git, ID, open, saveAll, see, starter, testOf, type Person } from './git-people'
 
 process.env['SENTINELQA_CHROME'] ??= '/opt/pw-browsers/chromium'
 vi.setConfig({ testTimeout: 60_000 })
