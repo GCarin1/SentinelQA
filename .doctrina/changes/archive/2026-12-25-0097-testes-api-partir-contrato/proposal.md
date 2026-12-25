@@ -1,6 +1,7 @@
 # Change 0097-testes-api-partir-contrato — Criar testes de API a partir do contrato OpenAPI
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product (confident; signals: criar, opens with "criar")
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=b38092dc,3a8743d5,4cfd6157,daf5ca3f,e639e51e,d90b5a5b -->

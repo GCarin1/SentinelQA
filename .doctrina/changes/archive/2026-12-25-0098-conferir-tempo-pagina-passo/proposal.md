@@ -1,6 +1,7 @@
 # Change 0098-conferir-tempo-pagina-passo — Conferir o tempo da página em um passo, com histórico
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=0855b56b,b1503976,36d125d9,f751a2a2,7d5e1524,d90b5a5b -->

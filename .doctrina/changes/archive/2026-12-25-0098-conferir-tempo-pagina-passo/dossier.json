@@ -1,0 +1,76 @@
+{
+  "change": "0098-conferir-tempo-pagina-passo",
+  "title": "Conferir o tempo da página em um passo, com histórico",
+  "lane": "product",
+  "why": "Conferir o tempo da página em um passo, com histórico",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando um passo confere o tempo da página, o sistema deve medir a última página aberta e falhar acima do limite, dizendo o tempo e o limite."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa abre um teste que mede o tempo, o sistema deve mostrar as medidas das últimas execuções de cada página, com o limite marcado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Se o navegador não informa a medida escolhida, então o sistema deve falhar o passo e dizer isso, sem supor um tempo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "As medidas da mesma página ficam em ordem, com a mais lenta de cada execução",
+      "proof": "test/page-time.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O teste passa com a página rápida, falha com a lenta e mostra o histórico, no embutido e no Chrome",
+      "proof": "test/e2e-page-time.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Medir a página e guardar as medidas da execução",
+      "kind": "run",
+      "command": "npx vitest run test/page-time.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Oferecer o passo no editor, no agente, na IDE e no código exportado, e mostrar o histórico",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/budget.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/page-time.ts",
+      "src/main/driver.ts",
+      "src/main/automation.ts",
+      "src/main/store.ts",
+      "src/renderer/src/PageTimes.tsx",
+      "src/renderer/src/StepFields.tsx",
+      "src/main/support",
+      "src/main/agents/protocol.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

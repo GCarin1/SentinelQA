@@ -1,0 +1,74 @@
+{
+  "change": "0097-testes-api-partir-contrato",
+  "title": "Criar testes de API a partir do contrato OpenAPI",
+  "lane": "product",
+  "why": "Criar testes de API a partir do contrato OpenAPI",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa escolhe um contrato OpenAPI ou Swagger e as operações, o sistema deve criar um teste por caso de sucesso, campo ausente, limite, falta de autorização e item inexistente, com o status declarado no contrato."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Enquanto o contrato não declara a resposta de um caso, o sistema deve usar o status de costume e dizer em quantos casos isso acontece."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Se a operação usa um corpo que não é JSON ou uma autenticação não aceita, então o sistema deve deixá-la de fora e mostrar o motivo."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Os casos seguem os limites, a obrigatoriedade e as respostas do contrato",
+      "proof": "test/contract.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "Os testes criados rodam sem abrir uma página, acham o limite que a API não confere e não se repetem",
+      "proof": "test/e2e-contract.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Ler o contrato e montar os casos",
+      "kind": "run",
+      "command": "npx vitest run test/contract.test.ts test/openapi.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Escolher os casos na tela e criar os testes ligados à cobertura",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/contract.ts",
+      "src/shared/openapi.ts",
+      "src/shared/editing.ts",
+      "src/renderer/src/ContractDialog.tsx",
+      "src/renderer/src/TestsPage.tsx",
+      "src/main/index.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
