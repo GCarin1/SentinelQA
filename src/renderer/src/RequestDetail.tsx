@@ -84,7 +84,8 @@ export function RequestDetail({ entry, source = BROWSER, real = entry.id, canRep
           Relatar requisição
         </button>
         {onTest && (
-          <button title="Salva um teste que repete esta chamada e confere o status, sem usar IA" onClick={() => onTest(detail.id)}>
+          // O segundo clique de um clique duplo chega depois de o primeiro teste já estar salvo.
+          <button title="Salva um teste que repete esta chamada e confere o status, sem usar IA" onClick={(event) => event.detail < 2 && onTest(detail.id)}>
             Criar teste
           </button>
         )}
