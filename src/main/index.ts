@@ -14,7 +14,9 @@ import { tagBugText } from '../shared/analytics'
 import { checkLeaf } from '../shared/editing'
 import { hasSecretPath, safeUrl } from '../shared/security-rules'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, net, nativeImage, nativeTheme, safeStorage, screen, session, shell, Notification } from 'electron'
-import { checkLimits } from '../shared/budget'
+import { charsFor, checkLimits, estimateTokens, limitFor } from '../shared/budget'
+import { usualAi } from '../shared/task-models'
+import { ValueChanger } from './value-change'
 import { checkPrices, checkSpendLimits } from '../shared/spending'
 import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
@@ -25,7 +27,7 @@ import { proxyOf } from './android/proxy'
 import { helperFiles, lacksFiles, REINSTALL } from './installed'
 import { createApiConnectors } from './agents/api'
 import { selectAi } from './agents/task-ai'
-import { connectors as cliConnectors, spentOn, type Answer, type Connector } from './agents/connectors'
+import { connectors as cliConnectors, spent, spentOn, type Answer, type Connector } from './agents/connectors'
 import { titleValues } from '../shared/bug-place'
 import { checkReport, titleStart } from '../shared/bug-template'
 import { organize, type ReportModel } from './agents/organize'
@@ -236,15 +238,23 @@ async function createWindow(): Promise<void> {
         (error: Error) => emit('notice', { ok: false, text: error.message }),
       )
     const { name, info } = target
+    const capture = (element: typeof target, purpose: 'relatar' | 'simular') => {
+      values.end()
+      return browser.captureApis(element, purpose)
+    }
     Menu.buildFromTemplate([
       { label: `${info.tag}: ${name.length > 40 ? `${name.slice(0, 40)}…` : name}`.replaceAll('&', '&&'), enabled: false },
       { type: 'separator' },
       { label: 'Relatar bug deste elemento', enabled: !reporting, click: act(async () => emit('draft', await browser.reportElement(target))) },
-      { label: 'Ver medidas e estilos', enabled: !reporting, click: act(() => browser.measure(target)) },
+      { label: 'Ver medidas e estilos', enabled: !reporting, click: act(async () => {
+          values.end()
+          await browser.measure(target)
+        }) },
       { label: 'Verificar acessibilidade', click: act(() => browser.auditElement(target)) },
       { type: 'separator' },
-      { label: 'Capturar APIs que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target, 'relatar')) },
-      { label: 'Simular falha na API que ele aciona', enabled: !reporting && !target.framed, click: act(() => browser.captureApis(target, 'simular')) },
+      { label: 'Capturar APIs que ele aciona', enabled: !reporting && !target.framed, click: act(() => capture(target, 'relatar')) },
+      { label: 'Mudar este valor pela API', enabled: !reporting && !target.framed, click: act(() => values.start(target)) },
+      { label: 'Simular falha na API que ele aciona', enabled: !reporting && !target.framed, click: act(() => capture(target, 'simular')) },
       { type: 'separator' },
       // Os passos de um teste não alcançam o que está dentro de um quadro.
       { label: 'Criar teste a partir dele', enabled: !reporting && !target.framed, click: act(() => browser.testFromElement(target)) },
@@ -474,14 +484,14 @@ async function createWindow(): Promise<void> {
     const { severity, sections, title } = settings.bugTemplate
     return { severity, sections, start: titleStart(title, titleValues(evidence, settings, store.project?.content.name ?? '')) }
   }
-  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice, template?: ReportModel): Promise<BugText> => {
-    const { connector, model } = selected(await automation.readyAi('bug', ai))
+  /** Um pedido de texto à IA, com o gasto conferido antes e registrado depois, também quando ele falha. */
+  const billed = async <T>(title: string, { connector, model }: ReturnType<typeof selected>, work: () => Promise<Omit<Answer, 'text'> & Pick<Run, 'context'> & { text: T }>): Promise<T> => {
     automation.spending.check(connector)
     const started = Date.now()
     const record = (message: string | null, answer: Partial<Omit<Answer, 'text'>> & Partial<Pick<Run, 'context'>> = {}) =>
       store.addRun({
         kind: 'texto',
-        title: note.split('\n')[0]?.slice(0, 200) || 'Texto de bug',
+        title,
         startedAt: new Date(started).toISOString(),
         durationMs: Date.now() - started,
         ok: message === null,
@@ -496,7 +506,7 @@ async function createWindow(): Promise<void> {
         actions: [],
       })
     try {
-      const { text, ...answer } = await organize(connector, model, note, evidence, store.settings().mask, store.settings().contextLimits, template)
+      const { text, ...answer } = await work()
       record(null, answer)
       return text
     } catch (error) {
@@ -504,6 +514,29 @@ async function createWindow(): Promise<void> {
       throw error
     }
   }
+  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice, template?: ReportModel): Promise<BugText> => {
+    const chosen = selected(await automation.readyAi('bug', ai))
+    const { mask, contextLimits } = store.settings()
+    return billed(note.split('\n')[0]?.slice(0, 200) || 'Texto de bug', chosen, () => organize(chosen.connector, chosen.model, note, evidence, mask, contextLimits, template))
+  }
+  const values = new ValueChanger(browser, {
+    emit: (value) => emit('valueChange', value),
+    mask: () => store.settings().mask,
+    async ask(title, prompt, read) {
+      const { connector, model } = selected(usualAi(store.settings()))
+      const limit = limitFor(store.settings().contextLimits, connector.id)
+      // As regras e os blocos do pedido ocupam cerca de 3 mil letras.
+      const text = prompt(charsFor(limit) - 3_000)
+      return billed(title, { connector, model }, async () => {
+        const answer = await connector.ask(text, model)
+        try {
+          return { ...answer, text: read(answer.text), context: { limit, calls: 1, largest: estimateTokens(text), parts: {} } }
+        } catch (error) {
+          throw spent(error, answer)
+        }
+      })
+    },
+  })
   let windowCount = 0
   /** Sem monitor escolhido, reparte as janelas entre os monitores e desloca as que caem no mesmo. */
   const windowPosition = (displayId: number | null, count = windowCount++) => {
@@ -838,6 +871,11 @@ async function createWindow(): Promise<void> {
       return draft
     },
     endApiCapture: async () => browser.endCapture(),
+    async changeValue(wanted) {
+      if (automation.embeddedInUse) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
+      return values.apply(wanted)
+    },
+    endValueChange: async () => values.end(),
     async reportMeasures() {
       const draft = browser.reportMeasures()
       drafts.set(draft.id, draft)

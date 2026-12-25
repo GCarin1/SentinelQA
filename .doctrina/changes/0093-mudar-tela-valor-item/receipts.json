@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Achar o campo e trocar o valor",
+      "kind": "run",
+      "command": "npx vitest run test/change-value.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 803,
+      "fingerprint": "3657fd0904665c23d6fac116e4bda6ac2b96105a426f8b4430a3dbb55caf8867",
+      "at": "2026-12-25T19:37:24.615Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Simular, recarregar e conferir na página",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1315,
+      "fingerprint": "3657fd0904665c23d6fac116e4bda6ac2b96105a426f8b4430a3dbb55caf8867",
+      "at": "2026-12-25T19:37:25.778Z",
+      "runs": 1
+    }
+  }
+}

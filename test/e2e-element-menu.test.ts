@@ -87,6 +87,7 @@ it('abre o menu do elemento e copia o seletor, também com a página reduzida', 
     { label: 'Ver medidas e estilos', enabled: true },
     { label: 'Verificar acessibilidade', enabled: true },
     { label: 'Capturar APIs que ele aciona', enabled: true },
+    { label: 'Mudar este valor pela API', enabled: true },
     { label: 'Simular falha na API que ele aciona', enabled: true },
     { label: 'Criar teste a partir dele', enabled: true },
     { label: 'Testar com o agente', enabled: true },
@@ -159,7 +160,7 @@ it('lista as APIs iniciadas até 3 segundos depois do clique e relata só o elem
   sentinel.shot('relato-do-elemento')
   // Com um relato aberto, o menu não o troca por outro.
   const items = await openMenu(100, 82)
-  expect(items.filter(({ enabled }) => !enabled).map(({ label }) => label)).toEqual(['button: Comprar', 'Relatar bug deste elemento', 'Ver medidas e estilos', 'Capturar APIs que ele aciona', 'Simular falha na API que ele aciona', 'Criar teste a partir dele'])
+  expect(items.filter(({ enabled }) => !enabled).map(({ label }) => label)).toEqual(['button: Comprar', 'Relatar bug deste elemento', 'Ver medidas e estilos', 'Capturar APIs que ele aciona', 'Mudar este valor pela API', 'Simular falha na API que ele aciona', 'Criar teste a partir dele'])
   await button('Salvar bug').click()
   await ui.getByText('Bug 1 salvo.').waitFor()
   const [bug] = await ui.evaluate(() => (window as any).sentinel.listBugs())

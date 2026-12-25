@@ -95,6 +95,12 @@ const PICK_PROBLEM: Record<PickProblem, string> = {
   elemento: 'Não foi possível identificar esse elemento de um jeito que o teste encontre depois.',
 }
 
+/** `loaderId` é a página que fez a chamada, e `left` diz que ela já saiu da tela. */
+type LiveEntry = NetworkDetail & { requestId: string; loaderId: string; left?: boolean; startedMono: number; mime: string }
+
+/** Uma resposta maior que isto não é lida para mudar um valor. */
+const MAX_JSON = 5_000_000
+
 export class SiteBrowser implements BrowserPort {
   view: WebContentsView
   private cleanCount = 0
@@ -105,10 +111,9 @@ export class SiteBrowser implements BrowserPort {
   private custom: Viewport | null
   private inspecting = false
   private loadError: string | null = null
-  private network: NetworkDetail[] = []
+  private network: LiveEntry[] = []
   private tagLog = new TagLog()
-  /** `loaderId` é a página que fez a chamada, e `left` diz que ela já saiu da tela. */
-  private active = new Map<string, NetworkDetail & { requestId: string; loaderId: string; left?: boolean; startedMono: number; mime: string }>()
+  private active = new Map<string, LiveEntry>()
   private logs: ConsoleEntry[] = []
   private nextId = 1
   private flushTimer: NodeJS.Timeout | null = null
@@ -470,6 +475,46 @@ export class SiteBrowser implements BrowserPort {
     }
     this.rules = rules
     this.emit('simulations', rules)
+  }
+
+  /** Página aberta agora. As chamadas que ela fez trazem o mesmo número. */
+  private async currentLoader(): Promise<string> {
+    const { frameTree } = (await this.send('Page.getFrameTree')) as { frameTree: { frame: { loaderId: string } } }
+    return frameTree.frame.loaderId
+  }
+
+  /** Respostas em JSON que a página aberta recebeu com sucesso, da mais nova para a mais antiga. O corpo vem inteiro, sem o corte da lista de rede. */
+  async jsonResponses(): Promise<{ entry: NetworkDetail; body: unknown }[]> {
+    const loader = await this.currentLoader()
+    const found: { entry: NetworkDetail; body: unknown }[] = []
+    for (const entry of this.network.toReversed()) {
+      if (entry.loaderId !== loader || !isData(entry.type) || !entry.responseBody || entry.status === null || entry.status >= 300) continue
+      try {
+        let text = entry.responseBody
+        if (text.length === MAX_BODY) text = ((await this.send('Network.getResponseBody', { requestId: entry.requestId })) as { body: string }).body
+        const body: unknown = text.length > MAX_JSON ? null : JSON.parse(text)
+        if (typeof body === 'object' && body !== null) found.push({ entry, body })
+      } catch {
+        // Não é JSON, ou o corpo já saiu da memória do navegador.
+      }
+    }
+    return found
+  }
+
+  /**
+   * Recarrega e espera a página repetir a chamada simulada. False quando ela não a repete sozinha.
+   * Uma página aberta por um formulário enviado não é recarregada, para não enviá-lo de novo.
+   */
+  async replay(rule: Simulation, patience: number): Promise<boolean> {
+    const before = await this.currentLoader()
+    if (this.network.some((entry) => entry.loaderId === before && /^document$/i.test(entry.type) && entry.method !== 'GET')) return false
+    this.reload()
+    const end = Date.now() + patience
+    while (Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      if (this.network.some((entry) => entry.simulated && entry.loaderId !== before && entry.durationMs !== null && ruleFor([rule], entry.method, entry.url))) return true
+    }
+    return false
   }
 
   // ---- Condição da rede ----
@@ -919,7 +964,7 @@ export class SiteBrowser implements BrowserPort {
     if (!this.canOpenMenu) throw new Error('Espere o teste ou a gravação terminar para usar o menu do elemento.')
   }
 
-  private async callOn<T>(objectId: string, functionDeclaration: string): Promise<T> {
+  async callOn<T>(objectId: string, functionDeclaration: string): Promise<T> {
     const { result } = (await this.send('Runtime.callFunctionOn', { objectId, functionDeclaration, returnByValue: true })) as { result: { value?: T } }
     if (result.value === undefined) throw new Error('Não foi possível ler o elemento.')
     return result.value

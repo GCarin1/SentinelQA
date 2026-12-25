@@ -1,3 +1,4 @@
+import type { ChangedValue } from './change-value'
 import type { AutomationExport, AutomationTarget } from './automation'
 import type { BugSection } from './bug-template'
 import { DEFAULT_PREFERENCES, type NetworkCondition, type Preferences } from './preferences'
@@ -657,6 +658,9 @@ export interface Api {
   /** Relato do elemento com as chamadas que ficaram na captura. */
   reportApiCapture(): Promise<Draft>
   endApiCapture(): Promise<void>
+  /** Acha a API que fornece o valor escolhido, simula a resposta com o conteúdo novo e recarrega a página. */
+  changeValue(wanted: string): Promise<ChangedValue>
+  endValueChange(): Promise<void>
   /** Relata o elemento medido, com os valores do painel. */
   reportMeasures(): Promise<Draft>
   /** Salva um teste montado passo a passo, novo ou já existente. */
@@ -946,6 +950,14 @@ export interface ApiCapture {
   purpose: 'relatar' | 'simular'
 }
 
+/** Valor da tela que a pessoa quer mudar pela API. */
+export interface ValueChange {
+  element: string
+  text: string
+  /** Muda a cada pedido no menu. */
+  asked: number
+}
+
 /** Problemas de acessibilidade só de um elemento e do que está dentro dele. */
 export interface ElementAudit {
   element: string
@@ -1063,6 +1075,8 @@ export interface Events {
   unseenBugs: number
   /** Captura das chamadas de um elemento, ou null. */
   apiCapture: ApiCapture | null
+  /** Valor escolhido para mudar pela API, ou null. */
+  valueChange: ValueChange | null
   /** Pedidos do menu do elemento. */
   elementAudit: ElementAudit
   measures: ElementMeasures

@@ -7,12 +7,13 @@ import { describeSimulation, type Simulation } from '../../shared/simulate'
 import type { Recording } from '../../shared/recording'
 import type { Step, TestCase } from '../../shared/steps'
 import type { ElementMeasures } from '../../shared/element-style'
-import type { ApiCapture, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
+import type { ApiCapture, ValueChange, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent, useOnce } from './bridge'
 import { ApiCapturePanel } from './ApiCapturePanel'
 import { EnvironmentBand } from './EnvironmentBand'
 import { LogsPanel } from './LogsPanel'
+import { ValuePanel } from './ValuePanel'
 import { MeasuresPanel } from './MeasuresPanel'
 import { RecordPanel } from './RecordPanel'
 import { ReportPanel } from './ReportPanel'
@@ -61,6 +62,7 @@ interface Props {
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
   apiCapture: ApiCapture | null
+  valueChange: ValueChange | null
   measures: ElementMeasures | null
   setMeasures: (measures: ElementMeasures | null) => void
   testDraft: TestDraft | null
@@ -82,6 +84,7 @@ export function BrowserPage({
   draft,
   setDraft,
   apiCapture,
+  valueChange,
   measures,
   setMeasures,
   testDraft,
@@ -380,6 +383,9 @@ export function BrowserPage({
       )}
       {apiCapture && free && !measures && (
         <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} simulations={simulations} setSimulations={setSimulations} />
+      )}
+      {valueChange && free && !measures && !apiCapture && (
+        <ValuePanel key={valueChange.asked} value={valueChange} simulations={simulations} setSimulations={setSimulations} />
       )}
       {measures && free && (
         <MeasuresPanel

@@ -2,7 +2,7 @@
   "$schema_version": "0.1.0",
   "project": "SentinelQA",
   "framework_version": "0.29.4",
-  "last_updated": "2026-12-24",
+  "last_updated": "2026-12-25",
   "artifacts": {
     "product": {
       "path": ".doctrina/product.md",
@@ -422,6 +422,14 @@
         "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
         "status": "proposed",
         "opened": "2026-12-24",
+        "lane": "product"
+      },
+      {
+        "id": "0093-mudar-tela-valor-item",
+        "title": "Mudar pela tela o valor de um item: o aplicativo acha a API que fornece o valor, com a IA quando houver dúvida, simula a resposta com o valor novo e mostra o resultado no site",
+        "path": ".doctrina/changes/0093-mudar-tela-valor-item",
+        "status": "proposed",
+        "opened": "2026-12-25",
         "lane": "product"
       }
     ],

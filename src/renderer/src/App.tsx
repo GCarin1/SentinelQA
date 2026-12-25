@@ -108,6 +108,7 @@ export function App() {
   const [retest, setRetest] = useState<Retest | null>(null)
   const unseenBugs = useEvent('unseenBugs', 0)
   const apiCapture = useEvent('apiCapture', null)
+  const valueChange = useEvent('valueChange', null)
   const [measures, setMeasures] = useState<ElementMeasures | null>(null)
   /** Relato da falha de um teste, na página Testes. */
   const [failureDraft, setFailureDraft] = useState<Draft | null>(null)
@@ -305,6 +306,11 @@ export function App() {
         // Uma chamada nova da página atualiza o painel, mas não muda de tela.
         if (!capture || capture.asked === asked.current) return
         asked.current = capture.asked
+        setMeasures(null)
+        toBrowser()
+      }),
+      sentinel.on('valueChange', (value) => {
+        if (!value) return
         setMeasures(null)
         toBrowser()
       }),
@@ -638,6 +644,7 @@ export function App() {
           draft={draft}
           setDraft={setDraft}
           apiCapture={apiCapture}
+          valueChange={valueChange}
           measures={measures}
           setMeasures={setMeasures}
           testDraft={testDraft}
