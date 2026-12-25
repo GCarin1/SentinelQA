@@ -92,7 +92,7 @@ O cenário negativo também fica na área pedida.`,
 const SITE_ACTIONS = `{"acao":"abrir","url":"https://..."}
 {"acao":"voltar"}
 {"acao":"recarregar"}
-{"acao":"clicar","ref":3}
+{"acao":"clicar","ref":3} (igual em duplo-clique, passar-mouse, arrastar e, logo depois, soltar)
 {"acao":"preencher","ref":4,"valor":"texto"}
 {"acao":"selecionar","ref":5,"valor":"texto da opção"}`
 const SITE_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
@@ -603,6 +603,10 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
     case 'abrir':
       return { action, url: needed('url') }
     case 'clicar':
+    case 'duplo-clique':
+    case 'passar-mouse':
+    case 'arrastar':
+    case 'soltar':
     case 'ver-elemento':
       return { action, target: element().target }
     case 'preencher': {

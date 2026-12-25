@@ -20,6 +20,19 @@ it('uma tecla sem foco conhecido ganha o clique que põe o foco', () => {
   expect(play(typed('outro', 'a'), key('Enter')).map(({ action }) => action)).toEqual(['preencher', 'clicar', 'tecla'])
 })
 
+it('o duplo clique toma o lugar dos dois cliques, e o arrasto vira pegar e soltar', () => {
+  const click = { type: 'clicar', target: target('linha') } as const
+  const double = { type: 'duplo-clique', target: target('linha') } as const
+  expect(play(click, click, click, double).map(({ action }) => action)).toEqual(['clicar', 'duplo-clique'])
+  expect(play({ ...click, target: target('outra') }, click, double).map(({ action }) => action)).toEqual(['clicar', 'duplo-clique'])
+  expect(play({ type: 'arrastar', target: target('a'), to: target('b') })).toEqual([
+    { action: 'arrastar', target: target('a') },
+    { action: 'soltar', target: target('b') },
+  ])
+  const hover = { type: 'passar-mouse', target: target('menu') } as const
+  expect(play(hover, hover, click).map(({ action }) => action)).toEqual(['passar-mouse', 'clicar'])
+})
+
 it('a verificação usa o texto, cortado em palavra inteira quando é longo', () => {
   expect(checkFrom({ text: 'Bem-vinda', target: target('x') })).toEqual({ action: 'ver-texto', value: 'Bem-vinda' })
   expect(checkFrom({ text: '', target: target('x') })).toEqual({ action: 'ver-elemento', target: target('x') })

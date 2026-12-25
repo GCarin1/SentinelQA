@@ -431,6 +431,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product"
+      },
+      {
+        "id": "0095-duplo-clique-passar-mouse",
+        "title": "Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado",
+        "path": ".doctrina/changes/0095-duplo-clique-passar-mouse",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

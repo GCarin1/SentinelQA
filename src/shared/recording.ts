@@ -3,7 +3,8 @@ import type { Step, Target } from './steps'
 
 /** O que a página conta enquanto o usuário grava um teste. */
 export type Recorded =
-  | { type: 'clicar'; target: Target }
+  | { type: 'clicar' | 'duplo-clique' | 'passar-mouse'; target: Target }
+  | { type: 'arrastar'; target: Target; to: Target }
   | { type: 'preencher'; target: Target; value: string; secret: boolean }
   | { type: 'selecionar'; target: Target; value: string }
   /** `target` é o campo em que a tecla foi usada, quando há um. */
@@ -21,8 +22,7 @@ export const WARNINGS = {
   quadro: 'O que está dentro de um quadro (iframe) não é gravado.',
   fechado: 'Esse componente é fechado (shadow DOM fechado). O clique foi gravado no centro dele: confira se é o lugar certo.',
   ponto: 'Esse toque foi gravado pela posição e pode falhar em outro aparelho.',
-  duplo: 'O duplo clique não é gravado como um só: ficaram dois cliques simples. Confira se o teste chega ao mesmo lugar.',
-  arrasto: 'Arrastar com o mouse não é gravado.',
+  arrasto: 'Esse arrasto não foi gravado: ele não termina em outro elemento da página.',
   mouse: 'Esse item só aparece com o mouse em cima do menu, e isso não é gravado. Na execução ele pode não ser encontrado.',
   lado: 'O arrasto para o lado não é gravado.',
   tecla: 'Essa tecla não é gravada.',
@@ -68,6 +68,16 @@ export function addRecorded(steps: Step[], event: Exclude<Recorded, { type: 'avi
       const { type: action, ...rest } = event
       return [...steps, { action, ...rest } as Step]
     }
+    case 'duplo-clique': {
+      // Os dois cliques que o formam já chegaram.
+      let end = steps.length
+      while (steps.length - end < 2 && steps[end - 1]?.action === 'clicar' && same(steps[end - 1], event.target)) end--
+      return [...steps.slice(0, end), { action: 'duplo-clique', target: event.target }]
+    }
+    case 'passar-mouse':
+      return last?.action === 'passar-mouse' && same(last, event.target) ? steps : [...steps, { action: 'passar-mouse', target: event.target }]
+    case 'arrastar':
+      return [...steps, { action: 'arrastar', target: event.target }, { action: 'soltar', target: event.to }]
     case 'tocar':
     case 'segurar': {
       const { type: action, target, scrolled } = event

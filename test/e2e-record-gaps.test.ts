@@ -3,12 +3,16 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { TestApp } from './app'
 
+process.env['SENTINELQA_CHROME'] ??= '/opt/pw-browsers/chromium'
+
 /** Cada cenário mostra em #saida o estado final. */
 const PAGES: Record<string, string> = {
   faixa: `<label>Quantidade <input id="a" type="range" min="0" max="10" value="0" oninput="saida.textContent='Qtd '+this.value"></label>`,
   menu: `<style>.m ul{display:none}.m:hover ul{display:block}</style><div class="m" id="m"><b>Conta</b><ul><li><a href="#s" id="a" onclick="saida.textContent='Saiu'">Sair</a></li></ul></div>`,
   arrastar: `<div id="a" style="width:80px;height:40px;background:#ccc" onmousedown="d=1">Cartão</div><div id="b" style="width:200px;height:80px;border:1px solid" onmouseup="if(d)saida.textContent='Movido'">Feito</div><script>let d=0</script>`,
   duplo: `<div id="a" tabindex="0" ondblclick="saida.textContent='Editando'">Pedido 1</div>`,
+  nativo: `<div id="a" draggable="true" ondragstart="event.dataTransfer.setData('text','Item')" style="width:80px;height:40px;background:#ccc">Item</div><div id="b" style="width:200px;height:80px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault();saida.textContent='Levado '+event.dataTransfer.getData('text')">Cesta</div>`,
+  mapa: `<div id="a" style="width:300px;height:200px;background:#ccc" onmousedown="d=1" onmouseup="if(d)saida.textContent='Andou'"></div><script>let d=0</script>`,
   teclas: `<button id="a" role="tab" onkeydown="if(event.key==='ArrowRight'||event.key==='Delete')saida.textContent='Tecla '+event.key">Aba 1</button>`,
 }
 const page = (name: string) => `<!doctype html><title>${name}</title><h1>${name}</h1>${PAGES[name] ?? ''}<p id="saida">vazio</p>`
@@ -45,6 +49,27 @@ const acts: Record<string, () => Promise<unknown>> = {
   menu: async () => { const p = await pos('#m'); await input({ type: 'mouseMove', x: p.x > 300 ? 30 : p.x, y: p.y }); await wait(300); await click('#a') },
   arrastar: async () => { const [a, b] = [await pos('#a'), await pos('#b')]; await input({ type: 'mouseMove', x: a.x, y: a.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: a.x, y: a.y }, { type: 'mouseMove', x: b.x, y: b.y, modifiers: ['leftButtonDown'] }, { type: 'mouseUp', button: 'left', clickCount: 1, x: b.x, y: b.y }) },
   duplo: () => click('#a', 0, 2),
+  mapa: async () => { const a = await pos('#a'); await input({ type: 'mouseMove', x: a.x, y: a.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: a.x, y: a.y }, { type: 'mouseMove', x: a.x + 60, y: a.y, modifiers: ['leftButtonDown'] }, { type: 'mouseUp', button: 'left', clickCount: 1, x: a.x + 60, y: a.y }) },
+  // O arrasto nativo de verdade só acontece com um mouse: aqui ele vai pelo protocolo do navegador.
+  nativo: async () => {
+    const [a, b] = [await pos('#a'), await pos('#b')]
+    await sentinel.app.evaluate(async ({ webContents }, [from, to, end]) => {
+      const cdp = webContents.getAllWebContents().find((item) => item.getURL().startsWith('http') && new URL(item.getURL()).port === end)!.debugger
+      let data: unknown = null
+      const listen = (_event: unknown, method: string, params: { data: unknown }) => { if (method === 'Input.dragIntercepted') data = params.data }
+      cdp.on('message', listen)
+      const mouse = (type: string, at: object, extra = {}) => cdp.sendCommand('Input.dispatchMouseEvent', { type, ...at, button: 'left', buttons: 1, clickCount: 1, ...extra })
+      await cdp.sendCommand('Input.setInterceptDrags', { enabled: true })
+      await mouse('mousePressed', from)
+      await mouse('mouseMoved', { x: from.x + 10, y: from.y + 10 })
+      await mouse('mouseMoved', to)
+      await new Promise((done) => setTimeout(done, 200))
+      for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.sendCommand('Input.dispatchDragEvent', { type, ...to, data })
+      await mouse('mouseReleased', to, { buttons: 0 })
+      await cdp.sendCommand('Input.setInterceptDrags', { enabled: false })
+      cdp.off('message', listen)
+    }, [{ x: a.x, y: a.y }, { x: b.x, y: b.y }, String(port)] as const)
+  },
   teclas: async () => { await click('#a'); await key('Right'); await key('Delete') },
 }
 /** Grava a ação em uma página e devolve o que ficou na gravação. */
@@ -72,8 +97,24 @@ it('o controle deslizante grava o valor, sem um clique que o mude, e o teste rep
 }, 60_000)
 
 it.each([
-  ['arrastar', 'Arrastar com o mouse'],
-  ['duplo', 'duplo clique'],
-  ['menu', 'só aparece com o mouse em cima'],
+  ['mapa', 'não termina em outro elemento'],
   ['teclas', 'Essa tecla não é gravada'],
 ])('avisa quando a ação não é gravada: %s', async (name, text) => expect((await record(name)).warning).toContain(text), 30_000)
+
+it.each([
+  ['duplo', ['um duplo clique em "Pedido 1"'], 'Editando'],
+  ['menu', ['passo o mouse sobre "Conta"', 'clico em "Sair"'], 'Saiu'],
+  ['arrastar', ['arrasto "Cartão"', 'solto em "Feito"'], 'Movido'],
+  ['nativo', ['arrasto "Item"', 'solto em "Cesta"'], 'Levado Item'],
+])('grava e repete o que se faz com o mouse, no embutido e no Chrome: %s', async (name, expected, end) => {
+  const { lines, warning, state } = await record(name)
+  expect({ warning, state }).toEqual({ warning: null, state: end })
+  expect(lines).toHaveLength(expected.length)
+  expected.forEach((text, index) => expect(lines[index]).toContain(text))
+  const test = await api<any>('finishRecording', 'Loja', name)
+  const saved = await api<any>('saveTest', { id: test.id, feature: 'Loja', name, folder: '', tags: [], covers: [], examples: null, steps: [...test.steps, { action: 'ver-texto', value: end }] })
+  for (const testBrowser of ['embutido', 'chrome']) {
+    await api('setSettings', { testBrowser, testWindow: false })
+    expect((await api<any>('runTest', saved.id)).lastRun).toMatchObject({ ok: true, browser: testBrowser })
+  }
+}, 60_000)

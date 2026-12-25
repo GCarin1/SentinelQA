@@ -33,6 +33,16 @@ class Pagina:
         elemento.evaluate("(el) => { window.__sentinelTarget = el }", timeout=1000)
         return True
 
+    def arrastar(self, elemento: Locator) -> None:
+        elemento.hover()
+        self.page.mouse.down()
+
+    def soltar(self, elemento: Locator) -> None:
+        # Duas vezes: a página só reconhece o arrasto depois de o mouse andar. O item arrastado pode cobrir o destino.
+        elemento.hover(force=True)
+        elemento.hover(force=True)
+        self.page.mouse.up()
+
     def ver_texto(self, conteudo: str) -> None:
         self._esperar(lambda: self._js("temTexto", conteudo), f'O texto "{conteudo}" não apareceu na página.')
 

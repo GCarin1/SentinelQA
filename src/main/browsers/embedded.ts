@@ -35,7 +35,7 @@ import { CLICK_BINDING, CLICK_WORLD, ELEMENT_ACTION, ELEMENT_FRAME, MEASURE_ELEM
 import { cropTo, elementImages, image, outline } from './image'
 import { PAGE_TIMEOUT } from '../driver'
 import { COUNT_MATCHES, FIND_DEFECT, LOCATE, PAGE_ELEMENTS, type DefectPlace } from '../driver-scripts'
-import { wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { DRAG_STEPS, wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 /** Contexto de execução da gravação: o site não enxerga o que roda nele. */
 const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38 }
@@ -433,21 +433,68 @@ export class SiteBrowser implements BrowserPort {
     return next
   }
 
-  click(x: number, y: number): Promise<void> {
-    return this.inTurn(() => this.press(x, y))
+  click(x: number, y: number, count: 1 | 2 = 1): Promise<void> {
+    return this.inTurn(async () => {
+      const mouse = await this.mouseAt()
+      await mouse('mouseMoved', x, y)
+      for (let clickCount = 1; clickCount <= count; clickCount++) {
+        await mouse('mousePressed', x, y, { button: 'left', buttons: 1, clickCount })
+        await mouse('mouseReleased', x, y, { button: 'left', clickCount })
+      }
+    })
+  }
+
+  hover(x: number, y: number): Promise<void> {
+    return this.inTurn(async () => {
+      const mouse = await this.mouseAt()
+      await mouse('mouseMoved', x, y)
+    })
+  }
+
+  private held: { x: number; y: number } | null = null
+  /** O que a página pôs no arrasto nativo (draggable), quando ela usa um. */
+  private dragged: unknown = null
+
+  hold(x: number, y: number): Promise<void> {
+    return this.inTurn(async () => {
+      const mouse = await this.mouseAt()
+      this.dragged = null
+      // Sem isto, o arrasto nativo passaria ao sistema operacional e seguiria o mouse da pessoa.
+      await this.send('Input.setInterceptDrags', { enabled: true })
+      await mouse('mouseMoved', x, y)
+      await mouse('mousePressed', x, y, { button: 'left', buttons: 1, clickCount: 1 })
+      this.held = { x, y }
+    })
+  }
+
+  drop(x: number, y: number): Promise<void> {
+    return this.inTurn(async () => {
+      const from = this.held ?? { x, y }
+      this.held = null
+      const mouse = await this.mouseAt()
+      try {
+        // Um salto só não basta: a página reconhece o arrasto pelo caminho do mouse.
+        for (let step = 1; step <= DRAG_STEPS && !this.dragged; step++) {
+          await mouse('mouseMoved', from.x + ((x - from.x) * step) / DRAG_STEPS, from.y + ((y - from.y) * step) / DRAG_STEPS, { button: 'left', buttons: 1 })
+        }
+        if (!this.dragged) await mouse('mouseMoved', x, y, { button: 'left', buttons: 1 })
+        const data = this.dragged
+        if (data) for (const type of ['dragEnter', 'dragOver', 'drop']) await mouse(type, x, y, { data }, 'Input.dispatchDragEvent')
+        await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 })
+      } finally {
+        this.dragged = null
+        await this.send('Input.setInterceptDrags', { enabled: false }).catch(() => {})
+      }
+    })
   }
 
   /** O protocolo recebe a posição na tela; a página pode estar reduzida para caber na janela. */
-  private async press(x: number, y: number): Promise<void> {
+  private async mouseAt() {
     const shown = this.area !== null && this.area.width > 0
     const scale = shown ? this.scale : 1
-    const mouse = (type: string, extra = {}) =>
-      this.send('Input.dispatchMouseEvent', { type, x: x * scale, y: y * scale, ...extra })
     // Ao trocar de página, o navegador às vezes perde a redução, e o clique cairia em outro elemento.
     if (shown && this.custom) await this.send('Emulation.setDeviceMetricsOverride', { ...this.viewport, deviceScaleFactor: 0, mobile: false, scale })
-    await mouse('mouseMoved')
-    await mouse('mousePressed', { button: 'left', clickCount: 1 })
-    await mouse('mouseReleased', { button: 'left', clickCount: 1 })
+    return (type: string, x: number, y: number, extra = {}, method = 'Input.dispatchMouseEvent') => this.send(method, { type, x: x * scale, y: y * scale, ...extra })
   }
 
   async insertText(text: string): Promise<void> {
@@ -1222,6 +1269,9 @@ export class SiteBrowser implements BrowserPort {
         this.onNodePicked(params.backendNodeId).catch((error: Error) =>
           this.log('error', `Falha ao capturar o elemento: ${error.message}`, 'SentinelQA'),
         )
+        return
+      case 'Input.dragIntercepted':
+        this.dragged = params.data
         return
       case 'Fetch.requestPaused':
         // A página pode ter saído antes da resposta simulada.

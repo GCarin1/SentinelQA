@@ -20,6 +20,7 @@ export const RECORDER = `(() => {
   const known = new WeakMap()
   const secrets = new WeakSet()
   let enterInField = false
+  let moved = false
   let labelled = null
 
   /** O elemento real da ação, ou null quando não dá para gravar. */
@@ -80,6 +81,8 @@ export const RECORDER = `(() => {
     if (!el) return
     // Enter em um campo faz o navegador "clicar" no botão do formulário. A tecla já foi gravada.
     if (enterInField && event.detail === 0) return
+    // Quem arrasta não clicou, mesmo que o navegador diga que sim ao soltar.
+    if (moved && event.detail > 0) return
     if (labelled === el) { labelled = null; return }
     labelled = null
     const action = nearest(el, interactive)
@@ -107,41 +110,91 @@ export const RECORDER = `(() => {
     }
     const target = reachable(action || el)
     if (!target) return warn('elemento')
+    const hover = hoverOf(el)
+    if (hover && hover.target) send({ type: 'passar-mouse', target: hover.target })
     send({ type: 'clicar', target })
     if (!action && isClosed(el) && !el.children.length && !clean(el.textContent)) warn('fechado')
-    else if (shownByHover(el)) warn('mouse')
+    else if (hover && !hover.target) warn('mouse')
   }, true)
 
-  /** O estilo da página só mostra este elemento com o mouse em cima de outro. */
-  const shownByHover = (el) => {
-    const shows = (rules) => [...rules].some((rule) => {
-      if (rule.cssRules && rule.cssRules.length && shows(rule.cssRules)) return true
-      const text = rule.selectorText
-      if (!text || !text.includes(':hover')) return false
-      const { display, visibility, opacity } = rule.style
-      if (!(display && display !== 'none') && visibility !== 'visible' && !(Number(opacity) > 0)) return false
-      return text.split(',').some((part) => {
-        if (!/:hover[^\\s>+~]*[\\s>+~]/.test(part)) return false
-        try { return el.closest(part) !== null } catch { return false }
-      })
-    })
-    return [...document.styleSheets].some((sheet) => {
+  /** O elemento sobre o qual o mouse precisa estar para a página mostrar este. O alvo é nulo quando ele não dá para achar de novo. */
+  const hoverOf = (el) => {
+    const find = (rules) => {
+      for (const rule of rules) {
+        const inner = rule.cssRules && rule.cssRules.length ? find(rule.cssRules) : null
+        if (inner) return inner
+        const text = rule.selectorText
+        if (!text || !text.includes(':hover')) continue
+        const { display, visibility, opacity } = rule.style
+        if (!(display && display !== 'none') && visibility !== 'visible' && !(Number(opacity) > 0)) continue
+        for (const part of text.split(',')) {
+          const until = /^.*:hover[^\\s>+~]*(?=[\\s>+~])/.exec(part)
+          try {
+            const shown = until && el.closest(part)
+            if (!shown) continue
+            for (let node = shown; node; node = node.parentElement) {
+              for (let item = node; item; item = item.previousElementSibling) if (item !== shown && item.matches(until[0])) return { owner: item, shown }
+            }
+          } catch {}
+        }
+      }
+      return null
+    }
+    for (const sheet of document.styleSheets) {
+      let found = null
       // A folha de outro endereço não pode ser lida.
-      try { return shows(sheet.cssRules) } catch { return false }
-    })
+      try { found = find(sheet.cssRules) } catch {}
+      if (!found) continue
+      const { owner, shown } = found
+      // O item que a pessoa vê diz mais que o bloco em volta, que inclui o menu aberto.
+      const own = [...owner.querySelectorAll('*')].filter((node) => !node.contains(shown) && !shown.contains(node) && visible(node))
+      for (const node of [...own, owner]) {
+        const selectors = selectorsOf(node)
+        if (selectors.length) return { target: { label: nameOf(node), selectors } }
+      }
+      return { target: null }
+    }
+    return null
   }
 
   addEventListener('dblclick', (event) => {
     const el = elementOf(event)
     // Em um campo ou em um texto, o duplo clique só seleciona a palavra.
-    if (el && !fieldOf(el) && (nearest(el, interactive) || getComputedStyle(el).cursor === 'pointer' || String(getSelection()).trim() === '')) warn('duplo')
+    if (el && !fieldOf(el) && (nearest(el, interactive) || getComputedStyle(el).cursor === 'pointer' || String(getSelection()).trim() === '')) {
+      const target = reachable(nearest(el, interactive) || el)
+      if (target) send({ type: 'duplo-clique', target })
+      else warn('elemento')
+    }
   }, true)
 
-  addEventListener('dragstart', (event) => elementOf(event) && warn('arrasto'), true)
+  /** Grava o arrasto, se ele termina em outro elemento. Dentro do próprio bloco, o centro dele não diria o lugar. */
+  const dropped = (from, event) => {
+    const over = document.elementsFromPoint(event.clientX, event.clientY).find((node) => !from.el.contains(node))
+    const to = over && over !== document.body && over !== document.documentElement && !over.contains(from.el) ? reachable(over) : null
+    if (!from.target || !to) return warn('arrasto')
+    send({ type: 'arrastar', target: from.target, to })
+  }
+  // No arrasto nativo o navegador não avisa que o botão foi solto: quem conta é o drop.
+  let native = null
+  addEventListener('dragstart', (event) => {
+    const el = elementOf(event)
+    native = el && { el, target: reachable(el) }
+    pressed = null
+  }, true)
+  addEventListener('drop', (event) => {
+    if (native && event.isTrusted) dropped(native, event)
+    native = null
+  }, true)
+  addEventListener('dragend', () => {
+    if (native) warn('arrasto')
+    native = null
+  }, true)
   let pressed = null
   addEventListener('pointerdown', (event) => {
     const el = event.button === 0 && elementOf(event)
-    pressed = el ? { el, x: event.clientX, y: event.clientY } : null
+    moved = false
+    // O nome é lido antes, porque a página costuma mudar o que está sendo arrastado.
+    pressed = el ? { el, target: fieldOf(el) ? null : reachable(nearest(el, '[draggable=true]') || el), x: event.clientX, y: event.clientY } : null
   }, true)
   addEventListener('pointerup', (event) => {
     const from = pressed
@@ -151,7 +204,8 @@ export const RECORDER = `(() => {
     if (fieldOf(el)) return
     // Selecionar um texto com o mouse não é uma ação no site.
     if (String(getSelection()).trim() && inside(el, event.composedPath()[0], around)) return
-    warn('arrasto')
+    moved = true
+    dropped(from, event)
   }, true)
 
   addEventListener('input', (event) => {

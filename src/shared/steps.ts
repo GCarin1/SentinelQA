@@ -47,6 +47,11 @@ export type LeafStep =
   | { action: 'voltar' }
   | { action: 'recarregar' }
   | { action: 'clicar'; target: Target }
+  | { action: 'duplo-clique'; target: Target }
+  | { action: 'passar-mouse'; target: Target }
+  /** Pega o elemento com o mouse. O passo seguinte diz onde soltar. */
+  | { action: 'arrastar'; target: Target }
+  | { action: 'soltar'; target: Target }
   | { action: 'preencher'; target: Target; value: string; secret?: boolean }
   | { action: 'selecionar'; target: Target; value: string }
   | { action: 'tecla'; value: string }
@@ -205,6 +210,14 @@ export function describeStep(step: Step): string {
       return 'recarrego a página'
     case 'clicar':
       return `clico em ${quote(step.target.label)}`
+    case 'duplo-clique':
+      return `dou um duplo clique em ${quote(step.target.label)}`
+    case 'passar-mouse':
+      return `passo o mouse sobre ${quote(step.target.label)}`
+    case 'arrastar':
+      return `arrasto ${quote(step.target.label)}`
+    case 'soltar':
+      return `solto em ${quote(step.target.label)}`
     case 'preencher':
       return `preencho ${quote(step.target.label)} com ${step.secret ? 'a senha de teste' : quote(step.value)}`
     case 'selecionar':
@@ -357,6 +370,15 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       return ['await page.reload()']
     case 'clicar':
       return [`await ${locator(step.target, js)}.click()`]
+    case 'duplo-clique':
+      return [`await ${locator(step.target, js)}.dblclick()`]
+    case 'passar-mouse':
+      return [`await ${locator(step.target, js)}.hover()`]
+    case 'arrastar':
+      return [`await ${locator(step.target, js)}.hover()`, 'await page.mouse.down()']
+    case 'soltar':
+      // Duas vezes: a página só reconhece o arrasto depois de o mouse andar. O item arrastado pode cobrir o destino.
+      return [...Array<string>(2).fill(`await ${locator(step.target, js)}.hover({ force: true })`), 'await page.mouse.up()']
     case 'preencher':
       return [`await ${locator(step.target, js)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
     case 'selecionar':

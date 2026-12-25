@@ -11,6 +11,9 @@ export const MAX_BODY = 64 * 1024
 /** A resposta de um passo de API é lida quase inteira: um JSON cortado não teria como ser conferido. */
 export const MAX_RESPONSE = 5 * 1024 * 1024
 
+/** Paradas do mouse no caminho de um arrasto. */
+export const DRAG_STEPS = 8
+
 export interface ApiRequest {
   url: string
   method: string
@@ -35,7 +38,13 @@ export interface BrowserPort {
   /** Abre o endereço ou lança o motivo da falha. `patience` é o prazo, em ms. */
   open(url: string, signal?: AbortSignal, patience?: number): Promise<void>
   evaluate<T>(expression: string): Promise<T>
-  click(x: number, y: number): Promise<void>
+  /** `count` 2 é o duplo clique. */
+  click(x: number, y: number, count?: 1 | 2): Promise<void>
+  hover(x: number, y: number): Promise<void>
+  /** Aperta o botão do mouse e o segura. */
+  hold(x: number, y: number): Promise<void>
+  /** Leva o que está seguro até o ponto e solta. */
+  drop(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>
   pressKey(key: string): Promise<void>
   /** `follow` confere cada redirecionamento antes de ele acontecer, e lança para impedir. */

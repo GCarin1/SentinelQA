@@ -12,7 +12,7 @@ import { allData, checkExamples, checkCells, dataIn, type Datum, redact, resolve
 import { addCovers, matchRules } from '../shared/coverage'
 import type { LessonText } from '../shared/lessons'
 import type { DoubtText } from '../shared/doubts'
-import { checkLeaf, checkSteps } from '../shared/editing'
+import { checkDrags, checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment, waitsIn } from '../shared/environments'
 import { networkIn } from '../shared/condition'
 import { passedOnRetry } from '../shared/history'
@@ -2004,6 +2004,7 @@ export class Automation {
   saveMethod(name: string, next: { name: string; steps: LeafStep[] }): Method[] {
     const { method, tests } = this.methodInUse(name)
     const others = this.store.methods().filter((item) => item.name !== name)
+    checkDrags(next.steps)
     const edited = { ...editedMethod(method, this.screens.relink(next.steps.map(checkLeaf))), name: checkMethodName(next.name, others) }
     const changed = JSON.stringify(edited.steps) !== JSON.stringify(method.steps)
     this.store.transaction(() => {

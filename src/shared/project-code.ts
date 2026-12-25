@@ -104,6 +104,14 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
         return browser('recarregar()')
       case 'clicar':
         return [`await ${locator(step)}.click()`]
+      case 'duplo-clique':
+        return [`await ${locator(step)}.dblclick()`]
+      case 'passar-mouse':
+        return [`await ${locator(step)}.hover()`]
+      case 'arrastar':
+        return browser(`arrastar(${locator(step)})`)
+      case 'soltar':
+        return browser(`soltar(${locator(step)})`)
       case 'preencher':
         return [`await ${locator(step)}.fill(${js(step.value)})`]
       case 'selecionar':
@@ -434,6 +442,19 @@ export class Navegador {
 
   async recarregar(): Promise<void> {
     await this.page.reload()
+  }
+
+  /** Pega o elemento com o mouse. O passo seguinte solta. */
+  async arrastar(elemento: Locator): Promise<void> {
+    await elemento.hover()
+    await this.page.mouse.down()
+  }
+
+  async soltar(elemento: Locator): Promise<void> {
+    // Duas vezes: a página só reconhece o arrasto depois de o mouse andar. O item arrastado pode cobrir o destino.
+    await elemento.hover({ force: true })
+    await elemento.hover({ force: true })
+    await this.page.mouse.up()
   }
 
   async tecla(nome: string): Promise<void> {

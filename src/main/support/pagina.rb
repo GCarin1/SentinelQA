@@ -44,6 +44,22 @@ class Pagina
   def recarregar = navegador.navigate.refresh
   def clicar(alvo) = achar(alvo, 'pronto').click
 
+  def duplo_clique(alvo) = navegador.action.double_click(achar(alvo, 'pronto')).perform
+  def passar_mouse(alvo) = navegador.action.move_to(achar(alvo, 'pronto')).perform
+
+  # O arrasto nativo do navegador só funciona com todos os movimentos juntos, em soltar.
+  def arrastar(alvo)
+    achar(alvo, 'pronto')
+    navegador.execute_script('window.__sentinelArrastado = window.__sentinelTarget')
+  end
+
+  def soltar(alvo)
+    destino = achar(alvo, 'pronto')
+    origem = navegador.execute_script('return window.__sentinelArrastado')
+    # Os passos curtos fazem a página reconhecer o arrasto.
+    navegador.action.click_and_hold(origem).move_by(5, 5).move_to(destino).move_by(1, 1).release.perform
+  end
+
   def preencher(alvo, valor)
     elemento = achar(alvo, 'pronto')
     situacao = js('preparar', valor)

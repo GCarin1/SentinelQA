@@ -199,7 +199,18 @@ export class Driver extends StepRunner {
     return this.browser.evaluate<PageSnapshot>(SNAPSHOT)
   }
 
+  /** Onde foi pego o que está sendo arrastado. */
+  private held: { x: number; y: number } | null = null
+
+  /** Devolve ao lugar o que ficou preso ao mouse. */
+  private async letGo(): Promise<void> {
+    const from = this.held
+    this.held = null
+    if (from) await this.browser.drop(from.x, from.y).catch(() => {})
+  }
+
   async perform(step: LeafStep, signal: AbortSignal): Promise<void> {
+    if (step.action !== 'soltar') await this.letGo()
     if (signal.aborted) throw new Cancelled()
     switch (step.action) {
       case 'abrir':
@@ -214,6 +225,37 @@ export class Driver extends StepRunner {
         const { x, y } = await this.ready(step.target, signal)
         await this.check(() => this.browser.evaluate(CLICK_TOUCH(x, y)))
         await this.browser.click(x, y)
+        break
+      }
+      case 'duplo-clique': {
+        const { x, y } = await this.ready(step.target, signal)
+        await this.check(() => this.browser.evaluate(CLICK_TOUCH(x, y)))
+        await this.browser.click(x, y, 2)
+        break
+      }
+      case 'passar-mouse': {
+        const { x, y } = await this.ready(step.target, signal)
+        await this.browser.hover(x, y)
+        break
+      }
+      case 'arrastar': {
+        const { x, y } = await this.ready(step.target, signal)
+        await this.browser.hold(x, y)
+        this.held = { x, y }
+        break
+      }
+      case 'soltar': {
+        if (!this.held) throw new Error('Nada está sendo arrastado. O passo anterior precisa ser "arrastar".')
+        try {
+          const { x, y } = await this.ready(step.target, signal)
+          // Soltar em uma lixeira exclui, como um clique nela.
+          await this.check(() => this.browser.evaluate(CLICK_TOUCH(x, y)))
+          this.held = null
+          await this.browser.drop(x, y)
+        } catch (error) {
+          await this.letGo()
+          throw error
+        }
         break
       }
       case 'preencher': {

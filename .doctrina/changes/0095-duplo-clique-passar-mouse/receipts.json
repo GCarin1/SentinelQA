@@ -1,0 +1,44 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Executar e gravar os passos do mouse no embutido e no Chrome",
+      "kind": "run",
+      "command": "npx vitest run test/recording.test.ts test/editing.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 586,
+      "fingerprint": "1f01e69a70446dd9f733e3517f24ae47e1231e8c8d99970ba78a7a85e2dbcc18",
+      "at": "2026-12-25T20:49:16.809Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Oferecer os passos no editor, no agente e na IDE",
+      "kind": "run",
+      "command": "npx vitest run test/budget.test.ts test/app-agent.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1205,
+      "fingerprint": "1f01e69a70446dd9f733e3517f24ae47e1231e8c8d99970ba78a7a85e2dbcc18",
+      "at": "2026-12-25T20:49:17.682Z",
+      "runs": 1
+    },
+    "3": {
+      "task": 3,
+      "text": "Levar os passos ao código exportado",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/exported-code.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 5548,
+      "fingerprint": "1f01e69a70446dd9f733e3517f24ae47e1231e8c8d99970ba78a7a85e2dbcc18",
+      "at": "2026-12-25T20:49:19.183Z",
+      "runs": 1
+    }
+  }
+}

@@ -406,6 +406,10 @@ function SecurityFields({ step: { impact, accepted = [] }, change }: { step: Sec
 
 const ELEMENT_ACTIONS = {
   clicar: 'Clicar',
+  'duplo-clique': 'Dar um duplo clique',
+  'passar-mouse': 'Passar o mouse',
+  arrastar: 'Arrastar',
+  soltar: 'Soltar aqui',
   preencher: 'Preencher',
   selecionar: 'Selecionar',
   'ver-elemento': 'Conferir que aparece',
@@ -420,11 +424,11 @@ export const isElementStep = (step: Step): step is ElementStep => step.action in
 
 /** Passo com a ação escolhida, aproveitando o valor que já estava escrito. */
 export function elementStep(action: ElementAction, target: Target, value = ''): ElementStep {
-  if (action === 'clicar' || action === 'ver-elemento') return { action, target }
+  if (/^(clicar|duplo-clique|passar-mouse|arrastar|soltar|ver-elemento)$/.test(action)) return { action, target } as ElementStep
   if (action === 'ver-acessibilidade') return { action, target, level: 'AA', impact: 'serio' }
   if (action === 'ver-estado') return { action, target, state: 'desabilitado' }
   if (action === 'preencher') return { action, target, value, ...(isSecretName(target.label) ? { secret: true } : {}) }
-  return { action, target, value }
+  return { action, target, value } as ElementStep
 }
 
 interface ElementProps {

@@ -13,6 +13,13 @@ const PAGE = `<!doctype html><html lang="pt"><meta charset="utf-8"><title>Loja</
 <label>Tamanho <select id="tamanho"><option value="">Escolha</option><option value="p">Pequeno</option><option value="g">Grande</option></select></label>
 <label>Entrega <input type="date" id="entrega"></label><button disabled>Pagar</button>
 <label>E-mail <input type="email" id="email" aria-invalid="false" oninput="this.setAttribute('aria-invalid', String(!this.value.includes('@')))"></label>
+<div class="conta" id="conta"><b>Conta</b><button id="sair" onclick="aviso.textContent='Saiu'">Sair</button></div>
+<div id="linha" ondblclick="aviso.textContent='Editando'">Linha 1</div>
+<div id="cartao" draggable="true" ondragstart="event.dataTransfer.setData('text', 'Cartão')">Cartão</div>
+<div id="feito" style="height:60px" ondragover="event.preventDefault()" ondrop="event.preventDefault(); aviso.textContent=event.dataTransfer.getData('text')+' entregue'">Feito</div>
+<div id="peca" style="user-select:none" onmousedown="this.presa=1">Peça</div>
+<div id="caixa" style="height:60px" onmouseup="if(peca.presa) aviso.textContent='Peça guardada'">Caixa</div>
+<style>.conta button{display:none}.conta:hover button{display:inline}</style>
 <label>Busca <input id="busca" onkeydown="if(event.key==='Enter') aviso.textContent='Busca por '+this.value"></label>
 <x-cartao></x-cartao><button type="button" id="total">Calcular</button><p id="soma"></p><a href="/carrinho?item=1">Carrinho</a>
 <script>
@@ -129,6 +136,20 @@ export function fillShop(store: Store): void {
     { action: 'ver-texto', value: 'Olá, Ana' },
     { action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"<item>"}', status: 201, fields: [{ path: 'itens[0].nome', value: '<item>' }] },
   ], { examples: { columns: ['item'], rows: [['Copo de "vidro" \\ 200 ml'], ['Prato <cliente>']] } })
+  add('Usa o mouse', [
+    open,
+    { action: 'passar-mouse', target: at('#conta') },
+    { action: 'clicar', target: at('#sair') },
+    { action: 'ver-texto', value: 'Saiu' },
+    { action: 'duplo-clique', target: at('#linha') },
+    { action: 'ver-texto', value: 'Editando' },
+    { action: 'arrastar', target: at('#cartao') },
+    { action: 'soltar', target: at('#feito') },
+    { action: 'ver-texto', value: 'Cartão entregue' },
+    { action: 'arrastar', target: at('#peca') },
+    { action: 'soltar', target: at('#caixa') },
+    { action: 'ver-texto', value: 'Peça guardada' },
+  ])
   add('Usa o item do pedido criado', [
     open,
     { action: 'preencher', target: at('rotulo=Usuário'), value: 'Ana' },

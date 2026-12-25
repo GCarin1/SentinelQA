@@ -53,6 +53,31 @@ export const abrir = (url) => cy.visit(url, { failOnStatusCode: false })
 export const voltar = () => cy.go('back')
 export const recarregar = () => cy.reload()
 export const clicar = (alvo) => achar(alvo, 'pronto').click()
+export const duploClique = (alvo) => achar(alvo, 'pronto').dblclick()
+
+/** O Cypress não move o mouse de verdade: o navegador recebe o movimento pelo protocolo dele. */
+const mouse = (type, alvo, extra = {}) =>
+  achar(alvo, 'pronto').then((elemento) => {
+    const quadro = window.parent.document.querySelector('iframe.aut-iframe')
+    const moldura = quadro.getBoundingClientRect()
+    const escala = moldura.width / quadro.offsetWidth
+    const area = elemento[0].getBoundingClientRect()
+    const x = moldura.x + (area.x + area.width / 2) * escala
+    const y = moldura.y + (area.y + area.height / 2) * escala
+    const enviar = (nome, params) => Cypress.automation('remote:debugger:protocol', { command: nome, params })
+    return enviar('Input.dispatchMouseEvent', { type, x, y, ...extra })
+  })
+export const passarMouse = (alvo) => mouse('mouseMoved', alvo)
+export function arrastar(alvo) {
+  mouse('mouseMoved', alvo)
+  mouse('mousePressed', alvo, { button: 'left', buttons: 1, clickCount: 1 })
+}
+export function soltar(alvo) {
+  // Duas vezes: a página só reconhece o arrasto depois de o mouse andar.
+  mouse('mouseMoved', alvo, { button: 'left', buttons: 1 })
+  mouse('mouseMoved', alvo, { button: 'left', buttons: 1 })
+  mouse('mouseReleased', alvo, { button: 'left', clickCount: 1 })
+}
 export function preencher(alvo, valor) {
   achar(alvo, 'pronto').then((elemento) => {
     const situacao = naPagina(elemento[0].ownerDocument.defaultView).preparar(valor)

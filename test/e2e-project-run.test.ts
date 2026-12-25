@@ -40,6 +40,9 @@ const SHOP = (title: string) => `<!doctype html><title>Loja</title><h1>${title}<
 <label>Cupom <input id="cupom"></label><button type="button" id="aplicar">Aplicar</button>
 <button type="button" id="finalizar" disabled>Finalizar</button>
 <label>Quantidade <input id="quantidade" value="1"></label>
+<div id="linha" ondblclick="this.textContent='Editando'" onmouseenter="this.title='x'">Linha 1</div>
+<div id="cartao" draggable="true" ondragstart="event.dataTransfer.setData('text', 'Cartão')">Cartão</div>
+<div id="feito" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent = event.dataTransfer.getData('text') + ' entregue'">Feito</div>
 <p id="total">Total: 100,00</p><p id="pedidos"></p><script>
 const totais = { PROMO10: '90,00', FRETE5: '95,00' }
 aplicar.onclick = async () => {
@@ -110,6 +113,9 @@ const AMOUNT = element('el-quantidade', 'Quantidade', 'textbox', '#quantidade')
 const TOTAL = element('el-total', 'Total', '', '#total')
 const NOTICE = element('el-aviso', 'Aviso de frete', '', '[data-testid="aviso"]')
 const PROMO = element('el-promo', 'Promoções do dia', '', 'texto=|Promoções do dia')
+const LINE = element('el-linha', 'Linha', '', '#linha')
+const CARD = element('el-cartao', 'Cartão', '', '#cartao')
+const DONE = element('el-feito', 'Feito', '', '#feito')
 const on = ({ id, name, selectors }: ScreenElement) => ({ label: name, selectors, element: id })
 
 let one: System
@@ -175,6 +181,12 @@ function build(site: string): ProjectContent {
           { action: 'ver-estado', target: on(AMOUNT), state: 'recusado' },
           { action: 'ver-valor', target: on(AMOUNT), value: 'muitas' },
           { action: 'ver-url', value: '/loja' },
+          { action: 'passar-mouse', target: on(LINE) },
+          { action: 'duplo-clique', target: on(LINE) },
+          { action: 'ver-texto', value: 'Editando' },
+          { action: 'arrastar', target: on(CARD) },
+          { action: 'soltar', target: on(DONE) },
+          { action: 'ver-texto', value: 'Cartão entregue' },
         ],
         { tags: ['fumaça'] },
       ),
@@ -232,7 +244,7 @@ function build(site: string): ProjectContent {
     ],
     screens: [
       { id: 'tela-acesso', name: 'Acesso', url: '/entrar', elements: [USER, PASS, ENTER] },
-      { id: 'tela-loja', name: 'Loja', url: '/loja', elements: [COUPON, APPLY, FINISH, AMOUNT, TOTAL, NOTICE, PROMO] },
+      { id: 'tela-loja', name: 'Loja', url: '/loja', elements: [COUPON, APPLY, FINISH, AMOUNT, TOTAL, NOTICE, PROMO, LINE, CARD, DONE] },
     ],
     methods: [
       {

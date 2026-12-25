@@ -45,6 +45,22 @@ class SentinelQA:
         self._pagina.clicar(dados.completar(alvo))
 
     @keyword
+    def duplo_clique(self, alvo: str):
+        self._pagina.duplo_clique(dados.completar(alvo))
+
+    @keyword
+    def passar_mouse(self, alvo: str):
+        self._pagina.passar_mouse(dados.completar(alvo))
+
+    @keyword
+    def arrastar(self, alvo: str):
+        self._pagina.arrastar(dados.completar(alvo))
+
+    @keyword
+    def soltar(self, alvo: str):
+        self._pagina.soltar(dados.completar(alvo))
+
+    @keyword
     def preencher(self, alvo: str, valor: str):
         self._pagina.preencher(dados.completar(alvo), dados.completar(valor))
 

@@ -19,7 +19,7 @@ import { PAGE_TIMEOUT } from '../driver'
 import { FIND_DEFECT, type DefectPlace } from '../driver-scripts'
 import { elementImages, image } from './image'
 import type { Login } from './login'
-import { wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
+import { DRAG_STEPS, wasInterrupted, hasFailed, isUnseen, headersOf, hostsOf, isData, MAX_BODY, MAX_ENTRIES, dropOldest, inCondition, MAX_RESPONSE, normalizeUrl, requestUrl, STILL, type ApiRequest, type BrowserPort } from './port'
 
 export type ExternalId = Exclude<BrowserId, 'embutido' | OpenBrowserId>
 
@@ -465,8 +465,24 @@ export class ExternalBrowser implements BrowserPort {
     return this.page.evaluate<T>(expression)
   }
 
-  click(x: number, y: number): Promise<void> {
-    return this.page.mouse.click(x, y)
+  click(x: number, y: number, count: 1 | 2 = 1): Promise<void> {
+    return this.page.mouse.click(x, y, { clickCount: count })
+  }
+
+  hover(x: number, y: number): Promise<void> {
+    return this.page.mouse.move(x, y)
+  }
+
+  async hold(x: number, y: number): Promise<void> {
+    await this.page.mouse.move(x, y)
+    await this.page.mouse.down()
+  }
+
+  async drop(x: number, y: number): Promise<void> {
+    // Um salto só não basta: a página reconhece o arrasto pelo caminho do mouse.
+    await this.page.mouse.move(x, y, { steps: DRAG_STEPS })
+    await this.page.mouse.move(x, y)
+    await this.page.mouse.up()
   }
 
   insertText(text: string): Promise<void> {

@@ -21,6 +21,7 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
     }
   })
   const { steps: all } = expandSteps(called, methods)
+  checkDrags(called)
   // Uma simulação pode vir antes, para valer já no carregamento da página.
   const first = all.findIndex(({ action }) => action !== 'simular')
   if (all.some(isAppStep)) {
@@ -33,6 +34,14 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
   if (all[first]?.action !== 'abrir') throw new Error('O primeiro passo precisa abrir um endereço.')
   if (all.length - first < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o endereço.')
   return called
+}
+
+/** O que foi pego precisa ser solto no passo seguinte: outra ação no meio o soltaria em qualquer lugar. */
+export function checkDrags(steps: Step[]): void {
+  for (const [index, { action }] of steps.entries()) {
+    if (action === 'arrastar' && steps[index + 1]?.action !== 'soltar') throw new Error(`Passo ${index + 1}: o passo seguinte precisa dizer onde soltar.`)
+    if (action === 'soltar' && steps[index - 1]?.action !== 'arrastar') throw new Error(`Passo ${index + 1}: para soltar, o passo anterior precisa arrastar.`)
+  }
 }
 
 /** Confere um passo, com o número que ele tem na lista. */

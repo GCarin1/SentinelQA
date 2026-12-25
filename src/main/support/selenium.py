@@ -89,6 +89,23 @@ class Pagina:
     def clicar(self, alvo: str) -> None:
         self._achar(alvo, "pronto").click()
 
+    def duplo_clique(self, alvo: str) -> None:
+        ActionChains(self.navegador).double_click(self._achar(alvo, "pronto")).perform()
+
+    def passar_mouse(self, alvo: str) -> None:
+        ActionChains(self.navegador).move_to_element(self._achar(alvo, "pronto")).perform()
+
+    def arrastar(self, alvo: str) -> None:
+        # O arrasto nativo do navegador só funciona com todos os movimentos juntos, em soltar.
+        self._achar(alvo, "pronto")
+        self.navegador.execute_script("window.__sentinelArrastado = window.__sentinelTarget")
+
+    def soltar(self, alvo: str) -> None:
+        destino = self._achar(alvo, "pronto")
+        origem = self.navegador.execute_script("return window.__sentinelArrastado")
+        # Os passos curtos fazem a página reconhecer o arrasto.
+        ActionChains(self.navegador).click_and_hold(origem).move_by_offset(5, 5).move_to_element(destino).move_by_offset(1, 1).release().perform()
+
     def preencher(self, alvo: str, valor: str) -> None:
         elemento = self._achar(alvo, "pronto")
         situacao = self._js("preparar", valor)

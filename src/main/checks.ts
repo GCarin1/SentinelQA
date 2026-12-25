@@ -122,6 +122,10 @@ const leafStep: Check<LeafStep> = (value, where) => {
     case 'segurar':
     case 'rolar-ate':
     case 'clicar':
+    case 'duplo-clique':
+    case 'passar-mouse':
+    case 'arrastar':
+    case 'soltar':
     case 'ver-elemento':
       return { action, target: target(source['target'], where) }
     case 'preencher':

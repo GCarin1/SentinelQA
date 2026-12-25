@@ -108,10 +108,10 @@ export const IDE_TOOLS = [
           properties: {
             acao: {
               type: 'string',
-              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'ver-seguranca', 'ver-evento', 'requisicao', 'simular', 'parar-simulacao'],
+              enum: ['abrir', 'voltar', 'recarregar', 'clicar', 'duplo-clique', 'passar-mouse', 'arrastar', 'soltar', 'preencher', 'selecionar', 'tecla', 'usar-metodo', 'usar-passos', 'ver-texto', 'nao-ver-texto', 'ver-elemento', 'ver-valor', 'ver-estado', 'ver-url', 'ver-acessibilidade', 'ver-seguranca', 'ver-evento', 'requisicao', 'simular', 'parar-simulacao'],
               description: 'As que começam com "ver" e "nao-ver" são verificações',
             },
-            ref: integer('Elemento, em clicar, preencher, selecionar, ver-elemento, ver-valor e ver-estado. Opcional em ver-acessibilidade'),
+            ref: integer('Elemento, em clicar, duplo-clique, passar-mouse, arrastar, soltar (sempre logo depois de arrastar), preencher, selecionar, ver-elemento, ver-valor e ver-estado. Opcional em ver-acessibilidade'),
             valor: text(`Texto a preencher, opção, trecho esperado, tecla (${KEYS.join(', ')}) ou estado (${STATES.join(', ')})`),
             nivel: text('A ou AA, em ver-acessibilidade'),
             gravidade: text('critico, serio, moderado ou leve, em ver-acessibilidade e ver-seguranca'),
