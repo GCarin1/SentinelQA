@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 import type { SecretId } from '../shared/connectors'
+import { replaceFile } from './files'
 
 /** A criptografia do sistema operacional. No Windows, a DPAPI do usuário atual; no Mac, as Chaves. */
 export interface Cipher {
@@ -52,7 +53,7 @@ export class Vault {
       throw new Error('O sistema não oferece um cofre de credenciais, e a chave não será guardada sem criptografia.')
     }
     const next = text ? { ...others, [id]: this.cipher.encryptString(text).toString('base64') } : others
-    writeFileSync(this.file, JSON.stringify(next), { mode: 0o600 })
+    replaceFile(this.file, JSON.stringify(next), 0o600)
   }
 }
 
@@ -98,7 +99,7 @@ export class ProjectSecrets {
     const text = this.cipher.encryptString(JSON.stringify(next))
     // O que não pôde ser lido pode ser de outra pessoa ou computador: fica ao lado, em vez de ser apagado.
     if (!readable) renameSync(this.file, `${this.file}-${Date.now()}`)
-    writeFileSync(this.file, text, { mode: 0o600 })
+    replaceFile(this.file, text, 0o600)
     this.values = next
   }
 
