@@ -104,6 +104,8 @@ else {
     const step = this.ui.getByRole('list', { name: 'Passos' }).locator(':scope > li', { hasText: text }).first()
     const head = step.locator('button[aria-expanded]').first()
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click()
+    // Enquanto o passo abre, o que está nele ainda muda de lugar, e um clique poderia cair fora.
+    await this.ui.evaluate(() => Promise.all(document.getAnimations().map((item) => item.effect?.getComputedTiming().endTime === Infinity || item.finished.catch(() => {}))))
     return step
   }
 

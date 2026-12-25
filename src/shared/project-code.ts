@@ -7,7 +7,7 @@ import type { ProjectContent, ProjectMethod, ProjectScreen, ProjectTest } from '
 import { startsClean } from './session'
 import { TAGS_CODE, usesTags } from './analytics'
 import { SECURITY_CODE, securityOptions, usesSecurity } from './security'
-import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, tagArguments, identifiers, isAppStep, isCheck, type LeafStep, type Step, savedNames } from './steps'
+import { ACCESSIBILITY_CODE, expression, fileOptions, usesAccessibility, accessibilityOptions, tagArguments, identifiers, isAppStep, isCheck, type LeafStep, type Step, savedNames } from './steps'
 
 // Código Playwright do projeto em pasta. O roteiro chama telas e fluxos; as telas e a base comum agem na página.
 
@@ -116,6 +116,8 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
         return [`await ${locator(step)}.fill(${js(step.value)})`]
       case 'selecionar':
         return [`await ${locator(step)}.selectOption(${js(step.value)})`]
+      case 'enviar-arquivo':
+        return browser(`enviarArquivo(${locator(step)}, ${js(step.name)}, ${fileOptions(step, js)})`)
       case 'tecla':
         return browser(`tecla(${js(step.value)})`)
       case 'ver-texto':
@@ -442,6 +444,11 @@ export class Navegador {
 
   async recarregar(): Promise<void> {
     await this.page.reload()
+  }
+
+  /** Envia um arquivo gerado na hora. O elemento é o campo, ou o botão e o rótulo que o abrem. */
+  async enviarArquivo(elemento: Locator, nome: string, conteudo: base.Arquivo): Promise<void> {
+    await base.enviarArquivo(elemento, nome, conteudo)
   }
 
   /** Pega o elemento com o mouse. O passo seguinte solta. */

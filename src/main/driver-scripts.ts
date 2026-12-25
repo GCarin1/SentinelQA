@@ -320,6 +320,22 @@ export const LOCATE = (selectors: string[]) => `(() => {
   return { state: reached ? 'pronto' : 'encoberto', ...(top && { by: ((top.closest('[aria-label]') || top).getAttribute('aria-label') || shown(top)).replace(/\\s+/g, ' ').trim().slice(0, 60) }), x, y, tag: el.localName, type: el.type || '' }
 })()`
 
+/** Troca o elemento achado pelo campo de arquivo dele, que costuma ficar escondido atrás de um botão ou de um rótulo. */
+export const FIND_FILE = `(() => {
+  ${HELPERS}
+  const at = window.__sentinelTarget
+  const label = nearest(at, 'label')
+  let field = at.localName === 'input' && at.type === 'file' ? at : label && label.control && label.control.type === 'file' ? label.control : null
+  for (let node = at; node && !field; node = around(node)) {
+    const all = [...(node.shadowRoot || node).querySelectorAll('input[type=file]')]
+    if (all.length > 1) return 'varios'
+    field = all[0] || null
+  }
+  if (!field) return 'ausente'
+  window.__sentinelTarget = field
+  return 'pronto'
+})()`
+
 /** Prepara um campo para receber texto. Campos de data e afins recebem o valor direto. */
 export const PREPARE_FILL = (value: string) => `(() => {
   const el = window.__sentinelTarget
@@ -532,6 +548,7 @@ export const PAGE_SCRIPT = (() => {
   return {
     localizar: (entrada) => ${open(LOCATE([mark]), [mark])},
     preparar: (entrada) => ${open(PREPARE_FILL(mark))},
+    arquivo: () => ${open(FIND_FILE)},
     escolher: (entrada) => ${open(SELECT_OPTION(mark))},
     temTexto: (entrada) => ${open(HAS_TEXT(mark))},
     temValor: (entrada) => ${open(TARGET_HAS(mark))},

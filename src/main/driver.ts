@@ -1,3 +1,4 @@
+import { writeTestFile } from './browsers/upload'
 import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
 import { tagProblem } from '../shared/analytics-rules'
 import { checkField, pathParts, valueToKeep, type Kept } from '../shared/response'
@@ -8,7 +9,7 @@ import { judge, localDay, problemsMessage, type Problem, type ProblemKind } from
 import { toProblems, type SecurityReport } from '../shared/security'
 import { AUDIT } from './axe'
 import type { BrowserPort } from './browsers/port'
-import { CLICK_TOUCH, ENTER_TOUCH, HAS_TEXT, LOCATE, IS_REFUSED, OPTION_TOUCH, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
+import { CLICK_TOUCH, ENTER_TOUCH, FIND_FILE, HAS_TEXT, LOCATE, IS_REFUSED, OPTION_TOUCH, PREPARE_FILL, SELECT_OPTION, SNAPSHOT, TARGET_HAS } from './driver-scripts'
 
 export const STEP_TIMEOUT = 6_000
 /** Prazo para abrir uma página ou receber a resposta de um passo de API. */
@@ -264,6 +265,13 @@ export class Driver extends StepRunner {
         const mode = await this.browser.evaluate<string>(PREPARE_FILL(step.value))
         if (mode === 'incompativel') throw new Error(`"${step.target.label}" não aceita este texto.`)
         if (mode === 'digitar' && step.value) await this.browser.insertText(step.value)
+        break
+      }
+      case 'enviar-arquivo': {
+        await this.ready(step.target, signal)
+        const found = await this.browser.evaluate<string>(FIND_FILE)
+        if (found !== 'pronto') throw new Error(found === 'varios' ? `Há mais de um campo de arquivo perto de "${step.target.label}". Escolha um elemento mais próximo do campo.` : `Não há um campo de arquivo ligado a "${step.target.label}".`)
+        await this.browser.putFile(writeTestFile(step))
         break
       }
       case 'selecionar': {

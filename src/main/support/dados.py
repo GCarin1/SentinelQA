@@ -2,7 +2,9 @@
 import json
 import os
 import re
+import tempfile
 import unicodedata
+from base64 import b64decode
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -50,6 +52,17 @@ def dado(nome: str) -> str:
     if valor is None:
         raise ValueError(f"Preencha {_variavel(nome)} no arquivo .env.")
     return valor
+
+
+_enviados = tempfile.TemporaryDirectory(prefix="testes-")
+
+
+def arquivo(nome: str, kb: float = 0, texto: str = "", base64: str = "") -> str:
+    """Gera o arquivo de um envio, completado com espaços até o tamanho, e devolve o caminho."""
+    inicio = b64decode(base64) if base64 else texto.encode()
+    destino = Path(tempfile.mkdtemp(dir=_enviados.name)) / Path(nome).name
+    destino.write_bytes(inicio.ljust(round(float(kb) * 1024)))
+    return str(destino)
 
 
 _guardados: dict[str, str] = {}

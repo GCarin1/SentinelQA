@@ -49,6 +49,37 @@ export async function verValor(elemento: Locator, valor: string): Promise<void> 
   await expect.poll(() => mostra(elemento, valor), \`O elemento mostra "\${valor}"\`).toBe(true)
 }
 
+const TIPOS: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', csv: 'text/csv', txt: 'text/plain', json: 'application/json', xml: 'application/xml' }
+
+export interface Arquivo {
+  /** Tamanho em KB, completado com espaços no fim. */
+  kb?: number
+  texto?: string
+  base64?: string
+}
+
+/** Envia um arquivo gerado na hora. O elemento é o campo de arquivo, ou o botão e o rótulo que o abrem. */
+export async function enviarArquivo(elemento: Locator, nome: string, { kb = 0, texto = '', base64 = '' }: Arquivo): Promise<void> {
+  const inicio = base64 ? Buffer.from(base64, 'base64') : Buffer.from(texto)
+  const campo = await elemento.evaluateHandle((el: HTMLElement) => {
+    const rotulo = el.closest('label')
+    if (rotulo?.control) return rotulo.control
+    for (let no: Element | null = el; no; no = no.parentElement) {
+      if (no.matches('input[type=file]')) return no as HTMLElement
+      const campos = no.querySelectorAll<HTMLElement>('input[type=file]')
+      if (campos.length) return campos.length === 1 ? campos[0]! : null
+    }
+    return null
+  })
+  const achado = campo.asElement()
+  if (!achado) throw new Error('Não há um campo de arquivo ligado a este elemento.')
+  await achado.setInputFiles({
+    name: nome,
+    mimeType: TIPOS[nome.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream',
+    buffer: Buffer.concat([inicio, Buffer.alloc(Math.max(0, kb * 1024 - inicio.length), ' ')]),
+  })
+}
+
 const guardados = new WeakMap<Page, Map<string, string>>()
 /** Guarda um valor de uma resposta para os passos seguintes do mesmo teste. */
 export function guardar(page: Page, nome: string, valor: unknown): void {
@@ -68,7 +99,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 ${PAGE_CHECKS}`
 
-const NAMES = { verTexto: 'await verTexto(', naoVerTexto: 'await naoVerTexto(', verValor: 'await verValor(', guardar: ' guardar(page, ', guardado: 'guardado(page, ' }
+const NAMES = { verTexto: 'await verTexto(', naoVerTexto: 'await naoVerTexto(', verValor: 'await verValor(', enviarArquivo: 'await enviarArquivo(', guardar: ' guardar(page, ', guardado: 'guardado(page, ' }
 /** Importação do que o código usa, ou nada. */
 export function pageImport(code: string): string[] {
   const used = Object.entries(NAMES).flatMap(([name, call]) => (code.includes(call) ? [name] : []))

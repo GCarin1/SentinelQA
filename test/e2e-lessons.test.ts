@@ -189,7 +189,7 @@ it('o limite por pedido é escolhido na tela, o agente avisa o que ficou de fora
   const run = ui.locator('.history details').first()
   await run.locator('summary').click()
   await run.getByText(/^2 pedidos à IA\. O maior teve cerca de ([6-9]|1[01])\.\d{3} tokens, do limite de 12\.000\.$/).waitFor()
-  expect(await run.locator('dl').innerText()).toMatch(/^Instruções\s+4\.\d{3}\s+Especificações\s+\d\.\d{3}/)
+  expect(await run.locator('dl').innerText()).toMatch(/^Instruções\s+[45]\.\d{3}\s+Especificações\s+\d\.\d{3}/)
   await run.scrollIntoViewIfNeeded()
   await sentinel.uiShot('limite-partes')
 }, 60_000)

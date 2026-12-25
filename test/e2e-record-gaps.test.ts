@@ -1,5 +1,8 @@
+import { writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { TestApp } from './app'
 
@@ -13,6 +16,7 @@ const PAGES: Record<string, string> = {
   duplo: `<div id="a" tabindex="0" ondblclick="saida.textContent='Editando'">Pedido 1</div>`,
   nativo: `<div id="a" draggable="true" ondragstart="event.dataTransfer.setData('text','Item')" style="width:80px;height:40px;background:#ccc">Item</div><div id="b" style="width:200px;height:80px;border:1px solid" ondragover="event.preventDefault()" ondrop="event.preventDefault();saida.textContent='Levado '+event.dataTransfer.getData('text')">Cesta</div>`,
   mapa: `<div id="a" style="width:300px;height:200px;background:#ccc" onmousedown="d=1" onmouseup="if(d)saida.textContent='Andou'"></div><script>let d=0</script>`,
+  arquivo: `<label id="a" style="cursor:pointer">Anexar nota<input id="campo" type="file" style="display:none" onchange="saida.textContent=this.files[0].name+' '+this.files[0].size"></label>`,
   teclas: `<button id="a" role="tab" onkeydown="if(event.key==='ArrowRight'||event.key==='Delete')saida.textContent='Tecla '+event.key">Aba 1</button>`,
 }
 const page = (name: string) => `<!doctype html><title>${name}</title><h1>${name}</h1>${PAGES[name] ?? ''}<p id="saida">vazio</p>`
@@ -50,6 +54,18 @@ const acts: Record<string, () => Promise<unknown>> = {
   arrastar: async () => { const [a, b] = [await pos('#a'), await pos('#b')]; await input({ type: 'mouseMove', x: a.x, y: a.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: a.x, y: a.y }, { type: 'mouseMove', x: b.x, y: b.y, modifiers: ['leftButtonDown'] }, { type: 'mouseUp', button: 'left', clickCount: 1, x: b.x, y: b.y }) },
   duplo: () => click('#a', 0, 2),
   mapa: async () => { const a = await pos('#a'); await input({ type: 'mouseMove', x: a.x, y: a.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: a.x, y: a.y }, { type: 'mouseMove', x: a.x + 60, y: a.y, modifiers: ['leftButtonDown'] }, { type: 'mouseUp', button: 'left', clickCount: 1, x: a.x + 60, y: a.y }) },
+  arquivo: async () => {
+    const path = join(tmpdir(), 'nota.csv')
+    writeFileSync(path, 'a;b'.repeat(1000))
+    // Só a janela de escolha do sistema fica de fora: aqui o arquivo entra pelo protocolo do navegador.
+    await inSite("campo.addEventListener('click', (event) => event.preventDefault(), { once: true })")
+    await click('#a')
+    await sentinel.app.evaluate(async ({ webContents }, [file, end]) => {
+      const cdp = webContents.getAllWebContents().find((item) => item.getURL().startsWith('http') && new URL(item.getURL()).port === end)!.debugger
+      const { result } = await cdp.sendCommand('Runtime.evaluate', { expression: 'campo' })
+      await cdp.sendCommand('DOM.setFileInputFiles', { files: [file], objectId: result.objectId })
+    }, [path, String(port)] as const)
+  },
   // O arrasto nativo de verdade só acontece com um mouse: aqui ele vai pelo protocolo do navegador.
   nativo: async () => {
     const [a, b] = [await pos('#a'), await pos('#b')]
@@ -117,4 +133,29 @@ it.each([
     await api('setSettings', { testBrowser, testWindow: false })
     expect((await api<any>('runTest', saved.id)).lastRun).toMatchObject({ ok: true, browser: testBrowser })
   }
+}, 60_000)
+
+it('grava o envio de um arquivo e o repete com um arquivo gerado, do mesmo nome e tamanho', async () => {
+  const { lines, warning, state } = await record('arquivo')
+  expect(state).toBe('nota.csv 3000')
+  expect(lines).toEqual([expect.stringContaining('envio o arquivo "nota.csv", com 3 KB, em "Anexar nota"')])
+  expect(warning).toContain('O arquivo do teste é gerado')
+  const test = await api<any>('finishRecording', 'Loja', 'Arquivo')
+  const save = (steps: unknown[]) => api<any>('saveTest', { id: test.id, feature: 'Loja', name: 'Arquivo', folder: '', tags: [], covers: [], examples: null, steps })
+  const [open, upload] = test.steps
+  await save([open, upload, { action: 'ver-texto', value: 'nota.csv 3072' }, { ...upload, name: 'foto.png', size: 0 }, { action: 'ver-texto', value: 'foto.png 6' }])
+  for (const testBrowser of ['embutido', 'chrome']) {
+    await api('setSettings', { testBrowser, testWindow: false })
+    expect((await api<any>('runTest', test.id)).lastRun).toMatchObject({ ok: true, browser: testBrowser })
+  }
+  await ui.reload()
+  await ui.getByRole('button', { name: 'Testes', exact: true }).click()
+  await sentinel.openItem('Arquivo')
+  await ui.getByRole('button', { name: 'Editar passos' }).click()
+  await sentinel.openStep('envio o arquivo "nota.csv"')
+  await ui.getByLabel('Texto do arquivo').fill('nome;valor')
+  await sentinel.uiShot('passo-arquivo')
+  await ui.getByLabel('Nome do arquivo').fill('nota.pdf')
+  await expect.poll(() => ui.getByLabel('Texto do arquivo').count()).toBe(0)
+  await expect(save([open, { ...upload, name: '../fora.pdf' }])).rejects.toThrow('informe o nome do arquivo')
 }, 60_000)

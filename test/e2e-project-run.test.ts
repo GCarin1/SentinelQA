@@ -43,6 +43,7 @@ const SHOP = (title: string) => `<!doctype html><title>Loja</title><h1>${title}<
 <div id="linha" ondblclick="this.textContent='Editando'" onmouseenter="this.title='x'">Linha 1</div>
 <div id="cartao" draggable="true" ondragstart="event.dataTransfer.setData('text', 'Cartão')">Cartão</div>
 <div id="feito" ondragover="event.preventDefault()" ondrop="event.preventDefault(); this.textContent = event.dataTransfer.getData('text') + ' entregue'">Feito</div>
+<button type="button" onclick="arquivo.click()">Anexar</button><input id="arquivo" type="file" hidden onchange="this.previousElementSibling.title=recebido.textContent=this.files[0].name + ' ' + this.files[0].size"><p id="recebido"></p>
 <p id="total">Total: 100,00</p><p id="pedidos"></p><script>
 const totais = { PROMO10: '90,00', FRETE5: '95,00' }
 aplicar.onclick = async () => {
@@ -116,6 +117,7 @@ const PROMO = element('el-promo', 'Promoções do dia', '', 'texto=|Promoções 
 const LINE = element('el-linha', 'Linha', '', '#linha')
 const CARD = element('el-cartao', 'Cartão', '', '#cartao')
 const DONE = element('el-feito', 'Feito', '', '#feito')
+const SEND = element('el-anexar', 'Anexar', 'button', 'papel=button|Anexar')
 const on = ({ id, name, selectors }: ScreenElement) => ({ label: name, selectors, element: id })
 
 let one: System
@@ -187,6 +189,8 @@ function build(site: string): ProjectContent {
           { action: 'arrastar', target: on(CARD) },
           { action: 'soltar', target: on(DONE) },
           { action: 'ver-texto', value: 'Cartão entregue' },
+          { action: 'enviar-arquivo', target: on(SEND), name: 'nota.pdf', size: 20 },
+          { action: 'ver-texto', value: 'nota.pdf 20480' },
         ],
         { tags: ['fumaça'] },
       ),
@@ -244,7 +248,7 @@ function build(site: string): ProjectContent {
     ],
     screens: [
       { id: 'tela-acesso', name: 'Acesso', url: '/entrar', elements: [USER, PASS, ENTER] },
-      { id: 'tela-loja', name: 'Loja', url: '/loja', elements: [COUPON, APPLY, FINISH, AMOUNT, TOTAL, NOTICE, PROMO, LINE, CARD, DONE] },
+      { id: 'tela-loja', name: 'Loja', url: '/loja', elements: [COUPON, APPLY, FINISH, AMOUNT, TOTAL, NOTICE, PROMO, LINE, CARD, DONE, SEND] },
     ],
     methods: [
       {

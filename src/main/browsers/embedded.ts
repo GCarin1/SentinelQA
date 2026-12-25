@@ -497,6 +497,11 @@ export class SiteBrowser implements BrowserPort {
     return (type: string, x: number, y: number, extra = {}, method = 'Input.dispatchMouseEvent') => this.send(method, { type, x: x * scale, y: y * scale, ...extra })
   }
 
+  async putFile(path: string): Promise<void> {
+    const { result } = (await this.send('Runtime.evaluate', { expression: 'window.__sentinelTarget' })) as { result: { objectId: string } }
+    await this.send('DOM.setFileInputFiles', { files: [path], objectId: result.objectId })
+  }
+
   async insertText(text: string): Promise<void> {
     await this.send('Input.insertText', { text })
   }

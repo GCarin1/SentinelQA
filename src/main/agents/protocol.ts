@@ -94,13 +94,14 @@ const SITE_ACTIONS = `{"acao":"abrir","url":"https://..."}
 {"acao":"recarregar"}
 {"acao":"clicar","ref":3} (igual em duplo-clique, passar-mouse, arrastar e, logo depois, soltar)
 {"acao":"preencher","ref":4,"valor":"texto"}
-{"acao":"selecionar","ref":5,"valor":"texto da opção"}`
+{"acao":"selecionar","ref":5,"valor":"texto da opção"}
+{"acao":"enviar-arquivo","ref":6,"nome":"nota.pdf","kb":20} (gerado)`
 const SITE_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"} (recusado é o campo marcado como inválido)
 {"acao":"ver-url","valor":"trecho do endereço"}
-{"acao":"ver-acessibilidade","ref":3 ou null para a página,"nivel":"A|AA","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só quando o pedido fala de acessibilidade)
-{"acao":"ver-seguranca","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só lê o que a página já recebeu; use só quando o pedido fala de segurança)
-{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null,"guardar":{"pedido":"data.id"} ou null} ("guardar" dá um nome a um campo da resposta; nas ações seguintes do cenário, escreva <pedido> no lugar do valor)
-{"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
+{"acao":"ver-acessibilidade","ref":3 ou null para a página,"nivel":"A|AA","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só se o pedido fala disso)
+{"acao":"ver-seguranca","gravidade":"${PROBLEM_LEVELS.join('|')}"} (também só se o pedido fala disso)
+{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","status":200,"corpo":"JSON em texto","contem":"trecho esperado na resposta","cabecalhos":{"nome":"valor"},"campos":{"pedido.itens[0].nome":"valor esperado"},"guardar":{"codigo":"data.id"}} (depois de "status", tudo é opcional; "guardar" nomeia um campo da resposta, e as ações seguintes usam <codigo> no lugar dele)
+{"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta","segundos":5} (sem "metodo", vale para todos)
 {"acao":"parar-simulacao"}`
 /** E em um aplicativo do celular. */
 const APP_ACTIONS = `{"acao":"abrir-app"} (fecha o aplicativo em teste e o abre do começo)
@@ -111,7 +112,7 @@ const APP_ACTIONS = `{"acao":"abrir-app"} (fecha o aplicativo em teste e o abre 
 {"acao":"voltar-tela"} (o botão Voltar do Android)`
 const APP_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"habilitado|desabilitado"}`
 
-const SITE_RULES = `- "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda a ação "requisicao", e a falha simulada não é um defeito da API: só a reação errada da tela é.`
+const SITE_RULES = `- "simular" troca a resposta que a página recebe de uma API que ela chama, até "parar-simulacao" ou o fim do cenário. Use nos negativos de integração: erro 500, lista vazia, demora ou falta de conexão, e confira como a tela reage. Pode vir antes de "abrir". Não muda "requisicao". O defeito é a reação errada da tela, nunca a falha simulada.`
 const APP_RULES = `- A tela do celular mostra uma parte de cada vez. Se o que você procura não está na lista, use "rolar" e leia de novo antes de dizer que não existe.
 - Fique no aplicativo em teste. Permissões que o Android pede e que o cenário precisa podem ser aceitas pela tela.
 - Se o aplicativo fechar sozinho ou parar de responder, isso é um defeito: relate em "bugs" com os passos que levaram a ele.
@@ -141,7 +142,7 @@ Ações disponíveis ("ref" é o número do elemento na lista atual):
 ${app ? APP_ACTIONS : SITE_ACTIONS}
 {"acao":"tecla","valor":"${KEYS.join('|')}"}
 {"acao":"usar-metodo","metodo":"nome de um método existente","valores":{"parametro":"valor"}}
-{"acao":"usar-passos","teste":12,"do_passo":1,"ao_passo":5} (repete esses passos de um teste salvo, com a senha guardada nele; sem os números, repete todos)
+{"acao":"usar-passos","teste":12,"do_passo":1,"ao_passo":5} (repete passos de um teste salvo, com a senha guardada nele; sem os números, todos)
 {"acao":"ver-texto","valor":"texto que deve aparecer"}
 {"acao":"nao-ver-texto","valor":"texto que não pode aparecer"}
 {"acao":"ver-elemento","ref":3}
@@ -614,6 +615,8 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       if (kind !== 'input password' && text(value['valor']).includes(MASK)) throw new Error('Esse valor está escondido de você. Use "usar-passos" para repetir o preenchimento de um teste salvo.')
       return { action, target, value: text(value['valor']), ...(kind === 'input password' ? { secret: true } : {}) }
     }
+    case 'enviar-arquivo':
+      return checked({ action, target: element().target, name: needed('nome'), size: Number(value['kb'] ?? 0), ...(text(value['valor']) ? { content: text(value['valor']) } : {}) })
     case 'selecionar':
     case 'ver-valor':
       return { action, target: element().target, value: needed('valor') }

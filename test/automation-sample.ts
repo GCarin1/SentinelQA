@@ -19,6 +19,7 @@ const PAGE = `<!doctype html><html lang="pt"><meta charset="utf-8"><title>Loja</
 <div id="feito" style="height:60px" ondragover="event.preventDefault()" ondrop="event.preventDefault(); aviso.textContent=event.dataTransfer.getData('text')+' entregue'">Feito</div>
 <div id="peca" style="user-select:none" onmousedown="this.presa=1">Peça</div>
 <div id="caixa" style="height:60px" onmouseup="if(peca.presa) aviso.textContent='Peça guardada'">Caixa</div>
+<button id="anexar" type="button" onclick="arquivo.click()">Anexar nota</button><input id="arquivo" type="file" hidden onchange="aviso.textContent='Recebido '+this.files[0].name+' '+this.files[0].size">
 <style>.conta button{display:none}.conta:hover button{display:inline}</style>
 <label>Busca <input id="busca" onkeydown="if(event.key==='Enter') aviso.textContent='Busca por '+this.value"></label>
 <x-cartao></x-cartao><button type="button" id="total">Calcular</button><p id="soma"></p><a href="/carrinho?item=1">Carrinho</a>
@@ -149,6 +150,13 @@ export function fillShop(store: Store): void {
     { action: 'arrastar', target: at('#peca') },
     { action: 'soltar', target: at('#caixa') },
     { action: 'ver-texto', value: 'Peça guardada' },
+  ])
+  add('Envia arquivos', [
+    open,
+    { action: 'enviar-arquivo', target: at('#anexar'), name: 'nota.pdf', size: 20 },
+    { action: 'ver-texto', value: 'Recebido nota.pdf 20480' },
+    { action: 'enviar-arquivo', target: at('#anexar'), name: 'lista.csv', size: 0, content: 'nome;valor\nAna;"1"' },
+    { action: 'ver-texto', value: 'Recebido lista.csv 18' },
   ])
   add('Usa o item do pedido criado', [
     open,

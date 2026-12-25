@@ -1,3 +1,4 @@
+import { fileStart, type TestFile } from './test-file'
 import { pageImport } from './page-code'
 import ACCEPTED from './accepted.ts?raw'
 import { IMPACT_OF, wcagTags, type WcagLevel } from './accessibility'
@@ -54,6 +55,8 @@ export type LeafStep =
   | { action: 'soltar'; target: Target }
   | { action: 'preencher'; target: Target; value: string; secret?: boolean }
   | { action: 'selecionar'; target: Target; value: string }
+  /** O elemento é o campo de arquivo, ou o botão e o rótulo que o abrem. */
+  | ({ action: 'enviar-arquivo'; target: Target } & TestFile)
   | { action: 'tecla'; value: string }
   | { action: 'ver-texto'; value: string }
   | { action: 'nao-ver-texto'; value: string }
@@ -222,6 +225,8 @@ export function describeStep(step: Step): string {
       return `preencho ${quote(step.target.label)} com ${step.secret ? 'a senha de teste' : quote(step.value)}`
     case 'selecionar':
       return `seleciono ${step.value ? quote(step.value) : 'a opção vazia'} em ${quote(step.target.label)}`
+    case 'enviar-arquivo':
+      return `envio o arquivo ${quote(step.name)}${step.size ? `, com ${step.size.toLocaleString('pt-BR')} KB,` : ''} em ${quote(step.target.label)}`
     case 'tecla':
       return `pressiono a tecla ${quote(step.value)}`
     case 'ver-texto':
@@ -357,6 +362,12 @@ export function expression(text: string, lookup: Lookup, json = false): string {
   return code.filter(Boolean).join(' + ')
 }
 
+/** Tamanho e conteúdo do arquivo de um passo, no código em TypeScript. */
+export function fileOptions(file: TestFile, js: (text: string) => string): string {
+  const start = fileStart(file)
+  return `{ ${file.size ? `kb: ${file.size}, ` : ''}${'text' in start ? `texto: ${js(start.text)}` : `base64: ${JSON.stringify(start.base64)}`} }`
+}
+
 function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
   const js = (text: string, json = false) => expression(text, lookup, json)
   /** Uma senha escrita no passo não vai para o código: só o nome de um dado. */
@@ -383,6 +394,8 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       return [`await ${locator(step.target, js)}.fill(${step.secret ? secret(step.value) : js(step.value)})`]
     case 'selecionar':
       return [`await ${locator(step.target, js)}.selectOption(${js(step.value)})`]
+    case 'enviar-arquivo':
+      return [`await enviarArquivo(${locator(step.target, js)}, ${js(step.name)}, ${fileOptions(step, js)})`]
     case 'tecla':
       return [`await page.keyboard.press(${js(step.value)})`]
     case 'ver-texto':

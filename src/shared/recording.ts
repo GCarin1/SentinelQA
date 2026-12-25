@@ -7,6 +7,8 @@ export type Recorded =
   | { type: 'arrastar'; target: Target; to: Target }
   | { type: 'preencher'; target: Target; value: string; secret: boolean }
   | { type: 'selecionar'; target: Target; value: string }
+  /** `opener` é o clique que abriu a janela de escolha do sistema. */
+  | { type: 'enviar-arquivo'; target: Target; opener: Target | null; name: string; size: number }
   /** `target` é o campo em que a tecla foi usada, quando há um. */
   | { type: 'tecla'; value: string; target: Target | null }
   /** No aplicativo. `scrolled` diz que a pessoa rolou a tela para chegar ao elemento. */
@@ -15,7 +17,8 @@ export type Recorded =
   | { type: 'aviso'; reason: keyof typeof WARNINGS }
 
 export const WARNINGS = {
-  arquivo: 'O envio de arquivo não é gravado.',
+  arquivo: 'Você escolheu mais de um arquivo, e só o primeiro foi gravado.',
+  gerado: 'O arquivo do teste é gerado, com o mesmo nome e tamanho. O conteúdo do seu não é copiado: se o sistema precisa dele, escreva o texto no passo.',
   dialogo: 'Você cancelou uma caixa de confirmação. Na execução, o SentinelQA sempre confirma.',
   elemento: 'Não foi possível identificar esse elemento, e a ação não foi gravada.',
   multipla: 'Listas com mais de uma opção marcada não são gravadas.',
@@ -67,6 +70,12 @@ export function addRecorded(steps: Step[], event: Exclude<Recorded, { type: 'avi
     case 'selecionar': {
       const { type: action, ...rest } = event
       return [...steps, { action, ...rest } as Step]
+    }
+    case 'enviar-arquivo': {
+      const { target, opener, name, size } = event
+      // Na execução ninguém responderia à janela do sistema.
+      const opened = opener && last?.action === 'clicar' && same(last, opener)
+      return [...(opened ? steps.slice(0, -1) : steps), { action: 'enviar-arquivo', target, name, size }]
     }
     case 'duplo-clique': {
       // Os dois cliques que o formam já chegaram.

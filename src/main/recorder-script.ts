@@ -12,7 +12,10 @@ export const RECORDER = `(() => {
   window.__sentinelRecorder = true
   ${HELPERS}
   ${DESCRIBE}
-  const send = (event) => typeof ${BINDING} === 'function' && ${BINDING}(JSON.stringify(event))
+  const send = (event) => {
+    if (event.type === 'clicar') opener = event.target
+    if (typeof ${BINDING} === 'function') ${BINDING}(JSON.stringify(event))
+  }
   const warn = (reason) => send({ type: 'aviso', reason })
   const interactive = 'a[href],button,input,summary,' +
     ['button','link','checkbox','radio','tab','menuitem','option','switch'].map((r) => '[role=' + r + ']').join(',')
@@ -21,6 +24,8 @@ export const RECORDER = `(() => {
   const secrets = new WeakSet()
   let enterInField = false
   let moved = false
+  /** Último clique gravado, que pode ter aberto a escolha de arquivo. */
+  let opener = null
   let labelled = null
 
   /** O elemento real da ação, ou null quando não dá para gravar. */
@@ -102,7 +107,7 @@ export const RECORDER = `(() => {
       return void (target ? send({ type: 'clicar', target }) : warn('elemento'))
     }
     if (nearest(el, 'select')) return
-    if (el.localName === 'input' && el.type === 'file') return warn('arquivo')
+    if (el.localName === 'input' && el.type === 'file') return
     if (!action) {
       // Um clique no vazio não faz nada, e repeti-lo no centro do bloco poderia acertar outra coisa.
       if (el === document.body || el === document.documentElement) return
@@ -221,7 +226,17 @@ export const RECORDER = `(() => {
 
   const onChange = (event) => {
     const el = elementOf(event)
-    if (!el || el.localName !== 'select') return
+    if (!el) return
+    if (el.localName === 'input' && el.type === 'file') {
+      const [file] = el.files
+      if (!file) return
+      // O campo costuma ficar escondido: quem a pessoa vê, e o teste acha, é o botão que o abriu.
+      const target = (visible(el) && reachable(el)) || opener
+      if (!target) return warn('elemento')
+      send({ type: 'enviar-arquivo', target, opener, name: file.name, size: Math.ceil(file.size / 1024) })
+      return warn(el.files.length > 1 ? 'arquivo' : 'gerado')
+    }
+    if (el.localName !== 'select') return
     if (el.multiple) return warn('multipla')
     const target = reachable(el)
     if (target) send({ type: 'selecionar', target, value: clean(el.selectedOptions[0] && el.selectedOptions[0].text) })

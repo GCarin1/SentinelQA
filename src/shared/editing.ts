@@ -1,6 +1,7 @@
 import { isPackage } from './android'
 import { checkName, secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
+import { isFileName, isGenerated, MAX_FILE_KB } from './test-file'
 import { pathParts } from './response'
 import { checkSimulation } from './simulate'
 import { checkAccepted, PROBLEM_LEVELS } from './problems'
@@ -58,6 +59,14 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       const app = step.app.trim()
       if (!isPackage(app)) throw fail('informe o pacote do aplicativo, como br.com.exemplo.loja.')
       return { ...step, app }
+    }
+    case 'enviar-arquivo': {
+      const { content, ...rest } = step
+      const name = step.name.trim()
+      // Um dado pode dar o nome. O que ele vale é conferido na execução.
+      if (!isFileName(name.replace(/<[^<>]+>/g, 'dado'))) throw fail('informe o nome do arquivo com a extensão, como nota.pdf.')
+      if (!Number.isFinite(step.size) || step.size < 0 || step.size > MAX_FILE_KB) throw fail(`o tamanho do arquivo vai de 0 a ${MAX_FILE_KB.toLocaleString('pt-BR')} KB.`)
+      return { ...rest, name, ...(content && !isGenerated(name) ? { content } : {}) }
     }
     case 'ver-texto':
     case 'nao-ver-texto':

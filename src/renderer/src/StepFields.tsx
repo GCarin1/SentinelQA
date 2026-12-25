@@ -1,3 +1,4 @@
+import { isGenerated, MAX_FILE_KB } from '../../shared/test-file'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { WCAG_LEVELS, type WcagLevel } from '../../shared/accessibility'
@@ -412,6 +413,7 @@ const ELEMENT_ACTIONS = {
   soltar: 'Soltar aqui',
   preencher: 'Preencher',
   selecionar: 'Selecionar',
+  'enviar-arquivo': 'Enviar um arquivo',
   'ver-elemento': 'Conferir que aparece',
   'ver-valor': 'Conferir o texto',
   'ver-estado': 'Conferir a situação',
@@ -427,6 +429,7 @@ export function elementStep(action: ElementAction, target: Target, value = ''): 
   if (/^(clicar|duplo-clique|passar-mouse|arrastar|soltar|ver-elemento)$/.test(action)) return { action, target } as ElementStep
   if (action === 'ver-acessibilidade') return { action, target, level: 'AA', impact: 'serio' }
   if (action === 'ver-estado') return { action, target, state: 'desabilitado' }
+  if (action === 'enviar-arquivo') return { action, target, name: 'documento.pdf', size: 0 }
   if (action === 'preencher') return { action, target, value, ...(isSecretName(target.label) ? { secret: true } : {}) }
   return { action, target, value } as ElementStep
 }
@@ -508,6 +511,27 @@ export function ElementFields({ step, screens, near, names, change }: ElementPro
           </label>
         )}
         {step.action === 'ver-acessibilidade' && <AccessibilityFields step={step} change={(next) => change({ ...step, ...next })} />}
+        {step.action === 'enviar-arquivo' && (
+          <>
+            <label>
+              Nome do arquivo
+              <input placeholder="nota.pdf" value={step.name} onChange={({ target: { value: name } }) => change({ ...step, name })} />
+            </label>
+            <label>
+              Tamanho em KB
+              <input type="number" min={0} max={MAX_FILE_KB} step="any" value={step.size} onChange={({ target: { value: size } }) => change({ ...step, size: Number(size) })} />
+            </label>
+            {!isGenerated(step.name) && (
+              <label className="wide">
+                Texto do arquivo
+                <textarea rows={3} placeholder="Arquivo de teste" value={step.content ?? ''} onChange={({ target: { value: content } }) => change({ ...step, content })} />
+              </label>
+            )}
+            <small className="wide">
+              O arquivo é gerado a cada execução, e o seu computador não precisa ter um. PDF, PNG, JPG e GIF abrem de verdade; os outros tipos levam o texto. O tamanho é completado com espaços, e zero deixa o mínimo.
+            </small>
+          </>
+        )}
         {step.action === 'ver-estado' && (
           <label>
             Situação

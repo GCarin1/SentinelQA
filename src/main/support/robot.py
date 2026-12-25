@@ -69,6 +69,12 @@ class SentinelQA:
         self._pagina.selecionar(dados.completar(alvo), dados.completar(opcao))
 
     @keyword
+    def enviar_arquivo(self, alvo: str, nome: str, *partes: str):
+        """As partes são pares: kb, texto ou base64, cada um seguido do valor."""
+        um = dict(zip(partes[::2], partes[1::2]))
+        self._pagina.enviar_arquivo(dados.completar(alvo), dados.completar(nome), float(um.get("kb", 0)), dados.completar(um.get("texto", "")), um.get("base64", ""))
+
+    @keyword
     def tecla(self, nome: str):
         self._pagina.tecla(nome)
 

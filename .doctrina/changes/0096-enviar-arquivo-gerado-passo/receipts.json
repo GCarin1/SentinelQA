@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Gerar, enviar e gravar o arquivo",
+      "kind": "run",
+      "command": "npx vitest run test/test-file.test.ts test/recording.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 679,
+      "fingerprint": "980b3f578ed985c9ea7a88e224841edcf7330b2de1a19a314d4ed8a6ca46f896",
+      "at": "2026-12-25T21:11:40.255Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Oferecer o passo no editor, no agente, na IDE e no código exportado",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/budget.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 2884,
+      "fingerprint": "980b3f578ed985c9ea7a88e224841edcf7330b2de1a19a314d4ed8a6ca46f896",
+      "at": "2026-12-25T21:11:41.226Z",
+      "runs": 1
+    }
+  }
+}

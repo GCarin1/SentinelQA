@@ -8,7 +8,7 @@ from selenium.common.exceptions import JavascriptException, StaleElementReferenc
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
-from apoio.dados import ESPERA, chamar, com_tipo, conferir_resposta
+from apoio.dados import ESPERA, arquivo, chamar, com_tipo, conferir_resposta
 
 _SCRIPT = (Path(__file__).parent / "pagina.js").read_text(encoding="utf-8")
 _TECLAS = {"Enter": Keys.ENTER, "Tab": Keys.TAB, "Escape": Keys.ESCAPE, "ArrowDown": Keys.ARROW_DOWN, "ArrowUp": Keys.ARROW_UP}
@@ -116,6 +116,11 @@ class Pagina:
     def selecionar(self, alvo: str, opcao: str) -> None:
         self._achar(alvo, "pronto")
         assert self._js("escolher", opcao) == "pronto", f'A lista {alvo} não tem a opção "{opcao}".'
+
+    def enviar_arquivo(self, alvo: str, nome: str, kb: float = 0, texto: str = "", base64: str = "") -> None:
+        self._achar(alvo, "pronto")
+        assert self._js("arquivo") == "pronto", f"Não há um campo de arquivo ligado a {alvo}."
+        self.navegador.execute_script("return window.__sentinelTarget").send_keys(arquivo(nome, kb, texto, base64))
 
     def tecla(self, nome: str) -> None:
         ActionChains(self.navegador).send_keys(_TECLAS[nome]).perform()

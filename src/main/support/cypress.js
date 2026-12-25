@@ -90,6 +90,15 @@ export function selecionar(alvo, opcao) {
     if (naPagina(elemento[0].ownerDocument.defaultView).escolher(opcao) !== 'pronto') throw new Error(`A lista ${alvo} não tem a opção "${opcao}".`)
   })
 }
+export function enviarArquivo(alvo, nome, { kb = 0, texto = '', base64 = '' } = {}) {
+  achar(alvo, 'pronto').then((elemento) => {
+    const janela = elemento[0].ownerDocument.defaultView
+    if (naPagina(janela).arquivo() !== 'pronto') throw new Error(`Não há um campo de arquivo ligado a ${alvo}.`)
+    const inicio = base64 ? Cypress.Buffer.from(base64, 'base64') : Cypress.Buffer.from(texto)
+    const contents = Cypress.Buffer.concat([inicio, Cypress.Buffer.alloc(Math.max(0, kb * 1024 - inicio.length), ' ')])
+    cy.wrap(janela.__sentinelTarget, { log: false }).selectFile({ contents, fileName: nome }, { force: true })
+  })
+}
 export const tecla = (nome) => cy.press(nome)
 export const verTexto = (conteudo) => esperar((pagina) => pagina.temTexto(conteudo), `O texto "${conteudo}" não apareceu na página.`)
 export function naoVerTexto(conteudo) {

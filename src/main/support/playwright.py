@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error, Locator, Page
 
-from apoio.dados import ESPERA, com_tipo, conferir_resposta
+from apoio.dados import ESPERA, arquivo, com_tipo, conferir_resposta
 
 _SCRIPT = (Path(__file__).parent / "pagina.js").read_text(encoding="utf-8")
 
@@ -32,6 +32,11 @@ class Pagina:
     def _marcar(self, elemento: Locator) -> bool:
         elemento.evaluate("(el) => { window.__sentinelTarget = el }", timeout=1000)
         return True
+
+    def enviar_arquivo(self, elemento: Locator, nome: str, kb: float = 0, texto: str = "", base64: str = "") -> None:
+        self._marcar(elemento)
+        assert self._js("arquivo") == "pronto", "Não há um campo de arquivo ligado a este elemento."
+        self.page.evaluate_handle("window.__sentinelTarget").as_element().set_input_files(arquivo(nome, kb, texto, base64))
 
     def arrastar(self, elemento: Locator) -> None:
         elemento.hover()

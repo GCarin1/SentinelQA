@@ -139,6 +139,8 @@ export function mapTexts(step: LeafStep, swap: (text: string, encode?: (value: s
       }
     case 'simular':
       return { ...step, url: swap(step.url), ...(step.body === undefined ? {} : { body: swap(step.body, bodyCode(step.body)) }) }
+    case 'enviar-arquivo':
+      return { ...step, name: swap(step.name), ...(step.content === undefined ? {} : { content: swap(step.content) }) }
     case 'ver-evento':
       return step.params ? { ...step, params: mapFields(step.params, (value) => swap(value)) } : step
     default:

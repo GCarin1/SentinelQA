@@ -7,7 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { chromium, firefox, webkit, type Browser, type BrowserContext, type Frame, type Page, type Request, type Route, type Video } from 'playwright-core'
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type ElementHandle, type Frame, type Page, type Request, type Route, type Video } from 'playwright-core'
 import type { OpenWork } from './open'
 import { BROWSER_LABEL, OPEN_BASE, type BrowserId, type BrowserInfo, type OpenBrowserId } from '../../shared/browsers'
 import { NETWORK_SPEED, OFFLINE_NOTE } from '../../shared/condition'
@@ -483,6 +483,11 @@ export class ExternalBrowser implements BrowserPort {
     await this.page.mouse.move(x, y, { steps: DRAG_STEPS })
     await this.page.mouse.move(x, y)
     await this.page.mouse.up()
+  }
+
+  async putFile(path: string): Promise<void> {
+    const field = (await this.page.evaluateHandle('window.__sentinelTarget')) as ElementHandle
+    await field.setInputFiles(path)
   }
 
   insertText(text: string): Promise<void> {

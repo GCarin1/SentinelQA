@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 # O que os testes fazem na página, com o Selenium. Gerado pelo SentinelQA.
+require 'fileutils'
 require 'selenium-webdriver'
+require 'tmpdir'
 require_relative 'dados'
 
 # Formas de achar um elemento. Um seletor CSS também serve, escrito direto.
@@ -71,6 +73,17 @@ class Pagina
   def selecionar(alvo, opcao)
     achar(alvo, 'pronto')
     raise "A lista #{alvo} não tem a opção \"#{opcao}\"." unless js('escolher', opcao) == 'pronto'
+  end
+
+  def enviar_arquivo(alvo, nome, kb: 0, texto: '', base64: '')
+    achar(alvo, 'pronto')
+    raise "Não há um campo de arquivo ligado a #{alvo}." unless js('arquivo') == 'pronto'
+
+    inicio = base64.empty? ? texto.b : base64.unpack1('m')
+    caminho = File.join(Dir.mktmpdir('testes-'), File.basename(nome))
+    File.binwrite(caminho, inicio.ljust((kb * 1024).round))
+    at_exit { FileUtils.rm_rf(File.dirname(caminho)) }
+    navegador.execute_script('return window.__sentinelTarget').send_keys(caminho)
   end
 
   def tecla(nome) = navegador.action.send_keys(TECLAS.fetch(nome)).perform

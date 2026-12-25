@@ -439,6 +439,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product"
+      },
+      {
+        "id": "0096-enviar-arquivo-gerado-passo",
+        "title": "Enviar um arquivo gerado em um passo de teste, gravado ao navegar",
+        "path": ".doctrina/changes/0096-enviar-arquivo-gerado-passo",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

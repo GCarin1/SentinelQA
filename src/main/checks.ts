@@ -135,6 +135,8 @@ const leafStep: Check<LeafStep> = (value, where) => {
         value: text('value'),
         ...(source['secret'] === true ? { secret: true } : {}),
       }
+    case 'enviar-arquivo':
+      return { action, target: target(source['target'], where), name: text('name'), size: number(source['size'], where), ...(source['content'] === undefined ? {} : { content: text('content') }) }
     case 'selecionar':
     case 'ver-valor':
       return { action, target: target(source['target'], where), value: text('value') }

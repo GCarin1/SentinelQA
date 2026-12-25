@@ -46,6 +46,8 @@ export interface BrowserPort {
   /** Leva o que está seguro até o ponto e solta. */
   drop(x: number, y: number): Promise<void>
   insertText(text: string): Promise<void>
+  /** Põe o arquivo no campo que a última leitura achou. */
+  putFile(path: string): Promise<void>
   pressKey(key: string): Promise<void>
   /** `follow` confere cada redirecionamento antes de ele acontecer, e lança para impedir. */
   fetch(request: ApiRequest, signal: AbortSignal, patience?: number, follow?: (url: string) => void): Promise<{ status: number; body: string }>
