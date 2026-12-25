@@ -423,6 +423,14 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
+      },
+      {
+        "id": "0094-guardar-valor-resposta-passo",
+        "title": "Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste",
+        "path": ".doctrina/changes/0094-guardar-valor-resposta-passo",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

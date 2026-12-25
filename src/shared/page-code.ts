@@ -48,6 +48,19 @@ export async function naoVerTexto(page: Page, texto: string): Promise<void> {
 export async function verValor(elemento: Locator, valor: string): Promise<void> {
   await expect.poll(() => mostra(elemento, valor), \`O elemento mostra "\${valor}"\`).toBe(true)
 }
+
+const guardados = new WeakMap<Page, Map<string, string>>()
+/** Guarda um valor de uma resposta para os passos seguintes do mesmo teste. */
+export function guardar(page: Page, nome: string, valor: unknown): void {
+  if (valor === undefined || valor === null || valor === '') throw new Error(\`A resposta não trouxe o valor de \${nome}.\`)
+  guardados.set(page, (guardados.get(page) ?? new Map()).set(nome, typeof valor === 'object' ? JSON.stringify(valor) : String(valor)))
+}
+
+export function guardado(page: Page, nome: string): string {
+  const valor = guardados.get(page)?.get(nome)
+  if (valor === undefined) throw new Error(\`Nenhum passo anterior guardou \${nome}.\`)
+  return valor
+}
 `
 
 export const PAGE_CODE = `// Gerado pelo SentinelQA a cada exportação. O que for mudado aqui é substituído.
@@ -55,9 +68,9 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 ${PAGE_CHECKS}`
 
-const NAMES = ['verTexto', 'naoVerTexto', 'verValor'] as const
+const NAMES = { verTexto: 'await verTexto(', naoVerTexto: 'await naoVerTexto(', verValor: 'await verValor(', guardar: ' guardar(page, ', guardado: 'guardado(page, ' }
 /** Importação do que o código usa, ou nada. */
 export function pageImport(code: string): string[] {
-  const used = NAMES.filter((name) => code.includes(`await ${name}(`))
+  const used = Object.entries(NAMES).flatMap(([name, call]) => (code.includes(call) ? [name] : []))
   return used.length ? [`import { ${used.join(', ')} } from ${PAGE_IMPORT}`] : []
 }

@@ -1,5 +1,5 @@
 import { isPackage } from './android'
-import { secretHeader } from './data'
+import { checkName, secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
 import { pathParts } from './response'
 import { checkSimulation } from './simulate'
@@ -61,7 +61,7 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       const url = step.url.trim()
       if (!url || !URL.canParse(url, 'http://base.exemplo')) throw fail('informe o endereço da requisição.')
       if (!Number.isInteger(step.status) || step.status < 100 || step.status > 599) throw fail('o status esperado vai de 100 a 599.')
-      const { body, contains, headers: written = {}, fields: listed = [], ...rest } = step
+      const { body, contains, headers: written = {}, fields: listed = [], save: chosen = [], ...rest } = step
       const headers = Object.fromEntries(Object.entries(written).map(([name, value]) => [name.trim(), value.trim()]))
       for (const [name, value] of Object.entries(headers)) {
         if (!/^[\w!#$%&'*+.^`|~-]+$/.test(name)) throw fail(`o cabeçalho ${name || 'sem nome'} não é válido.`)
@@ -69,6 +69,17 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       }
       const fields = listed.map(({ path, value }) => ({ path: path.trim(), value }))
       for (const { path } of fields) if (!pathParts(path)) throw fail(`o campo ${path || 'sem nome'} não é um caminho válido. Escreva como pedido.itens[0].nome.`)
+      const save = chosen.map(({ name, path }) => {
+        try {
+          return { name: checkName(name), path: path.trim() }
+        } catch {
+          throw fail('dê um nome, sem < > | nem aspas, a cada valor guardado da resposta.')
+        }
+      })
+      for (const { name, path } of save) {
+        if (!pathParts(path)) throw fail(`informe o campo da resposta que vira <${name}>, como pedido.id.`)
+        if (save.filter((item) => item.name === name).length > 1) throw fail(`o nome ${name} guarda dois valores.`)
+      }
       const kept = { body: filled(body), contains: filled(contains) }
       return {
         ...rest,
@@ -77,6 +88,7 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
         ...(kept.body ? { body: kept.body } : {}),
         ...(kept.contains ? { contains: kept.contains } : {}),
         ...(fields.length ? { fields } : {}),
+        ...(save.length ? { save } : {}),
       }
     }
     case 'ver-evento': {

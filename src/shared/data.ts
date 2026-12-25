@@ -1,6 +1,6 @@
 import type { Environment } from './environments'
 import type { FieldCheck } from './response'
-import type { LeafStep, Step, TestCase } from './steps'
+import { savedNames, type LeafStep, type Step, type TestCase } from './steps'
 
 /** Tabela de exemplos de um Esquema do Cenário. */
 export interface Examples {
@@ -169,6 +169,8 @@ export function resolveSteps({ steps, examples }: { steps: LeafStep[]; examples?
   return (examples?.rows ?? [[]]).map((row, line, all) => {
     const swap = fill(new Map((examples?.columns ?? []).map((name, index) => [name, row[index] ?? ''])))
     return steps.map((step, index) => {
+      const taken = step.action === 'requisicao' && step.save?.find(({ name }) => known.has(name) || examples?.columns.includes(name))
+      if (taken) throw new Error(`O passo ${index + 1} guarda um valor como ${taken.name}, que já é o nome de um dado. Use outro nome.`)
       const ready = mapTexts(step, swap)
       // Também vale para um valor vazio que chegou por um fluxo ou por um dado do ambiente.
       if (NEEDS_TEXT.includes(step.action) && 'value' in step && step.value.trim() && !('value' in ready && ready.value.trim()))
@@ -351,7 +353,7 @@ export const secretColumns = ({ steps, examples }: Pick<TestCase, 'steps' | 'exa
 /** Senhas não acompanham um teste que sai do computador. `data` são os nomes de dados dos ambientes. */
 export function withoutSecrets<T extends Pick<TestCase, 'steps' | 'examples'>>(test: T, data: string[] = []): T {
   const { examples } = test
-  const names = [...(examples?.columns ?? []), ...data].map((name) => `<${name}>`)
+  const names = [...(examples?.columns ?? []), ...data, ...savedNames([test])].map((name) => `<${name}>`)
   const hidden = secretColumns(test)
   // Fica só o nome de um dado.
   const keep = (value: string) => value.match(/<[^<>]+>/g)?.filter((name) => names.includes(name)).join('') ?? ''

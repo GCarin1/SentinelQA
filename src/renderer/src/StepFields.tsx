@@ -222,6 +222,15 @@ function RequestFields({ step, change }: { step: RequestStep; change: (step: Ste
         rows={fields.map(({ path, value }) => [path, value])}
         change={(next) => change({ ...step, fields: next.map(([path, value]) => ({ path, value })) })}
       />
+      <Pairs
+        title="Guardar da resposta"
+        item="valor guardado"
+        labels={['Nome', 'Campo que guarda']}
+        hints={['pedido', 'data.id']}
+        help="Nos passos seguintes, escreva o nome entre < e >, como <pedido>, para usar o valor."
+        rows={(step.save ?? []).map(({ name, path }) => [name, path])}
+        change={(next) => change({ ...step, save: next.map(([name, path]) => ({ name, path })) })}
+      />
     </div>
   )
 }
@@ -231,16 +240,18 @@ interface PairsProps {
   item: string
   labels: [string, string]
   hints: [string, string]
+  help?: string
   rows: [string, string][]
   /** O valor é uma credencial. */
   hidden?: (row: [string, string]) => boolean
   change: (rows: [string, string][]) => void
 }
 
-function Pairs({ title, item, labels, hints, rows, hidden, change }: PairsProps) {
+function Pairs({ title, item, labels, hints, help, rows, hidden, change }: PairsProps) {
   return (
     <fieldset className="pairs">
       <legend>{title}</legend>
+      {help && <span className="hint">{help}</span>}
       {rows.map((row, index) => (
         <div key={index} className="row">
           {([0, 1] as const).map((side) => (

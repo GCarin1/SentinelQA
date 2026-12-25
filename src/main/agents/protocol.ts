@@ -99,7 +99,7 @@ const SITE_CHECKS = `{"acao":"ver-estado","ref":3,"valor":"${STATES.join('|')}"}
 {"acao":"ver-url","valor":"trecho do endereço"}
 {"acao":"ver-acessibilidade","ref":3 ou null para a página,"nivel":"A|AA","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só quando o pedido fala de acessibilidade)
 {"acao":"ver-seguranca","gravidade":"${PROBLEM_LEVELS.join('|')}"} (só lê o que a página já recebeu; use só quando o pedido fala de segurança)
-{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null}
+{"acao":"requisicao","metodo":"${METHODS.join('|')}","url":"https://...","corpo":"JSON em texto ou null","status":200,"contem":"trecho esperado na resposta ou null","cabecalhos":{"nome":"valor"} ou null,"campos":{"pedido.itens[0].nome":"valor esperado"} ou null,"guardar":{"pedido":"data.id"} ou null} ("guardar" dá um nome a um campo da resposta; nas ações seguintes do cenário, escreva <pedido> no lugar do valor)
 {"acao":"simular","url":"trecho do endereço da API, como /api/pedidos","metodo":"GET ou null para todos","efeito":"resposta|lenta|sem-conexao","status":500,"corpo":"texto da resposta ou null","segundos":5}
 {"acao":"parar-simulacao"}`
 /** E em um aplicativo do celular. */
@@ -628,9 +628,10 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       const contains = text(value['contem'])
       const headers = textMap(value['cabecalhos'])
       const fields = Object.entries(plainMap(value['campos'])).map(([path, expected]) => ({ path, value: asText(expected) }))
+      const save = Object.entries(textMap(value['guardar'])).map(([name, path]) => ({ name, path }))
       return checked({
         action, method, url: needed('url'), status,
-        ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body } : {}), ...(contains ? { contains } : {}), ...(fields.length ? { fields } : {}),
+        ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body } : {}), ...(contains ? { contains } : {}), ...(fields.length ? { fields } : {}), ...(save.length ? { save } : {}),
       })
     }
     case 'simular': {

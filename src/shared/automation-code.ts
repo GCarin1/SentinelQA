@@ -3,7 +3,7 @@ import { parseLocator, type Locator } from './locators'
 import type { ProjectContent, ProjectMethod, ProjectTest } from './project'
 import { envExample, place } from './project-code'
 import { startsClean } from './session'
-import { identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
+import { identifiers, isAppStep, isCheck, savedNames, type LeafStep, type Step } from './steps'
 import { AUTOMATION_LABEL, type AutomationTarget } from './automation'
 
 // Código dos testes em outras linguagens. O roteiro chama funções com o nome das ações; o que elas fazem está na pasta de apoio.
@@ -47,7 +47,7 @@ function unique(texts: string[], make: (text: string) => string): string[] {
 }
 
 const RESERVED =
-  /^(?:and|as|assert|async|await|begin|break|class|continue|def|del|do|elif|else|elsif|end|ensure|except|expect|false|finally|for|from|global|if|import|in|is|lambda|module|next|nil|none|nonlocal|not|or|pagina|page|pass|raise|redo|rescue|retry|return|self|super|then|true|try|undef|unless|until|when|while|with|yield|dado|dados|exemplo|api|endereco|papel|rotulo|texto|dentro|em_json|completar|pytest|linhas)$/
+  /^(?:and|as|assert|async|await|begin|break|class|continue|def|del|do|elif|else|elsif|end|ensure|except|expect|false|finally|for|from|global|if|import|in|is|lambda|module|next|nil|none|nonlocal|not|or|pagina|page|pass|raise|redo|rescue|retry|return|self|super|then|true|try|undef|unless|until|when|while|with|yield|dado|dados|exemplo|api|endereco|papel|rotulo|texto|dentro|em_json|completar|pytest|linhas|guardado)$/
 
 type Names = Map<string, string>
 const snakeNames = (texts: string[]): Names => {
@@ -59,7 +59,7 @@ const snakeNames = (texts: string[]): Names => {
 }
 
 /** De onde vem o valor de um nome escrito como <nome>. */
-type Source = { from: 'dado' | 'exemplo' | 'param'; name: string }
+type Source = { from: 'dado' | 'guardado' | 'exemplo' | 'param'; name: string }
 type Lookup = (name: string) => Source | null
 
 interface Call {
@@ -85,7 +85,7 @@ const python: Dialect = {
   quote: js,
   join: (parts) => parts.join(' + '),
   read: ({ from, name }, json) => {
-    const code = from === 'dado' ? `dado(${js(name)})` : from === 'exemplo' ? `exemplo[${js(name)}]` : name
+    const code = from === 'dado' || from === 'guardado' ? `${from}(${js(name)})` : from === 'exemplo' ? `exemplo[${js(name)}]` : name
     return json ? `em_json(${code})` : code
   },
   map: (entries) => `{${entries.map(([key, value]) => `${js(key)}: ${value}`).join(', ')}}`,
@@ -100,7 +100,7 @@ const ruby: Dialect = {
   quote: rubyText,
   join: (parts) => parts.join(' + '),
   read: ({ from, name }, json) => {
-    const code = from === 'dado' ? `Dados.dado(${rubyText(name)})` : from === 'exemplo' ? `exemplo[${rubyText(name)}]` : name
+    const code = from === 'dado' || from === 'guardado' ? `Dados.${from}(${rubyText(name)})` : from === 'exemplo' ? `exemplo[${rubyText(name)}]` : name
     return json ? `Dados.em_json(${code})` : code
   },
   map: (entries) => (entries.length ? `{ ${entries.map(([key, value]) => `${rubyText(key)} => ${value}`).join(', ')} }` : '{}'),
@@ -113,12 +113,12 @@ const ruby: Dialect = {
 }
 
 const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
-const CYPRESS_TAKEN = /^(?:cy|it|describe|context|before|beforeEach|after|afterEach|expect|assert|fluxos|exemplos|abrir|voltar|recarregar|clicar|preencher|selecionar|tecla|tamanho|verTexto|naoVerTexto|verElemento|verValor|verEstado|verEndereco|requisicao|esperarEntrada|simular|pararSimulacao|emJson|carregarDados|limparSimulacoes|script)$/
+const CYPRESS_TAKEN = /^(?:cy|it|describe|context|before|beforeEach|after|afterEach|expect|assert|fluxos|exemplos|abrir|voltar|recarregar|clicar|preencher|selecionar|tecla|tamanho|verTexto|naoVerTexto|verElemento|verValor|verEstado|verEndereco|requisicao|esperarEntrada|simular|pararSimulacao|emJson|valorGuardado|carregarDados|limparSimulacoes|script)$/
 const cypress: Dialect = {
   quote: js,
   join: (parts) => parts.join(' + '),
   read: ({ from, name }, json) => {
-    const code = from === 'dado' ? `dado(${js(name)})` : from === 'exemplo' ? `exemplo[${js(name)}]` : name
+    const code = from === 'guardado' ? `valorGuardado(${js(name)})` : from === 'dado' ? `dado(${js(name)})` : from === 'exemplo' ? `exemplo[${js(name)}]` : name
     return json ? `emJson(${code})` : code
   },
   map: (entries) => `{ ${entries.map(([key, value]) => `${js(key)}: ${value}`).join(', ')} }`,
@@ -148,7 +148,7 @@ const robot: Dialect = {
   quote: robotText,
   join: (parts) => parts.join(''),
   // Em um corpo JSON, a palavra-chave troca o nome pelo valor já escapado.
-  read: ({ from, name }, json) => (from === 'dado' ? `<${name}>` : json ? `<${robotName(name)}>` : `\${${robotName(name)}}`),
+  read: ({ from, name }, json) => (from === 'dado' || from === 'guardado' ? `<${name}>` : json ? `<${robotName(name)}>` : `\${${robotName(name)}}`),
   map: () => '',
   call: ({ name, args }) => [title(name), ...args.map((arg) => arg || '${EMPTY}')].join('    '),
   names: (texts) => {
@@ -180,19 +180,22 @@ class Writer {
   readonly d: Dialect
   private flows: Names
   private known: Set<string>
+  /** Nomes que algum passo guarda de uma resposta. */
+  private kept: Set<string>
   constructor(
     readonly content: ProjectContent,
     readonly target: AutomationTarget,
   ) {
     this.d = DIALECT[target]
     this.flows = this.d.names(content.methods.map(({ name }) => name))
+    this.kept = new Set(savedNames([...content.tests, ...content.methods]))
     this.known = new Set([...content.data, ...content.environments.flatMap(({ data }) => data ?? [])].map(({ name }) => name))
   }
 
   text(value: string, local: Lookup, json = false): string {
     const { quote, join, read } = this.d
     const parts = value.split(/<([^<>]+)>/).reduce<{ code: string | null; text: string }[]>((all, part, index) => {
-      const source = index % 2 ? (local(part) ?? (this.known.has(part) ? ({ from: 'dado', name: part } as const) : null)) : null
+      const source = index % 2 ? (local(part) ?? (this.known.has(part) ? ({ from: 'dado', name: part } as const) : this.kept.has(part) ? ({ from: 'guardado', name: part } as const) : null)) : null
       if (source) return [...all, { code: read(source, json), text: '' }]
       const literal = index % 2 ? `<${part}>` : part
       const last = all.at(-1)
@@ -263,6 +266,7 @@ class Writer {
     const text = (value: string, json = false) => this.text(value, local, json)
     const headers = Object.entries(step.headers ?? {})
     const fields = step.fields ?? []
+    const save = step.save ?? []
     const [method, url, status] = [this.d.quote(step.method), this.url(step.url, local), String(step.status)]
     if (this.target === 'robot') {
       const pairs = [
@@ -274,6 +278,7 @@ class Writer {
         }),
         ...(step.contains ? [['contem', text(step.contains)]] : []),
         ...fields.map(({ path, value }) => [`campo:${robotText(path)}`, text(value)]),
+        ...save.map(({ name, path }) => [`guardar:${robotText(name)}`, robotText(path)]),
       ]
       return this.d.call({ name: 'requisicao', args: [method, url, status, ...pairs.flat()] })
     }
@@ -283,11 +288,18 @@ class Writer {
       ...(step.body ? [['corpo', text(step.body, true)] as [string, string]] : []),
       ...(step.contains ? [['contem', text(step.contains)] as [string, string]] : []),
       ...(fields.length ? [['campos', this.d.map(fields.map(({ path, value }) => [path, text(value)]))] as [string, string]] : []),
+      ...(save.length ? [['guardar', this.d.map(save.map(({ name, path }) => [name, this.d.quote(path)]))] as [string, string]] : []),
     ]
     return this.d.call({ name: 'requisicao', args: [method, url], named })
   }
 
   line(step: Step, local: Lookup): string {
+    const code = this.write(step, local)
+    // O Cypress monta a lista de comandos antes de rodar: o valor guardado só existe na hora.
+    return this.target === 'cypress' && code.includes('valorGuardado(') ? `cy.then(() => { ${code} })` : code
+  }
+
+  private write(step: Step, local: Lookup): string {
     const reason = unsupported(step, this.target)
     if (reason) return `${this.d.comment} Este passo ${reason} e só existe no SentinelQA e no Playwright com TypeScript.`
     const text = (value: string) => this.text(value, local)
@@ -442,11 +454,11 @@ class Writer {
     const plain = code.replace(/"(?:[^"\\]|\\.)*"/g, '""')
     const uses = (name: string) => new RegExp(`(?<![\\w.])${name}\\(`).test(plain)
     if (this.target === 'cypress') {
-      const all = ['abrir', 'api', 'clicar', 'completar', 'dado', 'dentro', 'emJson', 'endereco', 'esperarEntrada', 'naoVerTexto', 'papel', 'pararSimulacao', 'preencher', 'recarregar', 'requisicao', 'rotulo', 'selecionar', 'simular', 'tamanho', 'tecla', 'texto', 'verElemento', 'verEndereco', 'verEstado', 'verTexto', 'verValor', 'voltar'].filter(uses)
+      const all = ['abrir', 'api', 'clicar', 'completar', 'dado', 'dentro', 'emJson', 'endereco', 'esperarEntrada', 'naoVerTexto', 'papel', 'pararSimulacao', 'preencher', 'recarregar', 'requisicao', 'rotulo', 'selecionar', 'simular', 'tamanho', 'tecla', 'texto', 'valorGuardado', 'verElemento', 'verEndereco', 'verEstado', 'verTexto', 'verValor', 'voltar'].filter(uses)
       return [...(all.length ? [`import { ${all.join(', ')} } from '${from}'`] : []), ...(plain.includes('fluxos.') && from !== './pagina' ? ["import * as fluxos from '../support/fluxos'"] : [])]
     }
     const native = this.target === 'playwright-python'
-    const data = ['api', 'completar', 'dado', 'em_json', 'endereco'].filter(uses)
+    const data = ['api', 'completar', 'dado', 'em_json', 'endereco', 'guardado'].filter(uses)
     const page = [...(plain.includes('Pagina') ? ['Pagina'] : []), ...(native ? [] : ['dentro', 'papel', 'rotulo', 'texto'].filter(uses))]
     return [
       ...(/@pytest\./.test(code) ? ['import pytest'] : []),

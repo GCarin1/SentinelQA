@@ -101,14 +101,14 @@ class Pagina
     esperar(-> { "O endereço é #{navegador.current_url} e não contém #{trecho}." }) { navegador.current_url.include?(trecho) }
   end
 
-  def requisicao(metodo, url, status:, cabecalhos: {}, corpo: nil, contem: nil, campos: {})
+  def requisicao(metodo, url, status:, cabecalhos: {}, corpo: nil, contem: nil, campos: {}, guardar: {})
     cabecalhos = { 'Content-Type' => 'application/json' }.merge(cabecalhos) if corpo && cabecalhos.none? { |nome, _| nome.casecmp?('content-type') }
     # A chamada usa a sessão aberta no navegador.
     sessao = navegador.execute_cdp('Network.getCookies', urls: [url])['cookies']
     if sessao.any? && cabecalhos.none? { |nome, _| nome.casecmp?('cookie') }
       cabecalhos = cabecalhos.merge('Cookie' => sessao.map { |item| "#{item['name']}=#{item['value']}" }.join('; '))
     end
-    Dados.conferir_resposta(*Dados.chamar(metodo, url, cabecalhos, corpo), status, contem, campos)
+    Dados.conferir_resposta(*Dados.chamar(metodo, url, cabecalhos, corpo), status, contem, campos, guardar)
   end
 
   private

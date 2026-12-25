@@ -7,7 +7,7 @@ import { isAppTest, type Method } from '../shared/methods'
 import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
 import { PAGE_CODE, PAGE_FILE, PAGE_IMPORT } from '../shared/page-code'
-import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
+import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, savedNames, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { SEVERITY_LABEL } from '../shared/types'
 import type { AutomationExport, AutomationTarget } from '../shared/automation'
 import { automationFiles, type Support } from '../shared/automation-code'
@@ -92,7 +92,7 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   const test = store.test(id)
   const { environments, mask, data: general, testStyle } = store.settings()
   const data = dataNames(environments, general)
-  const { test: safe, methods, names } = visibleTest(withoutSecrets(test, data), store.methods(), data, mask)
+  const { test: safe, methods, names } = visibleTest(withoutSecrets(test, [...data, ...savedNames(store.methods())]), store.methods(), data, mask)
   const base = fileBase('teste', id, safe.name)
   let name = base
   for (let n = 2; existsSync(join(targetDir, `${name}.feature`)) || existsSync(join(targetDir, `${name}.spec.ts`)); n++) {
@@ -105,7 +105,7 @@ export function exportTest(store: Store, id: number, targetDir: string): string 
   const code = toPlaywright(safe, names, methods)
   writeFileSync(join(targetDir, `${name}.spec.ts`), code)
   const calls = safe.steps.some(({ action }) => action === 'usar')
-  const shared = calls ? methodsToPlaywright(methods, names) : ''
+  const shared = calls ? methodsToPlaywright(methods, names, savedNames([safe])) : ''
   if (shared) writeGenerated(targetDir, METHODS_FILE, shared)
   if ((code + shared).includes(PAGE_IMPORT)) writeGenerated(targetDir, PAGE_FILE, PAGE_CODE)
   // O arquivo dos métodos leva todos, e não só os que este teste chama.

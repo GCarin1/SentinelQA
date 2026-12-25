@@ -12,7 +12,7 @@ export const dentro = (onde, qual) => `dentro=${onde} >> ${qual}`
 
 const { ambiente, gerais, nomes } = Cypress.expose('dados')
 /** O arquivo de suporte e o de teste são carregados separados, então o que os dois usam fica na janela dos testes. */
-const guardado = (window.__sentinelqa ??= { secretos: {}, simulacoes: [] })
+const guardado = (window.__sentinelqa ??= { secretos: {}, simulacoes: [], valores: {} })
 /** Os valores do .env chegam antes de cada teste. */
 export const carregarDados = () => nomes.length && cy.env(nomes, { log: false }).then((valores) => void (guardado.secretos = valores))
 
@@ -20,6 +20,11 @@ export function dado(nome) {
   const valor = guardado.secretos[nome] || [...(ambiente?.dados ?? []), ...gerais].find((item) => item.nome === nome)?.valor
   if (valor === undefined) throw new Error(`Preencha o dado ${nome} no arquivo .env.`)
   return valor
+}
+/** Valor que uma requisição anterior guardou. Só existe na hora de rodar, dentro de cy.then. */
+export function valorGuardado(nome) {
+  if (!(nome in guardado.valores)) throw new Error(`Nenhum passo anterior guardou ${nome}.`)
+  return guardado.valores[nome]
 }
 /** Troca cada nome de dado escrito como <nome>. */
 export const completar = (texto) =>
@@ -89,16 +94,19 @@ export function esperarEntrada() {
 export const verEndereco = (trecho) => cy.url({ timeout: ESPERA }).should('include', trecho)
 
 const comoTexto = (valor) => (typeof valor === 'object' && valor !== null ? JSON.stringify(valor) : String(valor))
-export function requisicao(metodo, url, { status, cabecalhos = {}, corpo, contem, campos = {} }) {
+export function requisicao(metodo, url, { status, cabecalhos = {}, corpo, contem, campos = {}, guardar = {} }) {
   const headers = corpo && !Object.keys(cabecalhos).some((nome) => /^content-type$/i.test(nome)) ? { 'Content-Type': 'application/json', ...cabecalhos } : cabecalhos
   cy.request({ method: metodo, url, headers, body: corpo, failOnStatusCode: false }).then((resposta) => {
     expect(resposta.status, 'status da resposta').to.equal(status)
     if (contem) expect(typeof resposta.body === 'string' ? resposta.body : JSON.stringify(resposta.body)).to.include(contem)
-    const dados = typeof resposta.body === 'string' && Object.keys(campos).length ? JSON.parse(resposta.body) : resposta.body
-    for (const [caminho, esperado] of Object.entries(campos)) {
-      const valor = caminho.replace(/^\$\.?/, '').match(/[^.[\]]+/g).reduce((parte, chave) => parte?.[chave], dados)
-      expect(comoTexto(valor), caminho).to.equal(esperado)
+    const dados = typeof resposta.body === 'string' && Object.keys({ ...campos, ...guardar }).length ? JSON.parse(resposta.body) : resposta.body
+    const ler = (caminho) => caminho.replace(/^\$\.?/, '').match(/[^.[\]]+/g).reduce((parte, chave) => parte?.[chave], dados)
+    for (const [nome, caminho] of Object.entries(guardar)) {
+      const valor = ler(caminho)
+      if (valor === undefined || valor === null || valor === '') throw new Error(`A resposta não trouxe o valor de ${nome}.`)
+      guardado.valores[nome] = comoTexto(valor)
     }
+    for (const [caminho, esperado] of Object.entries(campos)) expect(comoTexto(ler(caminho)), caminho).to.equal(esperado)
   })
 }
 

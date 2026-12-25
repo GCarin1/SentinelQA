@@ -1,7 +1,7 @@
 import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
 import { tagProblem } from '../shared/analytics-rules'
-import { checkField } from '../shared/response'
-import { secretHeader } from '../shared/data'
+import { checkField, pathParts, valueToKeep, type Kept } from '../shared/response'
+import { isSecretName, mapTexts, redact, secretHeader, type Datum } from '../shared/data'
 import type { Simulation } from '../shared/simulate'
 import { toFound, type RawIssue } from '../shared/accessibility'
 import { judge, localDay, problemsMessage, type Problem, type ProblemKind } from '../shared/problems'
@@ -100,6 +100,33 @@ export abstract class StepRunner {
     if (this.guard?.active) await this.guard.touch(await read())
   }
 
+  /** Valores guardados das respostas. Um com nome de senha não aparece em nenhuma mensagem. */
+  readonly kept = new Map<string, { value: string; secret: boolean }>()
+
+  protected keep({ name, path }: Kept, value: string): void {
+    this.kept.set(name, { value, secret: [name, ...(pathParts(path) ?? [])].some(isSecretName) })
+  }
+
+  /** O passo com os valores guardados no lugar dos nomes. */
+  fill(step: LeafStep): LeafStep {
+    if (!this.kept.size) return step
+    return mapTexts(step, (text, encode = String) =>
+      text.replace(/<([^<>]+)>/g, (literal, name: string) => {
+        const found = this.kept.get(name)
+        return found ? encode(found.value) : literal
+      }),
+    )
+  }
+
+  /** Tira de um texto os valores guardados que são secretos. */
+  hide(text: string): string {
+    return redact(text, { steps: [], examples: null }, this.secretsKept())
+  }
+
+  secretsKept(): Datum[] {
+    return [...this.kept].flatMap(([name, item]) => (item.secret ? [{ name, ...item }] : []))
+  }
+
   /** O sistema ainda está respondendo. */
   protected abstract get busy(): boolean
   abstract perform(step: LeafStep, signal: AbortSignal): Promise<void>
@@ -113,9 +140,9 @@ export abstract class StepRunner {
     for (const [index, step] of steps.entries()) {
       await onStep?.(index)
       try {
-        await this.perform(step, signal)
+        await this.perform(this.fill(step), signal)
       } catch (error) {
-        return { failedStep: index, message: (error as Error).message, ...(error instanceof NeedsPerson && { needsPerson: true }) }
+        return { failedStep: index, message: this.hide((error as Error).message), ...(error instanceof NeedsPerson && { needsPerson: true }) }
       }
     }
     return { failedStep: null, message: null }
@@ -157,6 +184,8 @@ export class Driver extends StepRunner {
   /** Outro cenário vai começar na mesma página. */
   restart(): void {
     this.since = Date.now()
+    // Sozinho, um cenário não teria o que outro guardou.
+    this.kept.clear()
   }
 
   /** Volta às respostas reais. */
@@ -265,6 +294,7 @@ export class Driver extends StepRunner {
           const problem = checkField(response.body, field)
           if (problem) throw new Error(problem)
         }
+        for (const item of step.save ?? []) this.keep(item, valueToKeep(response.body, item))
         return
       }
       case 'simular': {

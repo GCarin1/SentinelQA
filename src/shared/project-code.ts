@@ -7,7 +7,7 @@ import type { ProjectContent, ProjectMethod, ProjectScreen, ProjectTest } from '
 import { startsClean } from './session'
 import { TAGS_CODE, usesTags } from './analytics'
 import { SECURITY_CODE, securityOptions, usesSecurity } from './security'
-import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, tagArguments, identifiers, isAppStep, isCheck, type LeafStep, type Step } from './steps'
+import { ACCESSIBILITY_CODE, expression, usesAccessibility, accessibilityOptions, tagArguments, identifiers, isAppStep, isCheck, type LeafStep, type Step, savedNames } from './steps'
 
 // Código Playwright do projeto em pasta. O roteiro chama telas e fluxos; as telas e a base comum agem na página.
 
@@ -58,9 +58,14 @@ export function place(url: string, environments: Environment[]): { from: 'site' 
 function writer(content: ProjectContent, files: Files, lookup: (name: string) => string | null) {
   const used: Used = { screens: new Map(), methods: new Set(), browser: false, accessibility: false, security: false, tags: false, data: new Set(), expect: false }
   const elements = new Map(content.screens.flatMap((screen) => screen.elements.map(({ id }) => [id, screen] as const)))
+  const kept = new Set(savedNames([...content.tests, ...content.methods]))
   const known = new Set([...content.data, ...content.environments.flatMap(({ data }) => data ?? [])].map(({ name }) => name))
   const find = (name: string): string | null => {
     const local = lookup(name)
+    if (local === null && kept.has(name)) {
+      used.browser = true
+      return `navegador.guardado(${text(name)})`
+    }
     if (local !== null || !known.has(name)) return local
     used.data.add('dado')
     return `dado(${text(name)})`
@@ -151,6 +156,7 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
                 ? `[${step.fields.map(({ path, value }) => `{ caminho: ${text(pathParts(path) ?? [])}, valor: ${js(value)} }`).join(', ')}]`
                 : null,
             ],
+            ['guardar', step.save?.length ? `[${step.save.map(({ name, path }) => `{ nome: ${text(name)}, caminho: ${text(pathParts(path) ?? [])} }`).join(', ')}]` : null],
           ])})`,
         )
       case 'simular':
@@ -339,6 +345,8 @@ export interface Requisicao {
   status: number
   contem?: string
   campos?: { caminho: (string | number)[]; valor: string }[]
+  /** Valores da resposta para os passos seguintes. */
+  guardar?: { nome: string; caminho: (string | number)[] }[]
 }
 
 export interface Simulacao {
@@ -357,15 +365,17 @@ export async function verRecusado(elemento: Locator): Promise<void> {
   await expect.poll(() => elemento.evaluate((el) => el.matches(':user-invalid, [aria-invalid="true"]'))).toBe(true)
 }
 
-export async function requisicao(page: Page, { metodo, endereco, cabecalhos = {}, corpo, status, contem, campos = [] }: Requisicao): Promise<void> {
+export async function requisicao(page: Page, { metodo, endereco, cabecalhos = {}, corpo, status, contem, campos = [], guardar: valores = [] }: Requisicao): Promise<void> {
   const headers = corpo && !Object.keys(cabecalhos).some((nome) => /^content-type$/i.test(nome)) ? { 'Content-Type': 'application/json', ...cabecalhos } : cabecalhos
   const resposta = await page.request.fetch(endereco, { method: metodo, headers, data: corpo })
   expect(resposta.status()).toBe(status)
   if (contem) expect(await resposta.text()).toContain(contem)
-  if (!campos.length) return
+  if (!campos.length && !valores.length) return
   const dados: unknown = await resposta.json()
+  const ler = (caminho: (string | number)[]) => caminho.reduce<unknown>((parte, chave) => (parte as Record<string | number, unknown> | null | undefined)?.[chave], dados)
+  for (const { nome, caminho } of valores) guardar(page, nome, ler(caminho))
   for (const { caminho, valor } of campos) {
-    const achado = caminho.reduce<unknown>((parte, chave) => (parte as Record<string | number, unknown> | null | undefined)?.[chave], dados)
+    const achado = ler(caminho)
     expect(typeof achado === 'object' && achado !== null ? JSON.stringify(achado) : String(achado)).toBe(valor)
   }
 }
@@ -456,6 +466,11 @@ export class Navegador {
 
   async requisicao(pedido: base.Requisicao): Promise<void> {
     await base.requisicao(this.page, pedido)
+  }
+
+  /** Valor que uma requisição anterior guardou. */
+  guardado(nome: string): string {
+    return base.guardado(this.page, nome)
   }
 
   async simular(simulacao: base.Simulacao): Promise<void> {

@@ -40,6 +40,19 @@ module Dados
     valor || raise("Preencha #{variavel(nome)} no arquivo .env.")
   end
 
+  GUARDADOS = {} # rubocop:disable Style/MutableConstant
+
+  # Guarda um valor de uma resposta para os passos seguintes.
+  def guardar(nome, valor)
+    raise "A resposta não trouxe o valor de #{nome}." if valor.nil? || valor == ''
+
+    GUARDADOS[nome] = como_texto(valor)
+  end
+
+  def guardado(nome)
+    GUARDADOS.fetch(nome) { raise "Nenhum passo anterior guardou #{nome}." }
+  end
+
   # Troca cada nome de dado escrito como <nome>.
   def completar(texto)
     texto.gsub(/<([^<>]+)>/) { achar(Regexp.last_match(1)) ? dado(Regexp.last_match(1)) : Regexp.last_match(0) }
@@ -74,19 +87,24 @@ module Dados
     valor.is_a?(Float) && valor == valor.to_i ? valor.to_i.to_s : valor.to_s
   end
 
-  def conferir_resposta(recebido, texto, status, contem, campos)
+  def campo(dados, caminho)
+    caminho.sub(/\A\$\.?/, '').scan(/[^.\[\]]+/).reduce(dados) do |parte, chave|
+      case parte
+      when Array then parte[Integer(chave, exception: false) || parte.size]
+      when Hash then parte[chave]
+      end
+    end
+  end
+
+  def conferir_resposta(recebido, texto, status, contem, campos, valores = {})
     raise "A requisição retornou #{recebido}, e o esperado era #{status}." unless recebido == status
     raise "A resposta não contém \"#{contem}\"." if contem && !texto.include?(contem)
-    return if campos.nil? || campos.empty?
+    return if campos.empty? && valores.empty?
 
     dados = JSON.parse(texto)
+    valores.each { |nome, caminho| guardar(nome, campo(dados, caminho)) }
     campos.each do |caminho, esperado|
-      atual = caminho.sub(/\A\$\.?/, '').scan(/[^.\[\]]+/).reduce(dados) do |parte, chave|
-        case parte
-        when Array then parte[Integer(chave, exception: false) || parte.size]
-        when Hash then parte[chave]
-        end
-      end
+      atual = campo(dados, caminho)
       raise "O campo #{caminho} veio \"#{como_texto(atual)}\", e o esperado era \"#{esperado}\"." unless como_texto(atual) == esperado
     end
   end

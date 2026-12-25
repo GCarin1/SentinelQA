@@ -10,7 +10,7 @@ import type { TestStyle } from './preferences'
 import { LIMIT, reaches, PROBLEM_LEVELS, SECURITY_LIMIT, type Accepted, type Problem, type ProblemKind, type ProblemLevel } from './problems'
 import type { NetworkCondition } from './preferences'
 import { TAGS_IMPORT, usesTags, type TagCheck } from './analytics'
-import { pathParts, type FieldCheck } from './response'
+import { pathParts, type FieldCheck, type Kept } from './response'
 import { describeSimulation, simulatedHeaders, type Simulation } from './simulate'
 import { SECURITY_IMPORT, securityOptions, usesSecurity, type SecurityCheck } from './security'
 import type { TestSession } from './session'
@@ -66,6 +66,8 @@ export type LeafStep =
       status: number
       contains?: string
       fields?: FieldCheck[]
+      /** Valores da resposta que os passos seguintes usam. */
+      save?: Kept[]
     }
   | ({ action: 'simular' } & Simulation)
   | { action: 'parar-simulacao' }
@@ -229,6 +231,7 @@ export function describeStep(step: Step): string {
         ` retorna ${step.status}`,
         step.contains ? ` e contém ${quote(step.contains)}` : '',
         ...(step.fields ?? []).map(({ path, value }) => ` e o campo ${path} é ${quote(value)}`),
+        ...(step.save ?? []).map(({ name, path }) => ` e guardo o campo ${path} como ${quote(name)}`),
       ].join('')
     case 'simular':
       return describeSimulation(step, quote)
@@ -380,17 +383,19 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
         return `${JSON.stringify(name)}: ${code}`
       })
       if (step.body && !Object.keys(step.headers ?? {}).some((name) => /^content-type$/i.test(name))) written.unshift(`'Content-Type': 'application/json'`)
+      const read = (path: string) => `dados${(pathParts(path) ?? []).map((part) => `?.[${JSON.stringify(part)}]`).join('')}`
       const options = [`method: ${js(step.method)}`, ...(written.length ? [`headers: { ${written.join(', ')} }`] : []), ...(step.body ? [`data: ${js(step.body, true)}`] : [])]
       return [
         '{',
         `  const response = await page.request.fetch(${js(step.url)}, { ${options.join(', ')} })`,
         `  expect(response.status()).toBe(${step.status})`,
         ...(step.contains ? [`  expect(await response.text()).toContain(${js(step.contains)})`] : []),
-        ...(step.fields?.length
+        ...(step.fields?.length || step.save?.length
           ? [
               '  const dados = await response.json()',
-              "  const texto = (valor: unknown) => (typeof valor === 'object' && valor !== null ? JSON.stringify(valor) : String(valor))",
-              ...step.fields.map(({ path, value }) => `  expect(texto(dados${(pathParts(path) ?? []).map((part) => `?.[${JSON.stringify(part)}]`).join('')})).toBe(${js(value)})`),
+              ...(!step.fields?.length ? [] : ["  const texto = (valor: unknown) => (typeof valor === 'object' && valor !== null ? JSON.stringify(valor) : String(valor))"]),
+              ...(step.fields ?? []).map(({ path, value }) => `  expect(texto(${read(path)})).toBe(${js(value)})`),
+              ...(step.save ?? []).map(({ name, path }) => `  guardar(page, ${JSON.stringify(name)}, ${read(path)})`),
             ]
           : []),
         '}',
@@ -521,7 +526,7 @@ export async function verAcessibilidade(page: Page, { etiquetas, gravidades, ele
 export const REFUSED = ':user-invalid, [aria-invalid="true"]'
 
 const RESERVED =
-  /^(?:page|expect|test|verTexto|naoVerTexto|verValor|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
+  /^(?:page|expect|test|guardar|guardado|verTexto|naoVerTexto|verValor|verAcessibilidade|verSeguranca|vigiarSeguranca|verEvento|vigiarEventos|exemplo|exemplos|indice|response|process|arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|import|in|instanceof|let|new|null|package|return|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/
 
 /** Um nome de JavaScript para cada texto, sem repetir. */
 export function identifiers(texts: string[]): Map<string, string> {
@@ -544,15 +549,24 @@ const functionNames = (methods: Method[]) => identifiers(methods.map(({ name }) 
 /** Arquivo que os testes exportados importam. Cada método aparece uma vez só no projeto. */
 export const METHODS_FILE = 'metodos.ts'
 
-export function methodsToPlaywright(methods: Method[], data: string[] = []): string {
+/** Código que lê um valor guardado de uma resposta. */
+const fromKept = (names: Set<string>): Lookup => (name) => (names.has(name) ? `guardado(page, ${JSON.stringify(name)})` : null)
+
+/** Nomes que os passos guardam de uma resposta. */
+export const savedNames = (items: { steps: Step[] }[]): string[] =>
+  items.flatMap(({ steps }) => steps.flatMap((step) => (step.action === 'requisicao' ? (step.save ?? []).map(({ name }) => name) : [])))
+
+/** `saved` são os nomes que o teste guarda antes de chamar o método. */
+export function methodsToPlaywright(methods: Method[], data: string[] = [], saved: string[] = []): string {
   const names = functionNames(methods)
+  const kept = fromKept(new Set([...saved, ...savedNames(methods)]))
   const environment = fromEnvironment(data)
   // Um método de aplicativo não tem código Playwright.
   const functions = methods.filter(({ steps }) => !steps.some(isAppStep)).map(({ name, params, steps }) => {
     const ids = identifiers(params)
     const list = [...ids.values()]
     const args = list.length ? `, { ${list.join(', ')} }: { ${list.map((id) => `${id}: string`).join('; ')} }` : ''
-    const lines = steps.flatMap((step) => codeOf(step, (param) => ids.get(param) ?? environment(param), []))
+    const lines = steps.flatMap((step) => codeOf(step, (param) => ids.get(param) ?? kept(param) ?? environment(param), []))
     return [
       '',
       `/** ${oneLine(name).replaceAll('*/', '* /')} */`,
@@ -579,10 +593,11 @@ export function methodsToPlaywright(methods: Method[], data: string[] = []): str
 export function toPlaywright(test: Scenario, data: string[] = [], methods: Method[] = []): string {
   const columns = test.examples?.columns ?? []
   const environment = fromEnvironment(data)
+  const kept = fromKept(new Set(savedNames([test, ...methods])))
   const watched = usesSecurity(test.steps, methods)
   const tagged = usesTags(test.steps, methods)
   const checked = test.steps.some(({ action }) => action === 'ver-seguranca')
-  const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : environment(name)), methods))
+  const lines = test.steps.flatMap((step) => codeOf(step, (name) => (columns.includes(name) ? `exemplo[${JSON.stringify(name)}]` : (kept(name) ?? environment(name))), methods))
   const names = functionNames(methods)
   const checks = lines.some((line) => /\bexpect[.(]/.test(line))
   const used = [...new Set(test.steps.flatMap((step) => (step.action === 'usar' ? [names.get(step.method)!] : [])))]

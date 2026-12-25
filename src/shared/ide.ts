@@ -127,6 +127,7 @@ export const IDE_TOOLS = [
             contem: text('Trecho esperado na resposta da requisição'),
             cabecalhos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Cabeçalhos da requisição' },
             campos: { type: 'object', additionalProperties: { type: 'string' }, description: 'Campos do JSON da resposta e o valor esperado, como {"pedido.itens[0].nome": "Caneta"}, em requisicao, ou parâmetros do evento, em ver-evento' },
+            guardar: { type: 'object', additionalProperties: { type: 'string' }, description: 'Em requisicao, nome e campo do JSON a guardar, como {"pedido": "data.id"}. Nas ações seguintes do cenário, <pedido> vale esse valor' },
             efeito: { type: 'string', enum: [...EFFECTS], description: 'Em simular, o que a página recebe das APIs que ela chama, até parar-simulacao' },
             segundos: integer('Demora, em simular com efeito lenta'),
           },

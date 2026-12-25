@@ -52,13 +52,30 @@ def dado(nome: str) -> str:
     return valor
 
 
+_guardados: dict[str, str] = {}
+
+
+def guardar(nome: str, valor: object) -> None:
+    """Guarda um valor de uma resposta para os passos seguintes."""
+    if valor is None or valor == "":
+        raise AssertionError(f"A resposta não trouxe o valor de {nome}.")
+    _guardados[nome] = como_texto(valor)
+
+
+def guardado(nome: str) -> str:
+    if nome not in _guardados:
+        raise AssertionError(f"Nenhum passo anterior guardou {nome}.")
+    return _guardados[nome]
+
+
 def completar(texto: str, json: bool = False) -> str:
     """Troca cada nome de dado escrito como <nome>. Em um corpo JSON, o valor entra como ele é escrito entre aspas."""
 
     def trocar(achado: re.Match) -> str:
-        if _achar(achado[1]) is None:
+        if achado[1] not in _guardados and _achar(achado[1]) is None:
             return achado[0]
-        return em_json(dado(achado[1])) if json else dado(achado[1])
+        valor = _guardados[achado[1]] if achado[1] in _guardados else dado(achado[1])
+        return em_json(valor) if json else valor
 
     return re.sub(r"<([^<>]+)>", trocar, texto)
 
@@ -102,17 +119,23 @@ def como_texto(valor: object) -> str:
     return str(valor)
 
 
-def conferir_resposta(recebido: int, texto: str, status: int, contem: str | None, campos: dict | None) -> None:
+def _campo(dados: object, caminho: str) -> object:
+    for parte in re.findall(r"[^.\[\]]+", re.sub(r"^\$\.?", "", caminho)):
+        if isinstance(dados, list):
+            dados = dados[int(parte)] if parte.isdigit() and int(parte) < len(dados) else None
+        else:
+            dados = dados.get(parte) if isinstance(dados, dict) else None
+    return dados
+
+
+def conferir_resposta(recebido: int, texto: str, status: int, contem: str | None, campos: dict | None, valores: dict | None = None) -> None:
     assert recebido == status, f"A requisição retornou {recebido}, e o esperado era {status}."
     assert not contem or contem in texto, f'A resposta não contém "{contem}".'
-    if not campos:
+    if not campos and not valores:
         return
     dados = json.loads(texto)
-    for caminho, esperado in campos.items():
-        atual = dados
-        for parte in re.findall(r"[^.\[\]]+", re.sub(r"^\$\.?", "", caminho)):
-            if isinstance(atual, list):
-                atual = atual[int(parte)] if parte.isdigit() and int(parte) < len(atual) else None
-            else:
-                atual = atual.get(parte) if isinstance(atual, dict) else None
+    for nome, caminho in (valores or {}).items():
+        guardar(nome, _campo(dados, caminho))
+    for caminho, esperado in (campos or {}).items():
+        atual = _campo(dados, caminho)
         assert como_texto(atual) == esperado, f'O campo {caminho} veio "{como_texto(atual)}", e o esperado era "{esperado}".'

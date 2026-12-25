@@ -18,7 +18,7 @@ import { maskEvidence, maskText } from '../shared/mask'
 import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
 import { PAGE_CODE, PAGE_FILE } from '../shared/page-code'
-import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
+import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, savedNames, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
 import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
 import { array, boolean, type Check, damaged, date, map, matching, method, nullable, optional, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
 import { fileBase, visibleTest } from './exporter'
@@ -47,12 +47,12 @@ export function exportProfile(store: Store): Uint8Array {
   const saved = store.bugs().map((bug) => ({ ...bug, images: bug.images.filter(({ name }) => store.hasImage(bug.id, name)) }))
   const bugs = settings.mask ? saved.map(maskBug) : saved
   const names = dataNames(settings.environments, settings.data)
-  const tests = store.tests().map((test) => withoutSecrets(test, names))
+  const tests = store.tests().map((test) => withoutSecrets(test, [...names, ...savedNames(store.methods())]))
   const files: Zippable = { 'LEIA-ME.txt': strToU8(README) }
   const methods = store.methods()
   if (methods.length) {
     const safe = settings.mask ? withoutDocuments({ steps: [] }, methods) : { methods, names: [] }
-    files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(safe.methods, [...names, ...safe.names]))
+    files[`testes/${METHODS_FILE}`] = strToU8(methodsToPlaywright(safe.methods, [...names, ...safe.names], savedNames(tests)))
   }
   if (tests.some((test) => !isAppTest(test, methods))) files[`testes/${PAGE_FILE}`] = strToU8(PAGE_CODE)
   if (tests.some(({ steps }) => usesAccessibility(steps, methods)) || methods.some(({ steps }) => usesAccessibility(steps, [])))

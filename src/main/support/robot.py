@@ -86,7 +86,7 @@ class SentinelQA:
 
     @keyword
     def requisicao(self, metodo: str, caminho: str, status: int, *partes: str):
-        """As partes são pares: corpo, contem, cabecalho:Nome, campo:caminho ou valor:nome, que entra no corpo no lugar de <nome>. Cada um é seguido do valor."""
+        """As partes são pares: corpo, contem, cabecalho:Nome, campo:caminho, guardar:nome ou valor:nome, que entra no corpo no lugar de <nome>. Cada um é seguido do valor."""
         pares = list(zip(partes[::2], partes[1::2]))
         um = {nome: valor for nome, valor in pares if ":" not in nome}
         corpo = um.get("corpo")
@@ -99,6 +99,7 @@ class SentinelQA:
             None if corpo is None else re.sub(r"<([^<>]+)>", lambda achado: valores[achado[1]] if achado[1] in valores else dados.completar(achado[0], json=True), corpo),
             dados.completar(um["contem"]) if "contem" in um else None,
             {nome.partition(":")[2]: dados.completar(valor) for nome, valor in pares if nome.startswith("campo:")},
+            {nome.partition(":")[2]: caminho_do_valor for nome, caminho_do_valor in pares if nome.startswith("guardar:")},
         )
 
     def _url(self, caminho: str) -> str:

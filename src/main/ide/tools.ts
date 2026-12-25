@@ -6,7 +6,7 @@ import { BROWSER_LABEL, type BrowserId } from '../../shared/browsers'
 import { TESTING_KNOWLEDGE } from '../../shared/knowledge'
 import { bugToMarkdown } from '../../shared/markdown'
 import { maskText } from '../../shared/mask'
-import { toGherkin, type TestCase } from '../../shared/steps'
+import { savedNames, toGherkin, type TestCase } from '../../shared/steps'
 import { dataNames, withoutSecrets } from '../../shared/data'
 import { SEVERITIES, SEVERITY_LABEL, type BugText, type Severity } from '../../shared/types'
 import type { Automation, IdeAgent } from '../automation'
@@ -59,7 +59,7 @@ export function createIdeSession(store: Store, automation: Automation, events: I
   const gherkin = (test: TestCase) => {
     const { environments, mask, data: general, testStyle } = store.settings()
     const data = dataNames(environments, general)
-    return clean(toGherkin(visibleTest(withoutSecrets(test, data), [], data, mask).test, testStyle.keywords))
+    return clean(toGherkin(visibleTest(withoutSecrets(test, [...data, ...savedNames(store.methods())]), [], data, mask).test, testStyle.keywords))
   }
   const running = (): IdeAgent => {
     if (!agent) throw new Error('Nenhum navegador aberto. Use navegador_iniciar.')

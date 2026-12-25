@@ -150,6 +150,7 @@ const leafStep: Check<LeafStep> = (value, where) => {
         ...(source['contains'] === undefined ? {} : { contains: text('contains') }),
         ...(source['headers'] === undefined ? {} : { headers: map(source['headers'], where) }),
         ...(source['fields'] === undefined ? {} : { fields: array(object({ path: fieldPath, value: string }))(source['fields'], where) }),
+        ...(source['save'] === undefined ? {} : { save: array(object({ name: string, path: fieldPath }))(source['save'], where) }),
       }
     case 'ver-evento':
       return { action, event: text('event'), ...(source['params'] === undefined ? {} : { params: array(object({ path: string, value: string }))(source['params'], where) }) }

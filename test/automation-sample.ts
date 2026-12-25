@@ -129,6 +129,18 @@ export function fillShop(store: Store): void {
     { action: 'ver-texto', value: 'Olá, Ana' },
     { action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"<item>"}', status: 201, fields: [{ path: 'itens[0].nome', value: '<item>' }] },
   ], { examples: { columns: ['item'], rows: [['Copo de "vidro" \\ 200 ml'], ['Prato <cliente>']] } })
+  add('Usa o item do pedido criado', [
+    open,
+    { action: 'preencher', target: at('rotulo=Usuário'), value: 'Ana' },
+    { action: 'preencher', target: at('rotulo=Senha'), value: PASSWORD, secret: true },
+    { action: 'clicar', target: at('papel=button|Entrar') },
+    { action: 'ver-texto', value: 'Olá, Ana' },
+    { action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"Copo \\"novo\\""}', status: 201, save: [{ name: 'item criado', path: 'itens[0].nome' }, { name: 'total', path: 'preco' }] },
+    { action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"<item criado>"}', status: 201, fields: [{ path: 'itens[0].nome', value: '<item criado>' }, { path: 'preco', value: '<total>' }] },
+    { action: 'preencher', target: at('rotulo=Busca'), value: '<item criado>' },
+    { action: 'tecla', value: 'Enter' },
+    { action: 'ver-texto', value: 'Busca por <item criado>' },
+  ])
   add('Mostra a falta de conexão', [
     open,
     { action: 'simular', method: 'GET', url: '/api/total', effect: 'resposta', status: 200, body: '{"total":99}' },

@@ -6,7 +6,7 @@ import type { Android } from './index'
 
 /** O que o agente usa de um navegador. No celular, só uma parte existe. */
 export type AgentPort = Pick<BrowserPort, 'url' | 'hosts' | 'failures' | 'consoleErrors' | 'detail' | 'draft' | 'preview' | 'reset' | 'keepSession' | 'attend' | 'focus'>
-export type AgentDriver = Pick<Driver, 'perform' | 'snapshot' | 'stopSimulating' | 'restart' | 'guard'> & {
+export type AgentDriver = Pick<Driver, 'perform' | 'snapshot' | 'stopSimulating' | 'restart' | 'guard' | 'fill' | 'hide' | 'secretsKept'> & {
   /** Rola a tela. Devolve false quando ela já estava no fim. */
   scroll?(down: boolean): Promise<boolean>
 }
@@ -46,6 +46,9 @@ export function agentPhone(android: Pick<Android, 'phone' | 'attend' | 'shoot' |
       snapshot: async () => describeApp(await phone.still(signal), app),
       stopSimulating: async () => {},
       restart: () => phone.restart(),
+      fill: (step) => phone.fill(step),
+      hide: (text) => phone.hide(text),
+      secretsKept: () => phone.secretsKept(),
       get guard() {
         return phone.guard
       },

@@ -66,9 +66,9 @@ class Pagina:
     def ver_endereco(self, trecho: str) -> None:
         self._esperar(lambda: trecho in self.page.url, lambda: f"O endereço é {self.page.url} e não contém {trecho}.")
 
-    def requisicao(self, metodo: str, url: str, status: int, cabecalhos: dict | None = None, corpo: str | None = None, contem: str | None = None, campos: dict | None = None) -> None:
+    def requisicao(self, metodo: str, url: str, status: int, cabecalhos: dict | None = None, corpo: str | None = None, contem: str | None = None, campos: dict | None = None, guardar: dict | None = None) -> None:
         resposta = self.page.request.fetch(url, method=metodo, headers=com_tipo(cabecalhos, corpo), data=corpo)
-        conferir_resposta(resposta.status, resposta.text(), status, contem, campos)
+        conferir_resposta(resposta.status, resposta.text(), status, contem, campos, guardar)
 
     def simular(self, efeito: str, url: str, metodo: str = "", status: int = 200, corpo: str = "", segundos: float = 0) -> None:
         def responder(route) -> None:

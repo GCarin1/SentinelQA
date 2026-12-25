@@ -149,10 +149,10 @@ class Pagina:
     def ver_endereco(self, trecho: str) -> None:
         self._esperar(lambda: trecho in self.navegador.current_url, lambda: f"O endereço é {self.navegador.current_url} e não contém {trecho}.")
 
-    def requisicao(self, metodo: str, url: str, status: int, cabecalhos: dict | None = None, corpo: str | None = None, contem: str | None = None, campos: dict | None = None) -> None:
+    def requisicao(self, metodo: str, url: str, status: int, cabecalhos: dict | None = None, corpo: str | None = None, contem: str | None = None, campos: dict | None = None, guardar: dict | None = None) -> None:
         cabecalhos = com_tipo(cabecalhos, corpo)
         # A chamada usa a sessão aberta no navegador.
         sessao = self.navegador.execute_cdp_cmd("Network.getCookies", {"urls": [url]})["cookies"]
         if sessao and not any(nome.lower() == "cookie" for nome in cabecalhos):
             cabecalhos["Cookie"] = "; ".join(f"{item['name']}={item['value']}" for item in sessao)
-        conferir_resposta(*chamar(metodo, url, cabecalhos, corpo), status, contem, campos)
+        conferir_resposta(*chamar(metodo, url, cabecalhos, corpo), status, contem, campos, guardar)

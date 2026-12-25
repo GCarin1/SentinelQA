@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Guardar e usar o valor na execução, no agente, na IDE e no editor",
+      "kind": "run",
+      "command": "npx vitest run test/keep-value.test.ts test/api-step.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 694,
+      "fingerprint": "c5e75c3b054ac2eb457432a6c7a97f17b342556e71862db7d3e33c5a7392c4e9",
+      "at": "2026-12-25T20:30:35.423Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Levar o valor guardado ao código exportado nas seis ferramentas",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/exported-code.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 5532,
+      "fingerprint": "c5e75c3b054ac2eb457432a6c7a97f17b342556e71862db7d3e33c5a7392c4e9",
+      "at": "2026-12-25T20:30:36.420Z",
+      "runs": 1
+    }
+  }
+}

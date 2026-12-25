@@ -1640,7 +1640,7 @@ export class Automation {
       if (!port.reset) await this.perform(context, { action: 'abrir', url: entry.url }).catch((error) => { if (signal.aborted) throw error })
       if (port.reset || place(port.url) !== place(entry.url) || asksPassword(await this.look(context))) {
         for (const leaf of entry.steps.flatMap((step) => expandStep(step, methods))) {
-          const actual = this.withData(leaf)
+          const actual = context.driver.fill(this.withData(leaf))
           if (!context.limiter.listed) checkHost(actual, port, allowed)
           await this.perform(context, actual, leaf)
         }
@@ -1742,8 +1742,8 @@ export class Automation {
           throw new Error(`Cada cenário começa abrindo ${app ? 'o aplicativo' : 'a página'}, para rodar sozinho depois.`)
         }
         for (const [part, leaf] of leaves.entries()) {
-          if (!saved) checkSecretUse(leaf, allData(this.store.settings()))
-          const actual = this.withData(leaf)
+          if (!saved) checkSecretUse(leaf, [...allData(this.store.settings()), ...driver.secretsKept()])
+          const actual = context.driver.fill(this.withData(leaf))
           if (app) checkApp(actual, app)
           else if (!context.limiter.listed) checkHost(actual, port, allowed)
           try {
@@ -1774,7 +1774,7 @@ export class Automation {
           if (done.length) history.push(`Os ${done.length} primeiros passos do fluxo foram feitos.`)
           return false
         }
-        const detail = signal.aborted ? abortMessage(signal) : (error as Error).message
+        const detail = signal.aborted ? abortMessage(signal) : driver.hide((error as Error).message)
         this.update(session, entry, { outcome: 'falhou', detail })
         if (signal.aborted) throw error
         context.progress.failed(label, screen)
