@@ -43,8 +43,10 @@ export class OpenProject {
 
   /** Lê a pasta de novo. Devolve false quando nada mudou. */
   refresh(): boolean {
-    if (this.hold) return false
-    const next = this.folder.read()
+    return !this.hold && this.take(this.folder.read())
+  }
+
+  private take(next: ProjectState): boolean {
     if (JSON.stringify(next) === JSON.stringify(this.state)) return false
     this.state = next
     this.sync()
@@ -60,19 +62,22 @@ export class OpenProject {
   commit(work: () => void): void {
     if (this.draft) return work()
     if (this.hold) throw new Error(this.hold)
-    // Parte do que está na pasta agora, e não do que foi lido antes.
-    this.refresh()
-    this.draft = structuredClone(this.state.content)
-    try {
-      work()
-      const draft = this.draft
-      const kept = new Map([...this.numbers].map(([uid, { lastRun }]) => [uid, lastRun]))
-      this.state = this.folder.update(() => draft)
-      this.draft = null
-      this.sync(kept)
-    } finally {
-      this.draft = null
-    }
+    this.folder.once(() => {
+      // Parte do que está na pasta agora, e não do que foi lido antes.
+      const before = this.folder.inspect()
+      this.take(before.state)
+      this.draft = structuredClone(this.state.content)
+      try {
+        work()
+        const draft = this.draft
+        const kept = new Map([...this.numbers].map(([uid, { lastRun }]) => [uid, lastRun]))
+        this.state = this.folder.update(() => draft, before)
+        this.draft = null
+        this.sync(kept)
+      } finally {
+        this.draft = null
+      }
+    })
   }
 
   change(edit: (content: ProjectContent) => ProjectContent): void {

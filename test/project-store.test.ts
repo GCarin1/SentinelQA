@@ -185,3 +185,16 @@ it('abrir um projeto de uma versão anterior atualiza o código gerado e mantém
   expect(readFileSync(common, 'utf8')).toBe(now)
   expect(readFileSync(data, 'utf8')).toMatch(/\/\/ meu\n$/)
 })
+
+it('uma mudança feita por fora entre duas gravações não é desfeita pela segunda', () => {
+  add('Entrar')
+  const { dir } = create()
+  const [test] = store.tests()
+  store.updateTest(test!.id, { tags: ['antes-daqui'] })
+  const folder = join(dir, '.sentinelqa', 'testes')
+  const file = join(folder, readdirSync(folder)[0]!)
+  writeFileSync(file, readFileSync(file, 'utf8').replace('antes-daqui', 'por-fora'))
+  store.updateTest(test!.id, { folder: 'Conta' })
+  expect(store.tests()[0]).toMatchObject({ tags: ['por-fora'], folder: 'Conta' })
+  expect(files(dir)).not.toContain('antes-daqui')
+})

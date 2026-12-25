@@ -46,7 +46,6 @@ import {
   siteScreen,
   string,
   testCase,
-  viewport,
 } from './checks'
 import { slug } from './exporter'
 
@@ -242,10 +241,11 @@ export class ProjectFolder {
   }
 
   /** Aplica uma mudança ao que está na pasta agora e grava só os arquivos que ficam diferentes. */
-  update(change: (content: ProjectContent) => ProjectContent): ProjectState {
-    const before = this.parse()
-    this.save(change(structuredClone(before.state.content)), before)
-    return this.read()
+  update(change: (content: ProjectContent) => ProjectContent, before = this.parse()): ProjectState {
+    return this.once(() => {
+      this.save(change(structuredClone(before.state.content)), before)
+      return this.read()
+    })
   }
 
   /** O que está na pasta, com o caminho do código de cada item e os itens que não puderam ser lidos. */
@@ -331,21 +331,44 @@ export class ProjectFolder {
     if (parts.some((part) => !part || part === '.' || part === '..' || /[\\:]/.test(part)))
       throw new Error(`O caminho ${file} sai da pasta do projeto.`)
     let at = this.dir
-    for (const part of parts) {
+    for (const [index, part] of parts.entries()) {
       at = join(at, part)
-      if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`O arquivo ${file} é um atalho para fora do projeto.`)
+      if (this.realDirs?.has(at)) continue
+      const stat = lstatSync(at, { throwIfNoEntry: false })
+      if (stat?.isSymbolicLink()) throw new Error(`O arquivo ${file} é um atalho para fora do projeto.`)
+      if (index < parts.length - 1 && stat?.isDirectory()) this.realDirs?.add(at)
     }
     return at
+  }
+
+  /** Pastas já conferidas e textos já lidos nesta passada. */
+  private realDirs: Set<string> | null = null
+  private texts: Map<string, string | null> | null = null
+
+  /** Lê cada arquivo do disco uma vez só durante `work`, que é síncrono: ler, mudar e gravar passam várias vezes por todos. */
+  once<T>(work: () => T): T {
+    if (this.texts) return work()
+    this.realDirs = new Set()
+    this.texts = new Map()
+    try {
+      return work()
+    } finally {
+      this.realDirs = null
+      this.texts = null
+    }
   }
 
   private text(file: string): string | null {
     const { files } = this.options
     if (files) return files.has(file) ? clean(files.get(file)!) : null
+    const known = this.texts?.get(file)
+    if (known !== undefined) return known
     const path = this.path(file)
     const stat = statSync(path, { throwIfNoEntry: false })
-    if (!stat) return null
-    if (!stat.isFile() || stat.size > MAX_FILE) throw new Error('O arquivo é grande demais ou não é um arquivo comum.')
-    return clean(readFileSync(path, 'utf8'))
+    if (stat && (!stat.isFile() || stat.size > MAX_FILE)) throw new Error('O arquivo é grande demais ou não é um arquivo comum.')
+    const text = stat ? clean(readFileSync(path, 'utf8')) : null
+    this.texts?.set(file, text)
+    return text
   }
 
   private json(file: string): Record<string, unknown> {
@@ -374,6 +397,10 @@ export class ProjectFolder {
   }
 
   private parse(): Parsed {
+    return this.once(() => this.parseAll())
+  }
+
+  private parseAll(): Parsed {
     const damaged: DamagedFile[] = []
     const broken = new Set<string>()
     const places = new Map<string, string>()
@@ -900,6 +927,9 @@ export class ProjectFolder {
     const temporary = `.${randomUUID().slice(0, 8)}.novo`
     const undo: (() => void)[] = []
     const pending = this.path(PENDING_FILE)
+    // O que mudar agora é lido de novo, e uma pasta nova passa pela conferência.
+    for (const file of changes.keys()) this.texts?.delete(file)
+    this.realDirs?.clear()
     try {
       for (const [file, text] of changes) {
         const path = this.path(file)

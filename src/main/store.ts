@@ -8,6 +8,7 @@ import type { SpendSource } from '../shared/spending'
 import type { Cover } from '../shared/coverage'
 import type { Doubt, DoubtText } from '../shared/doubts'
 import type { KnowledgeDoc } from '../shared/knowledge'
+import { replaceFile } from './files'
 import { Lessons } from './lessons'
 import type { Method } from '../shared/methods'
 import type { SiteScreen } from '../shared/screens'
@@ -134,6 +135,8 @@ export class Store {
         started_at TEXT NOT NULL,
         data TEXT NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS runs_by_test ON runs (json_extract(data, '$.testId'), id);
+      CREATE INDEX IF NOT EXISTS runs_by_start ON runs (started_at);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
     // Cada resposta da IA entra aqui na hora: fechar o aplicativo ou virar o mês não perde o gasto.
@@ -585,6 +588,10 @@ export class Store {
     return existsSync(file) ? readFileSync(file) : null
   }
 
+  hasFailureVideo(id: number, first = false): boolean {
+    return existsSync(this.videoFile(id, first))
+  }
+
   /** A tela da falha existia e saiu na limpeza. */
   failureCleaned(id: number): boolean {
     return existsSync(this.cleanedFile(id)) && !existsSync(this.failureFile(id))
@@ -789,11 +796,15 @@ export class Store {
   testHistory(): Record<number, PastRun[]> {
     const rows = this.db
       .prepare(
-        `SELECT test, data FROM (
-          SELECT json_extract(data, '$.testId') AS test, data, id,
-            ROW_NUMBER() OVER (PARTITION BY json_extract(data, '$.testId') ORDER BY id DESC) AS position
-          FROM runs WHERE json_extract(data, '$.testId') IS NOT NULL
-        ) WHERE position <= ? ORDER BY id DESC`,
+        // Uma busca curta no índice por teste: a tabela inteira pode ter dezenas de milhares de execuções.
+        `WITH RECURSIVE tested(test) AS (
+          SELECT MIN(json_extract(data, '$.testId')) FROM runs WHERE json_extract(data, '$.testId') IS NOT NULL
+          UNION ALL
+          SELECT (SELECT MIN(json_extract(data, '$.testId')) FROM runs WHERE json_extract(data, '$.testId') > tested.test) FROM tested WHERE tested.test IS NOT NULL
+        )
+        SELECT tested.test AS test, runs.data AS data FROM tested JOIN runs ON runs.id IN (
+          SELECT id FROM runs WHERE json_extract(data, '$.testId') = tested.test ORDER BY id DESC LIMIT ?
+        ) ORDER BY runs.id DESC`,
       )
       .all(HISTORY_SIZE) as { test: number; data: string }[]
     const history: Record<number, PastRun[]> = {}
@@ -807,12 +818,6 @@ export class Store {
   private imageDir(id: number): string {
     return join(this.dir, 'evidencias', String(Number(id)))
   }
-}
-
-function replaceFile(file: string, data: Uint8Array): void {
-  const next = `${file}.nova`
-  writeFileSync(next, data)
-  renameSync(next, file)
 }
 
 function toBug(row: BugRow): Bug {

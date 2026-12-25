@@ -53,7 +53,7 @@ import { pdfToText } from './pdf'
 import { summarizeOpenApi } from '../shared/openapi'
 import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkData, checkEnvironments } from '../shared/environments'
-import { isAppTest, openMethods, reuseMethods } from '../shared/methods'
+import { openMethods, reuseMethods } from '../shared/methods'
 import { proposeScreens, screenName, screenPath } from '../shared/screens'
 import { testReport } from '../shared/report'
 import { readText } from './text'
@@ -872,10 +872,6 @@ async function createWindow(): Promise<void> {
       return folder
     },
     updateBug: async (id, text) => store.updateBug(id, checkText(text)),
-    async setBugStatus(id, status) {
-      if (!BUG_STATUSES.includes(status)) throw new Error('Este status não existe.')
-      return store.setBugStatus(id, status)
-    },
     deleteBugs: async (ids) => store.deleteBugs(ids),
     bugImage: async (id, name) => `data:image/png;base64,${store.image(id, name).toString('base64')}`,
     async replaceBugImage(id, name, dataUrl, covers) {
@@ -1095,6 +1091,7 @@ async function createWindow(): Promise<void> {
       return image && `data:image/jpeg;base64,${image.toString('base64')}`
     },
     failureVideo: async (id, first) => store.failureVideo(id, first === true),
+    hasFailureVideo: async (id, first) => store.hasFailureVideo(id, first === true),
     failureCleaned: async (id) => store.failureCleaned(id),
     async saveVideo(id, first) {
       const video = store.failureVideo(id, first === true)

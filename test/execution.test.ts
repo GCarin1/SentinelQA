@@ -257,3 +257,16 @@ it('as tentativas e a primeira falha sobrevivem em um banco criado por uma vers�
   expect(next.failureImage(id, true)?.toString()).toBe('primeira')
   next.close()
 })
+
+it('o histórico traz as últimas execuções de cada teste, da mais nova para a mais antiga', () => {
+  const run = (testId: number | undefined, message: string) =>
+    store.addRun({ startedAt: '2026-01-01T00:00:00Z', durationMs: 1, ok: false, message, browser: 'chrome', ...(testId && { testId }) } as never)
+  for (let index = 1; index <= 30; index++) run(901, `a${index}`)
+  run(undefined, 'agente')
+  run(905, 'b1')
+  run(901, 'a31')
+  const history = store.testHistory()
+  expect(history[901]!.slice(0, 2).map(({ message }) => message)).toEqual(['a31', 'a30'])
+  expect(history[901]!.length).toBeLessThan(31)
+  expect(history[905]!.map(({ message }) => message)).toEqual(['b1'])
+})

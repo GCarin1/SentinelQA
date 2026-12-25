@@ -686,7 +686,7 @@ function Attempts({ id, run, disabled, report, notify }: AttemptsProps) {
   useEffect(() => {
     if (!other) return
     void sentinel.failureImage(id, true).then(setImage, () => setImage(null))
-    void sentinel.failureVideo(id, true).then((bytes) => setVideo(bytes !== null), () => {})
+    void sentinel.hasFailureVideo(id, true).then(setVideo, () => {})
   }, [id, other])
   return (
     <div className={`note attempts ${ok ? 'warn' : 'error'}`} role="group" aria-label="Tentativas">

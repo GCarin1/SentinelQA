@@ -10,8 +10,8 @@ import { addUse, estimateTokens, limitFor, type ContextUse, type TokenUse, type 
 import { TESTING_KNOWLEDGE } from '../shared/knowledge'
 import { allData, checkExamples, checkCells, dataIn, type Datum, redact, resolveSteps, secretCleaner, type Examples, withExamples } from '../shared/data'
 import { addCovers, matchRules } from '../shared/coverage'
-import type { Lesson, LessonText } from '../shared/lessons'
-import { type DoubtText } from '../shared/doubts'
+import type { LessonText } from '../shared/lessons'
+import type { DoubtText } from '../shared/doubts'
 import { checkLeaf, checkSteps } from '../shared/editing'
 import { inEnvironment, waitsIn } from '../shared/environments'
 import { networkIn } from '../shared/condition'
@@ -403,11 +403,12 @@ export class Automation {
     const failedIds: number[] = []
     const result: BatchResult = { passed: 0, failed: [], failedIds }
     const block = (name: string, reason: string) => (result.blocked ??= []).push({ name, reason })
-    const kept = new Set(this.store.tests().map(({ id }) => id))
+    const methods = this.store.methods()
+    const apps = new Set(this.store.tests().flatMap((test) => (isAppTest(test, methods) ? [test.id] : [])))
     const ids = tests.map(({ id }) => id)
     // O celular é um só e atende um teste por vez, ao lado dos navegadores.
-    const onPhone = ids.filter((id) => kept.has(id) && this.isApp(id))
-    const onSites = ids.filter((id) => !onPhone.includes(id))
+    const onPhone = ids.filter((id) => apps.has(id))
+    const onSites = ids.filter((id) => !apps.has(id))
     const queues = [onSites, onPhone]
     const running = new Set<number>()
     const batch = { queues, running, progress: { total: ids.length, done: 0, failed: 0 } }
@@ -1053,7 +1054,7 @@ export class Automation {
   }
 
   private ideAgent(context: Context, allowed: Set<string>, finish: () => Promise<void>): IdeAgent {
-    const { session, port, driver, signal, history } = context
+    const { session, port, signal, history } = context
     const clean = (text: string) => (this.store.settings().mask ? maskText(text) : text)
     let page: PageSnapshot = { url: '', title: '', text: '', elements: [] }
     const check = () => {
@@ -1318,7 +1319,7 @@ export class Automation {
   private async loop(context: Context, ask: (prompt: string, fixed: number) => Promise<Answer>, use: ContextUse, { context: extra, docs, site, browser, showWindow }: Pick<AgentOptions, 'context' | 'docs' | 'browser' | 'showWindow'> & { site: string | null },
     /** Null quando este agente já é parte de um pedido dividido. */
     whole: AgentOptions | null): Promise<string> {
-    const { session, port, driver, signal, history } = context
+    const { session, port, signal, history } = context
     const { goal, mode, app = null } = session.state
     const allowed = new Set([...port.hosts, ...hostsIn(`${goal} ${extra} ${site ?? ''}`)])
     const turns = session.state.turns!
@@ -1560,7 +1561,6 @@ export class Automation {
     return found
   }
 
-  /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
   /** Para até a pessoa entrar no sistema. A página não é lida enquanto isso: o que ela digita não vai para a IA. */
   private async waitForPerson(context: Context, what: string, visible: boolean): Promise<void> {
     const { session, port, signal, history } = context
@@ -1589,6 +1589,7 @@ export class Automation {
     history.push(`A pessoa terminou e mandou continuar. O que ela fez não faz parte dos cenários, e os passos anteriores ainda não salvos foram descartados. Se a tela já mostra o sistema, comece o cenário com "${session.state.app ? 'abrir-app' : 'abrir'}" e não repita o login. Se ela ainda pede o login, use "aguardar" de novo.`)
   }
 
+  /** Devolve o navegador ao começo, para um cenário não depender do anterior. */
   private async nextScenario(context: Context, allowed: Set<string>, outside = false): Promise<void> {
     const { session, port, driver, history } = context
     context.entered = false
@@ -1629,7 +1630,7 @@ export class Automation {
 
   /** Repete o login no começo de um cenário, para a IA seguir direto para o pedido. */
   private async enterAgain(context: Context, entry: Entry, allowed: Set<string>): Promise<boolean> {
-    const { session, port, driver, signal, steps, history } = context
+    const { session, port, signal, steps, history } = context
     const methods = this.store.methods()
     const line = this.add(session, 'acao', 'entro no sistema para o próximo cenário', 'andamento')
     const place = (url: string) => url.split(/[?#]/)[0]

@@ -676,7 +676,6 @@ export interface Api {
   addTags(ids: number[], tags: string[]): Promise<TestCase[]>
   updateBug(id: number, text: BugText): Promise<Bug>
   /** Só a pessoa muda o status: um reteste apenas sugere. */
-  setBugStatus(id: number, status: BugStatus): Promise<Bug>
   deleteBugs(ids: number[]): Promise<void>
   bugImage(id: number, name: string): Promise<string>
   /** Troca a captura pela versão marcada. A anterior não fica guardada. */
@@ -796,6 +795,7 @@ export interface Api {
   failureImage(id: number, first?: boolean): Promise<string | null>
   /** Vídeo da última falha, em WebM, ou null. */
   failureVideo(id: number, first?: boolean): Promise<Uint8Array<ArrayBuffer> | null>
+  hasFailureVideo(id: number, first?: boolean): Promise<boolean>
   saveVideo(id: number, first?: boolean): Promise<string | null>
   /** O gravador de vídeo do Playwright já foi baixado. */
   /** A tela da falha saiu na limpeza. */
