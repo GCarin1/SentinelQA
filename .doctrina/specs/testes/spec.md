@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.35.0
+**Version:** 0.36.0
 
 ## Purpose
 
@@ -108,6 +108,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um arrasto não termina em outro elemento durante a gravação, o sistema deve avisar que ele não foi gravado.
 - Quando um passo envia um arquivo, o sistema deve gerar o arquivo com o nome e o tamanho pedidos e entregá-lo ao campo de arquivo ligado ao elemento.
 - Quando a pessoa escolhe um arquivo durante a gravação, o sistema deve gravar o envio com o nome e o tamanho dele e avisar que o conteúdo não foi copiado.
+- Quando um passo de API guarda um campo da resposta com um nome, o sistema deve usar o valor nos passos seguintes do mesmo cenário em que o nome aparece entre < e >.
 
 ### State-driven
 
@@ -146,6 +147,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve excluir só uma parte dos testes selecionados quando um deles não pode ser excluído.
 - O sistema não deve salvar um passo que arrasta sem o passo seguinte dizer onde soltar.
 - O sistema não deve guardar no teste o conteúdo do arquivo que a pessoa escolheu.
+- O sistema não deve mostrar em mensagens, nem deixar a IA digitar em um campo comum, um valor guardado que tem nome de senha.
+- O sistema não deve seguir com um passo que guarda um campo ausente ou vazio, nem aceitar um nome que já é de um dado ou de uma coluna.
 
 ### Optional
 
@@ -257,6 +260,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 102. [verified] O projeto exportado repete os passos do mouse — verified by `test/e2e-project-run.test.ts`
 103. [verified] O arquivo gerado tem o nome, o tipo e o tamanho pedidos, e um nome com caminho é recusado — verified by `test/test-file.test.ts`
 104. [verified] O envio é gravado e se repete no embutido e no Chrome, com o campo escondido — verified by `test/e2e-record-gaps.test.ts`
+105. [verified] O valor guardado entra no endereço, no corpo e nas conferências, e um segredo não aparece no erro — verified by `test/keep-value.test.ts`
+106. [verified] A pessoa guarda um valor no editor, o usa no passo seguinte e vê o motivo quando o campo não existe — verified by `test/e2e-api.test.ts`
+107. [verified] O projeto exportado repete a chamada com o valor guardado — verified by `test/e2e-project-run.test.ts`
 
 ## Maturity
 

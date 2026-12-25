@@ -1,6 +1,7 @@
 # Change 0094-guardar-valor-resposta-passo — Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=9ea015e7,4ebbaae0,26503ecd,9cb9544d,0c26275c,a55322ee,d90b5a5b -->

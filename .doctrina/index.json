@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.35.0",
+        "version": "0.36.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -422,14 +422,6 @@
         "path": ".doctrina/changes/0089-varios-bugs-em-lista-e-juncao",
         "status": "proposed",
         "opened": "2026-12-24",
-        "lane": "product"
-      },
-      {
-        "id": "0094-guardar-valor-resposta-passo",
-        "title": "Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste",
-        "path": ".doctrina/changes/0094-guardar-valor-resposta-passo",
-        "status": "proposed",
-        "opened": "2026-12-25",
         "lane": "product"
       }
     ],
@@ -1899,6 +1891,20 @@
         "specs_affected": [
           {
             "capability": "navegador",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0094-guardar-valor-resposta-passo",
+        "title": "Guardar um valor da resposta de um passo de API com um nome e usar esse valor como <nome> nos passos seguintes do teste",
+        "path": ".doctrina/changes/archive/2026-12-25-0094-guardar-valor-resposta-passo",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "testes",
             "operation": "MODIFIED"
           }
         ],
