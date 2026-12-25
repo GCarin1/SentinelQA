@@ -439,6 +439,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product"
+      },
+      {
+        "id": "0101-busca-geral-atalho-teste",
+        "title": "Busca geral com atalho: teste, bug, tela, roteiro, página e configuração",
+        "path": ".doctrina/changes/0101-busca-geral-atalho-teste",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "runtime (signals: configuracao) — opened anyway (--force)"
       }
     ],
     "changes_archive": [

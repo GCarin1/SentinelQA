@@ -129,6 +129,8 @@ export function searchSettings(text: string): { section: SettingsSection; place:
 interface Props {
   /** Seção que abre primeiro. */
   start: SettingsSection
+  /** Controle que recebe o foco ao abrir. */
+  startAt: string
   /** Abre a parte Dados da página Testes. */
   openData: () => void
   openPhone: () => void
@@ -146,7 +148,7 @@ interface Props {
 
 export type { SettingsSection }
 
-export function SettingsPage({ start, openData, openPhone, goTo, busy, settings, save, reload, update, notify }: Props) {
+export function SettingsPage({ start, startAt, openData, openPhone, goTo, busy, settings, save, reload, update, notify }: Props) {
   const tip = useTip()
   const [connectors, setConnectors] = useState<ConnectorStatus[] | null>(null)
   const [keys, setKeys] = useState<SecretId[]>([])
@@ -159,7 +161,7 @@ export function SettingsPage({ start, openData, openPhone, goTo, busy, settings,
   const total = found.length + elsewhere.length
   const results = useRef<HTMLDivElement>(null)
   /** Controle a mostrar depois que a seção abrir. */
-  const target = useRef('')
+  const target = useRef(startAt)
   const open = (next: SettingsSection, id = '') =>
     void canLeave().then((yes) => {
       if (!yes) return

@@ -12,8 +12,8 @@ import { canLeave, useUnsaved } from './unsaved'
 
 interface Props {
   active: ManualWork | null
-  /** Trabalho concluído que a página abre. */
-  opened: number | null
+  /** Roteiro ou trabalho concluído que a página abre. */
+  opened: { kind: 'roteiro' | 'feito'; id: number } | null
   goToBrowser: () => void
   openBug: (id: number) => void
   notify: (notice: Notice | null) => void
@@ -29,8 +29,8 @@ const stateBadge = (run: ScriptRun) => <Badge tone={TONE[stateOf(run)]}>{STATE_L
 export function ManualPage({ active, opened, goToBrowser, openBug, notify }: Props) {
   const [data, setData] = useState<{ scripts: Script[]; works: ManualWork[] } | null>(null)
   const [bugs, setBugs] = useState<Bug[]>([])
-  const [tab, setTab] = useState<'roteiros' | 'feitos'>(opened === null ? 'roteiros' : 'feitos')
-  const [open, setOpen] = useState<Open>(opened === null ? null : { kind: 'feito', id: opened })
+  const [tab, setTab] = useState<'roteiros' | 'feitos'>(opened?.kind === 'feito' ? 'feitos' : 'roteiros')
+  const [open, setOpen] = useState<Open>(opened)
   const [search, setSearch] = useState('')
   const once = useOnce()
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })

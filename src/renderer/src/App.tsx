@@ -9,6 +9,7 @@ import {
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings as SettingsIcon,
   Smartphone,
   ShieldCheck,
@@ -20,8 +21,8 @@ import type { BatchResult } from '../../shared/schedule'
 import type { NoticeTarget } from '../../shared/notices'
 import { START_PAGES } from '../../shared/preferences'
 import { DEFAULT_THEME } from '../../shared/themes'
-import { FIXED_KEYS, keysOf, shortcutKeys, type Place } from '../../shared/shortcuts'
-import { messageOf, sentinel, useEvent } from './bridge'
+import { FIXED_KEYS, keysOf, shortcutKeys, showKeys, type Place } from '../../shared/shortcuts'
+import { isMac, messageOf, sentinel, useEvent } from './bridge'
 import { BrowserPage } from './BrowserPage'
 import { withElements, type PickedElement } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
@@ -41,6 +42,7 @@ import { ObservabilityPage } from './ObservabilityPage'
 import { OpenBrowserBar } from './OpenBrowser'
 import { SettingsPage, type SettingsSection } from './SettingsPage'
 import { insert, insertElement, isDirty, type Building } from './building'
+import { SearchPanel, type Destination } from './SearchPanel'
 import { Shortcuts, tipOf, useKeydown } from './shortcuts'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { SiteBar } from './SiteBar'
@@ -121,13 +123,13 @@ export function App() {
   const [appDraft, setAppDraft] = useState<Draft | null>(null)
   const update = useEvent('update')
   /** Onde as Configurações abrem. Cada pedido recomeça a página, mesmo com ela já aberta. */
-  const [settingsAt, setSettingsAt] = useState<{ section: SettingsSection; round: number }>({ section: 'ia', round: 0 })
-  const openSettings = (section: SettingsSection) => {
-    setSettingsAt(({ round }) => ({ section, round: round + 1 }))
+  const [settingsAt, setSettingsAt] = useState<{ section: SettingsSection; id: string; round: number }>({ section: 'ia', id: '', round: 0 })
+  const openSettings = (section: SettingsSection, id = '') => {
+    setSettingsAt(({ round }) => ({ section, id, round: round + 1 }))
     setPage('configuracoes')
   }
   useEffect(() => {
-    if (page !== 'configuracoes') setSettingsAt((at) => ({ ...at, section: 'ia' }))
+    if (page !== 'configuracoes') setSettingsAt((at) => ({ ...at, section: 'ia', id: '' }))
   }, [page])
   // Só as páginas que podem abrir primeiro. Quem fecha em Configurações volta à página de antes.
   useEffect(() => void (ready && isStart(page) && sentinel.setSettings({ lastPage: page }).catch(() => {})), [page, ready])
@@ -145,9 +147,9 @@ export function App() {
   const [groupResult, setGroupResult] = useState<BatchResult | null>(null)
   const recording = useEvent('recording', null)
   const manual = useEvent('manual', null)
-  /** Trabalho manual que acabou de ser concluído. */
-  const [doneWork, setDoneWork] = useState<number | null>(null)
-  useEffect(() => void (page !== 'manual' && setDoneWork(null)), [page])
+  /** Roteiro procurado ou trabalho que acabou de ser concluído. */
+  const [manualAt, setManualAt] = useState<{ kind: 'roteiro' | 'feito'; id: number } | null>(null)
+  useEffect(() => void (page !== 'manual' && setManualAt(null)), [page])
   const android = useEvent('android', NO_ANDROID)
   const site = useEvent('page')
   /** Teste aberto no construtor, que espera enquanto a pessoa grava ou pega um elemento no site. */
@@ -369,11 +371,35 @@ export function App() {
   /** Painel de atalhos aberto. `site` devolve o teclado ao site, que estava com ele. */
   const [help, setHelp] = useState<{ site: boolean } | null>(null)
   const askHelp = (site: boolean) => {
-    if (ready && !help && !isAsking()) setHelp({ site })
+    if (ready && !help && !searching && !isAsking()) setHelp({ site })
   }
   const latestHelp = useRef(askHelp)
   latestHelp.current = askHelp
   useEffect(() => sentinel.on('help', () => latestHelp.current(true)), [])
+  const [searching, setSearching] = useState(false)
+  const openFound = async (to: Destination) => {
+    if (to.to === 'pagina') return go(to.page as Page)
+    // Na aba Navegador, o site cobriria a pergunta.
+    if (building && page === 'navegador') setPage('testes')
+    if (!(await leave())) return
+    if (to.to === 'configuracao') return openSettings(to.section, to.id)
+    if (to.to === 'teste') {
+      setTestsPlace({ tab: 'testes', screen: null, element: null })
+      setOpenTest(to.id)
+      return setPage('testes')
+    }
+    if (to.to === 'tela') {
+      setTestsPlace({ tab: 'telas', screen: to.id, element: null })
+      return setPage('testes')
+    }
+    if (to.to === 'roteiro') {
+      setManualAt({ kind: 'roteiro', id: to.id })
+      return setPage('manual')
+    }
+    setBugRun(null)
+    setOpenBug(to.id)
+    setPage('bugs')
+  }
   /** Leva o foco à busca da página, quando ela tem uma. */
   const find = () => {
     const field = [...document.querySelectorAll<HTMLInputElement>('main input[type="search"]')].find((item) => item.checkVisibility())
@@ -396,7 +422,8 @@ export function App() {
     }
     if (event.repeat || document.querySelector('dialog[open]')) return
     const done =
-      pressed === keys.buscar ? find()
+      pressed === keys['buscar-tudo'] ? (setSearching(true), true)
+      : pressed === keys.buscar ? find()
       : pressed === keys.configuracoes ? visitPage('configuracoes')
       : pressed === keys.barra ? (void save({ compactSidebar: !settings.compactSidebar }), true)
       : pressed === keys.navegador ? visitPage('navegador')
@@ -505,6 +532,10 @@ export function App() {
             })
           }
         />
+        <button className="nav seek" {...tipOf(keys, 'Buscar em tudo', 'buscar-tudo')} aria-haspopup="dialog" onClick={() => setSearching(true)}>
+          <Search size={17} strokeWidth={1.75} aria-hidden /> <span>Buscar</span>
+          {keys['buscar-tudo'] && <kbd aria-hidden>{showKeys(keys['buscar-tudo'], isMac)}</kbd>}
+        </button>
         {marker !== null && <i className="marker" style={{ transform: `translateY(${marker}px)` }} aria-hidden />}
         {GROUPS.map(({ title, pages }) => (
           <div key={title} className="nav-group" role="group" aria-label={title}>
@@ -582,11 +613,11 @@ export function App() {
         <BrowserPage
           visible={page === 'navegador' || page === 'agente'}
           automated={embeddedInUse}
-          hidden={help !== null}
+          hidden={help !== null || searching}
           recording={siteRecording}
           manual={manual}
           onManualDone={(id) => {
-            setDoneWork(id)
+            setManualAt({ kind: 'feito', id })
             setPage('manual')
           }}
           onRecorded={openRecorded}
@@ -721,9 +752,9 @@ export function App() {
         )}
         {page === 'manual' && (
           <ManualPage
-            key={doneWork ?? 'manual'}
+            key={manualAt ? `${manualAt.kind} ${manualAt.id}` : 'manual'}
             active={manual}
-            opened={doneWork}
+            opened={manualAt}
             goToBrowser={() => setPage('navegador')}
             openBug={(id) => {
               setBugRun(null)
@@ -821,6 +852,7 @@ export function App() {
           <SettingsPage
             key={settingsAt.round}
             start={settingsAt.section}
+            startAt={settingsAt.id}
             openData={() => {
               setTestsPlace({ ...testsPlace, tab: 'dados' })
               setPage('testes')
@@ -841,6 +873,7 @@ export function App() {
         <Toast notice={notice} close={() => setNotice(null)} />
       </main>
       <ConfirmHost />
+      {searching && <SearchPanel pages={GROUPS.flatMap(({ pages }) => pages.map(({ id, label }) => ({ id, label })))} close={() => setSearching(false)} open={(to) => void openFound(to)} />}
       {help && (
         <ShortcutsPanel
           first={helpPlace}

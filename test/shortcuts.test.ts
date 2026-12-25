@@ -78,9 +78,9 @@ describe('trocas', () => {
     expect(conflictsOf('executar', 'Mod+F', usual)).toEqual(['buscar'])
   })
   it('ignora o que veio inválido, repetido ou de uma ação que não existe', () => {
-    const odd = { buscar: 'Mod+C', barra: 'Mod+Alt+K', agente: 7, testes: 'Mod+K', bugs: 'Mod+K', inventada: 'F8', executar: null, __proto__: { avancar: 'F8' } }
-    expect(cleanShortcuts(odd)).toEqual({ testes: 'Mod+K' })
-    expect(shortcutKeys(odd)).toEqual({ ...usual, testes: 'Mod+K' })
+    const odd = { buscar: 'Mod+C', barra: 'Mod+Alt+K', agente: 7, testes: 'Mod+J', bugs: 'Mod+J', inventada: 'F8', executar: null, __proto__: { avancar: 'F8' } }
+    expect(cleanShortcuts(odd)).toEqual({ testes: 'Mod+J' })
+    expect(shortcutKeys(odd)).toEqual({ ...usual, testes: 'Mod+J' })
     // A de fábrica cede a uma escolhida, mesmo sem o vazio guardado.
     expect(shortcutKeys({ testes: 'Mod+F' })).toMatchObject({ testes: 'Mod+F', buscar: '' })
     for (const value of [null, undefined, 'x', 3, []]) expect(shortcutKeys(value)).toEqual(usual)

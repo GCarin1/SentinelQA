@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Ordenar o que foi achado, por tipo e com o número exato em primeiro",
+      "kind": "run",
+      "command": "npx vitest run test/search.test.ts test/shortcuts.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1911,
+      "fingerprint": "db85b6812948d059041fc6a08fe1664da478bbbc1091b929202d32dc9e118731",
+      "at": "2026-12-25T22:59:09.901Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Mostrar a janela de busca e abrir cada tipo de item",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 7011,
+      "fingerprint": "db85b6812948d059041fc6a08fe1664da478bbbc1091b929202d32dc9e118731",
+      "at": "2026-12-25T22:59:12.623Z",
+      "runs": 1
+    }
+  }
+}

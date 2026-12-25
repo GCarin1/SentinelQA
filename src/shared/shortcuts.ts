@@ -12,6 +12,7 @@ export const PLACES: { id: Place; label: string }[] = [
 /** Teclas de fábrica. "Mod" é Ctrl no Windows e Cmd no Mac. */
 export const SHORTCUTS = [
   { id: 'buscar', place: 'geral', label: 'Buscar na página', keys: 'Mod+F' },
+  { id: 'buscar-tudo', place: 'geral', label: 'Buscar em tudo', keys: 'Mod+K' },
   { id: 'configuracoes', place: 'geral', label: 'Abrir Configurações', keys: 'Mod+,' },
   { id: 'barra', place: 'geral', label: 'Recolher ou abrir a barra lateral', keys: 'Mod+B' },
   { id: 'navegador', place: 'geral', label: 'Ir para Navegador', keys: 'Mod+1' },
