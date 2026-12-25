@@ -1,6 +1,7 @@
 # Change 0093-mudar-tela-valor-item — Mudar pela tela o valor de um item: o aplicativo acha a API que fornece o valor, com a IA quando houver dúvida, simula a resposta com o valor novo e mostra o resultado no site
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/navegador/delta.md=3d29c4ca,c915bee0,d6cf3690,0f6466f0,0206c82f,e2b78db1,d90b5a5b -->

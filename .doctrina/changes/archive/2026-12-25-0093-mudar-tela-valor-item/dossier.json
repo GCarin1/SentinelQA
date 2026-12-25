@@ -1,0 +1,80 @@
+{
+  "change": "0093-mudar-tela-valor-item",
+  "title": "Mudar pela tela o valor de um item: o aplicativo acha a API que fornece o valor, com a IA quando houver dúvida, simula a resposta com o valor novo e mostra o resultado no site",
+  "lane": "product",
+  "why": "Mudar pela tela o valor de um item: o aplicativo acha a API que fornece o valor, com a IA quando houver dúvida, simula a resposta com o valor novo e mostra o resultado no site",
+  "requirements": [
+    {
+      "capability": "navegador",
+      "requirement": "Quando o usuário muda pela tela o valor de um item, o sistema deve achar a API que o fornece, simular a resposta com o valor novo, recarregar a página e dizer se ele apareceu."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "Quando a origem do valor não é evidente, o sistema deve perguntar à IA qual campo o fornece, com os dados sensíveis cobertos quando o mascaramento está ligado, e conferir a resposta antes de simular."
+    },
+    {
+      "capability": "navegador",
+      "requirement": "O sistema não deve simular uma API que atende a pedidos diferentes no mesmo endereço, nem enviar de novo um formulário para mostrar um valor."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "navegador",
+      "criterion": "Um valor de origem evidente muda sem IA, e uma segunda mudança se soma à primeira",
+      "proof": "test/e2e-change-value.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "A IA acha o campo que a tela mostra de outro jeito, sem receber dados pessoais",
+      "proof": "test/e2e-change-value.test.ts"
+    },
+    {
+      "capability": "navegador",
+      "criterion": "Um texto fixo, uma chamada compartilhada e uma senha são recusados com o motivo",
+      "proof": "test/e2e-change-value.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Achar o campo e trocar o valor",
+      "kind": "run",
+      "command": "npx vitest run test/change-value.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Simular, recarregar e conferir na página",
+      "kind": "run",
+      "command": "npx tsc --noEmit",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/change-value.ts",
+      "test/change-value.test.ts",
+      "src/main/value-change.ts",
+      "src/main/browsers/embedded.ts",
+      "src/main/index.ts",
+      "src/renderer/src/ValuePanel.tsx",
+      "test/e2e-change-value.test.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

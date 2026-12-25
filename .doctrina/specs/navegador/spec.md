@@ -5,7 +5,7 @@
 **Implementation:** verified — e2e em Linux; falta uso em Windows
 **Realizes:** SC1
 **Last updated:** 2026-12-22
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 ## Purpose
 
@@ -42,6 +42,8 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - Quando a página envia um evento ao Google Analytics 4, o sistema deve mostrar o nome, os parâmetros, os itens, o consentimento e o ID de medição, sem alterar o envio.
 - Quando o usuário busca um evento que não foi enviado, o sistema deve permitir relatar a falta dele como bug.
 - Quando a página não abre, o sistema deve mostrar o motivo em português no lugar do site, com a opção de tentar de novo.
+- Quando o usuário muda pela tela o valor de um item, o sistema deve achar a API que o fornece, simular a resposta com o valor novo, recarregar a página e dizer se ele apareceu.
+- Quando a origem do valor não é evidente, o sistema deve perguntar à IA qual campo o fornece, com os dados sensíveis cobertos quando o mascaramento está ligado, e conferir a resposta antes de simular.
 
 ### State-driven
 
@@ -60,6 +62,7 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 - O sistema não deve ler, mudar nem fechar uma aba que não abriu.
 - O sistema não deve contornar uma política da empresa que impede a ligação; deve explicar o motivo.
 - O sistema não deve oferecer o navegador aberto a um teste que exige começar sem login.
+- O sistema não deve simular uma API que atende a pedidos diferentes no mesmo endereço, nem enviar de novo um formulário para mostrar um valor.
 
 ## Acceptance criteria
 
@@ -90,6 +93,9 @@ Navegador embutido onde o QA abre o sistema testado no viewport desejado, inspec
 25. [verified] A aba Tags mostra os eventos enviados por sendBeacon e fetch, agrupados ou por um servidor próprio, com o consentimento — verified by `test/e2e-tags.test.ts`
 26. [verified] Um evento que falta vira relato com os eventos que saíram — verified by `test/e2e-tags.test.ts`
 27. [verified] Uma página que não abre mostra o motivo e volta ao site quando ele responde — verified by `test/e2e-audit.test.ts`
+28. [verified] Um valor de origem evidente muda sem IA, e uma segunda mudança se soma à primeira — verified by `test/e2e-change-value.test.ts`
+29. [verified] A IA acha o campo que a tela mostra de outro jeito, sem receber dados pessoais — verified by `test/e2e-change-value.test.ts`
+30. [verified] Um texto fixo, uma chamada compartilhada e uma senha são recusados com o motivo — verified by `test/e2e-change-value.test.ts`
 
 ## Maturity
 
