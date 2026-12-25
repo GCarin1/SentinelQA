@@ -45,6 +45,19 @@ interface Options {
   onState: (state: EmulatorState) => void
   packages?: EmulatorPackages
   room?: number
+  /** Quanto esperar o emulador fechar sozinho, em milissegundos. */
+  patience?: number
+}
+
+/** Encerra o emulador e o que ele abriu. No Windows, a tela do Android roda em um processo filho. */
+function endTree(pid: number | undefined): void {
+  if (!pid) return
+  if (process.platform === 'win32') return void spawn('taskkill', ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true }).once('error', () => {})
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // Fechou neste instante.
+  }
 }
 
 /** Emulador Android do SentinelQA: baixa, liga sem janela própria, desliga e remove. */
@@ -52,7 +65,7 @@ export class Emulator {
   state: EmulatorState = NO_EMULATOR
   private readonly packages: EmulatorPackages | undefined
   private work: AbortController | null = null
-  private running: { exited: Promise<void>; done: boolean } | null = null
+  private running: { exited: Promise<void>; done: boolean; pid?: number } | null = null
 
   constructor(private options: Options) {
     this.packages = options.packages ?? PACKAGES[process.platform]
@@ -202,25 +215,13 @@ export class Emulator {
     if (!(await this.accelerated())) return this.blocked('desligado'), false
     // O emulador se apresenta ao serviço do adb, que precisa já estar aberto.
     await adb.devices().catch(() => [])
-    const { folder } = this.options
-    const child = spawn(this.exe, ['-avd', NAME, '-port', EMULATOR.split('-')[1]!, '-no-window', '-no-audio', '-no-boot-anim', '-no-metrics', '-crash-report-mode', 'never', '-gpu', 'auto', ...(this.slow ? ['-accel', 'off'] : [])], {
-      env: { ...process.env, ANDROID_AVD_HOME: this.device(), ANDROID_SDK_ROOT: folder, ANDROID_HOME: folder },
-      stdio: 'ignore',
-      windowsHide: true,
-      // Ao fechar, ele ainda guarda o estado para ligar rápido depois, mesmo que o SentinelQA já tenha saído.
-      detached: true,
-    })
-    child.unref()
-    const running = { done: false, exited: Promise.resolve() }
-    running.exited = new Promise<void>((resolve) => child.once('exit', resolve).once('error', () => resolve())).then(() => {
-      running.done = true
-      if (this.running !== running) return
-      this.running = null
-      this.offAt = Date.now()
-      const early = this.state.step === 'ligando'
-      this.update({ step: 'desligado', ...(early && { problem: 'O emulador fechou antes de ligar. O antivírus ou a empresa pode bloqueá-lo.' }) })
-    })
-    this.running = running
+    try {
+      this.launch()
+    } catch (error) {
+      // Disco cheio ou pasta bloqueada: sem isto, a tela ficaria em "Ligando" para sempre.
+      this.update({ step: 'desligado' })
+      throw error
+    }
     const until = Date.now() + (this.slow ? 40 : 6) * 60_000
     // Lido por função: o estado muda enquanto se espera.
     const starting = () => this.state.step === 'ligando'
@@ -231,12 +232,34 @@ export class Emulator {
         return true
       }
       if (Date.now() > until) {
-        void this.turnOff()
+        void this.turnOff().catch(() => {})
         throw new Error('O emulador demorou demais para ligar. Feche outros programas pesados e tente de novo.')
       }
       await sleep(1500)
     }
     return false
+  }
+
+  private launch(): void {
+    const { folder } = this.options
+    const child = spawn(this.exe, ['-avd', NAME, '-port', EMULATOR.split('-')[1]!, '-no-window', '-no-audio', '-no-boot-anim', '-no-metrics', '-crash-report-mode', 'never', '-gpu', 'auto', ...(this.slow ? ['-accel', 'off'] : [])], {
+      env: { ...process.env, ANDROID_AVD_HOME: this.device(), ANDROID_SDK_ROOT: folder, ANDROID_HOME: folder },
+      stdio: 'ignore',
+      windowsHide: true,
+      // Ao fechar, ele ainda guarda o estado para ligar rápido depois, mesmo que o SentinelQA já tenha saído.
+      detached: true,
+    })
+    child.unref()
+    const running = { done: false, exited: Promise.resolve(), pid: child.pid }
+    running.exited = new Promise<void>((resolve) => child.once('exit', resolve).once('error', () => resolve())).then(() => {
+      running.done = true
+      if (this.running !== running) return
+      this.running = null
+      this.offAt = Date.now()
+      const early = this.state.step === 'ligando'
+      this.update({ step: 'desligado', ...(early && { problem: 'O emulador fechou antes de ligar. O antivírus ou a empresa pode bloqueá-lo.' }) })
+    })
+    this.running = running
   }
 
   private offAt = 0
@@ -260,9 +283,21 @@ export class Emulator {
     this.update({ step: 'desligando' })
     await before
     await adb.run(['-s', EMULATOR, 'emu', 'kill'], 10_000).catch(() => '')
-    const until = Date.now() + 60_000
-    if (running) await Promise.race([running.exited, sleep(60_000, undefined, { ref: false })])
-    else while (Date.now() < until && (await adb.devices().catch(() => [])).some(({ serial }) => serial === EMULATOR)) await sleep(500)
+    const patience = this.options.patience ?? 60_000
+    const until = Date.now() + patience
+    if (running) {
+      const left = (ms: number) => Promise.race([running.exited, sleep(ms, undefined, { ref: false })])
+      await left(patience)
+      if (!running.done) {
+        endTree(running.pid)
+        await left(10_000)
+      }
+      if (!running.done) {
+        // Dizer "desligado" com ele aberto levaria a ligar um segundo no mesmo lugar.
+        this.update({ step: 'ligado' })
+        throw new Error('O emulador não fechou. Encerre o processo do emulador no gerenciador de tarefas e tente de novo.')
+      }
+    } else while (Date.now() < until && (await adb.devices().catch(() => [])).some(({ serial }) => serial === EMULATOR)) await sleep(500)
     this.offAt = Date.now()
     if (this.state.step === 'desligando') this.update({ step: 'desligado' })
   }

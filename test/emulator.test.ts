@@ -171,3 +171,31 @@ it('um emulador de outra vez que foi fechado por fora volta a ser oferecido', as
   emulator.gone()
   expect(emulator.state.step).toBe('desligado')
 })
+
+/** Um emulador que só fecha à força, com um adb que o vê ligado. */
+async function stubborn(options: object = {}) {
+  const stays = strToU8(`#!/usr/bin/env node\nif (process.argv.includes('-accel-check')) process.exit(0)\nsetInterval(() => {}, 1000)`)
+  const made = create(zipSync({ 'emulator/emulator': stays }))
+  await made.emulator.install()
+  const adb = { devices: async () => [], run: (args: string[]) => (args.includes('kill') ? Promise.reject(new Error('recusado')) : Promise.resolve('1\n')) }
+  Object.assign(made.emulator, { options: { ...(made.emulator as any).options, adb: () => adb, ...options } })
+  return made
+}
+
+it('o que não atende ao pedido de desligar é encerrado, e pode ser ligado de novo', async () => {
+  const { emulator } = await stubborn({ patience: 100 })
+  await emulator.turnOn()
+  const { pid } = (emulator as any).running as { pid: number }
+  await emulator.turnOff()
+  expect(emulator.state.step).toBe('desligado')
+  expect(() => process.kill(pid, 0)).toThrow()
+  await expect(emulator.turnOn()).resolves.toBe(true)
+  await emulator.turnOff()
+})
+
+it('com a pasta bloqueada, diz o motivo e volta a oferecer, em vez de ficar ligando', async () => {
+  const { emulator, folder } = await stubborn()
+  writeFileSync(join(folder, 'avd'), 'um arquivo no lugar da pasta')
+  await expect(emulator.turnOn()).rejects.toThrow()
+  expect(emulator.state.step).toBe('desligado')
+})
