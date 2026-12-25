@@ -28,10 +28,12 @@ Marcar vários bugs em uma lista enquanto navega, salvar como vários bugs ou um
 ## What
 
 - Uma lista de inconsistências no Navegador: a pessoa liga Marcar vários, clica nos elementos, e cada clique vira um item com captura e dados técnicos. No fim ela cria um bug por item ou um bug só com todos. Na página Bugs, a seleção de vários ganha Juntar em um, com a escolha do principal, e o detalhe ganha Separar para desfazer. O bug passa a ter itens adicionais, e um bug de versão anterior continua igual.
+- Aviso de bug parecido: ao salvar um relato, o sistema mostra até três bugs ainda abertos que falam da mesma chamada, do mesmo elemento ou com título muito próximo, e a pessoa escolhe salvar assim mesmo, abrir o existente ou juntar nele. A comparação é feita no computador, sem IA.
+- Fechar um relato com texto escrito pergunta antes de descartar, no Navegador, no Aplicativo e na página Testes.
 
 ## Scope boundaries
 
-- Não muda como o agente e a IDE relatam bugs, não junta itens já criados no Jira ou no Businessmap (os endereços deles ficam no bug principal) e não detecta duplicados sozinho.
+- Não muda como o agente e a IDE relatam bugs, não junta itens já criados no Jira ou no Businessmap (os endereços deles ficam no bug principal) e só avisa sobre um bug parecido: não junta nem deixa de salvar sozinho.
 
 ## Verification
 

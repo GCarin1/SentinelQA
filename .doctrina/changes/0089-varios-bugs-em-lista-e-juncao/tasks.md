@@ -19,3 +19,6 @@ archives the change and updates the index, so those are not boxes here.
 - [ ] Marcar vários no Navegador, painel da lista, Adicionar à lista no relato, Juntar em um na página Bugs e Separar no detalhe
   Files: src/main/browsers/embedded.ts, src/renderer/src/BrowserPage.tsx, src/renderer/src/BugCollection.tsx, src/renderer/src/ReportPanel.tsx, src/renderer/src/BugsPage.tsx, src/renderer/src/BugDetail.tsx, test/e2e-bug-collection.test.ts, README.md
   Verify: xvfb-run -a npx vitest run test/e2e-bug-collection.test.ts
+- [ ] Aviso de bug parecido ao salvar, com a comparação feita no computador, e a pergunta antes de descartar um relato escrito
+  Files: src/shared/bug-similar.ts, src/renderer/src/ReportPanel.tsx, src/renderer/src/BugForm.tsx, test/bug-similar.test.ts, test/e2e-bug-collection.test.ts
+  Verify: npx vitest run test/bug-similar.test.ts

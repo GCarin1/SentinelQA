@@ -59,5 +59,10 @@ append-criterion [verified] a mesma lista vira um bug só com três itens, e a l
 append-criterion [verified] juntar e depois separar devolve o texto, as capturas e os dados técnicos de cada bug — verified by `test/bug-merge.test.ts`
 append-criterion [verified] uma falha ao gravar no meio da junção não perde bug nem captura — verified by `test/bug-merge.test.ts`
 append-criterion [verified] o mascaramento e a cobertura de imagem valem para todos os itens na exportação, no pedido à IA e no perfil — verified by `test/bug-merge.test.ts`
+append-requirement event: Quando o usuário salva um relato parecido com um bug ainda aberto, o sistema deve mostrar o existente e permitir salvar assim mesmo, abri-lo ou juntar o relato nele.
+append-requirement event: Quando o usuário fecha um relato em que escreveu algo, o sistema deve perguntar antes de descartá-lo.
+append-requirement unwanted: O sistema não deve enviar os bugs a uma IA para procurar parecidos nem impedir que o usuário salve.
+append-criterion [verified] a mesma chamada com falha e o mesmo elemento avisam do bug aberto, e um bug validado ou de outro assunto não avisa — verified by `test/bug-similar.test.ts`
+append-criterion [verified] fechar um relato escrito pergunta, e um relato sem mudança fecha direto — verified by `test/e2e-bug-collection.test.ts`
 bump-version minor
 ```
