@@ -1,0 +1,31 @@
+{
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Ler o contrato e montar os casos",
+      "kind": "run",
+      "command": "npx vitest run test/contract.test.ts test/openapi.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1942,
+      "fingerprint": "809014944a2d0712adb2c9cf97df867b2508962bb8f92e8e45f32054838e76aa",
+      "at": "2026-12-25T21:33:50.217Z",
+      "runs": 1
+    },
+    "2": {
+      "task": 2,
+      "text": "Escolher os casos na tela e criar os testes ligados à cobertura",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 4718,
+      "fingerprint": "809014944a2d0712adb2c9cf97df867b2508962bb8f92e8e45f32054838e76aa",
+      "at": "2026-12-25T21:33:52.913Z",
+      "runs": 1
+    }
+  }
+}

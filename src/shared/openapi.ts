@@ -1,18 +1,18 @@
 import { parse } from 'yaml'
 
-type Node = Record<string, unknown>
+export type Node = Record<string, unknown>
 
-const VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
+export const VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options']
 const TYPES: Record<string, string> = { string: 'texto', integer: 'inteiro', number: 'número', boolean: 'booleano', array: 'lista', object: 'objeto', null: 'nulo' }
 /** Além disso o resumo deixa de ajudar, e esquemas recursivos não teriam fim. */
 const MAX_DEPTH = 4
 
-const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && !Array.isArray(value)
-const node = (value: unknown): Node => (isNode(value) ? value : {})
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
-const line = (value: unknown, limit = 500): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '')
+export const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const node = (value: unknown): Node => (isNode(value) ? value : {})
+export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+export const line = (value: unknown, limit = 500): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '')
 
-function read(text: string): Node | null {
+export function readOpenApi(text: string): Node | null {
   if (!/["']?(openapi|swagger)["']?\s*:/.test(text)) return null
   try {
     const root = text.trimStart().startsWith('{') ? JSON.parse(text) : parse(text)
@@ -22,11 +22,8 @@ function read(text: string): Node | null {
   }
 }
 
-/** Resume um contrato OpenAPI 3 ou Swagger 2, uma operação por parágrafo. Devolve null para qualquer outro texto. */
-export function summarizeOpenApi(text: string): { title: string; content: string } | null {
-  const root = read(text)
-  if (!root) return null
-
+/** Segue as referências de um contrato. */
+export function readerOf(root: Node) {
   const resolve = (value: unknown, hops = 0): Node => {
     const item = node(value)
     const ref = item['$ref']
@@ -52,6 +49,16 @@ export function summarizeOpenApi(text: string): { title: string; content: string
       {},
     )
   }
+
+  return { resolve, schemaOf }
+}
+
+/** Resume um contrato OpenAPI 3 ou Swagger 2, uma operação por parágrafo. Devolve null para qualquer outro texto. */
+export function summarizeOpenApi(text: string): { title: string; content: string } | null {
+  const root = readOpenApi(text)
+  if (!root) return null
+
+  const { resolve, schemaOf } = readerOf(root)
 
   /** Esquemas que um valor cita. */
   const refsOf = (value: unknown): string[] => {
@@ -140,14 +147,12 @@ export function summarizeOpenApi(text: string): { title: string; content: string
 
   const info = node(root['info'])
   const title = line(info['title'], 120) || 'API'
-  const servers = root['swagger']
-    ? [root['host'] ? `${String(list(root['schemes'])[0] ?? 'https')}://${String(root['host'])}${line(root['basePath'])}` : line(root['basePath'])]
-    : list(root['servers']).map((server) => line(node(server)['url']))
-  const schemes = { ...node(root['securityDefinitions']), ...node(node(root['components'])['securitySchemes']) }
+  const servers = serversOf(root)
+  const schemes = schemesOf(root)
   const header = [
     `API ${title}${info['version'] === undefined ? '' : `, versão ${String(info['version'])}`}`,
     line(info['description'], 1000),
-    servers.filter(Boolean).length ? `Servidores: ${servers.filter(Boolean).join(', ')}` : '',
+    servers.length ? `Servidores: ${servers.join(', ')}` : '',
     ...Object.entries(schemes).map(([name, value]) => {
       const scheme = resolve(value)
       const detail = [scheme['type'], scheme['scheme'], scheme['in'] && `${String(scheme['in'])} ${String(scheme['name'])}`].filter(Boolean)
@@ -156,6 +161,15 @@ export function summarizeOpenApi(text: string): { title: string; content: string
   ]
   return { title: `API ${title}`, content: [header.filter(Boolean).join('\n'), ...operations].join('\n\n') }
 }
+
+/** Endereços da API, na ordem do contrato. */
+export const serversOf = (root: Node): string[] =>
+  (root['swagger']
+    ? [root['host'] ? `${String(list(root['schemes'])[0] ?? 'https')}://${String(root['host'])}${line(root['basePath'])}` : line(root['basePath'])]
+    : list(root['servers']).map((server) => line(node(server)['url']))
+  ).filter(Boolean)
+
+export const schemesOf = (root: Node): Node => ({ ...node(root['securityDefinitions']), ...node(node(root['components'])['securitySchemes']) })
 
 function decode(key: string): string {
   try {

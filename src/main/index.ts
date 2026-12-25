@@ -52,6 +52,7 @@ import { IdeDesk } from './ide/desk'
 import { createIdeSession } from './ide/tools'
 import { docxToText } from './docx'
 import { pdfToText } from './pdf'
+import { contractOf, contractTests, type Contract } from '../shared/contract'
 import { summarizeOpenApi } from '../shared/openapi'
 import { MAX_BODY, normalizeUrl } from './browsers/port'
 import { checkData, checkEnvironments } from '../shared/environments'
@@ -575,6 +576,8 @@ async function createWindow(): Promise<void> {
   const tagStep = (event: string, params: FieldCheck[]): LeafStep => checkLeaf({ action: 'ver-evento', event, params }, 0)
   /** O último texto mostrado, que é o que vai para o arquivo. */
   let diagnostic = ''
+  /** Último contrato escolhido, até a pessoa criar os testes dele. */
+  let contract: { found: Contract; summary: { title: string; content: string } } | null = null
   const api: Api = {
     androidWatch: async (on) => android.watch(on === true),
     androidDownload: () => android.download(),
@@ -882,6 +885,37 @@ async function createWindow(): Promise<void> {
       return draft
     },
     saveTest: async (form) => automation.saveTest(form, browser.viewport),
+    async readContract() {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Escolha o contrato da API',
+        filters: [{ name: 'OpenAPI ou Swagger', extensions: ['json', 'yaml', 'yml'] }],
+        properties: ['openFile'],
+      })
+      const [file] = filePaths
+      if (canceled || !file) return null
+      if (statSync(file).size > 20 * 1024 * 1024) throw new Error(`${basename(file)} passa de 20 MB.`)
+      const text = readText(readFileSync(file))
+      const found = contractOf(text)
+      if (!found) throw new Error(`${basename(file)} não é um contrato OpenAPI ou Swagger.`)
+      if (!found.operations.length) throw new Error(`${basename(file)} não tem nenhuma operação.`)
+      contract = { found, summary: summarizeOpenApi(text)! }
+      return found
+    },
+    async createContractTests(choice) {
+      if (!contract) throw new Error('Escolha o contrato de novo.')
+      const { found, summary } = contract
+      const made = contractTests(found, choice)
+      const folder = `API/${found.title.replace(/[\\/]+/g, ' ')}`
+      const before = new Set(store.tests().map(({ folder: at = '', feature, name }) => JSON.stringify([at, feature, name])))
+      const fresh = made.filter(({ feature, name }) => !before.has(JSON.stringify([folder, feature, name])))
+      store.transaction(() => {
+        // A Cobertura mostra as operações do contrato, e os testes se ligam a elas.
+        if (!store.knowledge().some(({ title }) => title === summary.title)) store.saveKnowledge({ id: null, ...summary })
+        const tags = [...store.settings().testStyle.tags, 'api']
+        for (const { feature, name, rule, steps } of fresh) automation.saveTest({ id: null, feature, name, folder, tags, covers: [{ doc: summary.title, rule }], steps, examples: null }, browser.viewport)
+      })
+      return { created: fresh.length, repeated: made.length - fresh.length, folder }
+    },
     async saveBug(draftId, text) {
       const draft = draftById(draftId)
       const { start, sections } = modelOf(draft.evidence)

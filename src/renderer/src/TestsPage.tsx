@@ -4,6 +4,7 @@ import {
   CircleDot,
   Download,
   FileCode,
+  FileJson,
   FileText,
   Folder,
   FolderInput,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { isAppTest, type Method } from '../../shared/methods'
+import type { Contract } from '../../shared/contract'
 import type { VersionsView } from '../../shared/versions'
 import type { PickedElement, SiteScreen } from '../../shared/screens'
 import type { TestCase } from '../../shared/steps'
@@ -53,6 +55,7 @@ import { confirmAction } from './ui/Dialog'
 import { Badge, StatusIcon, type Tone } from './ui/Badge'
 import { Chips } from './ui/Chips'
 import { useListKeys, useSelection } from './ui/list'
+import { ContractDialog } from './ContractDialog'
 import { ExportDialog } from './ExportDialog'
 import { Menu, MenuItem } from './ui/Menu'
 import { RunOptions } from './RunOptions'
@@ -174,6 +177,7 @@ export function TestsPage({
   const [only, setOnly] = useState<{ ids: number[]; label: string } | null>(null)
   /** Testes que a pessoa está exportando. */
   const [exporting, setExporting] = useState<number[] | null>(null)
+  const [contract, setContract] = useState<Contract | null>(null)
   /** O que a barra de seleção está pedindo. */
   const [asking, setAsking] = useState<'pasta' | 'etiqueta' | null>(null)
   const [newTags, setNewTags] = useState('')
@@ -426,6 +430,19 @@ export function TestsPage({
       />
     )
   }
+  const readContract = () => void sentinel.readContract().then(setContract, fail)
+  const contractDialog = contract && (
+    <ContractDialog
+      contract={contract}
+      close={() => setContract(null)}
+      done={({ created, repeated, folder }) => {
+        setContract(null)
+        void load()
+        const kept = repeated ? ` ${repeated === 1 ? 'Um já existia e ficou' : `${repeated} já existiam e ficaram`} como ${repeated === 1 ? 'estava' : 'estavam'}.` : ''
+        notify({ kind: 'ok', text: `${created === 0 ? 'Nenhum teste novo' : created === 1 ? 'Um teste criado' : `${created} testes criados`} na pasta ${folder}.${kept}` })
+      }}
+    />
+  )
   if (tests.length === 0) {
     return (
       <div className="register">
@@ -446,7 +463,9 @@ export function TestsPage({
           </button>
           <button onClick={build}>Montar passos</button>
           <button onClick={goToBrowser}>Gravar no navegador</button>
+          <button onClick={readContract}>Do contrato de uma API</button>
         </EmptyState>
+        {contractDialog}
       </div>
     )
   }
@@ -485,6 +504,7 @@ export function TestsPage({
   const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
   return (
     <div className="register">
+      {contractDialog}
       {exporting && <ExportDialog ids={exporting} notify={notify} close={() => setExporting(null)} />}
       <header className="register-head">
         <div className="row">
@@ -500,6 +520,9 @@ export function TestsPage({
             </MenuItem>
             <MenuItem icon={<Bot size={14} aria-hidden />} onClick={goToAgent}>
               Pedir ao agente
+            </MenuItem>
+            <MenuItem icon={<FileJson size={14} aria-hidden />} onClick={readContract}>
+              Do contrato de uma API
             </MenuItem>
           </Menu>
           <button

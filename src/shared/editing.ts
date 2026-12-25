@@ -32,6 +32,12 @@ export function checkSteps(steps: Step[], methods: Method[] = []): Step[] {
     if (wrong >= 0) throw new Error(`Passo ${wrong + 1}: não funciona em um teste de aplicativo.`)
     return called
   }
+  // Um teste só de API não precisa de uma página.
+  if (all.length && all.every(({ action }) => action === 'requisicao')) {
+    const relative = called.findIndex((step) => expandSteps([step], methods).steps.some((leaf) => leaf.action === 'requisicao' && !/^https?:\/\//i.test(leaf.url)))
+    if (relative >= 0) throw new Error(`Passo ${relative + 1}: sem abrir uma página antes, informe o endereço completo da requisição, com http ou https.`)
+    return called
+  }
   if (all[first]?.action !== 'abrir') throw new Error('O primeiro passo precisa abrir um endereço.')
   if (all.length - first < 2) throw new Error('O teste precisa de ao menos um passo depois de abrir o endereço.')
   return called

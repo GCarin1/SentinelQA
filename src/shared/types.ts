@@ -29,6 +29,7 @@ import type { DamagedFile, EditedFile, ItemKind } from './project'
 import type { PastRun } from './history'
 import type { IdeClientId, IdeClientStatus, IdeState } from './ide'
 import type { IdeModel } from './ide-model'
+import type { Contract, ContractChoice } from './contract'
 import type { KnowledgeDoc } from './knowledge'
 import type { Lesson, LessonText } from './lessons'
 import type { Method } from './methods'
@@ -665,6 +666,10 @@ export interface Api {
   reportMeasures(): Promise<Draft>
   /** Salva um teste montado passo a passo, novo ou já existente. */
   saveTest(form: TestForm): Promise<TestCase>
+  /** Escolhe um arquivo OpenAPI ou Swagger e devolve os casos de cada operação, ou null se a pessoa desistiu. */
+  readContract(): Promise<Contract | null>
+  /** Cria um teste por caso do último contrato lido. Os que já existem ficam como estão. */
+  createContractTests(choice: ContractChoice): Promise<{ created: number; repeated: number; folder: string }>
   saveBug(draftId: string, text: BugText): Promise<Bug>
   listBugs(): Promise<Bug[]>
   seeBugs(ids: number[]): Promise<void>

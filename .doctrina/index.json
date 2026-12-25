@@ -431,6 +431,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product"
+      },
+      {
+        "id": "0097-testes-api-partir-contrato",
+        "title": "Criar testes de API a partir do contrato OpenAPI",
+        "path": ".doctrina/changes/0097-testes-api-partir-contrato",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product (confident; signals: criar, opens with \"criar\")"
       }
     ],
     "changes_archive": [

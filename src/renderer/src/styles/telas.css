@@ -1519,3 +1519,16 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .export-result ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .export-result li { display: grid; gap: 2px; }
 .export-result li span { color: var(--muted); }
+.contract { display: grid; gap: 12px; }
+.contract > .scroll { display: grid; gap: 14px; max-height: 58vh; padding-right: 6px; }
+.contract-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.contract fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.contract legend { padding: 0 0 8px; color: var(--muted); }
+.contract .hint { margin: 0; }
+.contract-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.modal .contract label.check { display: flex; gap: 9px; }
+.contract ul { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; }
+.contract li label.check { align-items: flex-start; padding: 6px 8px; border-radius: 6px; }
+.contract li label.check:hover { background: var(--raised); }
+.contract li span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.contract small { color: var(--muted); font-size: 12px; }

@@ -158,6 +158,8 @@ export function fillShop(store: Store): void {
     { action: 'enviar-arquivo', target: at('#anexar'), name: 'lista.csv', size: 0, content: 'nome;valor\nAna;"1"' },
     { action: 'ver-texto', value: 'Recebido lista.csv 18' },
   ])
+  // Sem página aberta, só a API responde.
+  add('Confere só a API', [{ action: 'requisicao', method: 'POST', url: `${SITE}/api/pedidos`, body: '{"nome":"Lápis"}', status: 403, fields: [{ path: 'itens[0].nome', value: 'Lápis' }] }])
   add('Usa o item do pedido criado', [
     open,
     { action: 'preencher', target: at('rotulo=Usuário'), value: 'Ana' },
