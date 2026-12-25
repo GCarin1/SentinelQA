@@ -1,10 +1,11 @@
-# Change 0099-explicar-falha-teste — Explicar a falha de um teste
+# Change 0101-busca-geral-atalho-teste — Busca geral com atalho: teste, bug, tela, roteiro, página e configuração
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
-- **Lane:** product
-- **Affects specs:** testes
+- **Lane:** runtime (signals: configuracao) — opened anyway (--force)
+- **Affects specs:** perfil
 
 <!--
 Optional, and usually absent. The closing docs gate reads COMMAND and FLAG
@@ -23,15 +24,15 @@ reason is the declaration.
 
 ## Why
 
-Explicar a falha de um teste
+Busca geral com atalho: teste, bug, tela, roteiro, página e configuração
 
 ## What
 
-- A IA lê o que a execução guardou e sugere se a falha é defeito do sistema, teste desatualizado ou problema do ambiente, com o motivo e os sinais. A pessoa confirma ou escolhe outra causa, que aparece no relatório.
+- Ctrl+K, ou Buscar na barra lateral, abre uma busca única: testes, testes manuais, bugs, telas, páginas e configurações, por nome ou número. As setas escolhem e Enter abre o item no lugar dele.
 
 ## Scope boundaries
 
-- O teste não roda de novo e a IA não vê a captura. A escolha vale até a próxima execução. A sugestão não relata bug nem muda o teste.
+- Não procura dentro dos passos dos testes nem no texto do relato, e não usa IA. Com o teclado dentro do site, Ctrl+K continua sendo do site: a barra lateral abre a busca.
 
 ## Verification
 
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/perfil/delta.md=ceb82b1d,73600303,d90b5a5b -->

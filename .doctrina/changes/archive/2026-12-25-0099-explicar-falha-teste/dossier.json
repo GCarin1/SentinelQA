@@ -1,0 +1,75 @@
+{
+  "change": "0099-explicar-falha-teste",
+  "title": "Explicar a falha de um teste",
+  "lane": "product",
+  "why": "Explicar a falha de um teste",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa pede a explicação de uma falha, o sistema deve mostrar a causa sugerida pela IA, a certeza, o motivo e os sinais, sem executar o teste de novo."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa escolhe a causa de uma falha, o sistema deve guardar a escolha com o resultado, até a próxima execução, e mostrar no relatório."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Se o teste rodou de novo enquanto a IA respondia, então o sistema deve descartar a resposta e avisar."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "O pedido leva os fatos sem dados sensíveis, e uma resposta fora do formato é recusada",
+      "proof": "test/failure.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "A IA sugere, a pessoa decide, e a senha do teste não entra no resultado nem no pedido",
+      "proof": "test/e2e-failure-cause.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Guardar as chamadas, os erros e o texto da página na falha, e pedir a causa à IA",
+      "kind": "run",
+      "command": "npx vitest run test/failure.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Mostrar a sugestão e a decisão da pessoa no teste e no relatório",
+      "kind": "run",
+      "command": "npm run typecheck",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/failure.ts",
+      "src/main/agents/failure.ts",
+      "src/main/automation.ts",
+      "src/main/store.ts",
+      "src/renderer/src/FailureCause.tsx",
+      "src/renderer/src/TestDetail.tsx",
+      "src/shared/report.ts"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

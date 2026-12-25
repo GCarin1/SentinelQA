@@ -153,7 +153,7 @@
         "id": "perfil",
         "path": ".doctrina/specs/perfil/spec.md",
         "status": "active",
-        "version": "0.10.0",
+        "version": "0.11.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -215,7 +215,7 @@
         "id": "testes",
         "path": ".doctrina/specs/testes/spec.md",
         "status": "active",
-        "version": "0.38.0",
+        "version": "0.39.0",
         "last_updated": "2026-12-22",
         "implementation": "verified — e2e em Linux; falta uso em Windows",
         "realizes": [
@@ -223,6 +223,23 @@
         ],
         "depends_on": [
           "navegador"
+        ]
+      },
+      {
+        "id": "testes-manuais",
+        "path": ".doctrina/specs/testes-manuais/spec.md",
+        "status": "active",
+        "version": "0.1.0",
+        "last_updated": "2026-12-25",
+        "implementation": "verified — e2e em Linux; falta uso em Windows",
+        "realizes": [
+          "SC4"
+        ],
+        "depends_on": [
+          "navegador",
+          "captura-de-bugs",
+          "exportacao",
+          "perfil"
         ]
       },
       {
@@ -423,30 +440,6 @@
         "status": "proposed",
         "opened": "2026-12-24",
         "lane": "product"
-      },
-      {
-        "id": "0099-explicar-falha-teste",
-        "title": "Explicar a falha de um teste",
-        "path": ".doctrina/changes/0099-explicar-falha-teste",
-        "status": "proposed",
-        "opened": "2026-12-25",
-        "lane": "product"
-      },
-      {
-        "id": "0100-testes-manuais-roteiro-sessao",
-        "title": "Testes manuais com roteiro e sessão exploratória",
-        "path": ".doctrina/changes/0100-testes-manuais-roteiro-sessao",
-        "status": "proposed",
-        "opened": "2026-12-25",
-        "lane": "product"
-      },
-      {
-        "id": "0101-busca-geral-atalho-teste",
-        "title": "Busca geral com atalho: teste, bug, tela, roteiro, página e configuração",
-        "path": ".doctrina/changes/0101-busca-geral-atalho-teste",
-        "status": "proposed",
-        "opened": "2026-12-25",
-        "lane": "runtime (signals: configuracao) — opened anyway (--force)"
       }
     ],
     "changes_archive": [
@@ -1989,6 +1982,48 @@
           }
         ],
         "lane": "product"
+      },
+      {
+        "id": "0099-explicar-falha-teste",
+        "title": "Explicar a falha de um teste",
+        "path": ".doctrina/changes/archive/2026-12-25-0099-explicar-falha-teste",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "testes",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0100-testes-manuais-roteiro-sessao",
+        "title": "Testes manuais com roteiro e sessão exploratória",
+        "path": ".doctrina/changes/archive/2026-12-25-0100-testes-manuais-roteiro-sessao",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "testes-manuais",
+            "operation": "ADDED"
+          }
+        ],
+        "lane": "product"
+      },
+      {
+        "id": "0101-busca-geral-atalho-teste",
+        "title": "Busca geral com atalho: teste, bug, tela, roteiro, página e configuração",
+        "path": ".doctrina/changes/archive/2026-12-25-0101-busca-geral-atalho-teste",
+        "status": "applied",
+        "applied": "2026-12-25",
+        "specs_affected": [
+          {
+            "capability": "perfil",
+            "operation": "MODIFIED"
+          }
+        ],
+        "lane": "runtime (signals: configuracao) — opened anyway (--force)"
       }
     ],
     "skills": [],

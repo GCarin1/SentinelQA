@@ -6,7 +6,7 @@
 **Realizes:** SC5
 **Depends on:** testes
 **Last updated:** 2026-12-22
-**Version:** 0.10.0
+**Version:** 0.11.0
 
 ## Purpose
 
@@ -42,6 +42,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 - Quando o usuário escolhe uma tecla que já está em uso, o sistema deve dizer por quem e pedir confirmação antes de trocar.
 - Quando um perfil importado traz mais campos para mascarar do que cabem na lista, o sistema deve informar quantos ficaram de fora.
 - Quando o usuário busca nas Configurações algo que se escolhe em outra página, o sistema deve dizer onde fica e levar até lá.
+- Quando a pessoa usa o atalho da busca geral ou Buscar na barra lateral, o sistema deve procurar em testes, testes manuais, bugs, telas, páginas e configurações, por nome ou número, e abrir o item escolhido.
 
 ### State-driven
 
@@ -88,6 +89,7 @@ Guarda o trabalho localmente e permite levá-lo para outra máquina, para que o 
 25. [verified] Um teste com a senha composta por uma coluna de exemplos volta na importação — verified by `test/regression.test.ts`
 26. [verified] A importação mantém a ordem dos testes e não repete um fluxo igual — verified by `test/regression.test.ts`
 27. [verified] a busca acha o que fica em outra página — verified by `test/e2e-settings.test.ts`
+28. [verified] A busca acha sem acento e em qualquer ordem, põe o número exato em primeiro e abre cada tipo de item pelo teclado — verified by `test/e2e-search.test.ts`
 
 ## Maturity
 
