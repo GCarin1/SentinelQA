@@ -6,7 +6,7 @@
 **Realizes:** SC3
 **Depends on:** navegador
 **Last updated:** 2026-12-22
-**Version:** 0.33.0
+**Version:** 0.35.0
 
 ## Purpose
 
@@ -96,7 +96,7 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando um teste falha e a repetição está ligada, o sistema deve executá-lo de novo até o limite escolhido, guardar uma execução só e manter a primeira falha.
 - Quando um teste passa só na repetição, o sistema deve contá-lo como aprovado e indicar que ele é instável.
 - Quando o usuário troca o idioma com um projeto aberto, o sistema deve pedir confirmação antes de regravar os arquivos.
-- Quando o usuário arrasta com o mouse, dá um duplo clique ou aciona um item que só aparece com o mouse em cima durante a gravação, o sistema deve avisar que a ação não é gravada.
+- Quando o usuário dá um duplo clique, arrasta um elemento até outro ou aciona um item que a página só mostra com o mouse em cima durante a gravação, o sistema deve gravar os passos que repetem a ação.
 - Quando chega o horário agendado e há outros testes em execução, o sistema deve esperar que terminem e então executar uma vez.
 - Quando o usuário sai de uma mudança de nome não salva, o sistema deve perguntar antes de descartá-la.
 - Quando um teste é exportado como código, o sistema deve conferir textos, valores e opções de lista do mesmo jeito que o aplicativo confere.
@@ -105,6 +105,9 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - Quando o usuário sai da página com o relato de uma falha aberto, o sistema deve mantê-lo com o que foi escrito até ele ser salvo ou descartado.
 - Quando o usuário troca de suíte, fecha um elemento de tela ou deixa etiquetas editadas sem salvar, o sistema deve perguntar antes de perder as mudanças.
 - Quando uma pasta só tem subpastas, o sistema deve mostrá-la na lista e permitir executá-la inteira.
+- Quando um arrasto não termina em outro elemento durante a gravação, o sistema deve avisar que ele não foi gravado.
+- Quando um passo envia um arquivo, o sistema deve gerar o arquivo com o nome e o tamanho pedidos e entregá-lo ao campo de arquivo ligado ao elemento.
+- Quando a pessoa escolhe um arquivo durante a gravação, o sistema deve gravar o envio com o nome e o tamanho dele e avisar que o conteúdo não foi copiado.
 
 ### State-driven
 
@@ -141,6 +144,8 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 - O sistema não deve criar arquivos em um projeto que não usa essas opções.
 - O sistema não deve salvar nem executar uma linha de exemplo que deixa uma conferência sem texto.
 - O sistema não deve excluir só uma parte dos testes selecionados quando um deles não pode ser excluído.
+- O sistema não deve salvar um passo que arrasta sem o passo seguinte dizer onde soltar.
+- O sistema não deve guardar no teste o conteúdo do arquivo que a pessoa escolheu.
 
 ### Optional
 
@@ -248,6 +253,10 @@ Repositório de testes escritos em Gherkin. Cada passo guarda a ação estrutura
 98. [verified] o código exportado e o aplicativo dão o mesmo resultado nas mesmas páginas — verified by `test/exported-code.test.ts`
 99. [verified] O relato de uma falha, os nomes, as suítes e os elementos editados não se perdem sem aviso — verified by `test/e2e-unsaved.test.ts`
 100. [verified] Uma pasta que só tem subpastas aparece e é executada inteira — verified by `test/e2e-unsaved.test.ts`
+101. [verified] Duplo clique, item que só aparece com o mouse, arrasto por código e arrasto nativo são gravados e se repetem no embutido e no Chrome — verified by `test/e2e-record-gaps.test.ts`
+102. [verified] O projeto exportado repete os passos do mouse — verified by `test/e2e-project-run.test.ts`
+103. [verified] O arquivo gerado tem o nome, o tipo e o tamanho pedidos, e um nome com caminho é recusado — verified by `test/test-file.test.ts`
+104. [verified] O envio é gravado e se repete no embutido e no Chrome, com o campo escondido — verified by `test/e2e-record-gaps.test.ts`
 
 ## Maturity
 

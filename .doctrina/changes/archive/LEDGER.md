@@ -94,3 +94,5 @@ One line per archived change, newest last. Appended by
 - 2026-12-24 — 0090-exportar-automacao-em-outras-linguagens — Exportar automação em outras linguagens (specs: exportacao MODIFIED)
 - 2026-12-24 — 0092-corrigir-defeitos-rodada-exploratoria — Corrigir os defeitos da rodada exploratória do beta 14: texto perdido em formulários, pastas que só têm subpastas e medidas de tela recusadas (specs: testes MODIFIED)
 - 2026-12-25 — 0093-mudar-tela-valor-item — Mudar pela tela o valor de um item: o aplicativo acha a API que fornece o valor, com a IA quando houver dúvida, simula a resposta com o valor novo e mostra o resultado no site (specs: navegador MODIFIED)
+- 2026-12-25 — 0095-duplo-clique-passar-mouse — Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado (specs: testes MODIFIED)
+- 2026-12-25 — 0096-enviar-arquivo-gerado-passo — Enviar um arquivo gerado em um passo de teste, gravado ao navegar (specs: testes MODIFIED)

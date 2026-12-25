@@ -1,6 +1,7 @@
-# Change 0096-enviar-arquivo-gerado-passo — Enviar um arquivo gerado em um passo de teste, gravado ao navegar
+# Change 0095-duplo-clique-passar-mouse — Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado
 
-- **Status:** proposed
+- **Status:** applied
+- **Applied:** 2026-12-25
 - **Date:** 2026-12-25
 - **Owner:**
 - **Lane:** product
@@ -23,15 +24,15 @@ reason is the declaration.
 
 ## Why
 
-Enviar um arquivo gerado em um passo de teste, gravado ao navegar
+Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado
 
 ## What
 
-- Um passo envia um arquivo em um campo de arquivo, mesmo escondido atrás de um botão ou rótulo. O arquivo é gerado na hora com o nome, o tamanho e, nos tipos de texto, o conteúdo pedidos. A gravação reconhece a escolha de arquivo.
+- Quatro passos novos: duplo clique, passar o mouse, arrastar e soltar. A gravação os reconhece, a execução e o agente os repetem, e o código exportado os leva às seis ferramentas.
 
 ## Scope boundaries
 
-- O teste não guarda o arquivo da pessoa: conteúdo com dados reais não vai para o teste nem para o projeto. PDF, PNG, JPG e GIF abrem de verdade; outros tipos levam texto. Arrastar um arquivo do computador até a página e mais de um arquivo por vez ficam de fora.
+- O arrasto que termina no próprio elemento ou em um vazio, como mover um mapa, só avisa. O menu que aparece por código, sem regra de estilo, não é reconhecido na gravação: a pessoa acrescenta o passo. Envio de arquivo e quadros ficam em outras mudanças.
 
 ## Verification
 
@@ -49,3 +50,5 @@ unchecked (pass --force to archive anyway and record the gap). Distinguish
 ## Open questions
 
 <!-- List unresolved decisions. Empty if none. -->
+
+<!-- doctrina:applied-deltas specs/testes/delta.md=511c9773,40fb9414,963c583e,47d63280,3a925ec7,d90b5a5b -->

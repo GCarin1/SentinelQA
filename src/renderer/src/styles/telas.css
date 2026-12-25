@@ -810,6 +810,7 @@ select.severity.critica { border-left-color: var(--error); }
 .step-cards .menu { cursor: default; }
 .step-cards .edit { display: grid; gap: 8px; padding: 4px 14px 14px 72px; cursor: default; user-select: auto; animation: fade var(--base); }
 .step-cards .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.step-cards .fields > .wide { grid-column: 1 / -1; }
 .step-cards .under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .step-cards .use-data { display: flex; align-items: center; gap: 8px; }
 .step-cards .use-data select { width: auto; max-width: 200px; }

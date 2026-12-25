@@ -1,0 +1,76 @@
+{
+  "change": "0096-enviar-arquivo-gerado-passo",
+  "title": "Enviar um arquivo gerado em um passo de teste, gravado ao navegar",
+  "lane": "product",
+  "why": "Enviar um arquivo gerado em um passo de teste, gravado ao navegar",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando um passo envia um arquivo, o sistema deve gerar o arquivo com o nome e o tamanho pedidos e entregá-lo ao campo de arquivo ligado ao elemento."
+    },
+    {
+      "capability": "testes",
+      "requirement": "Quando a pessoa escolhe um arquivo durante a gravação, o sistema deve gravar o envio com o nome e o tamanho dele e avisar que o conteúdo não foi copiado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve guardar no teste o conteúdo do arquivo que a pessoa escolheu."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "O arquivo gerado tem o nome, o tipo e o tamanho pedidos, e um nome com caminho é recusado",
+      "proof": "test/test-file.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O envio é gravado e se repete no embutido e no Chrome, com o campo escondido",
+      "proof": "test/e2e-record-gaps.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Gerar, enviar e gravar o arquivo",
+      "kind": "run",
+      "command": "npx vitest run test/test-file.test.ts test/recording.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Oferecer o passo no editor, no agente, na IDE e no código exportado",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/budget.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/shared/test-file.ts",
+      "src/main/browsers/upload.ts",
+      "src/main/driver.ts",
+      "src/main/recorder-script.ts",
+      "src/renderer/src/StepFields.tsx",
+      "src/main/agents/protocol.ts",
+      "src/shared/automation-code.ts",
+      "src/main/support"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}

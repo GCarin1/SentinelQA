@@ -31,6 +31,8 @@ async function open(): Promise<string> {
   person = spawn(chrome!, ['--headless=new', '--no-sandbox', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${dir}`, `${origin}/pessoal`], { stdio: 'ignore', detached: true })
   const port = await vi.waitFor(() => readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]!, { timeout: 15_000 })
   await vi.waitFor(async () => expect(await tabs(port)).toEqual(['/pessoal']), { timeout: 10_000 })
+  // O endereço aparece antes da resposta, e o login vem com ela.
+  await vi.waitFor(async () => expect(await (await fetch(`http://127.0.0.1:${port}/json/list`)).text()).toContain('"title": "Pessoal"'), { timeout: 10_000 })
   return port
 }
 

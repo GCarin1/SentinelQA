@@ -1,0 +1,85 @@
+{
+  "change": "0095-duplo-clique-passar-mouse",
+  "title": "Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado",
+  "lane": "product",
+  "why": "Duplo clique, passar o mouse e arrastar um elemento até outro como passos de teste, gravados ao navegar e executados pelo aplicativo, pelo agente e pelo código exportado",
+  "requirements": [
+    {
+      "capability": "testes",
+      "requirement": "Quando um arrasto não termina em outro elemento durante a gravação, o sistema deve avisar que ele não foi gravado."
+    },
+    {
+      "capability": "testes",
+      "requirement": "O sistema não deve salvar um passo que arrasta sem o passo seguinte dizer onde soltar."
+    }
+  ],
+  "criteria": [
+    {
+      "capability": "testes",
+      "criterion": "Duplo clique, item que só aparece com o mouse, arrasto por código e arrasto nativo são gravados e se repetem no embutido e no Chrome",
+      "proof": "test/e2e-record-gaps.test.ts"
+    },
+    {
+      "capability": "testes",
+      "criterion": "O projeto exportado repete os passos do mouse",
+      "proof": "test/e2e-project-run.test.ts"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 1,
+      "text": "Executar e gravar os passos do mouse no embutido e no Chrome",
+      "kind": "run",
+      "command": "npx vitest run test/recording.test.ts test/editing.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 2,
+      "text": "Oferecer os passos no editor, no agente e na IDE",
+      "kind": "run",
+      "command": "npx vitest run test/budget.test.ts test/app-agent.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    },
+    {
+      "task": 3,
+      "text": "Levar os passos ao código exportado",
+      "kind": "run",
+      "command": "npx vitest run test/automation-code.test.ts test/exported-code.test.ts",
+      "seen": null,
+      "ok": true,
+      "runs": 1
+    }
+  ],
+  "scope": {
+    "declared": true,
+    "entries": [
+      "src/main/driver.ts",
+      "src/main/browsers",
+      "src/main/recorder-script.ts",
+      "src/shared/recording.ts",
+      "src/shared/editing.ts",
+      "src/renderer/src/StepFields.tsx",
+      "src/main/agents/protocol.ts",
+      "src/shared/ide.ts",
+      "src/shared/steps.ts",
+      "src/shared/project-code.ts",
+      "src/shared/automation-code.ts",
+      "src/main/support"
+    ],
+    "added": []
+  },
+  "approval": null,
+  "risk": {
+    "high": [],
+    "approved": false,
+    "stale": false
+  },
+  "exceptions": [],
+  "waived": [],
+  "unblocks": [],
+  "cost": null
+}
