@@ -189,6 +189,7 @@ function build(site: string): ProjectContent {
           { action: 'arrastar', target: on(CARD) },
           { action: 'soltar', target: on(DONE) },
           { action: 'ver-texto', value: 'Cartão entregue' },
+          { action: 'ver-tempo', metric: 'conteudo', limit: 30 },
           { action: 'enviar-arquivo', target: on(SEND), name: 'nota.pdf', size: 20 },
           { action: 'ver-texto', value: 'nota.pdf 20480' },
         ],

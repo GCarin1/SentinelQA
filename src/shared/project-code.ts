@@ -138,6 +138,8 @@ function writer(content: ProjectContent, files: Files, lookup: (name: string) =>
       case 'ver-acessibilidade':
         used.accessibility = true
         return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step) : null)})`]
+      case 'ver-tempo':
+        return browser(`verTempo('${step.metric}', ${step.limit})`)
       case 'ver-seguranca':
         used.security = true
         return [`await verSeguranca(page, ${securityOptions(step)})`]
@@ -474,6 +476,11 @@ export class Navegador {
 
   async naoVerTexto(texto: string): Promise<void> {
     await base.naoVerTexto(this.page, texto)
+  }
+
+  /** Falha quando a última página aberta passou do limite, em segundos. */
+  async verTempo(medida: base.Medida, limite: number): Promise<void> {
+    await base.verTempo(this.page, medida, limite)
   }
 
   async verEndereco(trecho: string): Promise<void> {

@@ -1,3 +1,4 @@
+import type { MeasuredTime } from './page-time'
 import type { BrowserId } from './browsers'
 import type { NetworkCondition } from './preferences'
 
@@ -20,6 +21,8 @@ export interface PastRun {
   network?: NetworkCondition
   /** Quantas vezes o teste rodou até este resultado. Ausente é uma. */
   attempts?: number
+  /** Tempos de página que o teste mediu. */
+  times?: MeasuredTime[]
 }
 
 /** Falhou e passou em seguida, sem nada mudar: é a prova mais direta de um teste instável. */

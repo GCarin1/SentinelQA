@@ -1,3 +1,4 @@
+import { TIME_METRICS } from '../shared/page-time'
 import { checkExamples } from '../shared/data'
 import { callMethod, checkMethodName, editedMethod, type Method } from '../shared/methods'
 import { WCAG_LEVELS } from '../shared/accessibility'
@@ -188,6 +189,8 @@ const leafStep: Check<LeafStep> = (value, where) => {
         impact: oneOf(PROBLEM_LEVELS)(source['impact'], where),
         ...(source['accepted'] === undefined ? {} : { accepted: array(accepted)(source['accepted'], where) }),
       }
+    case 'ver-tempo':
+      return { action, metric: oneOf(TIME_METRICS)(source['metric'], where), limit: number(source['limit'], where) }
     case 'ver-seguranca':
       return {
         action,

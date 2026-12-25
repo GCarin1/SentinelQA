@@ -1,3 +1,4 @@
+import { PageTimes } from './PageTimes'
 import {
   Bug as BugIcon,
   ChevronRight,
@@ -447,6 +448,7 @@ export function TestDetail({
           </div>
         </details>
       )}
+      <PageTimes runs={history} />
       <TestHistory runs={history} />
     </>
   )

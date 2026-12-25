@@ -809,8 +809,8 @@ export class Store {
       .all(HISTORY_SIZE) as { test: number; data: string }[]
     const history: Record<number, PastRun[]> = {}
     for (const { test, data } of rows) {
-      const { startedAt, durationMs, ok, message, browser, device, environment = '', network, attempts } = JSON.parse(data) as Run & { browser: PastRun['browser'] }
-      ;(history[test] ??= []).push({ startedAt, durationMs, ok, message, browser, ...(device ? { device } : {}), environment, ...(network && { network }), ...(attempts && { attempts }) })
+      const { startedAt, durationMs, ok, message, browser, device, environment = '', network, attempts, times } = JSON.parse(data) as Run & { browser: PastRun['browser'] }
+      ;(history[test] ??= []).push({ startedAt, durationMs, ok, message, browser, ...(device ? { device } : {}), environment, ...(network && { network }), ...(attempts && { attempts }), ...(times && { times }) })
     }
     return history
   }

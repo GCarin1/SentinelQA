@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error, Locator, Page
 
-from apoio.dados import ESPERA, arquivo, com_tipo, conferir_resposta
+from apoio.dados import ESPERA, arquivo, com_tipo, conferir_tempo, conferir_resposta
 
 _SCRIPT = (Path(__file__).parent / "pagina.js").read_text(encoding="utf-8")
 
@@ -77,6 +77,10 @@ class Pagina:
                 break
             self.page.wait_for_timeout(200)
         self.page.wait_for_load_state("networkidle")
+
+    def ver_tempo(self, medida: str, limite: float) -> None:
+        self.page.wait_for_load_state("networkidle")
+        conferir_tempo(self._js("tempo", medida), limite)
 
     def ver_endereco(self, trecho: str) -> None:
         self._esperar(lambda: trecho in self.page.url, lambda: f"O endereço é {self.page.url} e não contém {trecho}.")

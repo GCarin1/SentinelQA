@@ -1,3 +1,4 @@
+import { MAX_PAGE_SECONDS, TIME_LABEL, TIME_METRICS, type TimeMetric } from '../../shared/page-time'
 import { isGenerated, MAX_FILE_KB } from '../../shared/test-file'
 import { X } from 'lucide-react'
 import { useState } from 'react'
@@ -124,6 +125,28 @@ export function StepFields({ step, change }: Props) {
             rows={(step.params ?? []).map(({ path, value }) => [path, value])}
             change={(next) => change({ ...step, params: next.map(([path, value]) => ({ path, value })) })}
           />
+        </div>
+      )
+    case 'ver-tempo':
+      return (
+        <div className="screen-step">
+          <label>
+            O que medir
+            <select value={step.metric} onChange={({ target }) => change({ ...step, metric: target.value as TimeMetric })}>
+              {TIME_METRICS.map((id) => (
+                <option key={id} value={id}>
+                  {TIME_LABEL[id]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Limite em segundos
+            <input type="number" min={0.1} max={MAX_PAGE_SECONDS} step="any" value={step.limit || ''} onChange={({ target }) => change({ ...step, limit: Number(target.value) })} />
+          </label>
+          <small className="wide">
+            Mede a última página aberta. Uma parte da tela que muda sem abrir outra página não entra. O tempo varia com a máquina e a rede: deixe uma folga.
+          </small>
         </div>
       )
     case 'ver-seguranca':

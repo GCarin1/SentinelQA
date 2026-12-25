@@ -1,3 +1,4 @@
+import type { MeasuredTime } from '../shared/page-time'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -98,6 +99,7 @@ interface Attempt {
   screens: PendingScreen[]
   found: Problem[][]
   checked: Map<number, { kind: ProblemKind; url: string; base?: string }>
+  times: MeasuredTime[]
   video: string | null
   /** Repetir daria no mesmo: falta aprovar uma tela ou informar um valor. */
   final: boolean
@@ -621,7 +623,7 @@ export class Automation {
       }
       const attempt = async (): Promise<Attempt> => {
         const began = Date.now()
-        const out: Attempt = { failures: [], screens: [], found: [], checked: new Map(), video: null, final: false }
+        const out: Attempt = { failures: [], screens: [], found: [], checked: new Map(), times: [], video: null, final: false }
         const { failures } = out
         const runInApp = () =>
           this.withPhone('teste', controller, async (android) => {
@@ -648,7 +650,7 @@ export class Automation {
             const driver = new Driver(port, this.screenCheck(id, target, test.examples ? example + 1 : 0, out.screens), (problems, page) => {
               out.found.push(problems.map((problem) => ({ ...problem, ...test.from[at]! })))
               out.checked.set(at, page)
-            })
+            }, (time) => out.times.push(time))
             driver.waits = waits
             const confirm = limited(driver, port)
             const { failedStep, message, needsPerson } = await driver.runAll(steps, controller.signal, async (step) => {
@@ -709,7 +711,7 @@ export class Automation {
           ...(app ? {} : { failedPage: { url: redact(step.action === 'ver-seguranca' ? safeUrl(first.url) : first.url, test, data), viewport: target.viewport } }),
         }
       }
-      const { failures, screens, found, checked, video } = result
+      const { failures, screens, found, checked, times, video } = result
       const failedStep = failures[0]?.failedStep ?? null
       const point = pointOf(result)
       const firstFailure = attempts > 1 ? pointOf(firstTry) : null
@@ -753,6 +755,7 @@ export class Automation {
         testId: id,
         environment,
         ...tried,
+        ...(times.length ? { times: times.map((time) => ({ ...time, page: redact(time.page, test, data) })) } : {}),
         actions: test.steps
           .slice(0, failedStep === null ? undefined : failedStep + 1)
           .map((step, index) => ({ text: redact(describeStep(step), test, data), ok: index !== failedStep })),

@@ -431,6 +431,14 @@
         "status": "proposed",
         "opened": "2026-12-25",
         "lane": "product (confident; signals: criar, opens with \"criar\")"
+      },
+      {
+        "id": "0098-conferir-tempo-pagina-passo",
+        "title": "Conferir o tempo da página em um passo, com histórico",
+        "path": ".doctrina/changes/0098-conferir-tempo-pagina-passo",
+        "status": "proposed",
+        "opened": "2026-12-25",
+        "lane": "product"
       }
     ],
     "changes_archive": [

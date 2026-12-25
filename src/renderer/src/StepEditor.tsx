@@ -1,3 +1,4 @@
+import { DEFAULT_TIME } from '../../shared/page-time'
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -21,6 +22,7 @@ export const NEW_STEPS: { label: string; step: Step }[] = [
   { label: 'Comparar a tela com a aprovada', step: { action: 'ver-tela', name: '', tolerance: DEFAULT_TOLERANCE } },
   { label: 'Conferir a acessibilidade da página', step: { action: 'ver-acessibilidade', level: 'AA', impact: 'serio' } },
   { label: 'Conferir a segurança da página', step: { action: 'ver-seguranca', impact: 'serio' } },
+  { label: 'Conferir o tempo da página', step: { action: 'ver-tempo', ...DEFAULT_TIME } },
   { label: 'Conferir um evento do Google Analytics', step: { action: 'ver-evento', event: '' } },
   { label: 'Pressionar uma tecla', step: { action: 'tecla', value: 'Enter' } },
   { label: 'Abrir outro endereço', step: { action: 'abrir', url: '' } },

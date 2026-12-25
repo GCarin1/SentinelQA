@@ -151,6 +151,7 @@ export function fillShop(store: Store): void {
     { action: 'soltar', target: at('#caixa') },
     { action: 'ver-texto', value: 'Peça guardada' },
   ])
+  add('Mede o tempo da página', [open, { action: 'ver-tempo', metric: 'conteudo', limit: 30 }, { action: 'ver-tempo', metric: 'carregamento', limit: 30 }, { action: 'ver-tempo', metric: 'servidor', limit: 30.5 }])
   add('Envia arquivos', [
     open,
     { action: 'enviar-arquivo', target: at('#anexar'), name: 'nota.pdf', size: 20 },

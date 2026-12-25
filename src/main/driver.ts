@@ -1,3 +1,4 @@
+import { isSlow, measureTime, secondsText, TIME_LABEL, type MeasuredTime } from '../shared/page-time'
 import { writeTestFile } from './browsers/upload'
 import { KEYS, type ElementState, type LeafStep, type Target } from '../shared/steps'
 import { tagProblem } from '../shared/analytics-rules'
@@ -174,6 +175,8 @@ export class Driver extends StepRunner {
     private compareScreen: ((step: ScreenStep, shoot: () => Promise<Buffer>) => Promise<void>) | null = null,
     /** Recebe o que cada verificação encontrou, também quando o passo passa. */
     private onProblems: ((problems: Omit<Problem, 'step' | 'part'>[], checked: { kind: ProblemKind; url: string; base?: string }) => void) | null = null,
+    /** Recebe cada tempo medido, também quando passa do limite. */
+    private onTime: ((time: MeasuredTime) => void) | null = null,
   ) {
     super()
   }
@@ -361,6 +364,18 @@ export class Driver extends StepRunner {
         await this.settle(this.waits.step)
         await this.compareScreen(step, () => this.browser.stillShot(step.ignore ?? []))
         return
+      case 'ver-tempo': {
+        await this.settle(this.waits.page)
+        const read = () => this.browser.evaluate<number | null>(measureTime(JSON.stringify(step.metric)))
+        let ms = await read()
+        if (ms === null) await this.until(signal, async () => (ms = await read()) !== null, () => 'A página não terminou de carregar.', this.waits.page)
+        if (ms! < 0) throw new Error('Este navegador não mediu quando o conteúdo principal apareceu. Meça o carregamento da página.')
+        const { metric, limit } = step
+        const page = URL.canParse(this.browser.url) ? new URL(this.browser.url).pathname : ''
+        this.onTime?.({ metric, limit, page, ms: Math.round(ms!) })
+        if (isSlow({ ms: ms!, limit })) throw new Error(`${TIME_LABEL[metric]} em ${secondsText(ms!)}, e o limite é ${secondsText(limit * 1000)}.`)
+        return
+      }
       case 'ver-seguranca': {
         await this.settle(this.waits.step)
         let report: SecurityReport

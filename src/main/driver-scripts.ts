@@ -1,3 +1,4 @@
+import { measureTime } from '../shared/page-time'
 import { REFUSED } from '../shared/steps'
 import { DESCRIBE_ELEMENT } from './browsers/inspect-element'
 
@@ -553,6 +554,7 @@ export const PAGE_SCRIPT = (() => {
     temTexto: (entrada) => ${open(HAS_TEXT(mark))},
     temValor: (entrada) => ${open(TARGET_HAS(mark))},
     recusado: () => ${IS_REFUSED},
+    tempo: (entrada) => ${measureTime('entrada')},
     /** O que muda quando alguém entra no sistema, fora os cookies. */
     guardado: () => location.href + JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
     // A página carregou e nenhuma resposta chegou no último meio segundo.

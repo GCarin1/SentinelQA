@@ -126,6 +126,13 @@ class Pagina
     esperar(-> { 'A página não terminou de carregar.' }) { js('parada') }
   end
 
+  def ver_tempo(medida, limite)
+    esperar(-> { 'A página não terminou de carregar.' }) { js('parada') }
+    tempo = js('tempo', medida)
+    raise 'O navegador não mediu o tempo da página.' if tempo.nil? || tempo.negative?
+    raise "A página levou #{(tempo / 1000.0).round(2)} s, e o limite é #{limite} s." if tempo > limite * 1000
+  end
+
   def ver_endereco(trecho)
     esperar(-> { "O endereço é #{navegador.current_url} e não contém #{trecho}." }) { navegador.current_url.include?(trecho) }
   end

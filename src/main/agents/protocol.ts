@@ -1,3 +1,4 @@
+import { DEFAULT_TIME, TIME_METRICS, type TimeMetric } from '../../shared/page-time'
 import type { Examples } from '../../shared/data'
 import { PROBLEM_LEVELS } from '../../shared/problems'
 import { charsFor, estimateTokens, fullSize, pick, share, type Item } from '../../shared/budget'
@@ -121,9 +122,13 @@ const APP_RULES = `- A tela do celular mostra uma parte de cada vez. Se o que vo
 /** Só vai a quem precisa: o texto tomaria o espaço das especificações em todos os pedidos. */
 const TAG_CHECK = `{"acao":"ver-evento","evento":"purchase","campos":{"currency":"BRL","items[0].item_name":"Caneta"} ou null} (evento enviado ao Google Analytics neste cenário; "*" aceita qualquer valor)
 `
+/** O mesmo vale para o tempo da página. */
+const TIME_CHECK = `{"acao":"ver-tempo","medida":"${TIME_METRICS.join('|')}","limite":2.5} (segundos que a página aberta levou)
+`
+const aboutTime = (text: string) => /\b(desempenho|performance|lent[oa]s?|lentid[aã]o|r[aá]pid[oa]s?|tempo|segundos?|carregamento|demora\w*)\b/i.test(text)
 const aboutTags = (text: string) => /\b(ga4?|gtm|tags?|tague\w*|analytics|firebase|datalayer|eventos?)\b/i.test(text)
 
-const format = (app: boolean, tags: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
+const format = (app: boolean, tags: boolean, time: boolean) => `Responda somente com um objeto JSON, sem texto antes ou depois:
 {
   "mensagem": "uma frase sobre o que você viu e vai fazer, sem termos técnicos",
   "titulo": só na primeira resposta, o nome do trabalho em até 8 palavras, sem copiar o pedido nem dados de acesso, como "Exploração do carrinho e do cupom",
@@ -148,7 +153,7 @@ ${app ? APP_ACTIONS : SITE_ACTIONS}
 {"acao":"ver-elemento","ref":3}
 {"acao":"ver-valor","ref":3,"valor":"R$ 10,00"} (o elemento mostra este texto)
 ${app ? APP_CHECKS : SITE_CHECKS}
-${tags ? TAG_CHECK : ''}{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça${app ? ')' : ', já dentro do sistema se você entrou antes; com "sem_login": true, começa do lado de fora)'}
+${tags ? TAG_CHECK : ''}${time ? TIME_CHECK : ''}{"acao":"novo-cenario"} (descarta os passos ainda não salvos e recomeça${app ? ')' : ', já dentro do sistema se você entrou antes; com "sem_login": true, começa do lado de fora)'}
 
 Fique no pedido:
 - <foco> traz o pedido e o cenário atual. Toda ação serve a ele. Se ele nomeia uma área, todos os cenários são dela.
@@ -328,7 +333,7 @@ export function buildAgentPrompt(input: PromptInput): AgentPrompt {
 
 ${MODE[input.mode]}
 
-${format(Boolean(input.app), aboutTags(`${input.goal} ${input.context}`))}
+${format(Boolean(input.app), aboutTags(`${input.goal} ${input.context}`), !input.app && aboutTime(input.goal))}
 
 <boas_praticas>
 ${input.base}
@@ -585,6 +590,8 @@ export function toStep(raw: unknown, elements: PageElement[], methods: Method[] 
       if (!STATES.includes(state)) throw new Error(`O estado deve ser ${STATES.join(', ')}.`)
       return { action, target: element().target, state }
     }
+    case 'ver-tempo':
+      return checked({ action, metric: (text(value['medida']) || DEFAULT_TIME.metric) as TimeMetric, limit: Number(value['limite'] ?? DEFAULT_TIME.limit) })
     case 'ver-seguranca': {
       const impact = PROBLEM_LEVELS.find((item) => item === (text(value['gravidade']) || 'serio'))
       if (!impact) throw new Error(`A gravidade deve ser ${PROBLEM_LEVELS.join(', ')}.`)

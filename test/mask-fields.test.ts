@@ -7,6 +7,7 @@ import { exportBug } from '../src/main/exporter'
 import { createIdeSession } from '../src/main/ide/tools'
 import { exportProfile, importProfile } from '../src/main/profile'
 import { Store } from '../src/main/store'
+import { isCnpj } from '../src/shared/documents'
 import { bugReport } from '../src/shared/markdown'
 import { MASK, maskBody, maskEvidence, maskHeaders, maskRequest, maskText } from '../src/shared/mask'
 import { checkMaskFields, MAX_MASK_FIELDS, setMaskFields, withMaskFields } from '../src/shared/mask-fields'
@@ -87,8 +88,8 @@ it('cobre o cartão com e sem espaços, e deixa números do mesmo tamanho', () =
         expect(safe.replace(/\D/g, ''), text).toBe(text.replace(/[\d -]{13,}/, '').replace(/\D/g, ''))
       }
     }
-    // Um número maior e um decimal não são partidos.
-    for (const text of [`9${digits}${digits}`, `0.${digits}`, `${digits}.5`]) expect(coversOnlyKnown(text), text).toBe(true)
+    // Um número maior e um decimal não são partidos. Por acaso, um de 14 dígitos pode ser um CNPJ, que é coberto.
+    for (const text of [`9${digits}${digits}`, `0.${digits}`, `${digits}.5`]) if (!isCnpj(digits)) expect(maskText(text), text).toBe(text)
     if (size !== 14) expect(maskText(`Pedido ${broken(digits)}`), digits).toBe(`Pedido ${broken(digits)}`)
   }
   const amex = card('37', 15)
@@ -99,8 +100,6 @@ it('cobre o cartão com e sem espaços, e deixa números do mesmo tamanho', () =
     for (const text of [String(now + index * 7_919), `20261224${String(index).padStart(8, '0')}`, withLuhn(`1${random(14)}`)]) expect(maskText(text)).toBe(text)
   }
 })
-/** CPF e CNPJ também são números soltos: aqui só importa que o cartão não tenha partido o número. */
-const coversOnlyKnown = (text: string) => maskText(text) === text
 
 it('cobre o celular com DDD escrito de vários jeitos', () => {
   const [a, b] = [`9${random(4)}`, random(4)]

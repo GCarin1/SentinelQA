@@ -114,7 +114,7 @@ const ruby: Dialect = {
 }
 
 const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
-const CYPRESS_TAKEN = /^(?:cy|it|describe|context|before|beforeEach|after|afterEach|expect|assert|fluxos|exemplos|abrir|voltar|recarregar|clicar|enviarArquivo|duploClique|passarMouse|arrastar|soltar|preencher|selecionar|tecla|tamanho|verTexto|naoVerTexto|verElemento|verValor|verEstado|verEndereco|requisicao|esperarEntrada|simular|pararSimulacao|emJson|valorGuardado|carregarDados|limparSimulacoes|script)$/
+const CYPRESS_TAKEN = /^(?:cy|it|describe|context|before|beforeEach|after|afterEach|expect|assert|fluxos|exemplos|abrir|voltar|recarregar|clicar|enviarArquivo|verTempo|duploClique|passarMouse|arrastar|soltar|preencher|selecionar|tecla|tamanho|verTexto|naoVerTexto|verElemento|verValor|verEstado|verEndereco|requisicao|esperarEntrada|simular|pararSimulacao|emJson|valorGuardado|carregarDados|limparSimulacoes|script)$/
 const cypress: Dialect = {
   quote: js,
   join: (parts) => parts.join(' + '),
@@ -365,6 +365,8 @@ class Writer {
         return simple('nao_ver_texto', text(step.value))
       case 'ver-estado':
         return this.target === 'playwright-python' ? simple('ver_recusado', at()) : simple('ver_estado', at(), this.d.quote(step.state))
+      case 'ver-tempo':
+        return simple('ver_tempo', this.d.quote(step.metric), this.target === 'robot' ? text(String(step.limit)) : String(step.limit))
       case 'ver-url':
         return simple('ver_endereco', text(place(step.value, this.content.environments).path))
       default:
@@ -472,7 +474,7 @@ class Writer {
     const plain = code.replace(/"(?:[^"\\]|\\.)*"/g, '""')
     const uses = (name: string) => new RegExp(`(?<![\\w.])${name}\\(`).test(plain)
     if (this.target === 'cypress') {
-      const all = ['abrir', 'api', 'arrastar', 'clicar', 'completar', 'dado', 'dentro', 'duploClique', 'emJson', 'endereco', 'enviarArquivo', 'esperarEntrada', 'naoVerTexto', 'papel', 'pararSimulacao', 'passarMouse', 'preencher', 'recarregar', 'requisicao', 'rotulo', 'selecionar', 'simular', 'soltar', 'tamanho', 'tecla', 'texto', 'valorGuardado', 'verElemento', 'verEndereco', 'verEstado', 'verTexto', 'verValor', 'voltar'].filter(uses)
+      const all = ['abrir', 'api', 'arrastar', 'clicar', 'completar', 'dado', 'dentro', 'duploClique', 'emJson', 'endereco', 'enviarArquivo', 'esperarEntrada', 'naoVerTexto', 'papel', 'pararSimulacao', 'passarMouse', 'preencher', 'recarregar', 'requisicao', 'rotulo', 'selecionar', 'simular', 'soltar', 'tamanho', 'tecla', 'texto', 'valorGuardado', 'verElemento', 'verEndereco', 'verTempo', 'verEstado', 'verTexto', 'verValor', 'voltar'].filter(uses)
       return [...(all.length ? [`import { ${all.join(', ')} } from '${from}'`] : []), ...(plain.includes('fluxos.') && from !== './pagina' ? ["import * as fluxos from '../support/fluxos'"] : [])]
     }
     const native = this.target === 'playwright-python'

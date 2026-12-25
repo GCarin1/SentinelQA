@@ -1,3 +1,4 @@
+import { describeTime, type PageTime } from './page-time'
 import { fileStart, type TestFile } from './test-file'
 import { pageImport } from './page-code'
 import ACCEPTED from './accepted.ts?raw'
@@ -92,6 +93,8 @@ export type LeafStep =
   | ({ action: 'ver-acessibilidade'; target: Target } & AccessibilityCheck)
   /** A página não tem problema de segurança visível no que ela já recebeu. */
   | ({ action: 'ver-seguranca' } & SecurityCheck)
+  /** Quanto a página aberta por último levou. */
+  | ({ action: 'ver-tempo' } & PageTime)
   /** Um evento do Google Analytics foi enviado, com estes parâmetros. */
   | ({ action: 'ver-evento' } & TagCheck)
 
@@ -269,6 +272,8 @@ export function describeStep(step: Step): string {
       return `a tela ${quote(step.name)} está igual à aprovada`
     case 'ver-acessibilidade':
       return `${'target' in step ? quote(step.target.label) : 'a página'} não tem problema de acessibilidade ${LIMIT[step.impact]}, no nível ${step.level} da WCAG`
+    case 'ver-tempo':
+      return describeTime(step)
     case 'ver-seguranca':
       return `a página não tem problema de segurança ${SECURITY_LIMIT[step.impact]}`
     case 'ver-evento':
@@ -460,6 +465,8 @@ function codeOf(step: Step, lookup: Lookup, methods: Method[]): string[] {
       ]
     case 'ver-acessibilidade':
       return [`await verAcessibilidade(page, ${accessibilityOptions(step, 'target' in step ? locator(step.target, js) : null)})`]
+    case 'ver-tempo':
+      return [`await verTempo(page, '${step.metric}', ${step.limit})`]
     case 'ver-seguranca':
       return [`await verSeguranca(page, ${securityOptions(step)})`]
     case 'ver-evento':

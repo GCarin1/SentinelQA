@@ -1,5 +1,7 @@
 // Conferências de texto do código exportado. Leem a tela como o aplicativo lê: só o que aparece, sem diferenciar maiúsculas.
 
+import { measureTime } from './page-time'
+
 /** Arquivo das conferências, ao lado dos testes exportados um a um. */
 export const PAGE_FILE = 'pagina.ts'
 export const PAGE_IMPORT = `'./${PAGE_FILE.replace('.ts', '')}'`
@@ -80,6 +82,16 @@ export async function enviarArquivo(elemento: Locator, nome: string, { kb = 0, t
   })
 }
 
+export type Medida = 'conteudo' | 'carregamento' | 'servidor'
+
+/** Falha quando a última página aberta passou do limite, em segundos. */
+export async function verTempo(page: Page, medida: Medida, limite: number): Promise<void> {
+  await page.waitForLoadState('networkidle')
+  const tempo = await page.evaluate<number | null>(\`${measureTime('${JSON.stringify(medida)}')}\`)
+  if (tempo === null || tempo < 0) throw new Error('O navegador não mediu o tempo da página.')
+  expect(tempo, 'tempo da página em milissegundos').toBeLessThanOrEqual(limite * 1000)
+}
+
 const guardados = new WeakMap<Page, Map<string, string>>()
 /** Guarda um valor de uma resposta para os passos seguintes do mesmo teste. */
 export function guardar(page: Page, nome: string, valor: unknown): void {
@@ -99,7 +111,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 ${PAGE_CHECKS}`
 
-const NAMES = { verTexto: 'await verTexto(', naoVerTexto: 'await naoVerTexto(', verValor: 'await verValor(', enviarArquivo: 'await enviarArquivo(', guardar: ' guardar(page, ', guardado: 'guardado(page, ' }
+const NAMES = { verTexto: 'await verTexto(', naoVerTexto: 'await naoVerTexto(', verValor: 'await verValor(', enviarArquivo: 'await enviarArquivo(', verTempo: 'await verTempo(', guardar: ' guardar(page, ', guardado: 'guardado(page, ' }
 /** Importação do que o código usa, ou nada. */
 export function pageImport(code: string): string[] {
   const used = Object.entries(NAMES).flatMap(([name, call]) => (code.includes(call) ? [name] : []))

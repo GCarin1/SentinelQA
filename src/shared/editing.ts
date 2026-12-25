@@ -1,3 +1,4 @@
+import { MAX_PAGE_SECONDS, TIME_METRICS } from './page-time'
 import { isPackage } from './android'
 import { checkName, secretHeader } from './data'
 import { callMethod, expandSteps, type Method } from './methods'
@@ -144,6 +145,10 @@ export function checkLeaf(step: LeafStep, index: number): LeafStep {
       if (!PROBLEM_LEVELS.includes(step.impact)) throw fail('escolha a gravidade.')
       return { ...rest, ...(accepted.length ? { accepted: accepted.map((item) => checkAccepted(item)) } : {}) }
     }
+    case 'ver-tempo':
+      if (!TIME_METRICS.includes(step.metric)) throw fail('escolha o que medir.')
+      if (!(step.limit > 0 && step.limit <= MAX_PAGE_SECONDS)) throw fail(`o limite de tempo vai até ${MAX_PAGE_SECONDS} segundos.`)
+      return step
     case 'ver-seguranca': {
       const { accepted = [] } = step
       if (!PROBLEM_LEVELS.includes(step.impact)) throw fail('escolha a gravidade.')

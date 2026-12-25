@@ -1,3 +1,4 @@
+import type { MeasuredTime } from './page-time'
 import type { ChangedValue } from './change-value'
 import type { AutomationExport, AutomationTarget } from './automation'
 import type { BugSection } from './bug-template'
@@ -540,6 +541,8 @@ export interface Run {
   network?: NetworkCondition
   /** Quantas vezes o teste rodou até este resultado. Ausente é uma. */
   attempts?: number
+  /** Tempos que os passos mediram. */
+  times?: MeasuredTime[]
   actions: { text: string; ok: boolean }[]
 }
 

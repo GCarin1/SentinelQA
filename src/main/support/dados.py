@@ -54,6 +54,12 @@ def dado(nome: str) -> str:
     return valor
 
 
+def conferir_tempo(tempo: float | None, limite: float) -> None:
+    """Compara o tempo da página, em milissegundos, com o limite em segundos."""
+    assert tempo is not None and tempo >= 0, "O navegador não mediu o tempo da página."
+    assert tempo <= float(limite) * 1000, f"A página levou {tempo / 1000:.2f} s, e o limite é {limite} s."
+
+
 _enviados = tempfile.TemporaryDirectory(prefix="testes-")
 
 

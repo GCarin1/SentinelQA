@@ -103,6 +103,10 @@ class SentinelQA:
         self._pagina.esperar_entrada()
 
     @keyword
+    def ver_tempo(self, medida: str, limite: str):
+        self._pagina.ver_tempo(medida, float(limite))
+
+    @keyword
     def ver_endereco(self, trecho: str):
         self._pagina.ver_endereco(dados.completar(trecho))
 

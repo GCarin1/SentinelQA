@@ -1532,3 +1532,15 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .contract li label.check:hover { background: var(--raised); }
 .contract li span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .contract small { color: var(--muted); font-size: 12px; }
+.page-times { display: grid; gap: 10px; margin: 14px 0; }
+.page-times h3 { margin: 0; font-size: 13px; }
+.page-time { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.page-time > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.page-time p { margin: 0; }
+.page-time p + p { margin-top: 4px; }
+.page-time ol { flex: none; display: flex; align-items: stretch; height: 44px; margin: 0; padding: 0; list-style: none; }
+.page-time li { position: relative; display: flex; align-items: flex-end; width: 14px; padding-right: 2px; }
+.page-time li i { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.page-time li i.slow { background: var(--error); }
+.page-time b { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); }
+.page-time .hint { display: flex; align-items: center; gap: 6px; }

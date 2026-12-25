@@ -125,6 +125,15 @@ export function esperarEntrada() {
   estado().then((antes) => olhar(antes, 0))
   esperar((pagina) => pagina.parada(), 'A página não terminou de carregar.')
 }
+export function verTempo(medida, limite) {
+  esperar((pagina) => pagina.parada(), 'A página não terminou de carregar.')
+  cy.window({ log: false })
+    .then((janela) => naPagina(janela).tempo(medida))
+    .should((tempo) => {
+      if (tempo === null || tempo < 0) throw new Error('O navegador não mediu o tempo da página.')
+      expect(tempo, 'tempo da página em milissegundos').to.be.at.most(limite * 1000)
+    })
+}
 export const verEndereco = (trecho) => cy.url({ timeout: ESPERA }).should('include', trecho)
 
 const comoTexto = (valor) => (typeof valor === 'object' && valor !== null ? JSON.stringify(valor) : String(valor))

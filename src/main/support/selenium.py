@@ -8,7 +8,7 @@ from selenium.common.exceptions import JavascriptException, StaleElementReferenc
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
-from apoio.dados import ESPERA, arquivo, chamar, com_tipo, conferir_resposta
+from apoio.dados import ESPERA, arquivo, chamar, conferir_tempo, com_tipo, conferir_resposta
 
 _SCRIPT = (Path(__file__).parent / "pagina.js").read_text(encoding="utf-8")
 _TECLAS = {"Enter": Keys.ENTER, "Tab": Keys.TAB, "Escape": Keys.ESCAPE, "ArrowDown": Keys.ARROW_DOWN, "ArrowUp": Keys.ARROW_UP}
@@ -167,6 +167,10 @@ class Pagina:
             except JavascriptException:
                 pass
         self._esperar(lambda: self._js("parada"), "A página não terminou de carregar.")
+
+    def ver_tempo(self, medida: str, limite: float) -> None:
+        self._esperar(lambda: self._js("parada"), "A página não terminou de carregar.")
+        conferir_tempo(self._js("tempo", medida), limite)
 
     def ver_endereco(self, trecho: str) -> None:
         self._esperar(lambda: trecho in self.navegador.current_url, lambda: f"O endereço é {self.navegador.current_url} e não contém {trecho}.")
