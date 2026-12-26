@@ -110,6 +110,9 @@ export class SiteBrowser implements BrowserPort {
   private zoom = 1
   private custom: Viewport | null
   private inspecting = false
+  private collecting = false
+  /** Recebe cada elemento clicado enquanto a marcação de vários está ligada. */
+  onCollect: (draft: Draft) => void = () => {}
   private loadError: string | null = null
   private network: LiveEntry[] = []
   private tagLog = new TagLog()
@@ -352,6 +355,8 @@ export class SiteBrowser implements BrowserPort {
     const previous = this.custom
     const { rules, condition } = this
     this.stopWaiting()
+    // A escolha de um elemento desviaria os cliques do teste ou do agente.
+    if (this.inspecting) await this.setInspecting(false)
     // O que a pessoa simulou na aba Navegador, na API ou na rede, não muda o resultado de um teste.
     await this.simulate([])
     this.automations++
@@ -954,6 +959,7 @@ export class SiteBrowser implements BrowserPort {
   async setInspecting(on: boolean): Promise<void> {
     if (on) this.stopWaiting()
     this.inspecting = on
+    this.collecting = false
     const { onPick } = this
     this.onPick = null
     onPick?.(null)
@@ -964,7 +970,33 @@ export class SiteBrowser implements BrowserPort {
     this.emitPage()
   }
 
+  /** Cada clique guarda um elemento, até a pessoa desligar. */
+  async setCollecting(on: boolean): Promise<void> {
+    if (on) {
+      this.checkOpen()
+      if (this.recording || this.automations) throw new Error('O navegador embutido está em uso por um teste, um agente ou uma gravação. Espere terminar.')
+    }
+    await this.setInspecting(on)
+    this.collecting = on
+    this.emitPage()
+  }
+
+  private async collect(backendNodeId: number): Promise<void> {
+    // Entre um elemento e outro a escolha fica desligada para a captura, e um clique não pode chegar ao site.
+    await this.send('Input.setIgnoreInputEvents', { ignore: true })
+    try {
+      await this.send('Overlay.setInspectMode', { mode: 'none', highlightConfig: HIGHLIGHT })
+      await this.send('Overlay.hideHighlight')
+      const { object } = (await this.send('DOM.resolveNode', { backendNodeId })) as { object: { objectId: string } }
+      this.onCollect(await this.draftFromElement(object.objectId))
+    } finally {
+      if (this.collecting) await this.send('Overlay.setInspectMode', { mode: 'searchForNode', highlightConfig: HIGHLIGHT })
+      await this.send('Input.setIgnoreInputEvents', { ignore: false })
+    }
+  }
+
   private async onNodePicked(backendNodeId: number): Promise<void> {
+    if (this.collecting) return this.collect(backendNodeId)
     const { onPick } = this
     this.onPick = null
     await this.setInspecting(false)
@@ -1443,6 +1475,7 @@ export class SiteBrowser implements BrowserPort {
       viewport: this.viewport,
       scale: this.scale,
       inspecting: this.inspecting,
+      collecting: this.collecting,
     }
     this.emit('page', state)
   }

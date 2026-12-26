@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Gauge, Globe, MousePointerClick, RotateCw, Unplug, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleDot, FlaskConical, Gauge, Globe, ListChecks, MousePointerClick, RotateCw, Unplug, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { OFFLINE_NOTE } from '../../shared/condition'
 import type { NetworkCondition } from '../../shared/preferences'
@@ -10,6 +10,7 @@ import type { ElementMeasures } from '../../shared/element-style'
 import type { ApiCapture, ValueChange, Draft, Settings, TestDraft, Viewport } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useEvent, useOnce } from './bridge'
+import { BugCollection } from './BugCollection'
 import { ApiCapturePanel } from './ApiCapturePanel'
 import { EnvironmentBand } from './EnvironmentBand'
 import { LogsPanel } from './LogsPanel'
@@ -66,6 +67,7 @@ interface Props {
   save: (patch: Partial<Settings>) => Promise<void>
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
+  openBug: (id: number) => void
   apiCapture: ApiCapture | null
   valueChange: ValueChange | null
   measures: ElementMeasures | null
@@ -90,6 +92,7 @@ export function BrowserPage({
   save,
   draft,
   setDraft,
+  openBug,
   apiCapture,
   valueChange,
   measures,
@@ -100,6 +103,8 @@ export function BrowserPage({
 }: Props) {
   const page = useEvent('page')
   const simulations = useEvent('simulations', [])
+  const collection = useEvent('collection', [])
+  const [listOpen, setListOpen] = useState(false)
   const condition = useEvent('networkCondition', '')
   const [address, setAddress] = useState(settings.lastUrl)
   const [viewport, setViewport] = useState(settings.viewport)
@@ -117,6 +122,19 @@ export function BrowserPage({
   const editing = draft !== null || testDraft !== null
   /** Lugar livre para um painel do menu do elemento. */
   const free = !draft && !side && !recording && !testDraft
+  const collecting = page?.collecting ?? false
+  const listing = free && (listOpen || collecting)
+  const collect = (on: boolean) => {
+    if (on) {
+      setMeasures(null)
+      setListOpen(true)
+    }
+    void act(sentinel.setCollecting(on))
+  }
+  // Outro painel tomou o lugar da lista: a marcação não pode seguir ligada sem o botão de parar à vista.
+  useEffect(() => {
+    if (collecting && !free) void sentinel.setCollecting(false)
+  }, [collecting, free])
   const locked = automated || recording !== null
   const setSimulations = (rules: Simulation[]) =>
     act(
@@ -268,13 +286,30 @@ export function BrowserPage({
           <button
             type="button"
             className="primary"
-            aria-pressed={recording === null && (page?.inspecting ?? false)}
+            aria-pressed={recording === null && !collecting && (page?.inspecting ?? false)}
             disabled={!page?.url || editing || automated || recording !== null}
             title={draft ? 'Salve ou descarte o relato aberto antes de começar outro' : undefined}
-            onClick={() => act(sentinel.setInspecting(!page?.inspecting))}
+            onClick={() => act(sentinel.setInspecting(collecting || !page?.inspecting))}
           >
             <MousePointerClick size={15} aria-hidden />{' '}
-            <span className="label">{page?.inspecting && !recording ? 'Clique no elemento' : 'Relatar elemento'}</span>
+            <span className="label">{page?.inspecting && !recording && !collecting ? 'Clique no elemento' : 'Relatar elemento'}</span>
+          </button>
+          <button
+            type="button"
+            aria-label={listing || collection.length ? `Lista de bugs, ${collection.length}` : 'Marcar vários'}
+            aria-pressed={listing}
+            disabled={(!page?.url && !collection.length) || editing || automated || recording !== null}
+            title="Marca vários elementos seguidos. No fim, cada um vira um bug, ou todos viram um só"
+            onClick={() => {
+              if (listing) {
+                setListOpen(false)
+                if (collecting) collect(false)
+              } else if (collection.length) setListOpen(true)
+              else collect(true)
+            }}
+          >
+            <ListChecks size={15} aria-hidden /> <span className="label">{collection.length ? 'Lista' : 'Marcar vários'}</span>
+            {collection.length > 0 && <b className="count">{collection.length}</b>}
           </button>
         </form>
         {place?.color && <EnvironmentBand color={place.color} text={place.name} />}
@@ -388,13 +423,30 @@ export function BrowserPage({
       {recording && !draft && !side && (
         <RecordPanel settings={settings} recording={recording} picking={page?.inspecting ?? false} notify={notify} onSaved={onRecorded} onTaken={onTaken} />
       )}
-      {apiCapture && free && !measures && (
+      {listing && (
+        <BugCollection
+          items={collection}
+          collecting={collecting}
+          blocked={!page?.url}
+          collect={collect}
+          edit={(id) => {
+            if (collecting) collect(false)
+            void act(sentinel.openCollected(id).then(setDraft))
+          }}
+          close={() => {
+            setListOpen(false)
+            if (collecting) collect(false)
+          }}
+          notify={notify}
+        />
+      )}
+      {apiCapture && free && !measures && !listing && (
         <ApiCapturePanel capture={apiCapture} act={act} onDraft={setDraft} simulations={simulations} setSimulations={setSimulations} />
       )}
-      {valueChange && free && !measures && !apiCapture && (
+      {valueChange && free && !measures && !apiCapture && !listing && (
         <ValuePanel key={valueChange.asked} value={valueChange} simulations={simulations} setSimulations={setSimulations} />
       )}
-      {measures && free && (
+      {measures && free && !listing && (
         <MeasuresPanel
           measures={measures}
           close={() => setMeasures(null)}
@@ -407,7 +459,7 @@ export function BrowserPage({
         />
       )}
       {manual && (
-        <div className="kept" hidden={!free || Boolean(measures || apiCapture || valueChange)}>
+        <div className="kept" hidden={!free || listing || Boolean(measures || apiCapture || valueChange)}>
           <WorkPanel key={manual.id} work={manual} notify={notify} onFinished={onManualDone} />
         </div>
       )}
@@ -431,9 +483,11 @@ export function BrowserPage({
           draft={draft}
           settings={settings}
           save={save}
-          onSaved={(bug) => {
+          openBug={openBug}
+          onSaved={(text, listed) => {
             setDraft(null)
-            notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
+            if (listed) setListOpen(true)
+            notify({ kind: 'ok', text })
           }}
           onChange={setDraft}
           onMarking={setMarking}

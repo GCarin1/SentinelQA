@@ -1,7 +1,74 @@
 {
+  "$comment": "Written by `doctrina change tick`, `doctrina close` and `doctrina change unblock` (ADR 0043): what each task's Verify ran, and on which code. Do not edit — a receipt that does not match its seal is run again.",
+  "tasks": {
+    "1": {
+      "task": 1,
+      "text": "Itens adicionais no bug: tipo, coluna nova, juntar e separar em uma transação, com as imagens copiadas antes de apagar os originais",
+      "kind": "run",
+      "command": "npx vitest run test/bug-merge.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1299,
+      "fingerprint": "7fc5e82575934b197b5687e81000e5dc46c8a7d09421a2f53a1174a41f272508",
+      "at": "2026-12-25T23:46:45.459Z",
+      "runs": 2
+    },
+    "2": {
+      "task": 2,
+      "text": "Lista guardada no computador e criação de vários bugs ou de um só, com o modelo de relato conferido antes de salvar",
+      "kind": "run",
+      "command": "npx vitest run test/bug-merge.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1197,
+      "fingerprint": "7fc5e82575934b197b5687e81000e5dc46c8a7d09421a2f53a1174a41f272508",
+      "at": "2026-12-25T23:46:47.076Z",
+      "runs": 2
+    },
+    "3": {
+      "task": 3,
+      "text": "Todos os itens no Markdown, Jira, Businessmap, Obsidian, pedido à IA, mascaramento e perfil",
+      "kind": "run",
+      "command": "npx vitest run test/bug-merge.test.ts test/report.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 1244,
+      "fingerprint": "7fc5e82575934b197b5687e81000e5dc46c8a7d09421a2f53a1174a41f272508",
+      "at": "2026-12-25T23:46:48.700Z",
+      "runs": 2
+    },
+    "4": {
+      "task": 4,
+      "text": "Marcar vários no Navegador, painel da lista, Adicionar à lista no relato, Juntar em um na página Bugs e Separar no detalhe",
+      "kind": "run",
+      "command": "xvfb-run -a npx vitest run test/e2e-bug-collection.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 13620,
+      "fingerprint": "30e4a8e549bf304bfcfb94b40d37f7db3faa023a089274b0cb4996815ba77f66",
+      "at": "2026-12-25T23:46:14.281Z",
+      "runs": 1
+    },
+    "5": {
+      "task": 5,
+      "text": "Aviso de bug parecido ao salvar, com a comparação feita no computador, e a pergunta antes de descartar um relato escrito",
+      "kind": "run",
+      "command": "npx vitest run test/bug-similar.test.ts",
+      "ok": true,
+      "exit": 0,
+      "timedOut": false,
+      "durationMs": 603,
+      "fingerprint": "30e4a8e549bf304bfcfb94b40d37f7db3faa023a089274b0cb4996815ba77f66",
+      "at": "2026-12-25T23:46:28.272Z",
+      "runs": 1
+    }
+  },
   "approval": {
     "fingerprint": "ad2642a34016a0d8d45760f55efd0ebe1b708e7328164dd22524957d75483a72",
     "at": "2026-12-25T23:08:02.586Z"
-  },
-  "tasks": {}
+  }
 }

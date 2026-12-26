@@ -1608,3 +1608,23 @@ kbd { display: inline-block; flex: none; padding: 1px 7px; border: 1px solid var
 .found-list [role='option'] > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .found-list [role='option'] > small { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .found-list .hint { margin: 0; padding: 6px 10px; }
+
+/* Lista de bugs marcados, itens de um bug e bug parecido */
+.count { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent-soft); color: var(--text); font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; }
+.collection .collecting p { flex: 1; margin: 0; }
+.collected, .similar ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.collected li { display: flex; align-items: flex-start; gap: 4px; }
+.collected-item { flex: 1; min-width: 0; display: flex; justify-content: flex-start; align-items: flex-start; gap: 10px; padding: 8px; text-align: left; white-space: normal; }
+.collected-item > span:last-child { min-width: 0; display: grid; gap: 2px; }
+.collected-item strong, .collected-item small, .similar strong { overflow-wrap: anywhere; }
+.similar li { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.similar:focus { outline: none; }
+.items { display: grid; gap: 12px; }
+.items h3 { margin: 8px 0 0; }
+.item-body { display: grid; gap: 12px; padding-top: 10px; }
+.join { display: grid; gap: 14px; }
+.join p { margin: 0; }
+.modal .join fieldset { display: grid; gap: 4px; max-height: 40vh; margin: 0; padding: 0; border: 0; overflow-y: auto; }
+.modal .join legend { padding: 0 0 6px; color: var(--muted); }
+.modal .join fieldset label { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--raised); }
+.modal .join fieldset span { min-width: 0; overflow-wrap: anywhere; }

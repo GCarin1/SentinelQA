@@ -36,6 +36,7 @@ export const bug: Bug = {
   severity: 'alta',
   status: 'aberto',
   origin: null,
+  items: [],
   unseen: false,
   evidence,
   images: [{ name: 'pagina.png', label: 'Página' }],

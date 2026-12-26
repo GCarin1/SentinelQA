@@ -196,6 +196,8 @@ export interface Draft {
   severity?: Severity
   evidence: Evidence
   images: (BugImage & { dataUrl: string })[]
+  /** Aberto a partir da lista: salvar o devolve a ela. */
+  collected?: boolean
 }
 
 export const BUG_STATUSES = ['aberto', 'corrigido', 'validado'] as const
@@ -208,8 +210,36 @@ export interface BugOrigin {
   name: string
 }
 
+/** Relato reunido em um bug que já tem o próprio. Guarda o que é preciso para voltar a ser um bug. */
+export interface BugItem extends BugText {
+  status: BugStatus
+  origin: BugOrigin | null
+  missing?: BugSection[]
+  evidence: Evidence
+  /** Arquivos na pasta do bug, com nomes que não se repetem entre os itens. */
+  images: BugImage[]
+  /** Endereços dos itens criados em outras ferramentas a partir deste relato. Os itens ficam em `links` do bug. */
+  links: string[]
+  createdAt: string
+}
+
+/** Um bug por item, ou um bug só com todos. */
+export type CollectionMode = 'separados' | 'juntos'
+
+/** Relato guardado na lista, antes de virar bug. */
+export interface CollectedBug extends BugText {
+  id: string
+  /** Página, tela ou API. */
+  place: string
+  thumb: string | null
+  /** Por que ainda não pode ser salvo. */
+  problem: string | null
+}
+
 export interface Bug extends BugText {
   id: number
+  /** Outros relatos reunidos neste bug. */
+  items: BugItem[]
   /** Seções exigidas que o agente ou a IDE deixou vazias ao relatar. */
   missing?: BugSection[]
   status: BugStatus
@@ -362,6 +392,8 @@ export interface PageState {
   viewport: Viewport
   scale: number
   inspecting: boolean
+  /** Cada elemento clicado vai para a lista de bugs. */
+  collecting: boolean
 }
 
 export interface UpdateState {
@@ -675,7 +707,22 @@ export interface Api {
   readContract(): Promise<Contract | null>
   /** Cria um teste por caso do último contrato lido. Os que já existem ficam como estão. */
   createContractTests(choice: ContractChoice): Promise<{ created: number; repeated: number; folder: string }>
-  saveBug(draftId: string, text: BugText): Promise<Bug>
+  /** Salva um bug novo ou, com `into`, reúne o relato em um bug que já existe. */
+  saveBug(draftId: string, text: BugText, into?: number): Promise<Bug>
+  /** Liga ou desliga a marcação de vários elementos, um atrás do outro. */
+  setCollecting(on: boolean): Promise<void>
+  /** Põe o relato na lista, ou atualiza o que veio dela. */
+  collectDraft(draftId: string, text: BugText): Promise<void>
+  /** Abre um item da lista para escrever ou marcar a captura. */
+  openCollected(id: string): Promise<Draft>
+  /** Tira um item da lista, ou todos com null. */
+  dropCollected(id: string | null): Promise<void>
+  /** Salva a lista inteira, ou nada. O primeiro item dá o título quando ela vira um bug só. */
+  createCollected(mode: CollectionMode): Promise<Bug[]>
+  /** Reúne os outros bugs no principal. Eles saem da lista de bugs. */
+  mergeBugs(main: number, others: number[]): Promise<Bug>
+  /** Transforma um item em um bug próprio e devolve o bug novo. */
+  splitBug(id: number, index: number): Promise<Bug>
   listBugs(): Promise<Bug[]>
   seeBugs(ids: number[]): Promise<void>
   changeBugs(ids: number[], change: BugChange): Promise<void>
@@ -1116,6 +1163,8 @@ export interface Events {
   unseenBugs: number
   /** Teste manual ou sessão exploratória em andamento. */
   manual: ManualWork | null
+  /** Relatos que esperam na lista. */
+  collection: CollectedBug[]
   /** Captura das chamadas de um elemento, ou null. */
   apiCapture: ApiCapture | null
   /** Valor escolhido para mudar pela API, ou null. */

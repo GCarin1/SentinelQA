@@ -1,4 +1,4 @@
-import { Bug as BugIcon, ChevronRight, Eye, Search, Share2, Trash2, X } from 'lucide-react'
+import { Bug as BugIcon, ChevronRight, Eye, Layers, Search, Share2, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   apiOf,
@@ -11,6 +11,7 @@ import {
   withoutParameters,
   type BugFilter,
 } from '../../shared/bug-list'
+import { suggestedMain } from '../../shared/bug-merge'
 import { groupBugs, GROUPINGS, type Grouping } from '../../shared/bug-groups'
 import type { TestCase, TestRun } from '../../shared/steps'
 import {
@@ -30,7 +31,7 @@ import { messageOf, sentinel } from './bridge'
 import { useTip } from './shortcuts'
 import { BugDetail } from './BugDetail'
 import { Chips } from './ui/Chips'
-import { confirmAction } from './ui/Dialog'
+import { confirmAction, Modal } from './ui/Dialog'
 import { EmptyState, Skeleton } from './ui/EmptyState'
 import { useListKeys, useSelection } from './ui/list'
 import { ago } from './ui/time'
@@ -108,6 +109,8 @@ export function BugsPage({
   const [kept, setKept] = useState(selected)
   const [grouping, setGrouping] = useState(savedGrouping)
   const [closed, setClosed] = useState<string[]>([])
+  /** Bugs que a pessoa pediu para juntar, enquanto ela escolhe o principal. */
+  const [joining, setJoining] = useState<Bug[] | null>(null)
   const [tests, setTests] = useState<TestCase[]>([])
   const [sending, setSending] = useState<Record<number, TrackerId | null>>({})
   const fail = (error: unknown) => notify({ kind: 'erro', text: messageOf(error) })
@@ -224,6 +227,22 @@ export function BugsPage({
       fail(error)
     }
   }
+  const join = async (main: number, ids: number[]) => {
+    setJoining(null)
+    // O detalhe de um bug que vai sair da lista não pode ficar aberto.
+    if (bug && ids.includes(bug.id) && !(await canLeave())) return
+    try {
+      await sentinel.mergeBugs(main, ids.filter((id) => id !== main))
+      clear()
+      setKept(main)
+      select(main)
+      notify({ kind: 'ok', text: `${ids.length} bugs juntados no bug ${main}. Use Separar em um item para desfazer.` })
+    } catch (error) {
+      fail(error)
+    }
+    await load()
+    setRevision((value) => value + 1)
+  }
   const finished = bugs.filter(doneThere)
   const countOf = (status: BugFilter['status']) => filterBugs(bugs, { ...active, status }).length
   const unseen = bugs.filter((item) => item.unseen).map(({ id }) => id)
@@ -235,6 +254,7 @@ export function BugsPage({
 
   return (
     <div className="register">
+      {joining && <JoinDialog bugs={joining} join={(main) => void join(main, joining.map(({ id }) => id))} close={() => setJoining(null)} />}
       <header className="register-head">
         <div className="row">
           <h2>Bugs</h2>
@@ -327,6 +347,14 @@ export function BugsPage({
             >
               <Share2 size={14} aria-hidden /> Exportar
             </button>
+            {chosen.length > 1 && (
+              <button
+                disabled={chosen.some((id) => sending[id])}
+                title={chosen.some((id) => sending[id]) ? 'Espere o envio terminar' : 'Os relatos e as capturas ficam em um bug só'}
+                onClick={() => setJoining(bugs.filter(({ id }) => chosen.includes(id)))}>
+                <Layers size={14} aria-hidden /> Juntar em um
+              </button>
+            )}
             <button className="danger" onClick={() => void remove(chosen)}>
               <Trash2 size={14} aria-hidden /> Excluir
             </button>
@@ -466,7 +494,11 @@ export function BugsPage({
                     <button data-row={item.id} aria-current={item.id === bug?.id ? 'true' : undefined} onClick={() => void open(item.id)}>
                       <Thumb bug={item} />
                       <div className="what">
-                        <strong className="title">{item.title}</strong>
+                        <strong className="title">
+                          {item.title}
+                          {item.items.length > 0 && ' '}
+                          {item.items.length > 0 && <b className="count" title={`${item.items.length + 1} relatos neste bug`}>{item.items.length + 1} itens</b>}
+                        </strong>
                         <small className="narrow">
                           <i className={`severity ${item.severity}`}>{SEVERITY_LABEL[item.severity]}</i>,{' '}
                           {BUG_STATUS_LABEL[item.status].toLowerCase()}, nº {item.id}
@@ -524,11 +556,50 @@ export function BugsPage({
             close={() => void closeDetail()}
             checkLinks={() => void checkLinks(true)}
             reload={load}
+            opened={(id) => {
+              setKept(id)
+              select(id)
+            }}
             notify={notify}
           />
         )}
       </div>
     </div>
+  )
+}
+
+/** Escolha do bug que fica com o número, o título e o status. */
+function JoinDialog({ bugs, join, close }: { bugs: Bug[]; join: (main: number) => void; close: () => void }) {
+  const [main, setMain] = useState(() => suggestedMain(bugs, SEVERITIES).id)
+  return (
+    <Modal title={`Juntar ${bugs.length} bugs em um?`} close={close}>
+      <form
+        className="join"
+        onSubmit={(event) => {
+          event.preventDefault()
+          join(main)
+        }}
+      >
+        <p className="hint">O principal mantém o número, o título e o status. Os outros viram itens dele, com o texto, as capturas e os endereços do Jira e do Businessmap, e saem da lista. Dá para separar depois.</p>
+        <fieldset>
+          <legend>Bug principal</legend>
+          {bugs.map(({ id, title, severity }) => (
+            <label key={id} className="check">
+              <input type="radio" name="principal" checked={main === id} onChange={() => setMain(id)} />
+              <span>
+                nº {id}, {title} <small>{SEVERITY_LABEL[severity]}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="row end">
+          <button type="button" autoFocus onClick={close}>
+            Cancelar
+          </button>
+          <button className="primary">Juntar em um</button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

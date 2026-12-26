@@ -1,6 +1,7 @@
 import { NETWORK_LABEL } from './condition'
-import { maskEvidence, maskText } from './mask'
-import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type Evidence, type NetworkDetail } from './types'
+import { allImages } from './bug-merge'
+import { maskEvidence, maskItem, maskText } from './mask'
+import { BUG_STATUS_LABEL, SEVERITY_LABEL, type Bug, type BugItem, type Evidence, type NetworkDetail } from './types'
 
 /** Cerca maior que qualquer sequência de crases do conteúdo, para o bloco não fechar antes da hora. */
 function fence(content: string, lang = ''): string {
@@ -9,17 +10,27 @@ function fence(content: string, lang = ''): string {
   return `${ticks}${lang}\n${content}\n${ticks}`
 }
 
-/** Fecha o bloco de código que a pessoa deixou aberto, para ele não engolir as seções seguintes. */
-function closeFence(text: string): string {
+/** Percorre as linhas sabendo quais estão dentro de um bloco de código. Devolve também a cerca que ficou aberta. */
+function outsideFences(text: string, edit: (line: string) => string): { text: string; open: string } {
   let open = ''
-  for (const line of text.split('\n')) {
+  const lines = text.split('\n').map((line) => {
     const mark = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
-    if (!mark) continue
+    if (!mark) return open ? line : edit(line)
     if (!open) open = mark[1]![0] === '`' && mark[2]!.includes('`') ? '' : mark[1]!
     else if (mark[1]!.startsWith(open) && !mark[2]!.trim()) open = ''
-  }
+    return line
+  })
+  return { text: lines.join('\n'), open }
+}
+
+/** Fecha o bloco de código que a pessoa deixou aberto, para ele não engolir as seções seguintes. */
+function closeFence(text: string): string {
+  const { open } = outsideFences(text, (line) => line)
   return open ? `${text}\n${open}` : text
 }
+
+/** Desce os títulos um nível, para um texto caber dentro de uma seção. */
+const deepen = (text: string): string => outsideFences(text, (line) => line.replace(/^(#{1,5})(?=\s)/, '#$1')).text
 
 /** Código dentro de uma linha, com cerca maior que as crases do conteúdo. */
 function code(content: string): string {
@@ -143,29 +154,41 @@ export function evidenceToMarkdown(e: Evidence): string {
   return out.join('\n')
 }
 
+const itemText = (item: BugItem, index: number): string =>
+  [`## Item ${index + 2}: ${line(item.title)}`, '', `- Severidade: ${SEVERITY_LABEL[item.severity]}`, '', closeFence(item.description) || 'Sem descrição.'].join('\n')
+const itemEvidence = ({ evidence }: Pick<BugItem, 'evidence'>, index: number): string => [`## Dados técnicos do item ${index + 2}`, '', deepen(evidenceToMarkdown(evidence))].join('\n')
+
+/** Um item inteiro, para o pedido à IA. */
+export const itemToMarkdown = (item: BugItem, index: number): string => `${itemText(item, index)}\n\n${itemEvidence(item, index)}`
+
 /** Título e corpo do relato, sem as imagens, que cada destino recebe do seu jeito. */
 export function bugReport(bug: Bug, mask: boolean): { title: string; body: string } {
   const text = mask ? maskText : (value: string) => value
   const evidence = mask ? maskEvidence(bug.evidence) : bug.evidence
+  const items = mask ? bug.items.map(maskItem) : bug.items
   return {
     title: text(bug.title).replace(/\s+/g, ' ').trim(),
     body: [
       `- Bug: ${bug.id}`,
       `- Severidade: ${SEVERITY_LABEL[bug.severity]}`,
       `- Criado em: ${bug.createdAt}`,
+      ...(items.length ? [`- Itens: ${items.length + 1}`] : []),
       '',
       '## Descrição',
       '',
       closeFence(text(bug.description)) || 'Sem descrição.',
       '',
+      // Os textos vêm antes dos dados técnicos: um corte por tamanho não pode sumir com um item.
+      ...items.flatMap((item, index) => [itemText(item, index), '']),
       evidenceToMarkdown(evidence),
+      ...items.flatMap((item, index) => ['', itemEvidence(item, index)]),
     ].join('\n'),
   }
 }
 
 export function bugToMarkdown(bug: Bug, mask: boolean, imagePath = (name: string) => name): string {
   const { title, body } = bugReport(bug, mask)
-  const images = bug.images.map((image) => `![${image.label}](${imagePath(image.name)})`)
+  const images = allImages(bug).map((image) => `![${image.label}](${imagePath(image.name)})`)
   // O status só vale aqui: um item já criado no Jira ou no Businessmap não acompanha as mudanças.
   return [`# ${title}`, '', `- Status: ${BUG_STATUS_LABEL[bug.status]}`, body, ...(images.length ? ['', '## Capturas de tela', '', images.join('\n\n')] : []), ''].join('\n')
 }

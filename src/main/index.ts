@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { getCACertificates } from 'node:tls'
 import { issueText } from '../shared/accessibility'
-import { markedBox } from '../shared/bug-list'
+import { markedBox, placeOf } from '../shared/bug-list'
 import { SECRET_IDS, type ConnectorId, type SecretId } from '../shared/connectors'
 import { periodStart } from '../shared/metrics'
 import { BUG_SEVERITY, problemBugText } from '../shared/problems'
@@ -21,7 +21,7 @@ import { charsFor, checkLimits, estimateTokens, limitFor } from '../shared/budge
 import { usualAi } from '../shared/task-models'
 import { ValueChanger } from './value-change'
 import { checkPrices, checkSpendLimits } from '../shared/spending'
-import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugText, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
+import { type AiChoice, BUG_STATUSES, SEVERITIES, type Api, type BugItem, type BugText, type CollectedBug, type Draft, type Events, type NetworkDetail, type Run, type Settings } from '../shared/types'
 import type { AndroidFrame } from '../shared/android'
 import { Android } from './android'
 import { Authority } from './android/network'
@@ -32,7 +32,8 @@ import { createApiConnectors } from './agents/api'
 import { selectAi } from './agents/task-ai'
 import { connectors as cliConnectors, spent, spentOn, type Answer, type Connector } from './agents/connectors'
 import { titleValues } from '../shared/bug-place'
-import { checkReport, titleStart } from '../shared/bug-template'
+import { ownerOf } from '../shared/bug-merge'
+import { checkReport, titleStart, withStart } from '../shared/bug-template'
 import { organize, type ReportModel } from './agents/organize'
 import { Automation, pageOnly } from './automation'
 import { SiteBrowser } from './browsers/embedded'
@@ -188,6 +189,11 @@ async function createWindow(): Promise<void> {
     fetch: request,
   })
   const sending = new Set<string>()
+  /** O endereço criado lá volta para o número do bug: ele não pode mudar no meio do envio. */
+  const notSending = (ids: readonly number[]) => {
+    const busy = ids.find((id) => [...sending].some((task) => task.endsWith(` ${id}`)))
+    if (busy !== undefined) throw new Error(`O bug ${busy} está sendo enviado. Espere terminar.`)
+  }
   /** O que a pessoa interrompe aqui para também na IDE, a menos que outro agente ainda dependa dela. */
   const haltIde = (client: string, except = 0) => {
     if (!automation.agents.some(({ id, running, connector, model }) => running && id !== except && connector === 'ide' && model === client)) desk.halt(client)
@@ -200,6 +206,8 @@ async function createWindow(): Promise<void> {
     for (const id of SECRET_IDS) if (after[id] !== before[id] && vault.has(id)) vault.set(id, '')
     scheduler.set(saved.schedule)
     if (patch.textSize) fitText()
+    // O que falta em cada relato da lista depende do modelo.
+    if (patch.bugTemplate) emit('collection', collected())
     return saved
   }
 
@@ -224,6 +232,7 @@ async function createWindow(): Promise<void> {
 
   store.onUnseen = (count) => emit('unseenBugs', count)
   store.manual.onChange = (work) => emit('manual', work)
+  store.collection.onChange = () => emit('collection', collected())
   /** Passo do roteiro de cada relato aberto a partir dele. */
   const draftSteps = new Map<string, number>()
   const browser = new SiteBrowser(window, (event, payload) => {
@@ -498,6 +507,29 @@ async function createWindow(): Promise<void> {
     const { severity, sections, title } = settings.bugTemplate
     return { severity, sections, start: titleStart(title, titleValues(evidence, settings, store.project?.content.name ?? '')) }
   }
+  const problemOf = (evidence: Draft['evidence'], text: BugText): string | null => {
+    const { start, sections } = modelOf(evidence)
+    try {
+      checkReport(text, start, sections)
+      return null
+    } catch (error) {
+      return (error as Error).message
+    }
+  }
+  const collected = (): CollectedBug[] =>
+    store.collection.list().map(({ id, title, description, severity, evidence, thumb }) => ({ id, title, description, severity, place: placeOf({ evidence }), thumb, problem: problemOf(evidence, { title, description, severity }) }))
+  const collect = (draft: Draft, text: BugText) => {
+    const [first] = draft.images
+    const { active } = store.manual
+    const step = draftSteps.get(draft.id)
+    // A falha de um teste automatizado não faz parte do trabalho manual.
+    const work = active && !draft.evidence.test ? { work: active.id, ...(step !== undefined && { step }) } : undefined
+    store.collection.put(draft, text, first ? thumbnail(Buffer.from(first.dataUrl.split(',')[1]!, 'base64'), markedBox(draft), draft.evidence.viewport.width) : null, work)
+  }
+  browser.onCollect = (draft) => {
+    const { start, severity } = modelOf(draft.evidence)
+    collect(draft, { title: withStart(start, draft.title), description: '', severity })
+  }
   /** Um pedido de texto à IA, com o gasto conferido antes e registrado depois, também quando ele falha. */
   const billed = async <T>(title: string, { connector, model }: ReturnType<typeof selected>, work: () => Promise<Omit<Answer, 'text'> & Pick<Run, 'context'> & { text: T }>): Promise<T> => {
     automation.spending.check(connector)
@@ -528,10 +560,10 @@ async function createWindow(): Promise<void> {
       throw error
     }
   }
-  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice, template?: ReportModel): Promise<BugText> => {
+  const ask = async (note: string, evidence: Draft['evidence'], ai?: AiChoice, template?: ReportModel, items: BugItem[] = []): Promise<BugText> => {
     const chosen = selected(await automation.readyAi('bug', ai))
     const { mask, contextLimits } = store.settings()
-    return billed(note.split('\n')[0]?.slice(0, 200) || 'Texto de bug', chosen, () => organize(chosen.connector, chosen.model, note, evidence, mask, contextLimits, template))
+    return billed(note.split('\n')[0]?.slice(0, 200) || 'Texto de bug', chosen, () => organize(chosen.connector, chosen.model, note, evidence, mask, contextLimits, template, items))
   }
   const values = new ValueChanger(browser, {
     emit: (value) => emit('valueChange', value),
@@ -948,16 +980,56 @@ async function createWindow(): Promise<void> {
       })
       return { created: fresh.length, repeated: made.length - fresh.length, folder }
     },
-    async saveBug(draftId, text) {
+    async saveBug(draftId, text, into) {
       const draft = draftById(draftId)
       const { start, sections } = modelOf(draft.evidence)
       checkReport(text, start, sections)
-      const bug = store.addBug(draft, checkText(text))
+      if (into !== undefined) notSending([into])
+      const bug = into === undefined ? store.addBug(draft, checkText(text)) : store.addItem(into, draft, checkText(text))
+      const step = draftSteps.get(draftId)
       // A falha de um teste automatizado não faz parte do trabalho manual.
-      if (!draft.evidence.test) store.manual.linkBug(bug.id, draftSteps.get(draftId))
+      if (!draft.evidence.test) store.manual.linkBug(bug.id, { ...(step !== undefined && { step }), ...(into !== undefined && { item: bug.items.at(-1)!.createdAt }) })
       draftSteps.delete(draftId)
       drafts.delete(draftId)
       return bug
+    },
+    setCollecting: (on) => browser.setCollecting(on),
+    async collectDraft(draftId, text) {
+      // O texto pode estar pela metade: ele só é conferido quando a lista vira bug.
+      const severity = SEVERITIES.includes(text.severity) ? text.severity : 'media'
+      collect(draftById(draftId), { title: String(text.title).trim(), description: String(text.description).trim(), severity })
+      draftSteps.delete(draftId)
+      drafts.delete(draftId)
+    },
+    async openCollected(id) {
+      const draft = store.collection.draft(id)
+      drafts.set(draft.id, draft)
+      return draft
+    },
+    dropCollected: async (id) => store.collection.remove(id === null ? store.collection.list().map((item) => item.id) : [id]),
+    async createCollected(mode) {
+      const items = store.collection.list()
+      const problems = items.flatMap((item, index) => {
+        const problem = item.title ? problemOf(item.evidence, item) : 'Dê um título ao bug.'
+        return problem ? [`Item ${index + 1}: ${problem}`] : []
+      })
+      if (problems.length) throw new Error(`Nenhum bug foi criado. ${problems.join(' ')}`)
+      const bugs = store.saveCollection(mode)
+      for (const [index, { work }] of items.entries()) {
+        if (!work) continue
+        const bug = bugs[mode === 'separados' ? index : 0]!
+        const item = mode === 'juntos' && index > 0 ? bug.items[index - 1]!.createdAt : undefined
+        store.manual.linkBug(bug.id, { ...work, ...(item && { item }) })
+      }
+      return bugs
+    },
+    async mergeBugs(main, others) {
+      notSending([main, ...others])
+      return store.mergeBugs(main, others)
+    },
+    async splitBug(id, index) {
+      notSending([id])
+      return store.splitBug(id, index)
     },
     listManual: async () => ({ scripts: store.manual.scripts(), works: store.manual.works() }),
     saveScript: async (id, text) => (id === null ? store.manual.addScript(text) : store.manual.updateScript(id, text)),
@@ -1020,7 +1092,8 @@ async function createWindow(): Promise<void> {
     async replaceBugImage(id, name, dataUrl, covers) {
       markedPng(dataUrl, store.image(id, name))
       // A tela do teste vem primeiro: se ela falhar, nada mudou, e a pessoa pode repetir.
-      coverFailure(store.bug(id).evidence, name, covers)
+      const owner = ownerOf(store.bug(id), name)
+      if (owner) coverFailure(owner.report.evidence, owner.name, covers)
       store.replaceImage(id, name, dataUrl)
     },
     async replaceDraftImage(draftId, name, dataUrl, covers) {
@@ -1130,7 +1203,10 @@ async function createWindow(): Promise<void> {
       const model = modelOf(evidence)
       return ask(note, evidence, ai, { ...model, severity: severity ?? model.severity })
     },
-    askBug: (id, note, ai) => ask(note, store.bug(id).evidence, ai),
+    askBug: (id, note, ai) => {
+      const { evidence, items } = store.bug(id)
+      return ask(note, evidence, ai, undefined, items)
+    },
     browsers: async () => listBrowsers(),
     browserProfiles: async () => profiles.state,
     openBrowsers: async () => openBrowsers.state,
@@ -1635,6 +1711,7 @@ async function createWindow(): Promise<void> {
     emit('networkCondition', browser.networkCondition)
     emit('unseenBugs', store.unseenBugs())
     emit('manual', store.manual.active)
+    emit('collection', collected())
     emit('ide', desk.state)
     emit('android', android.state)
   })

@@ -1,5 +1,6 @@
 import { fitBlocks, parseMarkdown, toAdf, toHtml } from '../shared/blocks'
 import { bugReport, bugToMarkdown } from '../shared/markdown'
+import { allImages } from '../shared/bug-merge'
 import { TRACKER_NAME, type BoardPlaces, type BugLink, type LinkState, type TrackerId } from '../shared/trackers'
 import type { Bug, ModelOption, Settings, Severity } from '../shared/types'
 import { secureBase, siteOrigin } from './http'
@@ -122,7 +123,7 @@ export class Trackers {
     try {
       const form = new FormData()
       form.append('file', new Blob([bugToMarkdown(bug, mask)], { type: 'text/markdown' }), 'bug.md')
-      for (const { name } of bug.images) {
+      for (const { name } of allImages(bug)) {
         form.append('file', new Blob([new Uint8Array(this.access.image(bug.id, name))], { type: 'image/png' }), name)
       }
       await this.call('jira', `/rest/api/3/issue/${encodeURIComponent(key)}/attachments`, form)
@@ -175,7 +176,7 @@ export class Trackers {
     if (!card?.['card_id']) throw new Error('O Businessmap não informou o número do cartão. Confira no quadro antes de repetir.')
     return {
       link: this.link('businessmap', String(card['card_id']), `${siteOrigin(site)}/ctrl_board/${card['board_id'] ?? board}/cards/${card['card_id']}/details/`),
-      warning: bug.images.length ? 'As capturas não foram: a API do Businessmap não recebe arquivos.' : null,
+      warning: allImages(bug).length ? 'As capturas não foram: a API do Businessmap não recebe arquivos.' : null,
     }
   }
 

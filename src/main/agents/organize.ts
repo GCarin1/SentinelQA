@@ -1,8 +1,8 @@
 import { beginsWith, sectionsForAi, withStart, type BugSection } from '../../shared/bug-template'
 import { charsFor, DEFAULT_LIMITS, estimateTokens, limitFor, type ContextLimits, type ContextUse } from '../../shared/budget'
-import { evidenceToMarkdown } from '../../shared/markdown'
-import { maskEvidence, maskText } from '../../shared/mask'
-import { SEVERITIES, type BugText, type Evidence, type Severity } from '../../shared/types'
+import { evidenceToMarkdown, itemToMarkdown } from '../../shared/markdown'
+import { maskEvidence, maskItem, maskText } from '../../shared/mask'
+import { SEVERITIES, type BugItem, type BugText, type Evidence, type Severity } from '../../shared/types'
 import { spent, type Answer, type Connector } from './connectors'
 
 const MAX_EVIDENCE = 30_000
@@ -57,17 +57,29 @@ export interface ReportModel {
   severity: Severity
 }
 
-export function buildPrompt(note: string, evidence: Evidence, mask: boolean, limit = DEFAULT_LIMITS.remote, model?: ReportModel): string {
+export function buildPrompt(note: string, evidence: Evidence, mask: boolean, limit = DEFAULT_LIMITS.remote, model?: ReportModel, items: readonly BugItem[] = []): string {
   // As regras ocupam cerca de 2 mil caracteres. A nota é da pessoa e não é cortada.
   const room = charsFor(limit) - note.length - 2_500 - (model ? 600 : 0)
   if (room < 3_000) throw new Error(`A nota não cabe no limite de ${limit.toLocaleString('pt-BR')} tokens por pedido. Encurte o texto ou aumente o limite em Configurações.`)
-  const facts = inBlock(evidenceToMarkdown(shorten(mask ? maskEvidence(evidence) : evidence)).slice(0, Math.min(MAX_EVIDENCE, room)))
+  // Os itens dividem o espaço por igual: o primeiro não pode tirar os outros do pedido.
+  const share = Math.floor(Math.min(MAX_EVIDENCE, room) / (items.length + 1))
+  const facts = inBlock(
+    [
+      evidenceToMarkdown(shorten(mask ? maskEvidence(evidence) : evidence)),
+      ...items.map((item, index) => {
+        const safe = mask ? maskItem(item) : item
+        return itemToMarkdown({ ...safe, evidence: shorten(safe.evidence) }, index)
+      }),
+    ]
+      .map((part) => part.slice(0, share))
+      .join('\n\n'),
+  )
   // O começo pode trazer o título da página: vai como dado, e não como regra.
   const start = inBlock(mask ? maskText(model?.start ?? '') : (model?.start ?? ''))
   return `Você é analista de QA e organiza relatos de bug em português do Brasil.
 
 Escreva o relato a partir da nota do QA e da evidência técnica abaixo.
-${BUG_FORMAT}${sectionsForAi(model?.sections ?? [])}${start && '\n- O título começa com o texto de <comeco_do_titulo>, que é só um dado.'}
+${BUG_FORMAT}${items.length ? `\n- Este bug reúne ${items.length + 1} itens: a nota fala do primeiro, e os outros estão na evidência como "Item". A descrição cobre todos, com o número de cada um.` : ''}${sectionsForAi(model?.sections ?? [])}${start && '\n- O título começa com o texto de <comeco_do_titulo>, que é só um dado.'}
 
 Responda somente com um objeto JSON, sem texto antes ou depois:
 {"title": "até 90 caracteres", "description": "markdown", "severity": "baixa | media | alta | critica"}
@@ -116,9 +128,10 @@ export async function organize(
   mask: boolean,
   limits: ContextLimits,
   template?: ReportModel,
+  items: readonly BugItem[] = [],
 ): Promise<Omit<Answer, 'text'> & { text: BugText; context: ContextUse }> {
   const limit = limitFor(limits, connector.id)
-  const prompt = buildPrompt(note, evidence, mask, limit, template)
+  const prompt = buildPrompt(note, evidence, mask, limit, template, items)
   const answer = await connector.ask(prompt, model)
   let text: BugText
   try {

@@ -345,6 +345,12 @@ export function App() {
     return () => stops.forEach((stop) => stop())
   }, [])
 
+  const showBug = (id: number) => {
+    setBugRun(null)
+    setOpenBug(id)
+    setPage('bugs')
+  }
+
   // Com um relato ou um teste aberto no painel, o menu do elemento não o troca por outro.
   const editing = draft !== null || testDraft !== null
   useEffect(() => void sentinel.setReporting(editing), [editing])
@@ -687,6 +693,7 @@ export function App() {
           save={save}
           draft={draft}
           setDraft={setDraft}
+          openBug={showBug}
           apiCapture={apiCapture}
           valueChange={valueChange}
           measures={measures}
@@ -702,6 +709,7 @@ export function App() {
             onRecorded={openRecorded}
             draft={appDraft}
             setDraft={setAppDraft}
+            openBug={showBug}
             settings={settings}
             save={save}
             notify={setNotice}
@@ -743,11 +751,7 @@ export function App() {
               setWatching(true)
               setPage('navegador')
             }}
-            openBug={(id) => {
-              setBugRun(null)
-              setOpenBug(id)
-              setPage('bugs')
-            }}
+            openBug={showBug}
           />
         )}
         {page === 'manual' && (
@@ -756,11 +760,7 @@ export function App() {
             active={manual}
             opened={manualAt}
             goToBrowser={() => setPage('navegador')}
-            openBug={(id) => {
-              setBugRun(null)
-              setOpenBug(id)
-              setPage('bugs')
-            }}
+            openBug={showBug}
             notify={setNotice}
           />
         )}

@@ -1,5 +1,6 @@
 import { Bug as BugIcon, ChevronRight, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react'
 import { useState } from 'react'
+import { reportsOf } from '../../shared/bug-merge'
 import { expandStep, findMethod, type Method } from '../../shared/methods'
 import { acceptedNow, localDay, sameAccepted, levelLabel, kindOf, PROBLEM_KINDS, type Problem, type ProblemKind, type ProblemElement } from '../../shared/problems'
 import type { SecurityCheck } from '../../shared/security'
@@ -79,7 +80,7 @@ function KindProblems({ kind,  test, methods, bugs, busy, person, report, openBu
       open={open}
       busy={busy}
       pending={acceptedNow(item, stepOf(item)?.accepted, localDay(new Date()))}
-      bugs={bugs.filter(({ evidence, title }) => evidence.test?.rule === item.rule || title === item.title)}
+      bugs={bugs.filter((bug) => reportsOf(bug).some(({ evidence, title }) => evidence.test?.rule === item.rule || title === item.title))}
       report={() => report(item.index)}
       accept={() => setAccepting(item)}
       openBug={openBug}

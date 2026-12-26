@@ -1,3 +1,4 @@
+import { allImages, reportsOf } from '../shared/bug-merge'
 import { NOTES, RESULTS, type ManualWork } from '../shared/manual'
 import { BUG_SECTIONS } from '../shared/bug-template'
 import { joinMaskFields, leftMaskFields } from '../shared/mask-fields'
@@ -15,12 +16,12 @@ import type { DoubtText } from '../shared/doubts'
 import { checkData, checkEnvironments, knownColor, knownPageWait, knownWait } from '../shared/environments'
 import { checkMethodName, findMethod, isAppTest, type Method } from '../shared/methods'
 import { bugToMarkdown } from '../shared/markdown'
-import { maskEvidence, maskText } from '../shared/mask'
+import { maskItem, maskText } from '../shared/mask'
 import { TAGS_CODE, TAGS_FILE, usesTags } from '../shared/analytics'
 import { GENERATED, SECURITY_CODE, SECURITY_FILE, usesSecurity } from '../shared/security'
 import { PAGE_CODE, PAGE_FILE } from '../shared/page-code'
 import { ACCESSIBILITY_CODE, ACCESSIBILITY_FILE, usesAccessibility, METHODS_FILE, methodsToPlaywright, savedNames, toGherkin, toPlaywright, type TestCase } from '../shared/steps'
-import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type Evidence, type Settings } from '../shared/types'
+import { BUG_STATUSES, DEFAULT_SETTINGS, SEVERITIES, type Bug, type BugImage, type BugOrigin, type BugStatus, type Evidence, type Settings } from '../shared/types'
 import { array, boolean, type Check, damaged, date, map, matching, method, nullable, optional, number, object, oneOf, record, siteScreen, string, testCase, viewport, webUrl } from './checks'
 import { fileBase, visibleTest } from './exporter'
 import type { Store } from './store'
@@ -45,7 +46,10 @@ Chaves de API, tokens, senhas de teste e endereços de servidores de IA não aco
 export function exportProfile(store: Store): Uint8Array {
   const settings = store.settings()
   // Uma captura que sumiu do disco não pode impedir a pessoa de levar o resto.
-  const saved = store.bugs().map((bug) => ({ ...bug, images: bug.images.filter(({ name }) => store.hasImage(bug.id, name)) }))
+  const saved = store.bugs().map((bug) => {
+    const here = ({ name }: BugImage) => store.hasImage(bug.id, name)
+    return { ...bug, images: bug.images.filter(here), items: bug.items.map((item) => ({ ...item, images: item.images.filter(here) })) }
+  })
   const bugs = settings.mask ? saved.map(maskBug) : saved
   const names = dataNames(settings.environments, settings.data)
   const tests = store.tests().map((test) => withoutSecrets(test, [...names, ...savedNames(store.methods())]))
@@ -70,7 +74,7 @@ export function exportProfile(store: Store): Uint8Array {
   }
   for (const bug of bugs) {
     files[`bugs/${bug.id}/bug.md`] = strToU8(bugToMarkdown(bug, false))
-    for (const { name } of bug.images) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
+    for (const { name } of allImages(bug)) files[`bugs/${bug.id}/${name}`] = [new Uint8Array(store.image(bug.id, name)), { level: 0 }]
   }
   // A pasta do cofre, a última página, o agendamento, os servidores de IA, os limites de gasto e os preços só valem neste computador.
   const { vault: _vault, lastUrl: _lastUrl, schedule: _schedule, endpoints: _endpoints, claudeConnected: _claudeConnected, ideModels: _ideModels, spendLimits: _spendLimits, prices: _prices, appHosts: _appHosts, project: _project, projects: _projects, ...others } = settings
@@ -107,9 +111,7 @@ const maskDoubt = <T extends DoubtText>(doubt: T): T => ({
   actual: maskText(doubt.actual),
 })
 
-function maskBug(bug: Bug): Bug {
-  return { ...bug, origin: bug.origin && { ...bug.origin, name: maskText(bug.origin.name) }, title: maskText(bug.title), description: maskText(bug.description), evidence: maskEvidence(bug.evidence) }
-}
+const maskBug = (bug: Bug): Bug => ({ ...maskItem(bug), items: bug.items.map(maskItem) })
 
 export interface ImportSummary {
   tests: number
@@ -136,16 +138,13 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     throw new Error(size > MAX_SIZE ? 'O perfil passa de 500 MB.' : 'Este arquivo não é um perfil do SentinelQA ou está danificado.')
   }
   const profile = readData(files[DATA])
-  const images = new Map(
-    profile.bugs.map((bug) => [
-      bug,
-      bug.images.map((image) => {
-        const data = files[`bugs/${bug.id}/${image.name}`]
-        if (!data || PNG.some((byte, index) => data[index] !== byte)) throw damaged(`captura do bug ${bug.id}`)
-        return { ...image, dataUrl: `data:image/png;base64,${Buffer.from(data).toString('base64')}` }
-      }),
-    ]),
-  )
+  const withData = (id: number, images: BugImage[]) =>
+    images.map((image) => {
+      const data = files[`bugs/${id}/${image.name}`]
+      if (!data || PNG.some((byte, index) => data[index] !== byte)) throw damaged(`captura do bug ${id}`)
+      return { ...image, dataUrl: `data:image/png;base64,${Buffer.from(data).toString('base64')}` }
+    })
+  const images = new Map(profile.bugs.map((bug) => [bug, { own: withData(bug.id, bug.images), items: bug.items.map((item) => ({ ...item, images: withData(bug.id, item.images) })) }]))
 
   const summary: ImportSummary = { tests: 0, knowledge: 0, bugs: 0 }
   const { environments, data: general } = store.settings()
@@ -155,6 +154,7 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
     return JSON.stringify([test.feature, test.name, test.viewport && [test.viewport.width, test.viewport.height], sorted(steps), table])
   }
   const added: number[] = []
+  const extra: { id: number; names: string[] }[] = []
   try {
     store.transaction(() => {
       importScreens(store, profile.screens)
@@ -184,18 +184,27 @@ export function importProfile(store: Store, file: Uint8Array): { summary: Import
       const works = new Set(store.manual.works().map(({ startedAt }) => startedAt))
       for (const work of profile.works) if (!works.has(work.startedAt)) store.manual.importWork(work)
       // O texto pode ter sido mascarado na exportação. O instante da criação identifica o bug.
-      const bugs = new Set(store.bugs().map(({ createdAt }) => createdAt))
+      const holders = new Map(store.bugs().flatMap((bug) => reportsOf(bug).map(({ createdAt }) => [createdAt, bug.id] as const)))
       for (const bug of profile.bugs) {
-        if (bugs.has(bug.createdAt)) continue
-        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)! }, bug, { createdAt: bug.createdAt, origin: bug.origin, unseen: false, ...(bug.missing && { missing: bug.missing }) })
+        const items = images.get(bug)!.items.filter(({ createdAt }) => !holders.has(createdAt))
+        const theirs = new Set(items.flatMap(({ links }) => links))
+        const holder = holders.get(bug.createdAt)
+        if (holder !== undefined) {
+          // O bug já existe aqui, e pode ter ganhado itens depois da última importação.
+          if (items.length) extra.push({ id: holder, names: store.importItems(holder, items, bug.links.filter(({ url }) => theirs.has(url))) })
+          continue
+        }
+        const skipped = new Set(bug.items.flatMap(({ links }) => links).filter((url) => !theirs.has(url)))
+        const { id } = store.addBug({ evidence: bug.evidence, images: images.get(bug)!.own }, bug, { items, createdAt: bug.createdAt, origin: bug.origin, unseen: false, ...(bug.missing && { missing: bug.missing }) })
         added.push(id)
-        for (const link of bug.links) store.addLink(id, link)
+        for (const link of bug.links) if (!skipped.has(link.url)) store.addLink(id, link)
         store.setBugStatus(id, bug.status)
         summary.bugs++
       }
     })
   } catch (error) {
     for (const id of added) store.deleteBugs([id])
+    for (const { id, names } of extra) store.removeImages(id, names)
     throw error
   }
   // Os arquivos entram depois do banco: eles não voltam atrás com a transação. Uma anotação com o mesmo título fica como está.
@@ -326,21 +335,28 @@ const evidence: Check<Evidence> = (value, where) => {
   return { ...baseEvidence(value, where), ...(apis === undefined ? {} : { apis: array(request)(apis, where) }), ...(test === undefined ? {} : { test: { id: 0, ...testEvidence(test, where) } }), ...(app === undefined ? {} : { app: appEvidence(app, where) }) }
 }
 
-const bug = object({
-  id: number,
+const image = object({ name: matching(/^[\w-]+\.png$/), label: string })
+const report = {
   title: string,
   description: string,
   severity: oneOf(SEVERITIES),
   // Ausente em perfis de versões anteriores.
-  status: (value, where) => (value === undefined ? 'aberto' : oneOf(BUG_STATUSES)(value, where)),
+  status: ((value, where) => (value === undefined ? 'aberto' : oneOf(BUG_STATUSES)(value, where))) as Check<BugStatus>,
   // Ausente em perfis de versões anteriores.
-  origin: (value, where) => (value === undefined ? null : nullable(object({ run: string, name: string }))(value, where)),
+  origin: ((value, where) => (value === undefined ? null : nullable(object({ run: string, name: string }))(value, where))) as Check<BugOrigin | null>,
   evidence,
   // Ausente em perfis de versões anteriores.
   missing: optional(array(oneOf(BUG_SECTIONS))),
-  images: array(object({ name: matching(/^[\w-]+\.png$/), label: string })),
-  links: array(object({ target: oneOf(['jira', 'businessmap']), label: string, url: webUrl, createdAt: date })),
+  images: array(image),
   createdAt: date,
+}
+const bugItem = object({ ...report, links: array(webUrl) })
+const bug = object({
+  ...report,
+  id: number,
+  links: array(object({ target: oneOf(['jira', 'businessmap']), label: string, url: webUrl, createdAt: date })),
+  // Ausente em perfis de versões anteriores.
+  items: (value, where) => (value === undefined ? [] : array(bugItem)(value, where)),
 })
 
 const script = object({ feature: string, title: string, before: string, steps: array(object({ action: string, expected: string })), createdAt: date })

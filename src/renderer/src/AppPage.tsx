@@ -33,7 +33,7 @@ import type { AppCheck } from '../../shared/app-accessibility'
 import { NO_APP_TAGS } from '../../shared/analytics'
 import type { Recording } from '../../shared/recording'
 import type { TestCase } from '../../shared/steps'
-import type { Bug, Draft, Settings } from '../../shared/types'
+import type { Draft, Settings } from '../../shared/types'
 import type { Notice } from './App'
 import { AppAccessibility } from './AppAccessibility'
 import { AppInfo } from './AppInfo'
@@ -58,6 +58,7 @@ interface Props {
   /** Fica no aplicativo: sair da página não perde o relato. */
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
+  openBug: (id: number) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   notify: (notice: Notice | null) => void
@@ -77,7 +78,7 @@ const Waiting = ({ children }: { children: ReactNode }) => (
   </p>
 )
 
-export function AppPage({ state, recording, onRecorded, draft, setDraft, settings, save, notify }: Props) {
+export function AppPage({ state, recording, onRecorded, draft, setDraft, openBug, settings, save, notify }: Props) {
   const { devices, serial, link, app, map, problem, android, busy, picking, crash, emulator, network } = state
   const calls = useEvent('androidNetwork', [])
   const tags = useEvent('androidTags', NO_APP_TAGS)
@@ -176,8 +177,8 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
     await act(sentinel.androidReportIssue(...issue).then(setDraft))
     setReporting(false)
   }
-  const closeReport = (saved?: Bug) => {
-    if (saved) notify({ kind: 'ok', text: `Bug ${saved.id} salvo.` })
+  const closeReport = (saved?: string) => {
+    if (saved) notify({ kind: 'ok', text: saved })
     else if (draft) void sentinel.discardDraft(draft.id)
     setDraft(null)
   }
@@ -371,7 +372,8 @@ export function AppPage({ state, recording, onRecorded, draft, setDraft, setting
             settings={settings}
             save={save}
             zoom
-            onSaved={closeReport}
+            onSaved={(text) => closeReport(text)}
+            openBug={openBug}
             onChange={setDraft}
             onDiscard={() => closeReport()}
           >

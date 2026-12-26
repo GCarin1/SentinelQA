@@ -1,8 +1,10 @@
+import { BugCollection } from './bug-collection'
 import { ManualTests } from './manual'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { allImages, itemName, joinBugs, nextGroup, ownName, takeItem } from '../shared/bug-merge'
 import { missingSections, type BugSection } from '../shared/bug-template'
 import { setMaskFields } from '../shared/mask-fields'
 import type { SpendSource } from '../shared/spending'
@@ -22,7 +24,7 @@ import { OpenProject } from './project'
 import type { ProjectFolder } from './project-files'
 import type { Amount } from '../shared/storage'
 import type { BugLink, LinkState } from '../shared/trackers'
-import { DEFAULT_SETTINGS, type Bug, type BugChange, BugStatus, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
+import { DEFAULT_SETTINGS, type Bug, type BugChange, type BugImage, type BugItem, BugStatus, type CollectionMode, type BugText, type Draft, type Evidence, type Run, type Settings } from '../shared/types'
 import type { ScreenChange } from '../shared/visual'
 
 interface BugRow {
@@ -37,6 +39,7 @@ interface BugRow {
   origin: string
   unseen: number
   missing: string
+  items: string
   created_at: string
 }
 
@@ -72,6 +75,8 @@ export class Store {
   readonly lessons: Lessons
   /** Roteiros, execuções manuais e sessões exploratórias, só deste computador. */
   readonly manual: ManualTests
+  /** Relatos que esperam virar bugs. */
+  readonly collection: BugCollection
 
   constructor(private dir: string) {
     mkdirSync(dir, { recursive: true })
@@ -177,11 +182,14 @@ export class Store {
       // Banco criado antes dos projetos em pasta. Vazio é um teste só deste computador.
       ['tests', 'scope', "TEXT NOT NULL DEFAULT ''"], ['tests', 'uid', "TEXT NOT NULL DEFAULT ''"],
       // Banco criado antes do modelo do relato: um bug antigo não ganha o aviso de seção vazia.
-      ['bugs', 'missing', "TEXT NOT NULL DEFAULT '[]'"]]
+      ['bugs', 'missing', "TEXT NOT NULL DEFAULT '[]'"],
+      // Banco criado antes da junção: um bug antigo é um relato só.
+      ['bugs', 'items', "TEXT NOT NULL DEFAULT '[]'"]]
     for (const [table, column, type] of added) {
       if (!this.db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table!, column!)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
     }
     this.manual = new ManualTests(this.db, dir)
+    this.collection = new BugCollection(this.db, dir)
     setMaskFields(this.settings().maskFields)
   }
 
@@ -281,9 +289,9 @@ export class Store {
   }
 
   /** O instante identifica o bug ao importar um perfil, e agentes em paralelo podem criar dois no mesmo milissegundo. */
-  private nextInstant(): string {
-    const taken = this.db.prepare('SELECT 1 FROM bugs WHERE created_at = ?')
-    let time = Date.now()
+  private nextInstant(after = 0): string {
+    const taken = this.db.prepare(`SELECT 1 FROM bugs WHERE created_at = ?1 OR instr(items, '"createdAt":"' || ?1 || '"')`)
+    let time = Math.max(Date.now(), after + 1)
     while (taken.get(new Date(time).toISOString())) time++
     return new Date(time).toISOString()
   }
@@ -291,12 +299,12 @@ export class Store {
   addBug(
     draft: Pick<Draft, 'evidence' | 'images'>,
     text: BugText,
-    { createdAt = this.nextInstant(), origin = null, unseen = true, missing = [] }: Partial<Pick<Bug, 'createdAt' | 'origin' | 'unseen' | 'missing'>> = {},
+    { createdAt = this.nextInstant(), origin = null, unseen = true, missing = [], items = [] }: Partial<Pick<Bug, 'createdAt' | 'origin' | 'unseen' | 'missing'>> & { items?: ItemDraft[] } = {},
   ): Bug {
     const images = draft.images.map(({ name, label }) => ({ name, label }))
     const { lastInsertRowid } = this.db
       .prepare(
-        'INSERT INTO bugs (title, description, severity, evidence, images, origin, unseen, missing, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO bugs (title, description, severity, evidence, images, origin, unseen, missing, items, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         text.title,
@@ -307,14 +315,12 @@ export class Store {
         JSON.stringify(origin),
         Number(unseen),
         JSON.stringify(missing),
+        JSON.stringify(items.map(withoutData)),
         createdAt,
       )
     const id = Number(lastInsertRowid)
     try {
-      mkdirSync(this.imageDir(id), { recursive: true })
-      for (const image of draft.images) {
-        writeFileSync(join(this.imageDir(id), image.name), Buffer.from(image.dataUrl.split(',')[1] ?? '', 'base64'))
-      }
+      this.writeImages(id, [...draft.images, ...items.flatMap((item) => item.images)])
     } catch (error) {
       // Sem as evidências o bug ficaria incompleto sem aviso: desfaz e informa.
       this.deleteBugs([id])
@@ -322,6 +328,126 @@ export class Store {
     }
     if (unseen) this.onUnseen(this.unseenBugs())
     return this.bug(id)
+  }
+
+  private writeImages(id: number, images: Draft['images']): void {
+    mkdirSync(this.imageDir(id), { recursive: true })
+    for (const { name, dataUrl } of images) writeFileSync(join(this.imageDir(id), name), Buffer.from(dataUrl.split(',')[1] ?? '', 'base64'))
+  }
+
+  removeImages(id: number, names: readonly string[]): void {
+    for (const name of names) rmSync(join(this.imageDir(id), name), { force: true, maxRetries: 3 })
+  }
+
+  private toItem(group: number, { evidence, images }: Pick<Draft, 'evidence' | 'images'>, text: BugText, createdAt: string): ItemDraft {
+    return { ...text, status: 'aberto', origin: null, evidence, links: [], createdAt, images: images.map((image) => ({ ...image, name: itemName(group, image.name) })) }
+  }
+
+  /** Reúne um relato novo em um bug que já existe. */
+  addItem(id: number, draft: Pick<Draft, 'evidence' | 'images'>, text: BugText): Bug {
+    const { items } = this.bug(id)
+    const item = this.toItem(nextGroup(items), draft, text, this.nextInstant())
+    try {
+      this.writeImages(id, item.images)
+      this.db.prepare('UPDATE bugs SET items = ? WHERE id = ?').run(JSON.stringify([...items, withoutData(item)]), id)
+    } catch (error) {
+      this.removeImages(id, item.images.map(({ name }) => name))
+      throw error
+    }
+    return this.bug(id)
+  }
+
+  /** Itens de um perfil que ainda não estavam neste bug. Devolve as capturas gravadas, para quem importa poder desfazer. */
+  importItems(id: number, fresh: readonly ItemDraft[], links: readonly BugLink[]): string[] {
+    const bug = this.bug(id)
+    const first = nextGroup(bug.items)
+    const items = fresh.map((item, index) => ({ ...item, images: item.images.map((image) => ({ ...image, name: itemName(first + index, image.name) })) }))
+    const names = items.flatMap((item) => item.images.map(({ name }) => name))
+    try {
+      this.writeImages(id, items.flatMap((item) => item.images))
+      this.db.prepare('UPDATE bugs SET items = ?, links = ? WHERE id = ?').run(JSON.stringify([...bug.items, ...items.map(withoutData)]), JSON.stringify([...bug.links, ...links]), id)
+    } catch (error) {
+      this.removeImages(id, names)
+      throw error
+    }
+    return names
+  }
+
+  /** Transforma a lista em bugs, todos ou nenhum. */
+  saveCollection(mode: CollectionMode): Bug[] {
+    const drafts = this.collection.list().map(({ id }) => this.collection.draft(id))
+    const [first, ...rest] = drafts
+    if (!first) throw new Error('A lista está vazia.')
+    const saved: number[] = []
+    try {
+      this.transaction(() => {
+        if (mode === 'separados') for (const draft of drafts) saved.push(this.addBug(draft, draft).id)
+        else {
+          const createdAt = this.nextInstant()
+          const items = rest.map((draft, index) => this.toItem(index + 2, draft, textOf(draft), this.nextInstant(Date.parse(createdAt) + index)))
+          saved.push(this.addBug(first, first, { createdAt, items }).id)
+        }
+        this.db.exec('DELETE FROM bug_collection')
+      })
+    } catch (error) {
+      // As capturas não voltam atrás com o banco.
+      for (const id of saved) rmSync(this.imageDir(id), { recursive: true, force: true })
+      this.onUnseen(this.unseenBugs())
+      throw error
+    }
+    this.collection.remove(drafts.map(({ id }) => id))
+    return saved.map((id) => this.bug(id))
+  }
+
+  /** Reúne os outros bugs no principal. Eles só são apagados depois que o principal tem os dados e as capturas deles. */
+  mergeBugs(main: number, others: readonly number[]): Bug {
+    const ids = [...new Set(others)].filter((id) => id !== main)
+    if (!ids.length) throw new Error('Escolha pelo menos dois bugs para juntar.')
+    // Uma captura que já não estava no computador não impede a junção.
+    const present = (bug: Bug): Bug => {
+      const here = ({ name }: BugImage) => this.hasImage(bug.id, name)
+      return { ...bug, images: bug.images.filter(here), items: bug.items.map((item) => ({ ...item, images: item.images.filter(here) })) }
+    }
+    const joined = ids.map((id) => present(this.bug(id)))
+    const { items, links, copies } = joinBugs(this.bug(main), joined)
+    try {
+      mkdirSync(this.imageDir(main), { recursive: true })
+      for (const { bug, name, to } of copies) copyFileSync(join(this.imageDir(bug), name), join(this.imageDir(main), to))
+      this.transaction(() => {
+        this.db.prepare('UPDATE bugs SET items = ?, links = ? WHERE id = ?').run(JSON.stringify(items), JSON.stringify(links), main)
+        const remove = this.db.prepare('DELETE FROM bugs WHERE id = ?')
+        for (const id of ids) remove.run(id)
+        this.manual.moveBugs(joined, main)
+      })
+    } catch (error) {
+      this.removeImages(main, copies.map(({ to }) => to))
+      throw error
+    }
+    this.onUnseen(this.unseenBugs())
+    this.dropImages(ids)
+    return this.bug(main)
+  }
+
+  /** Devolve um item à condição de bug, com o texto, as capturas e os endereços dele. */
+  splitBug(id: number, index: number): Bug {
+    const { item, items, links, own } = takeItem(this.bug(id), index)
+    // Como na junção, uma captura que já não estava no computador não prende o item.
+    const images = item.images.filter(({ name }) => this.hasImage(id, name)).map(({ name, label }) => ({ name: ownName(name), label, dataUrl: `data:image/png;base64,${this.image(id, name).toString('base64')}` }))
+    const taken = this.db.prepare('SELECT 1 FROM bugs WHERE created_at = ?').get(item.createdAt)
+    let created = 0
+    try {
+      this.transaction(() => {
+        created = this.addBug({ evidence: item.evidence, images }, item, { origin: item.origin, unseen: false, missing: item.missing ?? [], ...(!taken && { createdAt: item.createdAt }) }).id
+        this.db.prepare('UPDATE bugs SET status = ?, links = ? WHERE id = ?').run(item.status, JSON.stringify(own), created)
+        this.db.prepare('UPDATE bugs SET items = ?, links = ? WHERE id = ?').run(JSON.stringify(items), JSON.stringify(links), id)
+        this.manual.moveItem(id, item.createdAt, created)
+      })
+    } catch (error) {
+      if (created) rmSync(this.imageDir(created), { recursive: true, force: true })
+      throw error
+    }
+    this.removeImages(id, item.images.map(({ name }) => name))
+    return this.bug(created)
   }
 
   updateBug(id: number, text: BugText): Bug {
@@ -371,6 +497,10 @@ export class Store {
     if (ids.length === 1) remove.run(ids[0]!)
     else this.transaction(() => ids.forEach((id) => remove.run(id)))
     this.onUnseen(this.unseenBugs())
+    this.dropImages(ids)
+  }
+
+  private dropImages(ids: readonly number[]): void {
     const left = ids.filter((id) => {
       try {
         rmSync(this.imageDir(id), { recursive: true, force: true, maxRetries: 3 })
@@ -423,7 +553,7 @@ export class Store {
   }
 
   image(id: number, name: string): Buffer {
-    if (!this.bug(id).images.some((image) => image.name === name)) throw new Error('Imagem não encontrada.')
+    if (!allImages(this.bug(id)).some((image) => image.name === name)) throw new Error('Imagem não encontrada.')
     if (!this.hasImage(id, name)) throw new Error('Uma captura deste bug não está mais no computador.')
     return readFileSync(join(this.imageDir(id), name))
   }
@@ -856,6 +986,11 @@ export class Store {
   }
 }
 
+/** Item com as capturas ainda por gravar. */
+export type ItemDraft = Omit<BugItem, 'images'> & Pick<Draft, 'images'>
+const withoutData = (item: ItemDraft): BugItem => ({ ...item, images: item.images.map(({ name, label }) => ({ name, label })) })
+const textOf = ({ title, description, severity }: BugText): BugText => ({ title, description, severity })
+
 function toBug(row: BugRow): Bug {
   return {
     id: row.id,
@@ -865,6 +1000,7 @@ function toBug(row: BugRow): Bug {
     evidence: JSON.parse(row.evidence),
     images: JSON.parse(row.images),
     links: JSON.parse(row.links),
+    items: JSON.parse(row.items),
     status: row.status,
     origin: JSON.parse(row.origin),
     unseen: row.unseen === 1,

@@ -43,7 +43,8 @@ interface Work {
   finishedAt: string | null
   environment: string
   /** Bugs relatados durante o trabalho. `step` é o passo do roteiro. */
-  bugs: { id: number; step?: number }[]
+  /** `item` é o instante do relato, quando ele está dentro de um bug com vários. */
+  bugs: { id: number; step?: number; item?: string }[]
 }
 export interface ScriptRun extends Work {
   kind: 'roteiro'
@@ -129,11 +130,14 @@ export function bugOfStep(run: ScriptRun, index: number): { title: string; descr
   }
 }
 
+/** Bugs do trabalho sem repetição: dois relatos do mesmo passo podem estar no mesmo bug. */
+export const bugsOf = ({ bugs }: Pick<ManualWork, 'bugs'>) => bugs.filter(({ id, step }, index) => bugs.findIndex((other) => other.id === id && other.step === step) === index)
+
 /** Resumo em Markdown, para guardar ou colar onde a pessoa quiser. `bugs` são os que ainda existem. */
 export function workToMarkdown(work: ManualWork, bugs: { id: number; title: string }[]): string {
   const day = (date: string) => new Date(date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
   const oneLine = (text: string) => text.replace(/\s*\n\s*/g, ' ')
-  const known = work.bugs.flatMap(({ id, step }) => bugs.filter((bug) => bug.id === id).map(({ title }) => `- Bug ${id}: ${oneLine(title)}${step === undefined ? '' : ` (passo ${step + 1})`}`))
+  const known = bugsOf(work).flatMap(({ id, step }) => bugs.filter((bug) => bug.id === id).map(({ title }) => `- Bug ${id}: ${oneLine(title)}${step === undefined ? '' : ` (passo ${step + 1})`}`))
   const list = (title: string, lines: string[]) => (lines.length ? [`## ${title}`, '', ...lines, ''] : [])
   const facts = [
     `- Início: ${day(work.startedAt)}`,

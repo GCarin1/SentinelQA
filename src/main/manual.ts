@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { checkScript, checkSession, joined, NOTES, plainUrl, RESULTS, type ExploratorySession, type ManualWork, type NoteKind, type Script, type ScriptRun, type ScriptText, type StepResult } from '../shared/manual'
+import type { Bug } from '../shared/types'
 
 /** O que foi visto no navegador desde a última conferência. */
 export interface Seen {
@@ -156,9 +157,35 @@ export class ManualTests {
   }
 
   /** Um bug salvo durante o trabalho faz parte dele. */
-  linkBug(bug: number, step?: number): void {
-    const { active } = this
-    if (active) this.change(active.id, (work) => ({ ...work, bugs: [...work.bugs, { id: bug, ...(step !== undefined && work.kind === 'roteiro' && { step }) }] }))
+  linkBug(bug: number, { step, item, work: id = this.active?.id }: { step?: number; item?: string; work?: number } = {}): void {
+    const work = this.works().find((other) => other.id === id)
+    if (!work || work.bugs.some((other) => other.id === bug && other.step === step && other.item === item)) return
+    this.saveBugs(work, [...work.bugs, { id: bug, ...(step !== undefined && work.kind === 'roteiro' && { step }), ...(item && { item }) }])
+    this.changed()
+  }
+
+  /** Bugs reunidos em outro. O instante do relato diz qual item é de qual trabalho, para a separação devolver a ligação. */
+  moveBugs(from: readonly Pick<Bug, 'id' | 'createdAt'>[], to: number): void {
+    for (const work of this.works()) {
+      const moved = work.bugs.map((bug) => {
+        const source = from.find(({ id }) => id === bug.id)
+        return source ? { ...bug, id: to, item: bug.item ?? source.createdAt } : bug
+      })
+      if (moved.some((bug, index) => bug !== work.bugs[index])) this.saveBugs(work, moved)
+    }
+    this.changed()
+  }
+
+  /** O item saiu do bug `from` e virou o bug `to`. */
+  moveItem(from: number, item: string, to: number): void {
+    for (const work of this.works()) {
+      if (work.bugs.some((bug) => bug.id === from && bug.item === item)) this.saveBugs(work, work.bugs.map(({ item: at, ...bug }) => (bug.id === from && at === item ? { ...bug, id: to } : { ...bug, ...(at && { item: at }) })))
+    }
+    this.changed()
+  }
+
+  private saveBugs({ id, ...work }: ManualWork, bugs: ManualWork['bugs']): void {
+    this.db.prepare('UPDATE manual_work SET data = ? WHERE id = ?').run(JSON.stringify({ ...work, bugs }), id)
   }
 
   finish(id: number, summary = ''): ManualWork {

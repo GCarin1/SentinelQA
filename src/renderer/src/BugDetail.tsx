@@ -1,5 +1,5 @@
-import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Smartphone, Trash2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronRight, ExternalLink, FlaskConical, Pencil, RotateCcw, Share2, Smartphone, Trash2, Ungroup, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { joinNames } from '../../shared/bug-template'
 import { apiOf, originText, placeOf } from '../../shared/bug-list'
 import { placeOf as whereRan } from '../../shared/browsers'
@@ -13,6 +13,7 @@ import {
   SEVERITIES,
   SEVERITY_LABEL,
   type Bug,
+  type BugItem,
   type BugChange,
   type BugStatus,
   type Settings,
@@ -59,6 +60,8 @@ interface Props {
   close: () => void
   checkLinks: () => void
   reload: () => Promise<void>
+  /** Mostra o bug que nasceu de uma separação. */
+  opened: (id: number) => void
   notify: (notice: Notice | null) => void
 }
 
@@ -85,6 +88,7 @@ export function BugDetail({
   close,
   checkLinks,
   reload,
+  opened,
   notify,
 }: Props) {
   const tip = useTip()
@@ -128,7 +132,21 @@ export function BugDetail({
   const main = apiOf(bug)
   const calls = [...(evidence.request ? [evidence.request] : []), ...(evidence.apis ?? [])]
 
-  const shots = <Shots bug={bug} notify={notify} reload={reload} />
+  const shots = <Shots bug={bug} report={bug} notify={notify} reload={reload} />
+  const split = async (item: BugItem, index: number) => {
+    if (!(await canLeave())) return
+    const yes = await confirmAction({ title: `Separar "${item.title}"?`, text: `O item sai do bug ${bug.id} e vira um bug próprio, com o texto, as capturas e os endereços dele.`, action: 'Separar', safe: true })
+    if (!yes) return
+    try {
+      const { id } = await sentinel.splitBug(bug.id, index)
+      await reload()
+      opened(id)
+      notify({ kind: 'ok', text: `Item separado no bug ${id}.` })
+    } catch (error) {
+      fail(error)
+      await reload()
+    }
+  }
 
   return (
     <section className="bug-detail scroll" aria-label={`Bug ${bug.id}`}>
@@ -365,22 +383,42 @@ export function BugDetail({
         </summary>
         <EvidenceFacts evidence={evidence} only="tecnico" />
       </details>
+      {bug.items.length > 0 && (
+        <section className="items" aria-label="Itens deste bug">
+          <h3>{bug.items.length === 1 ? 'Mais 1 item neste bug' : `Mais ${bug.items.length} itens neste bug`}</h3>
+          {bug.items.map((item, index) => (
+            <details key={item.createdAt} className="part">
+              <summary>
+                <ChevronRight size={14} aria-hidden />{' '}
+                <span>
+                  Item {index + 2}: {item.title}
+                </span>{' '}
+                <small>
+                  <i className={`severity ${item.severity}`}>{SEVERITY_LABEL[item.severity]}</i>, {placeOf(item)}
+                </small>
+              </summary>
+              <ItemBody bug={bug} item={item} notify={notify} reload={reload} split={() => void split(item, index)} />
+            </details>
+          ))}
+        </section>
+      )}
     </section>
   )
 }
 
 /** A captura escolhida em tamanho grande, com as outras ao lado. */
-function Shots({ bug, notify, reload }: Pick<Props, 'bug' | 'notify' | 'reload'>) {
+function Shots({ bug, report, notify, reload }: Pick<Props, 'bug' | 'notify' | 'reload'> & { report: Bug | BugItem }) {
+  const { images } = report
   const [urls, setUrls] = useState<string[]>([])
   const [marking, setMarking] = useState<number | null>(null)
-  const load = () => Promise.all(bug.images.map(({ name }) => sentinel.bugImage(bug.id, name))).then(setUrls, () => setUrls([]))
+  const load = () => Promise.all(images.map(({ name }) => sentinel.bugImage(bug.id, name))).then(setUrls, () => setUrls([]))
   useEffect(() => void load(), [bug.id])
-  const edited = marking === null ? undefined : bug.images[marking]
-  const others = bug.images.filter((image) => image !== edited).map(({ label }) => label)
+  const edited = marking === null ? undefined : images[marking]
+  const others = images.filter((image) => image !== edited).map(({ label }) => label)
   const sent = [...new Set(bug.links.map(({ target }) => TRACKER_NAME[target]))]
   const [shown, setShown] = useState(0)
-  const at = Math.min(shown, bug.images.length - 1)
-  const current = bug.images[at]
+  const at = Math.min(shown, images.length - 1)
+  const current = images[at]
   if (!current || !urls[at]) return null
   return (
     <div className="shots gallery">
@@ -397,7 +435,7 @@ function Shots({ bug, notify, reload }: Pick<Props, 'bug' | 'notify' | 'reload'>
             <button
               key={index}
               aria-pressed={index === at}
-              aria-label={`Mostrar: ${bug.images[index]?.label}`}
+              aria-label={`Mostrar: ${images[index]?.label}`}
               onClick={() => setShown(index)}
             >
               <img src={url} alt="" />
@@ -413,7 +451,7 @@ function Shots({ bug, notify, reload }: Pick<Props, 'bug' | 'notify' | 'reload'>
             ...(sent.length ? [`O que já foi enviado não muda: ${sent.join(', ')}.`] : []),
             'Arquivos já exportados também não mudam.',
             ...(others.length ? [`O mesmo dado pode estar em outra captura deste bug: ${others.join(', ')}.`] : []),
-            ...(bug.evidence.test ? [VIDEO_NOTE] : []),
+            ...(report.evidence.test ? [VIDEO_NOTE] : []),
             TEXT_NOTE,
           ]}
           save={async (dataUrl, covers) => {
@@ -430,6 +468,30 @@ function Shots({ bug, notify, reload }: Pick<Props, 'bug' | 'notify' | 'reload'>
           close={() => setMarking(null)}
         />
       )}
+    </div>
+  )
+}
+
+/** Só carrega as capturas depois que a pessoa abre o item. */
+function ItemBody({ bug, item, notify, reload, split }: Pick<Props, 'bug' | 'notify' | 'reload'> & { item: BugItem; split: () => void }) {
+  const body = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const details = body.current?.closest('details')
+    const show = () => details?.open && setShown(true)
+    details?.addEventListener('toggle', show)
+    return () => details?.removeEventListener('toggle', show)
+  }, [])
+  return (
+    <div className="item-body" ref={body}>
+      {shown && <Shots bug={bug} report={item} notify={notify} reload={reload} />}
+      {item.description.trim() ? <Prose text={item.description} /> : <p className="hint">Sem descrição.</p>}
+      <EvidenceFacts evidence={item.evidence} />
+      <div className="row">
+        <button onClick={split}>
+          <Ungroup size={14} aria-hidden /> Separar
+        </button>
+      </div>
     </div>
   )
 }

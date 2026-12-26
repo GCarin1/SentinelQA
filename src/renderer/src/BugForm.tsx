@@ -12,7 +12,7 @@ interface Props {
   initial: BugText
   /** O que já estava escrito quando a pessoa saiu da página. */
   kept?: BugText
-  onText?: (text: BugText) => void
+  onText?: (text: BugText, changed: boolean) => void
   settings: Settings
   save: (patch: Partial<Settings>) => Promise<void>
   ask: (note: string, ai?: AiChoice) => Promise<BugText>
@@ -20,6 +20,8 @@ interface Props {
   submitLabel: string
   /** Rótulo da ação que pede o texto à IA e já salva. */
   createLabel?: string
+  /** Outro destino para o texto como ele está, mesmo incompleto. */
+  other?: { label: string; run: (text: BugText) => Promise<unknown> }
   /** Para um bug já salvo: só salva o que mudou, e sair com mudança pergunta antes. */
   saved?: boolean
   /** Modelo do relato: o começo do título e as seções que não podem ficar vazias. Um bug já salvo não é conferido. */
@@ -30,7 +32,7 @@ interface Props {
 
 const NO_SECTIONS: BugSection[] = []
 
-export function BugForm({ initial, kept, onText, settings, save, ask, submit, submitLabel, createLabel, saved = false, template, complete = NO_SECTIONS }: Props) {
+export function BugForm({ initial, kept, onText, settings, save, ask, submit, submitLabel, createLabel, other, saved = false, template, complete = NO_SECTIONS }: Props) {
   const { start, sections } = template ?? { start: '', sections: NO_SECTIONS }
   // O que o modelo já escreveu não conta como mudança da pessoa.
   const [opening] = useState<BugText>(() => ({
@@ -61,9 +63,9 @@ export function BugForm({ initial, kept, onText, settings, save, ask, submit, su
     severity.current = initial.severity
     setText((now) => ({ ...now, severity: initial.severity }))
   }, [initial.severity])
-  useEffect(() => onText?.(text), [text])
   // O texto é salvo sem espaços nas pontas.
   const changed = text.severity !== initial.severity || (['title', 'description'] as const).some((key) => ![initial[key].trim(), opening[key].trim()].includes(text[key].trim()))
+  useEffect(() => onText?.(text, changed), [text])
   useEffect(() => {
     if (!saved) return
     // Sair no meio de um pedido perderia a resposta da IA.
@@ -235,6 +237,11 @@ export function BugForm({ initial, kept, onText, settings, save, ask, submit, su
             <button className="primary" disabled={saved && !changed}>
               {submitLabel}
             </button>
+            {other && (
+              <button type="button" onClick={() => void during('salvar', () => other.run(text))}>
+                {other.label}
+              </button>
+            )}
           </div>
         </div>
       </fieldset>

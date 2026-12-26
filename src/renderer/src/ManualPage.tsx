@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ClipboardPen, Compass, Copy, CopyPlus, Download, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { minutesBetween, RESULT_LABEL, SESSION_MINUTES, STATE_LABEL, stateOf, type ManualWork, type RunState, type Script, type ScriptRun, type ScriptText } from '../../shared/manual'
+import { bugsOf, minutesBetween, RESULT_LABEL, SESSION_MINUTES, STATE_LABEL, stateOf, type ManualWork, type RunState, type Script, type ScriptRun, type ScriptText } from '../../shared/manual'
 import type { Bug } from '../../shared/types'
 import type { Notice } from './App'
 import { messageOf, sentinel, useOnce } from './bridge'
@@ -133,7 +133,7 @@ export function ManualPage({ active, opened, goToBrowser, openBug, notify }: Pro
                       <span>{item.title}</span>
                       <small>
                         {item.kind === 'roteiro' ? `Roteiro, ${STATE_LABEL[stateOf(item)].toLowerCase()}` : `Sessão, ${item.notes.length === 1 ? '1 nota' : `${item.notes.length} notas`}`}
-                        {item.bugs.length > 0 && `, ${item.bugs.length === 1 ? '1 bug' : `${item.bugs.length} bugs`}`}, {when(item.startedAt)}
+                        {item.bugs.length > 0 && `, ${counted(new Set(item.bugs.map(({ id }) => id)).size)}`}, {when(item.startedAt)}
                       </small>
                     </div>
                   </button>
@@ -294,8 +294,10 @@ export function ManualPage({ active, opened, goToBrowser, openBug, notify }: Pro
   )
 }
 
+const counted = (bugs: number) => (bugs === 1 ? '1 bug' : `${bugs} bugs`)
+
 function WorkBugs({ work, bugs, openBug }: { work: ManualWork; bugs: Bug[]; openBug: (id: number) => void }) {
-  const known = work.bugs.flatMap(({ id, step }) => bugs.filter((bug) => bug.id === id).map((bug) => ({ bug, step })))
+  const known = bugsOf(work).flatMap(({ id, step }) => bugs.filter((bug) => bug.id === id).map((bug) => ({ bug, step })))
   if (!known.length) return null
   return (
     <section>

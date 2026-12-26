@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { reportsOf } from '../../shared/bug-merge'
 import { isAppTest, type Method } from '../../shared/methods'
 import type { Contract } from '../../shared/contract'
 import type { VersionsView } from '../../shared/versions'
@@ -501,7 +502,7 @@ export function TestsPage({
     const state = codeState(project, (item) => item.kind === 'teste' && item.test === id)
     return state && (state.manual ? 'código mantido, ' : <span className="warning-text">código alterado, </span>)
   }
-  const bugsOf = (id: number) => bugs.filter(({ evidence }) => evidence.test?.id === id)
+  const bugsOf = (id: number) => bugs.filter((bug) => reportsOf(bug).some(({ evidence }) => evidence.test?.id === id))
   return (
     <div className="register">
       {contractDialog}
@@ -859,7 +860,7 @@ export function TestsPage({
             close={() => void closeDetail()}
             notify={notify}
             reload={load}
-            bugs={bugs.filter(({ evidence }) => evidence.test?.id === test.id)}
+            bugs={bugsOf(test.id)}
             reporting={draft !== null}
             report={(first) => sentinel.reportTest(test.id, first).then(setDraft).catch(fail)}
             reportProblem={(index) => void sentinel.reportProblem(test.id, index).then(setDraft).catch(fail)}
@@ -879,9 +880,10 @@ export function TestsPage({
             settings={settings}
             save={save}
             zoom
-            onSaved={(bug) => {
+            openBug={openBug}
+            onSaved={(text) => {
               setDraft(null)
-              notify({ kind: 'ok', text: `Bug ${bug.id} salvo.` })
+              notify({ kind: 'ok', text })
               void load()
             }}
             onChange={(next) => {

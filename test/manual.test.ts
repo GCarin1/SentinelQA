@@ -32,7 +32,7 @@ it('executa o roteiro, guarda cada resultado e o pior deles é o do roteiro', ()
   expect(() => store.manual.startSession('Outra', 60, '')).toThrow('em andamento')
   expect(() => store.manual.deleteScript(script)).toThrow('em andamento')
   store.manual.setResult(run.id, 0, 'falhou', 'O total não mudou')
-  store.manual.linkBug(7, 0)
+  store.manual.linkBug(7, { step: 0 })
   // Mudar o roteiro não muda o que está sendo executado.
   store.manual.updateScript(script, { ...text, steps: [{ action: 'Outro', expected: '' }] })
   const now = store.manual.active as ScriptRun

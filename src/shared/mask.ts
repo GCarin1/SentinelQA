@@ -2,7 +2,7 @@ import { cleanApp } from './app-bug'
 import { isCnpj, isCpf } from './documents'
 import { coverFields, isOwnField, MASK, valueEnd } from './mask-fields'
 import { coverCards, coverCellphones, isCard, ORDER } from './personal-numbers'
-import type { AppEvidence, Evidence, NetworkDetail } from './types'
+import type { AppEvidence, BugItem, Evidence, NetworkDetail } from './types'
 
 export { MASK }
 
@@ -183,3 +183,12 @@ export function maskEvidence(evidence: Evidence): Evidence {
     ...(app && { app: maskApp(app) }),
   }
 }
+
+/** Relato inteiro sem os dados sensíveis, para um bug ou um item dele. */
+export const maskItem = <T extends Pick<BugItem, 'title' | 'description' | 'origin' | 'evidence'>>(report: T): T => ({
+  ...report,
+  title: maskText(report.title),
+  description: maskText(report.description),
+  origin: report.origin && { ...report.origin, name: maskText(report.origin.name) },
+  evidence: maskEvidence(report.evidence),
+})

@@ -60,8 +60,8 @@ export function filterBugs(bugs: Bug[], { search, status, severity, origin, kind
       (!severity || bug.severity === severity) &&
       (!origin || originOf(bug) === origin) &&
       (!kind || (apiOf(bug) !== null) === (kind === 'api')) &&
-      (!run || bug.origin?.run === run) &&
-      plain(`${bug.title} ${bug.id} ${placeOf(bug)}`).includes(wanted),
+      (!run || [bug, ...bug.items].some(({ origin: from }) => from?.run === run)) &&
+      plain([bug, ...bug.items].map((report) => `${report.title} ${bug.id} ${placeOf(report)}`).join('\n')).includes(wanted),
   )
 }
 

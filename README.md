@@ -26,6 +26,8 @@ O projeto está em fase de teste. Hoje ele oferece:
 - **Tags do Google Analytics:** veja cada evento que o site ou o aplicativo Android envia, com os valores, relate o que falta e confira em um teste. [Ver como](#conferir-as-tags-do-google-analytics).
 - **Botão direito no site:** relate o bug com a imagem só daquele elemento, copie o seletor, confira a acessibilidade e as medidas dele, simule uma falha na API que ele aciona ou crie um teste a partir dele. [Ver como](#menu-do-elemento).
 - **Lista de bugs:** cada linha mostra a miniatura da tela ou a API com defeito. O detalhe abre ao lado, sem sair da lista, e você muda status e severidade, exporta ou exclui vários de uma vez.
+- **Vários bugs de uma vez:** ligue **Marcar vários** e clique nos elementos com defeito. Cada um vai para uma lista, que continua lá se você fechar o aplicativo. No fim, crie um bug por item ou um bug só com todos. Na página Bugs, **Juntar em um** reúne bugs que já existem e **Separar** desfaz.
+- **Bug parecido:** ao salvar, o SentinelQA avisa quando já há um bug aberto da mesma chamada, do mesmo elemento ou com título muito próximo. Você salva assim mesmo, abre o outro ou junta o relato nele. A comparação é feita no seu computador, sem IA.
 - **Bugs do agente com imagem:** um defeito de tela traz a página com o elemento contornado e a imagem só dele. Um defeito de API traz a chamada.
 - **Exportação** de bugs para Jira, Businessmap, Obsidian e Markdown, e de testes em `.feature` e Playwright. Os testes também saem em Python, Ruby, Cypress e Robot Framework.
 - **Perfil portátil:** um arquivo com preferências, testes, especificações e bugs, sem credenciais.

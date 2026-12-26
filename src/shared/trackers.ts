@@ -36,9 +36,13 @@ export interface LinkState {
 }
 
 /** O bug continua aberto aqui, mas o item mais recente dele já foi concluído na outra ferramenta. */
-export const doneThere = (bug: { status: string; links: BugLink[] }): boolean => {
-  const state = bug.links.findLast((link) => link.state)?.state
-  return bug.status === 'aberto' && Boolean(state?.done && !state.kept)
+export const doneThere = ({ status, links, items = [] }: { status: string; links: BugLink[]; items?: { links: string[] }[] }): boolean => {
+  if (status !== 'aberto') return false
+  // Cada relato reunido no bug tem o próprio item lá: falta um, falta o bug.
+  const theirs = new Set(items.flatMap((item) => item.links))
+  const reports = [links.filter(({ url }) => !theirs.has(url)), ...items.map((item) => links.filter(({ url }) => item.links.includes(url)))]
+  const states = reports.flatMap((own) => own.findLast((link) => link.state)?.state ?? [])
+  return states.length > 0 && states.every(({ done }) => done) && states.some(({ kept }) => !kept)
 }
 
 export interface Place {

@@ -147,6 +147,8 @@ it('Criar com IA sem uma seção fica no formulário, e completo é salvo', asyn
   expect(bugs()).toHaveLength(1)
   await description().fill('nota completa')
   await button('Criar com IA').click()
+  // O primeiro bug é da mesma tela: o texto da IA fica no formulário, e a pessoa decide.
+  await button('Salvar assim mesmo').click({ timeout: 15_000 })
   await ui.getByText('Bug 2 salvo.').waitFor({ timeout: 15_000 })
   expect(bugs().find(({ id }) => id === 2)).toMatchObject({ title: '[Homologação] Total não soma o frete', severity: 'baixa', missing: [] })
 }, 60_000)
